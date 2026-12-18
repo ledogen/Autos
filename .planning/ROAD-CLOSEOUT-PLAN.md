@@ -166,9 +166,9 @@ merge-to-main commit with their rationale.
 
 ## Kickoff (for the next agent) — updated 2026-08-26: the priority is INTERSECTIONS (BUG-56)
 
-Start the session in `/Users/ledogen/CodeShit/CarGame` (main — memory + docs load from here)
+Start the session in `~/CodeShit/CarGame` (main — memory + docs load from here)
 and say: **"Start BUG-56 per .planning/ROAD-CLOSEOUT-PLAN.md."** Code edits go in the
-`/Users/ledogen/CodeShit/CarGame-corridor-router` worktree (branch `feature/corridor-router`,
+`~/CodeShit/CarGame-corridor-router` worktree (branch `feature/corridor-router`,
 dev :3343), docs/ticket updates on main — the established split. BUG-57 is closed; read its
 ticket's RESOLUTION section + `[[project_bug57_crossing_rung_state]]` before touching the
 merge/shove/delete ladder.

@@ -31,7 +31,7 @@ Measured, 5 seeds at 1400 m, against the wye baseline:
 | worldgen, seed 6 | 41 s | 5 s |
 
 Owner reviewed ten junctions as before/after plates with an overhead render of each:
-https://claude.ai/code/artifact/8ba8cd2f-7a4a-491c-bff0-58286163a765
+[link removed]
 
 Gates: no new reds. `junction-stitch`, `mission-network`, `paper-tour` and `pond-route-around` were
 already red on main and stay red. New gate `promoted-node-id.mjs` proves a T derives a byte-identical

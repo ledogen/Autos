@@ -25,9 +25,9 @@ Source: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brack
 3. [truck-rest-number] "campsites provide more rest than your truck" gives no number (truck 1 h/h; camp up to 1.77, DEC-738 range 1.33-2.67). Owner: make it work (no note). Print the numbers.
 
 ## Tracker
-- [ ] Rate arrows (1-3) beside hunger/energy bars when a rate is accelerated
-- [ ] Label reads "Camp Vibe" (or "Camp Quality", owner picks), with a first-time hint and handbook entry
-- [ ] Camp/truck rest statement shows numbers
+- [x] Rate arrows (1-3) beside hunger/energy bars when a rate is accelerated
+- [x] Label reads "Camp Vibe" (built as Camp Vibe; owner may still pick Camp Quality), with a first-time hint ('vibe' in data/hints.js, which is the handbook)
+- [x] Camp/truck rest statement shows numbers
 
 ## Decisions
 - 2026-12-17, owner: Keep the word "vibe" (DEC-744).
@@ -43,3 +43,4 @@ src/hud.js · src/camp*.js · data/hints.js (FEAT-395)
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17: lane un1217 built it: DaySystem.drainArrows (1-3 red ▼ on Energy: hungry 1st half of ramp, 2nd half, starving), 'Camp Vibe' label, hints 'vibe' + 'rate', truck/camp rest numbers from recoveryRate. Hint wording is System voice [DEFAULT]. Not looked at in a browser.

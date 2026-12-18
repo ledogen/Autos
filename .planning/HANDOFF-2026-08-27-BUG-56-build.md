@@ -9,7 +9,7 @@ DELIBERATELY NOT BUILT — see "The A decision", which is the one thing left for
 
 | | |
 |---|---|
-| Code | worktree `/Users/ledogen/CodeShit/CarGame-corridor-router`, branch `feature/corridor-router`, dev **:3343** |
+| Code | worktree `~/CodeShit/CarGame-corridor-router`, branch `feature/corridor-router`, dev **:3343** |
 | Head | `8c0cfd0` — nine commits on top of rev 3's `63b0e21` |
 | Suite | 29/34 affected green. FIVE reds, every one booked and accounted for below |
 

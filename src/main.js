@@ -46,6 +46,7 @@ import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFre
 // Dev handle (mirrors window.terrain / window.sky): jump the freecam to a spot for visual troubleshooting.
 // window.__view(x, y, z, yaw, pitch) — used by test/screenshot.mjs (headless CDP) and the browser console.
 window.__view = placeFreecam
+window.__chase = exitFreecam   // FEAT-414: test/feat414-shots.mjs hands the camera back to the chase cam between framed shots
 // PERF-07 measurement handles (lazy getters — survive seed rebuilds): the headless CDP perf
 // harness toggles prop shadow casting and reads renderer.info through these.
 window.__props = () => propSystem
@@ -133,6 +134,7 @@ import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
+import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
 import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
@@ -155,6 +157,7 @@ import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
 import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
+import { loadMenuBake, decodeMenuBake, menuBakeFits } from './menu-bake.js'   // PERF-58: the menu seat's baked road network
 import { PropSystem } from './props/prop-system.js'        // FEAT-06: procedural trees/rocks/bushes
 import { StreamMotion } from './stream-priority.js'         // PERF-33: travel direction + jump detection for streaming order
 import { StreamBudget } from './stream-budget.js'           // PERF-33: one shared per-frame streaming budget
@@ -205,6 +208,9 @@ if (_HITCH) perfEnableHitchLog(Number(_hitchArg) > 1 ? Number(_hitchArg) : 24)
 // ?seed= keeps its own world (DEC-483: the setup page reuses it), and ?nomenu=1 boots a random one as before.
 const MENU_PLACE = MENU_PLACES[Number(_urlParams.get('menuplace')) || 0] ?? MENU_PLACES[0]
 const _menuPinned = !_urlSeed && !_urlParams.has('nomenu')
+// PERF-58 (DEC-638, DEC-711): the menu seat's road network is baked (data/menu-network.json, test/menu-bake.mjs). Fetched now,
+// read at the seat (_reseatTruckAtSpawnInner); any other world builds cold (DEC-057).
+const _menuBakeText = _menuPinned && MENU_PLACE === MENU_PLACES[0] ? loadMenuBake() : null
 let _seedString = _resolveSeed(_urlSeed ?? (_menuPinned ? MENU_PLACE.seed : null))   // current seed STRING (reference for captures; numeric worldSeed drives repro)
 let worldSeed = parseWorldSeed(_seedString)
 
@@ -1248,10 +1254,20 @@ async function _reseatTruckAtSpawnInner () {
   // truck free-falls over the lab slab while it runs.
   if (_spawnOverride && !_labActive && netClient && roadSystem && !_scnRoadsHeld && !(_worldInit && storySystem.isRoadStreamSuspended())) {
     _spawnWarmActive = true
-    perfMark('reseat: override band build')   // PERF-58: the menu boot's network build (it skips resolveSpawn's marks)
-    try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
-    finally { _spawnWarmActive = false }
-    perfMark('reseat: override band built')
+    try {
+      // PERF-58: the menu seat adopts its baked network when the bake answers this very request (seat, radius, the params
+      // the build reads); otherwise, and for every other override, the band builds on the Worker.
+      const text = _spawnOverride.menu ? await _menuBakeText : null
+      const bake = text ? decodeMenuBake(text) : null
+      if (_spawnOverride === ov && menuBakeFits(bake, worldSeed, ov.x, ov.z, roadSystem._proto.radius, RANGER_PARAMS)) {
+        netClient.adopt('play', bake.data)
+        perfMark('reseat: menu bake adopted')
+      } else {
+        perfMark('reseat: override band build')   // PERF-58: the menu boot's network build (it skips resolveSpawn's marks)
+        await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius)
+        perfMark('reseat: override band built')
+      }
+    } finally { _spawnWarmActive = false }
   }
   const exact = _spawnOverride && _spawnOverride.align === false
   let land = null
@@ -3721,10 +3737,11 @@ const _ringAlpha = _ringAlphaTex()
 const _ringMats = []
 const RING_GLOW = 0.5   // the curtain's through-light at noon, × its color
 const _ringMat = (color, opacity = 0.28) => {
-  const m = new THREE.MeshLambertMaterial({
+  // FEAT-415: patchCurtain draws the wall as strands (wind-trail.js).
+  const m = patchCurtain(new THREE.MeshLambertMaterial({
     color, emissive: color, transparent: true, opacity, side: THREE.DoubleSide,
     depthWrite: false, alphaMap: _ringAlpha,
-  })
+  }))
   _ringMats.push(m)
   return m
 }
@@ -8062,7 +8079,9 @@ const CAMP_VIEW_BIG = 0.6   // at/above this the outlook is worth mentioning as 
 const CAMP_VIEW_OK  = 0.3   // …and at/above this it is at least open; below, you are walled in
 
 // The truck's disclaimer (owner, 2026-10-19), on its face and its sleep timer.
-const TRUCK_SLEEP_NOTE = '<span class="cp-dim">campsites provide more rest than your truck</span>'
+// FEAT-409: the numbers (h of energy per h asleep: day.js recoveryRate), live from the params so a slider edit shows.
+const _rate = (v) => (+daySystem.recoveryRate(v)).toFixed(2).replace(/\.?0+$/, '')
+const TRUCK_SLEEP_NOTE = () => `<span class="cp-dim">your truck rests ${_rate('truck')} h per hour; campsites ${_rate(0)} to ${_rate(1)}</span>`
 
 /**
  * Render the camp dialogue. day.js/camp.js stay renderer-agnostic (the mission-panel pattern) —
@@ -8148,7 +8167,8 @@ function _renderCampUI () {
       // because a grayed "no view" would read as a promise the site broke rather than a fact.
       const vf = (st.site.viewScore ?? 0) / VIBE_W.view
       const vista = vf >= CAMP_VIEW_BIG ? 'big view' : vf >= CAMP_VIEW_OK ? 'open outlook' : ''
-      body.innerHTML = `<span class="cp-stat">vibe ${(vibe * 100) | 0}%</span>`
+      hintFire('vibe')   // FEAT-409
+      body.innerHTML = `<span class="cp-stat">Camp Vibe ${(vibe * 100) | 0}%</span>`
         + ` &middot; <span class="cp-flat">${ground}</span>`
         + (vista ? ` &middot; <span class="cp-view">${vista}</span>` : '')
         + ` &middot; <span class="cp-trees">${st.site.trees} trees</span>`
@@ -8158,16 +8178,16 @@ function _renderCampUI () {
     } else if (st.mode === 'prep') {
       body.innerHTML = _prepHtml()
     } else if (isSleep) {
-      body.innerHTML = '<span class="cp-dim">how long?</span>' + (st.truck ? `<br>${TRUCK_SLEEP_NOTE}` : '')
+      body.innerHTML = '<span class="cp-dim">how long?</span>' + (st.truck ? `<br>${TRUCK_SLEEP_NOTE()}` : '')
     } else if (st.truck) {
-      body.innerHTML = `should have got a double cab.<br>${TRUCK_SLEEP_NOTE}`   // owner, 2026-10-20
+      body.innerHTML = `should have got a double cab.<br>${TRUCK_SLEEP_NOTE()}`   // owner, 2026-10-20
     } else if (st.exped) {
       body.innerHTML = `${_campLine()}.<br><span class="cp-dim">a cot in the crew tent, an average night&rsquo;s sleep</span>`   // PLACEHOLDER words (the owner's)
     } else if (st.moms) {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
       body.innerHTML = 'camp is made.<br>'
-        + `<span class="cp-dim">vibe ${(vibe * 100) | 0}%</span>`
+        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>`
         + (st.note ? `<br><span class="cp-warn">${st.note}</span>` : '')   // BUG-209: why a cook was refused
     }
   }
@@ -10688,6 +10708,7 @@ window.__cargo = () => ({ board: offerBoard, freight: _freight && { key: _freigh
                           site: _site && _site.targets.map(t => ({ x: t.pos.x, z: t.pos.z, body: t.body, smashed: t.smashed })) })   // FEAT-65
 // dev handle — test/cdp-smoke.mjs fells a demolition site's targets and reads the GPS's pick (FEAT-65 slice 2)
 window.__site = () => _site && { ..._site, gps: gpsSystem._src }
+window.__gpsSys = () => gpsSystem   // FEAT-414: test/feat414-shots.mjs frames the arrows
 window.__gps = () => gpsSystem._src   // the GPS's route right now (cdp-smoke: the opening's evening)
 window.__scenario = scenarioSystem   // FEAT-363: test/feat363-shots.mjs sets the next gate to picture its guide
 window.__gpsChevrons = () => { const c = gpsSystem._chev, m = c.instanceMatrix.array; let n = 0; if (c.visible) for (let i = 0; i < c.count; i++) if (m[16 * i + 13] > -1000) n++; return n }   // FEAT-363: read-only, test/feat363-shots.mjs counts the chevrons actually placed
@@ -12152,6 +12173,7 @@ function loop (t) {
   skySystem.particleShadeTint(SUN_SHADE_UNIFORMS.uShadeTint.value)
   const _ringGlow = RING_GLOW * (0.2126 * _particleLight.r + 0.7152 * _particleLight.g + 0.0722 * _particleLight.b)
   for (const m of _ringMats) m.emissiveIntensity = _ringGlow
+  WIND.uTime.value += frameTime   // FEAT-414: the wind look's comets (arrows and curtains)
   for (const m of _signFaceMats) m.emissiveIntensity = _ringGlow * (SIGN_SKY / RING_GLOW)   // FEAT-72: the sky's share
 
   // FEAT-39: GPS overlay. Early-outs to nothing when no mission is live, so free roam pays a

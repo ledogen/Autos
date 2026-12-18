@@ -22,4 +22,4 @@ person. Katie has no model (DEC-348): nothing appears, the cards carry her speak
 
 **Replaces.** DEC-324's "Katie calls" at the camp. Its quote, content and stamp stand; DEC-307's first half stands.
 
-**Source.** DEC-345; DEC-324 (ledorepo cards of 2026-11-16).
+**Source.** DEC-345; DEC-324 (tracker cards of 2026-11-16).

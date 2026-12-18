@@ -18,4 +18,4 @@ Earlier the same day he removed two of the four drawn layouts: "remove hud 1 and
 
 **Replaces.** The top-centre mission readout and job stack of today's HUD, for Roamer. A minimap does not exist yet; this only reserves its place.
 
-**Source.** Owner, in chat, 2026-11-29, answering the canvas https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp.
+**Source.** Owner, in chat, 2026-11-29, answering the canvas [link removed].

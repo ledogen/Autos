@@ -64,6 +64,6 @@ is welded to the pad's mouth chord (BUG-82), and the pad agrees with physics (±
 
 ## Resolution (2026-11-09)
 
-Landed on main as **eabc032c** (merge of land/bug-155 @ 6caadf81, BUG-153 + 154 + 155 together; affected 83/83 + the 58 gates shared with BUG-140 green; cdp-smoke 26/26 on b34a51e1). Before/after photo sheets: https://claude.ai/artifact/HLqtsmsrjVJJVqrEpkMpr8 (copies in main wip/bug-153-155-shots/).
+Landed on main as **eabc032c** (merge of land/bug-155 @ 6caadf81, BUG-153 + 154 + 155 together; affected 83/83 + the 58 gates shared with BUG-140 green; cdp-smoke 26/26 on b34a51e1). Before/after photo sheets: [link removed] (copies in main wip/bug-153-155-shots/).
 
 BUG-149: its leg lip now reads 12.8–17.6 cm against the 0.25 m bar (Lane B, on the merged tree).

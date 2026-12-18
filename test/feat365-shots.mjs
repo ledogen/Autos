@@ -12,6 +12,7 @@
 // Every visit reads the COMPUTED styles of every VISIBLE element (and its ::before/::after) in the page, minus developer chrome (#hud,
 // #dmg-hud, lil-gui, stats.js), and fails loudly on any colour of the retired dark "System/Autos" set (DEC-637: everything is paper).
 // Default out: wip/feat-365/ of the main checkout; this run's old pictures there are deleted first.
+import { homedir } from 'node:os'
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -21,7 +22,7 @@ import { MENU_PLACES } from '../data/menu-places.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const arg = (k, d) => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d
-const out = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/feat-365')
+const out = arg('out', join(homedir(), 'CodeShit/CarGame/wip/feat-365'))
 const HTTP = +arg('http', 8365), CDP = +arg('cdp', 9365)
 const SKIP_PLACES = args.includes('--skip-places')   // a rerun keeps the ten place pictures and starts at free roam
 mkdirSync(out, { recursive: true })

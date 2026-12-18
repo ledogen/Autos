@@ -65,7 +65,7 @@ in the ground at the mouth. The cover numbers above were right; the next road's 
 (123, 375). No bore ends under another road's cutting.
 
 **Evidence:**
-- Shots, before/after, seed 19 portal + overhead and 24316861: https://claude.ai/artifact/H9Zjf9UVCkuhq7i9mxU64k.
+- Shots, before/after, seed 19 portal + overhead and 24316861: [link removed].
   An ordinary portal (the same tunnel's other end) is unchanged.
 - Gates: affected (road-pad-fill) green. cdp-smoke 25/25, zero console errors, on the second run. The first run timed
   out in "save" at 55 s under load; it took 34 s on the rerun.

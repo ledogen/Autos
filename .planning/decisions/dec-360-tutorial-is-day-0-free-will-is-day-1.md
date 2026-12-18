@@ -15,4 +15,4 @@ supersedes: DEC-159
 
 **Replaces.** DEC-159's wording ("the tutorial's 24 hours count as the day before", day -1 / day 0). Its point, the same day for both entries, is kept. Every day number in DEC-152/299/357 reads one higher (06:30 on day 1, 07:00 on day 1). Side effect, flagged to the owner: costs (dayTier) now rise one day sooner than before, since the first free day is tier 1 and the old extra tier-1 day is gone.
 
-**Source.** ledorepo `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.
+**Source.** tracker `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.

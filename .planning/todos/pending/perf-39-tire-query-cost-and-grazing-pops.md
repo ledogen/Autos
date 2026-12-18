@@ -9,7 +9,7 @@ source: PERF-37 session 2 profile (owner play, 2026-11-11) — the tire tread so
   current main. I feel like the legacy code was mostly fine"
 relates: [PERF-37 (the parent investigation), FEAT-70 (the three-line tread solve this tunes; its 11-03 radial-normal
   ruling), BUG-158 (rim-strike yield), PERF-38 (the map half of PERF-37)]
-branch: perf/perf-37-tire-map — worktree /Users/ledogen/CodeShit/CarGame-perf37
+branch: perf/perf-37-tire-map — worktree ~/CodeShit/CarGame-perf37
 ---
 
 # PERF-39 — the tire's ground query costs too much, and grazing a kerb pops tires

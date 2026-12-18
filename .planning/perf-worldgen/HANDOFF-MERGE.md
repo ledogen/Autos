@@ -1,6 +1,6 @@
 # Merge handoff — feature/perf-worldgen → main
 
-Written 2026-07-18. Worktree `/Users/ledogen/CodeShit/CarGame-perf-worldgen`,
+Written 2026-07-18. Worktree `~/CodeShit/CarGame-perf-worldgen`,
 branch `feature/perf-worldgen`, 5 commits ahead of local main (d9130c7 base →
 now also cleanly ahead of main@7366b70; main gained only docs/ticket commits since —
 **no source overlap, expect a conflict-free merge**).
@@ -42,7 +42,7 @@ matches the new params/router byte-for-byte (BUNDLE-SIG + BUNDLE-PARITY gates en
 
 ```
 bash ~/.claude/skills/worktree/scripts/wt.sh merge perf-worldgen   # or:
-git -C /Users/ledogen/CodeShit/CarGame merge --no-ff feature/perf-worldgen
+git -C ~/CodeShit/CarGame merge --no-ff feature/perf-worldgen
 ```
 Main's working tree currently carries unrelated uncommitted edits (flora/ranger/main/prop-*
 per earlier `git status` — another session's WIP). Stash or commit them first; ranger.js is

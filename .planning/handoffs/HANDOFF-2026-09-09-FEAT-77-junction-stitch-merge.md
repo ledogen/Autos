@@ -8,7 +8,7 @@ tree (`3dc2574`) but not the FEAT-77 commit that came after it (`d1b1263`). Clea
 the legacy-T fallback, the second routing pass and the mission-roll fence.**
 
 Branch `feature/junction-stitch` @ `d1b1263` (+ this handoff), worktree
-`/Users/ledogen/CodeShit/CarGame-junction-stitch`, dev server :3417.
+`~/CodeShit/CarGame-junction-stitch`, dev server :3417.
 Base: main `2a5e275`. Main has since taken one commit (`ba48edd`, a Ranger model tweak) and has an
 uncommitted `assets/models/src/ranger.py` edit. Neither touches this branch's files.
 
@@ -161,4 +161,4 @@ while the four substantive residue pairs are worked; whether BUG-64 B is worth a
 - The sibling stagger uses the rule-based fork specs even when the sibling is a legacy re-plan.
   Harmless today; it would matter if a legacy fork ever landed inside the stagger window.
 - The review artifact with before/after overheads of every changed site is at
-  https://claude.ai/code/artifact/22b2c9aa-852b-43aa-aef0-ddf04e85383d.
+  [link removed].

@@ -420,7 +420,7 @@ random seeds.</p>
 <h2>Appendix: the one browser run that settles the key numbers</h2>
 <p>First, re-run option A's own cost tool on the stripe-fixed head (e9bbbf74), into a new folder so the old run is
 kept. About 15 min:</p>
-<pre>cd /Users/ledogen/CodeShit/CarGame-content &amp;&amp; node test/perf59-view-cost.mjs --b=/Users/ledogen/CodeShit/CarGame --reps=2 --out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost-e9bb</pre>
+<pre>cd ~/CodeShit/CarGame-content &amp;&amp; node test/perf59-view-cost.mjs --b=~/CodeShit/CarGame --reps=2 --out=~/CodeShit/CarGame/wip/perf-59/view-cost-e9bb</pre>
 <p>If Normal comes back near 0 % against main, the baked-terrain discard was the cost, and section 2's first point is
 settled.</p>
 <p>Then three numbers above are estimates that one more probe can measure:</p>
@@ -432,8 +432,8 @@ settled.</p>
 <p>The probe is <code>wip/perf-59/lod-split.mjs</code> in the main checkout (git-invisible). It hides one layer at a
 time at three fixed views and reads GPU active cycles: near, vista, and a "sky" view pitched up, where a layer's
 saving is pure vertex work. It starts its own Vites. Run it on a quiet machine:</p>
-<pre>node /Users/ledogen/CodeShit/CarGame/wip/perf-59/lod-split.mjs --b=/Users/ledogen/CodeShit/CarGame --tiers=Normal
-node /Users/ledogen/CodeShit/CarGame/wip/perf-59/lod-split.mjs --tiers=Low,Normal,High</pre>
+<pre>node ~/CodeShit/CarGame/wip/perf-59/lod-split.mjs --b=~/CodeShit/CarGame --tiers=Normal
+node ~/CodeShit/CarGame/wip/perf-59/lod-split.mjs --tiers=Low,Normal,High</pre>
 <p>The first command is about 15 min: A against main on Normal. If the cover's share is clearly larger on A than on
 main, the dissolve hypothesis holds. The second is about 20 min: the layer split per tier on A. Results go to
 <code>wip/perf-59/lod-split/results.json</code>, plus one base shot per view.</p>

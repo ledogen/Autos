@@ -4,7 +4,7 @@
 tip — main did not move during the work, so `git merge feature/planner` from main is a
 fast-forward. `git merge-tree --write-tree main feature/planner` is clean. Tree is clean.
 
-Branch: `feature/planner` @ `6dc6887`, worktree `/Users/ledogen/CodeShit/CarGame-planner`, dev
+Branch: `feature/planner` @ `6dc6887`, worktree `~/CodeShit/CarGame-planner`, dev
 server on :3153 (`npm run dev -- --port 3153 --strictPort`). `node_modules` installed in the
 worktree.
 
@@ -165,8 +165,8 @@ in `test/mission-network.mjs` and `test/story-poi.mjs`; `MISSION_PLAN_RADIUS` re
 ## 8. Merge procedure
 
 ```bash
-git -C /Users/ledogen/CodeShit/CarGame checkout main
-git -C /Users/ledogen/CodeShit/CarGame merge --no-ff feature/planner
+git -C ~/CodeShit/CarGame checkout main
+git -C ~/CodeShit/CarGame merge --no-ff feature/planner
 npm run test:all          # compare against main's standing reds, nothing new
 bash ~/.claude/skills/worktree/scripts/wt.sh clean planner
 bash ~/.claude/skills/window-title/scripts/title.sh --clear

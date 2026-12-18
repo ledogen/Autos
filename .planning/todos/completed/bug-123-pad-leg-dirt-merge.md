@@ -95,7 +95,7 @@ tightest margin is 9.3 cm below the pad on main and 5.1 cm with the fix.
 in 3 and props in 1, because they drape on the carved ground (the pond/stream data half of the hash is identical
 everywhere). Seed 3 is identical. Network, profiles, junctions, POIs and tiles are untouched.
 
-**Owner page** (no ruling): https://claude.ai/artifact/SJkBs2vrhvjVGEiM4mdc73
+**Owner page** (no ruling): [link removed]
 
 **Lane B's sites on main (after BUG-122):**
 - The capture `try4/6-strut-1.json` replays clean: strut 0, jolt 0. The edge there is 0.162 m.

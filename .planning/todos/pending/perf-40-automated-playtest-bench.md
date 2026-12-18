@@ -13,7 +13,7 @@ source: owner, 2026-11-12 — "let's figure out how to automate the playing side
 relates: [PERF-37 (the regression this would have caught; sessions 1–3 are the manual version), PERF-41 (the GPU budget
   it measures first), PERF-08 (test/profile.mjs, the scenario harness this supersedes for whole-session play),
   test/drive-soak.mjs (the autopilot it ports)]
-branch: perf/perf-37-tire-map — worktree /Users/ledogen/CodeShit/CarGame-perf37
+branch: perf/perf-37-tire-map — worktree ~/CodeShit/CarGame-perf37
 ---
 lane: Perf (p)
 

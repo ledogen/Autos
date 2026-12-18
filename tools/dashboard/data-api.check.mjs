@@ -18,7 +18,7 @@ writeFileSync(join(fr, 'wip', '.env.txt'), 's'); writeFileSync(join(fr, '.git', 
 symlinkSync(join(out, 'secret.txt'), join(fr, 'wip', 'link.txt'));
 const port = 8900 + Math.floor(Math.random() * 90);
 const srv = spawn('node', [join(dirname(fileURLToPath(import.meta.url)), 'index.mjs'), '--port', String(port)],
-  { env: { ...process.env, LEDOREPO_DATA: dir, DASH_FILE_ROOT: fr }, stdio: 'ignore' });
+  { env: { ...process.env, TRACKER_DIR: dir, DASH_FILE_ROOT: fr }, stdio: 'ignore' });
 const base = `http://localhost:${port}/data`;
 const req = (method, path, body) => fetch(base + path, { method, body });
 try {

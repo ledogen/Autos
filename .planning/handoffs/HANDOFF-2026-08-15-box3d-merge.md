@@ -26,7 +26,7 @@ owner's; ask if not already settled.
 ## Merge mechanics
 
 - `bash ~/.claude/skills/worktree/scripts/wt.sh merge box3d` (worktree at
-  `/Users/ledogen/CodeShit/CarGame-box3d`), or manual `git checkout main && git merge --no-ff
+  `~/CodeShit/CarGame-box3d`), or manual `git checkout main && git merge --no-ff
   feature/box3d`.
 - Expected conflicts vs main: **likely none or trivial** (main hasn't moved since `67b8ea2`;
   verify with `git log main..` / `git log ..main` before assuming).

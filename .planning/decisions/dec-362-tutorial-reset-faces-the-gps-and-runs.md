@@ -15,4 +15,4 @@ supersedes:
 
 **Replaces.** DEC-321's note that the pad's holds still work ("a separate owner call"): this is that call for View. DEC-219 (10 m off the road) is untouched.
 
-**Source.** ledorepo `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.
+**Source.** tracker `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.

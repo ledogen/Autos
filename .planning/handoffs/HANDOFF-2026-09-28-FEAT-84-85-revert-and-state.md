@@ -4,7 +4,7 @@ Supersedes `HANDOFF-2026-09-27-FEAT-84-85-surface-pass.md` for STATE; that file 
 shader rule order (steps 1–8), the rulings table for passes 5–15 and the artifact regen recipe —
 read it after this one. This file is what changed since, and what the owner ruled last.
 
-**Branch `feature/roadside-cover`** (worktree `/Users/ledogen/CodeShit/CarGame-roadside-cover`,
+**Branch `feature/roadside-cover`** (worktree `~/CodeShit/CarGame-roadside-cover`,
 Vite dev `:3754`; main's own dev server is `:8000`). ~27 commits ahead of main, NOT merged, NOT
 pushed, main merged in at `69f94dc` (main = `d3e72b7`). Gates: `npm test` green except the
 standing `road-clearance` red (BUG-69/70, same two pairs as main).
@@ -39,7 +39,7 @@ softer one; three attempts in one evening was too many.
 
 ## Artifact
 
-https://claude.ai/artifact/Nw9S3vUKvWByigaqY9SBmL — Version 10 shows the (now reverted) cut-by-
+[link removed] — Version 10 shows the (now reverted) cut-by-
 depth look on the road scenes (18, 20–22, 25, 26); regenerate once the tree is what the owner
 wants to show. Recipe in the 09-27 handoff (`test/ab-shots.mjs`, JPEG q78, publish `after/*.jpg`
 to the same URL). Don't sleep the laptop mid-capture.

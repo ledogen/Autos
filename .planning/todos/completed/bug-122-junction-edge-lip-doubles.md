@@ -70,7 +70,7 @@ The capture point (seed 6): lip 0.31 → 0.163 m.
    **Not fixed here:** minted as BUG-123.
 
 **Owner-visible:** the dirt beside every pad rim stands 0.15 m higher. Before/after from road height:
-https://claude.ai/artifact/TX882is4eteCgAvS4Qb9DB (no ruling needed, per the orchestrator).
+[link removed] (no ruling needed, per the orchestrator).
 
 **The capture replay** waits on Lane B's soak batch (`test/lib/world-rig.mjs` + `src/world-contacts.js`) reaching
 main.

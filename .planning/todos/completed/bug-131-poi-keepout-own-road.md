@@ -56,7 +56,7 @@ bails.
   over 15.5 km on 2 (16.45, 18.36 km) and over 14 km on 7. The fix changes 3: 11.94 → 16.55, 13.45 → 12.94 and
   15.16 → 14.82 km.
 
-**Owner's call**, item `bug131-keepout` (sheet https://claude.ai/artifact/NJMwVz3f1cuArzVN7YnnYZ):
+**Owner's call**, item `bug131-keepout` (sheet [link removed]):
 (a) land now, seed-6 budget check becomes a measurement and a ticket bounds the top route;
 (b) bound the route first, then land this with the check kept;
 (c) hold.

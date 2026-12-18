@@ -19,7 +19,7 @@ Item rulings live in two places: the tracker's Items tab (the dashboard, :8010) 
 
 ## Description
 - The item setup page holds per-item questions and the owner's answers (slots, reach, price, rarity, where sold, reward ranks and givers, thumbnail verdicts) in the artifact's database, collection `answers`.
-- The tracker keeps its state as one small JSON file per item in the owner's private repo (`~/CodeShit/ledorepo/projects/cargame/`).
+- The tracker keeps its state as one small JSON file per item in the owner's private repo (`$TRACKER_DIR/`).
 - Wanted: the Items tab asks the same questions and stores the answers as files there; the existing answers are migrated; the artifact is retired once nothing reads it.
 - Keep the rule from the setup page: a ruling must go LIVE (an ITEMS row and a REWARDS row), not only into a document.
 

@@ -306,6 +306,13 @@ export class DaySystem {
         return extra(h1) - extra(h0)
     }
 
+    /** FEAT-409: 0..3 arrows for the energy meter: 0 fed, 1 hungry (first half of the ramp), 2 (second half), 3 starving (past the ramp). */
+    drainArrows () {
+        if (!DAY_PARAMS.hungerOn) return 0
+        const x = this.clockH() - this._fedUntilH - DAY_PARAMS.hungerGraceH, R = DAY_PARAMS.hungryRampH
+        return x <= 0 ? 0 : x < R / 2 ? 1 : x < R ? 2 : 3
+    }
+
     /** Land every energy-drink crash the clock has reached. */
     _crash () {
         if (!this._crashes.length) return

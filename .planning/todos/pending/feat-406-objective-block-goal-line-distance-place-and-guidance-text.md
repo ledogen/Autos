@@ -18,7 +18,7 @@ Do after FEAT-416 (scale). Sonnet lane builds the goal line + two-line objective
 The text that says where to go and why: a top goal line for each story beat, a two-line objective, demolition drive-to-then-count, a trustworthy wrong-way toast, and a robust stuck-reset prompt instead of the off-road countdown.
 
 ## Description
-Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) and the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k.
+Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) and the art-pass artifact [link removed] and owed card artpass-5k.
 
 1. [goal-late] Counter "0 / 6 good deeds" is on screen from minute one with no picture of what it buys. Owner: "It should say 'get 6 good deeds' and then transition to 'visit the expedition camp' and then 'join the expedition party' and 'drive past the rock-slides' so every story beat has a guiding goal up top." Story beats come from FEAT-396.
 2. Art fix 18: objective breaks onto two lines. Owner: "consider changing it to '2.0 miles - gas station' / 'buy peanuts' and make 'buy peanuts' a different style. Then it reads as: [distance] [place] [objective] and always takes two lines."

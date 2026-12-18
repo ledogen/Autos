@@ -25,7 +25,7 @@ The LT tire exists in data/parts.js but is not sold in story mode.
 - [x] the tire table shown to the owner (card feat401-lt-reward; no balancing pass needed)
 
 ## Log
-- 2026-12-14: lane f401b. DEC-725: data/offers.js reward row `tireLT` (gates A, S, cat tires), beside tireOffroad. No item/thumb row exists for the AT in ledorepo items beyond its own `offroadtires` setup card; the LT has none (no art invented).
+- 2026-12-14: lane f401b. DEC-725: data/offers.js reward row `tireLT` (gates A, S, cat tires), beside tireOffroad. No item/thumb row exists for the AT in tracker items beyond its own `offroadtires` setup card; the LT has none (no art invented).
 - 2026-12-14: lane f401. LT was already on the auto shop's shelf (data/shop-stock.js tireLT T1, weight 1) and the camp's tiers; no record keeps it off; it is not a mission reward (data/offers.js has no row). Set price 15, grip 1, desc. Mass 15 kg and life 2 kept.
 - 2026-12-14: minted from the owner's inbox note.
 - 2026-12-14: CLOSED. Price 10 → 15 and grip 0.95 → 1.0 (e2854b1a; 101 gates, smoke PASS); the A/S reward row (DEC-725, 63 gates)

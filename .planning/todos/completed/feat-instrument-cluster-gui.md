@@ -49,7 +49,7 @@ high beam blue. No photo of a lit 2002 cluster could be fetched; the listing sit
   the key off too.
 - **The 2002 has no "headlamps on" lamp.** "Headlight lamp" is therefore the high-beam indicator.
 
-**The damage-track lamps: the owner's call, put cheaply.** Sheet: https://claude.ai/artifact/XJrmfoRMYu4Rd77onpbAmF.
+**The damage-track lamps: the owner's call, put cheaply.** Sheet: [link removed].
 Of the 29 damage tracks, a real 2002 has a lamp for two: CHECK ENGINE (engine condition; proposed at 50 %, where the
 power loss steepens) and CHECK GAGE (the engine running past H, which a worn radiator causes). Everything else has
 none. Options: A both (recommended), B CHECK ENGINE only, C neither. Nothing built until the call.

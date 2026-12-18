@@ -44,3 +44,4 @@ src/camp*.js · src/sleep*.js · src/tow*.js · src/hud.js
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17: lane un1217 read it; nothing built. Every row needs new player-facing lines (owner writes dialogue) or camp art, or is a bigger flow change (sleep/tow/time-skip). Questions went back in the lane report.
