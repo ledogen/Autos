@@ -132,7 +132,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { dockedLine, towLine, morningLine, skipLine, rotLines, OneShot } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { dockedLine, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -1454,7 +1454,7 @@ function _pumpToasts () {
   const open = _winOpen(), now = performance.now()
   document.body.classList.toggle('win-open', open)
   if (open) {
-    for (const id of ['spawn-toast', 'ignition-hint']) {
+    for (const id of ['spawn-toast', 'say-toast', 'ignition-hint']) {
       const el = document.getElementById(id)
       if (el?._tmr) { clearTimeout(el._tmr); el._tmr = null; el.style.transition = 'none'; el.style.opacity = '0'
         _toastQ.push({ el, holdMs: Math.max(0, el._end - now), at: now }) }
@@ -1519,8 +1519,8 @@ function _machineWords () {
 // FEAT-410 (DEC-767): plain System lines on the alert strip, each its own alert that closes after ALERT_WORD_S like a word.
 let _rotAt = 0
 const _rotWarned = new Set()
-const _oneShot = new OneShot(ALERT_WORD_S * 1000)   // a second line replaces the first; never in the critical cycle (_alerts)
-function _say (text) { _oneShot.say(text, performance.now()) }
+// FEAT-410: a passing message rides the HUD's transient toast (#say-toast: 4 s, a second line replaces the first, queued while a window is open) and NEVER the alert strip, which a critical alert owns.
+function _say (text) { const el = document.getElementById('say-toast'); if (el) { el.textContent = text; _flash(el, ALERT_WORD_S * 1000) } }
 /** Per frame: the morning line after a sleep, the afternoon line after a long skip, the rot warning (once a second). */
 function _feedbackLines () {
   const k = daySystem.takeSkip()
@@ -1538,7 +1538,7 @@ function _paintAlerts (dt) {
   // BUG-297 (DEC-607): a window open freezes the alerts: the cycle does not advance and a word's expiry is pushed out by the
   // time the window was up, so a word fired meanwhile starts its ALERT_WORD_S when the window closes. Critical alerts (DEC-327)
   // have no expiry and simply show again. #machine-word itself is CSS-hidden (body.win-open) so nothing draws over the window.
-  if (document.body.classList.contains('win-open')) { _oneShot.hold(dt * 1000); for (const [id, at] of _wordExpiry) _wordExpiry.set(id, at + dt * 1000); return }
+  if (document.body.classList.contains('win-open')) { for (const [id, at] of _wordExpiry) _wordExpiry.set(id, at + dt * 1000); return }
   const t = performance.now()
   for (const [id, at] of _wordExpiry) if (t >= at) { _alerts.close(id); _wordExpiry.delete(id) }
   if (gpsSystem?.wrongWay && !map2d.isOpen()) _alerts.open('wrongWay', 'Wrong way. Turn around')   // BUG-280: never over the map
@@ -1546,9 +1546,8 @@ function _paintAlerts (dt) {
   const a = _alerts.tick(dt)
   const el = document.getElementById('machine-word')
   if (!el) return
-  const say = _oneShot.current(t), shown = say != null ? { text: say, bad: false } : a   // FEAT-410: the one-shot line takes the strip while it lasts, the cycle keeps ticking under it
-  if (shown && el.textContent !== shown.text) { el.textContent = shown.text; el.classList.toggle('bad', !!shown.bad) }
-  el.style.opacity = shown ? '1' : '0'
+  if (a && el.textContent !== a.text) { el.textContent = a.text; el.classList.toggle('bad', !!a.bad) }
+  el.style.opacity = a ? '1' : '0'
 }
 // BUG-204: the alert strip's rows sit under the job stack whatever it holds (index.html --job-stack-b). Written on a
 // size change only; an empty stack (no job) unsets it, so the rows keep their own % heights.
