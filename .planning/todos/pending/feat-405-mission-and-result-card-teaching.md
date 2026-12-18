@@ -38,8 +38,8 @@ The +1.5 vs +1 deed number is BUG-334; the shock-meter flash (cargo-hit-silent) 
 - [ ] Modifier tags visibly hoverable
 - [ ] Failure cards name the key, time and cost; destroyed is not "Abandoned"
 - [ ] Sleep card warns when the job expires before waking
-- [ ] Fragile jobs: no "based on speed" text, or a clock shown
-- [ ] "Fragile type Fragile" fixed
+- [x] Fragile jobs: no "based on speed" text, or a clock shown (pay line is the bare range)
+- [x] "Fragile type Fragile" fixed (label is now 'Type')
 
 ## Links
 .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets)
@@ -48,4 +48,5 @@ The +1.5 vs +1 deed number is BUG-334; the shock-meter flash (cargo-hit-silent) 
 src/hud.js · src/result-card*.js · src/sleep*.js · data/modifiers.js
 
 ## Log
+- 2026-12-17: lane uc1217 built rows 7 and 8 only; the rest needs owner words or conflicts DEC-118 (no letter on a result card). Questions in the lane report.
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
