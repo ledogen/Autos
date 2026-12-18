@@ -183,9 +183,7 @@ FEAT-410 lines in #say-toast (DEC-765..767), PERF-59 A+stripe+F + far-ring pop f
 feat406-objective-words, feat399-try-rigs, feat411-truck-preview-look, feat120-clips, feat407-new-game-words, givers-lines, feat167-descs.
 
 **PC overflow (DEC-761):** the orchestrator schedules it (`tools/pc-test.sh <ref>` + SendMessage "Autos /rc setup on Windows"); hourly
-schtasks runner live. Known PC-only failures: steer-assist (node v22 hash), drive-ai (PASS then non-zero exit), menu-bake (differs from
-a fresh build: node version or a machine-dependent world-gen input — re-test once Node v25 is installed; that install waits on the owner
-in the PC window).
+schtasks runner live. The runner runs on the PC's portable Node v25.8.2 (matches the Mac); the three old PC-only failures are fixed (778eae4a), so ANY PC failure is now real.
 
 **Open bugs filed tonight:** BUG-336 (smoke opening step, Maintenance click lost on world 3260616168, not reproduced).
 
