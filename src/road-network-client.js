@@ -198,17 +198,27 @@ export class RoadNetworkClient {
         const rec = entry ? this._clients.get(entry.id) : null
         const fresh = !!rec && !msg.error && rec.road === entry.road
             && msg.seed === this._getSeed() && msg.epoch === rec.road.routeEpoch()
-        if (fresh) {
-            const _ta = performance.now()
-            rec.road.adoptNetwork(msg.data, { regen: entry.reason === 'params' })
-            perfAdd('road.adopt', performance.now() - _ta)
-            perfEvent('road.adopt')   // PERF-50: commit point — a new road network swaps in on this frame
-            rec.onAdopted?.(entry.reason)
-        }
+        if (fresh) this._adopt(rec, msg.data, entry.reason)
         // Resolve waiters either way — a stale or failed reply means the awaited build will never
         // be adopted and the caller must re-decide with current state, not hang.
         if (entry) for (const w of entry.waiters) w(fresh)
         this._pump()
+    }
+
+    /** PERF-58: adopt a network built elsewhere (the baked menu network, src/menu-bake.js) into client `id`, exactly as a
+     *  build reply for it would land. */
+    adopt(id, data, reason = 'move') {
+        const rec = this._clients.get(id)
+        if (rec) this._adopt(rec, data, reason)
+        return !!rec
+    }
+
+    _adopt(rec, data, reason) {
+        const _ta = performance.now()
+        rec.road.adoptNetwork(data, { regen: reason === 'params' })
+        perfAdd('road.adopt', performance.now() - _ta)
+        perfEvent('road.adopt')   // PERF-50: commit point — a new road network swaps in on this frame
+        rec.onAdopted?.(reason)
     }
 
     dispose() {

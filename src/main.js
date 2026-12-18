@@ -155,6 +155,7 @@ import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
 import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
+import { loadMenuBake, decodeMenuBake, menuBakeFits } from './menu-bake.js'   // PERF-58: the menu seat's baked road network
 import { PropSystem } from './props/prop-system.js'        // FEAT-06: procedural trees/rocks/bushes
 import { StreamMotion } from './stream-priority.js'         // PERF-33: travel direction + jump detection for streaming order
 import { StreamBudget } from './stream-budget.js'           // PERF-33: one shared per-frame streaming budget
@@ -205,6 +206,9 @@ if (_HITCH) perfEnableHitchLog(Number(_hitchArg) > 1 ? Number(_hitchArg) : 24)
 // ?seed= keeps its own world (DEC-483: the setup page reuses it), and ?nomenu=1 boots a random one as before.
 const MENU_PLACE = MENU_PLACES[Number(_urlParams.get('menuplace')) || 0] ?? MENU_PLACES[0]
 const _menuPinned = !_urlSeed && !_urlParams.has('nomenu')
+// PERF-58 (DEC-638, DEC-711): the menu seat's road network is baked (data/menu-network.json, test/menu-bake.mjs). Fetched now,
+// read at the seat (_reseatTruckAtSpawnInner); any other world builds cold (DEC-057).
+const _menuBakeText = _menuPinned && MENU_PLACE === MENU_PLACES[0] ? loadMenuBake() : null
 let _seedString = _resolveSeed(_urlSeed ?? (_menuPinned ? MENU_PLACE.seed : null))   // current seed STRING (reference for captures; numeric worldSeed drives repro)
 let worldSeed = parseWorldSeed(_seedString)
 
@@ -1248,10 +1252,20 @@ async function _reseatTruckAtSpawnInner () {
   // truck free-falls over the lab slab while it runs.
   if (_spawnOverride && !_labActive && netClient && roadSystem && !_scnRoadsHeld && !(_worldInit && storySystem.isRoadStreamSuspended())) {
     _spawnWarmActive = true
-    perfMark('reseat: override band build')   // PERF-58: the menu boot's network build (it skips resolveSpawn's marks)
-    try { await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius) }
-    finally { _spawnWarmActive = false }
-    perfMark('reseat: override band built')
+    try {
+      // PERF-58: the menu seat adopts its baked network when the bake answers this very request (seat, radius, the params
+      // the build reads); otherwise, and for every other override, the band builds on the Worker.
+      const text = _spawnOverride.menu ? await _menuBakeText : null
+      const bake = text ? decodeMenuBake(text) : null
+      if (_spawnOverride === ov && menuBakeFits(bake, worldSeed, ov.x, ov.z, roadSystem._proto.radius, RANGER_PARAMS)) {
+        netClient.adopt('play', bake.data)
+        perfMark('reseat: menu bake adopted')
+      } else {
+        perfMark('reseat: override band build')   // PERF-58: the menu boot's network build (it skips resolveSpawn's marks)
+        await netClient.buildNow('play', _spawnOverride.x, _spawnOverride.z, roadSystem._proto.radius)
+        perfMark('reseat: override band built')
+      }
+    } finally { _spawnWarmActive = false }
   }
   const exact = _spawnOverride && _spawnOverride.align === false
   let land = null
