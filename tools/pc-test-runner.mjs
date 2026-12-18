@@ -1,7 +1,7 @@
 // tools/pc-test-runner.mjs — INFRA-01 (DEC-735): the Windows PC's overnight gate queue. Runs on the PC, no Claude involved.
 //
 // Windows Task Scheduler starts it every hour from 02:05. Each start:
-//   1. exits at once outside 02:00–18:00 (the PC is the owner's 18:00–02:00, DEC-731; unless <state>/free-until is later: DEC-755), while a perf run is live (a perf run
+//   1. exits at once outside 02:00–18:00 (the PC is the owner's 18:00–02:00, DEC-731; unless <state>/free-until is later: DEC-761), while a perf run is live (a perf run
 //      always runs ALONE), or while the previous start is still running;
 //   2. takes the bundles tools/pc-test.sh Taildropped (`tailscale file get`);
 //   3. for each one, oldest first: fetches it, checks it out in its own worktree, `npm ci` when package-lock changed, runs
@@ -32,7 +32,7 @@ const WIN = process.platform === 'win32'
 const PERF = /autoplay|playtest-bench|perf\d+-view-cost|perf\d+-shots|profile\.mjs|cdp-smoke|pad-e2e/
 
 export const inHours = (d = new Date()) => d.getHours() >= 2 && d.getHours() < 18
-// DEC-755: the owner may free the evening — <state>/free-until holds an ISO time; before it, hours do not block.
+// DEC-761: the owner may free the evening — <state>/free-until holds an ISO time; before it, hours do not block.
 const freeUntil = () => { try { return Date.parse(readFileSync(path.join(S, 'free-until'), 'utf8').trim()) || 0 } catch { return 0 } }
 // Only NODE processes count: Chromium apps (Discord) carry --autoplay-policy on their command line, which matched /autoplay/
 // and kept every job blocked.

@@ -1,6 +1,6 @@
 ---
 id: DEC-755
-status: standing
+status: superseded
 decided: 2026-12-17
 area: infra
 governs: INFRA-01, tools/pc-test.sh, tools/pc-test-runner.mjs, the Windows PC, orchestrator, DEC-735, DEC-731
