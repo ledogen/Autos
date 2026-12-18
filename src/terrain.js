@@ -46,7 +46,8 @@ import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a 
  * FEAT-418 (owner 2026-12-17, direction D): the ground-look options behind one debug switch (Terrain Look →
  * Ground look; `?groundLook=N`). 0 is the shipped look. bands = flat colour bands in place of the fine mottle;
  * near = relief + albedo maps fade out close to the camera (the close-up pixelation); sharp = the dirt + rock maps
- * baked at 512 px instead of 256 (the same fix at the source); gravel = extra small-rock (non-collidable) scatter
+ * baked at 512 px instead of 256 (the same fix at the source); sharpRock = the rock map only at 512 (look 3 cost
+ * ~2 % GPU on High, DEC-769: is the dirt half of it?); gravel = extra small-rock (non-collidable) scatter
  * candidates per chunk (data/flora.js scatter.zoneRocks.gravel) — the "trade the bump for props" option.
  */
 export const GROUND_LOOKS = [
@@ -55,6 +56,7 @@ export const GROUND_LOOKS = [
     { name: 'Fade near', near: true },
     { name: 'Sharp maps', sharp: true },
     { name: 'Fade near + gravel', near: true, gravel: 2400 },
+    { name: 'Sharp rock', sharpRock: true },
 ]
 
 export function vegBlendOf(slope, worldH, grassSlopeMax, treeLo, treeHi) {
@@ -2024,7 +2026,8 @@ export class TerrainSystem {
         const p = this._params
         // Only the dirt base is baked in; the rock color reaches the shader as uColRock, so a rock
         // color change must not trigger a ~40 ms re-bake that produces identical bytes.
-        return `${p.terrainDirtColor}|${GROUND_LOOKS[p.terrainGroundLook ?? 0]?.sharp ? 1 : 0}`
+        const L = GROUND_LOOKS[p.terrainGroundLook ?? 0]
+        return `${p.terrainDirtColor}|${L?.sharp ? 1 : 0}|${L?.sharp || L?.sharpRock ? 1 : 0}`
     }
 
     /**
@@ -2045,7 +2048,8 @@ export class TerrainSystem {
     }
     _bakeSurfaceTextures() {
         const p = this._params
-        const t = makeSurfaceTextures(8401, 256, { dirt: p.terrainDirtColor }, GROUND_LOOKS[p.terrainGroundLook ?? 0]?.sharp ? 512 : 256)
+        const L = GROUND_LOOKS[p.terrainGroundLook ?? 0]
+        const t = makeSurfaceTextures(8401, 256, { dirt: p.terrainDirtColor }, L?.sharp ? 512 : 256, L?.sharp || L?.sharpRock ? 512 : 256)
         t.key = this._surfTexKey()
         return t
     }

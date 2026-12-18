@@ -1,5 +1,5 @@
 // FEAT-418 picture driver (rainy-day script, not a gate):
-//   node test/feat418-shots.mjs --out=<dir> [--seeds=a,b] [--looks=0,1,2,3,4] [--cdp=<port>] [--headed]
+//   node test/feat418-shots.mjs --out=<dir> [--seeds=a,b] [--looks=0,1,2,3,4,5] [--cdp=<port>] [--headed]
 // The owner's three views (2026-12-18: "a meadow, an open field, and a mountain shooting up into the sky"), on random
 // seeds (default test/feat418-spots.mjs SPOT_SEEDS; seed 6 is only a test seed). Per seed it boots free roam
 // (?nomenu=1&seed=N), asks test/feat418-spots.mjs (pure node) for the candidate spots, flies the freecam to each kind's
@@ -23,9 +23,9 @@ const arg = (k, d) => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 
 const ROOT = new URL('..', import.meta.url).pathname
 const out = arg('out', 'wip/feat-418/shots')
 const CDP = +arg('cdp', 9418)
-const LOOKS = arg('looks', '0,1,2,3,4').split(',').map(Number)
+const LOOKS = arg('looks', '0,1,2,3,4,5').split(',').map(Number)
 const SEEDS = arg('seeds', SPOT_SEEDS.join(',')).split(',').map(Number)
-const NAMES = ['current', 'bands', 'fade-near', 'sharp-maps', 'fade-near-gravel']
+const NAMES = ['current', 'bands', 'fade-near', 'sharp-maps', 'fade-near-gravel', 'sharp-rock']
 const GRASS = { before: 0xbfc219, after: 0x99b217 }
 const HOURS = [[13, '13h00'], [19.25, 'golden']]
 mkdirSync(out, { recursive: true })
@@ -42,7 +42,7 @@ client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails?.except
 const look = (x, y, z, tx, ty, tz) => js(`window.__view(${x}, ${y}, ${z}, ${Math.atan2(-(tx - x), -(tz - z))}, ${Math.atan2(ty - y, Math.hypot(tx - x, tz - z))})`)
 const hour = (h) => js(`(() => { window.sky._playH = ${h}; window.sky.setTimeOfDay(${h}) })()`)
 // The ground around the camera streams in: 4 s, then until the chunk count holds 3 s (60 s cap).
-const settle = async () => { await sleep(4000); let last = -1, still = 0; for (let i = 0; i < 60 && still < 3; i++) { const c = (await js('window.__world()')).chunks; still = c === last ? still + 1 : 0; last = c; await sleep(1000) } }
+const settle = async () => { await sleep(4000); let last = -1, still = 0; for (let i = 0; i < 60 && still < 3; i++) { const c = await js('window.__terrain()._chunkMap.size'); still = c === last ? still + 1 : 0; last = c; await sleep(1000) } }
 // Live recolor (the debug Fertile color picker's path) + the far atlas re-bake that __groundLook does.
 const grass = (hex) => js(`(() => { const T = window.__terrain(); T._params.terrainGrassColor = ${hex}; T.rebuildAllChunks(); window.__groundLook(T._params.terrainGroundLook) })()`)
 const log = { seeds: SEEDS, views: {} }

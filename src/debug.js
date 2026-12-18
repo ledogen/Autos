@@ -786,7 +786,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   lookFolder.add(params, 'terrainTexTileDirt', 0.5, 8, 0.1).name('Dirt tile (m)').onChange(v => _setU('uSurfScale.y', 1 / v))
   lookFolder.add(params, 'terrainTexTileRock', 1, 16, 0.25).name('Rock tile (m)').onChange(v => _setU('uSurfScale.z', 1 / v))
   // FEAT-418: the ground-look options (terrain.js GROUND_LOOKS) — uniforms + a map re-bake, never a recompile.
-  lookFolder.add(params, 'terrainGroundLook', { Current: 0, Bands: 1, 'Fade near': 2, 'Sharp maps': 3, 'Fade near + gravel': 4 })
+  lookFolder.add(params, 'terrainGroundLook', { Current: 0, Bands: 1, 'Fade near': 2, 'Sharp maps': 3, 'Fade near + gravel': 4, 'Sharp rock': 5 })
     .name('Ground look (FEAT-418)').onChange(v => callbacks.setGroundLook?.(Number(v)))
   lookFolder.add(params, 'terrainNearFadeLo', 0, 20, 0.5).name('Near fade: flat inside (m)').onChange(v => _setU('uGroundNear.y', v))
   lookFolder.add(params, 'terrainNearFadeHi', 1, 40, 0.5).name('Near fade: full from (m)').onChange(v => _setU('uGroundNear.z', v))
