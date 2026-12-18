@@ -84,7 +84,7 @@ Rows:
 - [ ] First job pays something the player can see (pay and tip not both nil) (slice 4)
 - [ ] Key strip keys introduced (V, X, hold B at least) or labelled (slice 8)
 - [ ] FEAT-404's five rows (slices 2, 3, 4, 6, 7)
-- [ ] FEAT-395: loading-screen hints replace the loading note (slice 1)
+- [x] FEAT-395: loading-screen hints replace the loading note (slice 1)
 - [ ] FEAT-396: second act, Katie's camping supplies and Larry's truck upgrades (slice 9)
 - [ ] Owner answered the deep dive FEAT-403-tutorial-rework
 
