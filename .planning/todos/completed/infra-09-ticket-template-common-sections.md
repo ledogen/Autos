@@ -4,12 +4,12 @@ type: infra
 status: closed
 severity: minor
 opened: 2026-11-12
-source: owner, 2026-11-12 — the "ledorepo" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
+source: owner, 2026-11-12 — the "tracker" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
 relates: INFRA-10, INFRA-11, tools/dashboard/
 ---
 lane: unplaced (tooling — orchestrator or a Spare agent; touches no game code)
 
-# INFRA-09: ledorepo — one section order for every ticket
+# INFRA-09: tracker — one section order for every ticket
 
 ## Next steps
 None. Closed. Tickets convert to the template as they are touched.

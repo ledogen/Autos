@@ -125,7 +125,7 @@ It is fenced: Box3D's heightfield has a fixed split, so MESH == PHYSICS (DEC-069
 - expedition-camp seed 2611481022 (Next steps): land known-red, or returnPoint prefers the truck's own road first.
 
 ## Links
-Sheet `wip/bug-258/sheet.jpg` (worktree `/Users/ledogen/CodeShit/CarGame-bug258`, git-invisible). Census logs
+Sheet `wip/bug-258/sheet.jpg` (worktree `~/CodeShit/CarGame-bug258`, git-invisible). Census logs
 `wip/bug-258/census-{a,b}.jsonl`. Tools: `wip/bug-258/{ab,transect,shade,ridge,cost,shots,sheet}.mjs`. Census and
 summary: `node test/bug258-crease-census.mjs census|site|summary`.
 

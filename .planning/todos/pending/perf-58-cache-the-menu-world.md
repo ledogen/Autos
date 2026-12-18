@@ -11,7 +11,7 @@ relates: BUG-326, DEC-711, DEC-638, DEC-637, DEC-057
 # PERF-58: cache the menu world so the title scene shows at once
 
 ## Next steps
-- Browser check of step 2 (the held menu frame): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=3 --story --out=/Users/ledogen/CodeShit/CarGame/wip/perf-58/menu-load-held.json`
+- Browser check of step 2 (the held menu frame): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=3 --story --out=~/CodeShit/CarGame/wip/perf-58/menu-load-held.json`
   (expect "cream showed after the click in 0/3 runs") and `node test/cdp-smoke.mjs`.
 - Step 3, the menu cache (DEC-711/DEC-638): from the probe's boot table, a stored network/terrain for the pinned seed or
   baked title meshes; the boot's 3.5 s of band build + terrain ring is what it can save.

@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-18
 **Branch:** `feature/failsafe-depth`
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-failsafe-depth` (served on :3164)
+**Worktree:** `~/CodeShit/CarGame-failsafe-depth` (served on :3164)
 **Tip:** `87dd261` — single commit
 **Base / merge-base with main:** the pre-drift main (before the docs-only ticket commits below)
 **Recommended merge:** `--no-ff` into `main`
@@ -59,7 +59,7 @@ Note the branch touches `src/physics.js`, NOT `src/road.js` / `src/terrain.js` /
 ## Merge steps
 
 ```bash
-bash /Users/ledogen/.claude/skills/worktree/scripts/wt.sh merge failsafe-depth
+bash ~/.claude/skills/worktree/scripts/wt.sh merge failsafe-depth
 # raw equivalent:
 #   git -C <root> checkout main && git -C <root> pull --ff-only
 #   git -C <root> merge --no-ff feature/failsafe-depth
@@ -68,7 +68,7 @@ bash /Users/ledogen/.claude/skills/worktree/scripts/wt.sh merge failsafe-depth
 Then, once satisfied:
 
 ```bash
-bash /Users/ledogen/.claude/skills/worktree/scripts/wt.sh clean failsafe-depth   # removes worktree + branch
+bash ~/.claude/skills/worktree/scripts/wt.sh clean failsafe-depth   # removes worktree + branch
 ```
 
 ## Related / follow-ups

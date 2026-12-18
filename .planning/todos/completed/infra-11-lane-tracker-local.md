@@ -4,12 +4,12 @@ type: infra
 status: closed
 severity: major
 opened: 2026-11-12
-source: owner, 2026-11-12 — the "ledorepo" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
+source: owner, 2026-11-12 — the "tracker" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
 relates: INFRA-12, INFRA-13, .planning/pages/alpha-lanes.html, .planning/handoffs/HANDOFF-2026-10-25-orchestrator.md, tools/dashboard/
 ---
 lane: unplaced (tooling — orchestrator or a Spare agent; touches no game code)
 
-# INFRA-11: ledorepo — the lane tracker runs locally (inbox, owed, lanes) instead of as a claude.ai artifact
+# INFRA-11: tracker — the lane tracker runs locally (inbox, owed, lanes) instead of as a claude.ai artifact
 
 ## Next steps
 None. Closed. Deep-dive forms continue in INFRA-12.
@@ -22,7 +22,7 @@ The owner's loop must survive unchanged: slam thoughts into the intake box while
 items inline later, autosave throughout.
 
 ## Description
-**The approved plan (owner sign-off 2026-11-13). Worktree `CarGame-ledorepo`, branch `infra/infra-11-lanes-tab`, dev port 8011.**
+**The approved plan (owner sign-off 2026-11-13). Worktree `CarGame-tracker`, branch `infra/infra-11-lanes-tab`, dev port 8011.**
 
 ### Context
 
@@ -34,7 +34,7 @@ it may publish. None of it is in git.
 
 Owner rulings so far (in the ticket): build it as a **Lanes tab in the existing dashboard**
 (`tools/dashboard/`, :8010); the **data lives in the private repo** at
-`~/CodeShit/ledorepo/projects/cargame/`; it must be usable **from anywhere** (phone included).
+`$TRACKER_DIR/`; it must be usable **from anywhere** (phone included).
 
 Outcome: the same loop the owner uses today (type into intake while playtesting, answer owed items later,
 autosave throughout), served from this Mac, with every fact in exactly one file, backed up by the hooks
@@ -42,8 +42,8 @@ already installed.
 
 ### The data: one file per fact, one writer per file
 
-Folder `~/CodeShit/ledorepo/projects/cargame/` (path overridable with an environment variable,
-`LEDOREPO_DATA`, so a dev copy can point at a scratch folder):
+Folder `$TRACKER_DIR/` (path overridable with an environment variable,
+`TRACKER_DIR`, so a dev copy can point at a scratch folder):
 
 | File | Written by | Contents |
 |---|---|---|
@@ -92,7 +92,7 @@ Agents read and write these with ordinary file tools; no artifact tool calls.
   `lanes`, `tasks` collections from the artifact database (saved to disk with the artifact read tool),
   and writes the files above. Owed items already answered and acted on go straight to `answered/`.
 
-**4. Backup — `~/CodeShit/ledorepo/backup.sh`**: `git add -A backup projects` (one word), so the tracker
+**4. Backup — `the private tracker folder/backup.sh`**: `git add -A backup projects` (one word), so the tracker
 data is committed and pushed by the hooks already in place.
 
 **5. Server always up — `~/.claude/settings.json`**: one more SessionStart hook entry, same pattern as the
@@ -111,15 +111,15 @@ caffeinate one: if nothing is listening on :8010, start `npm run dash` in the ba
   your buttons would put two writers on one file. Tasks show read-only. Your notes go in the intake box.
 - **The static "Closed since 10-24" lists.** The Tickets tab already lists closed tickets.
 - **"Step 0" (links on the old artifact).** Superseded: the new tab has them and replaces the artifact.
-- **Login / password.** Tailscale is the lock. On home wifi anyone on your network could open :8010, as
+- **Login / password.** the private network is the lock. On home wifi anyone on your network could open :8010, as
   they can today.
 - **Deep-dive forms and their four statuses** — that is INFRA-12, next, on top of this.
 
-### Tailscale setup guide (an artifact, published FIRST so you can install while I build)
+### the private network setup guide (an artifact, published FIRST so you can install while I build)
 
 A short, single-page guide on claude.ai (so it opens on the phone too), with tick-boxes per step. It needs
 your account, so these are steps only you can do. Contents:
-1. **Mac:** install Tailscale, sign in, and the exact settings to use — MagicDNS on (the feature that lets
+1. **Mac:** install the private network, sign in, and the exact settings to use — MagicDNS on (the feature that lets
    you type the Mac's name instead of a number), key expiry disabled for the Mac (so it does not silently
    drop off after six months), and what to leave OFF: exit node, subnet routes, and above all Funnel (the
    one feature that would put the page on the public internet).
@@ -128,13 +128,13 @@ your account, so these are steps only you can do. Contents:
 4. **Test:** the exact address to open on the phone (`http://<Mac's name>:8010/`), filled in with this
    Mac's real name, and what to check if it does not load (Mac asleep, dashboard not running, VPN off).
 
-I will check each setting against Tailscale's current documentation when writing it, not from memory.
+I will check each setting against the private network's current documentation when writing it, not from memory.
 Everything else in this plan works on localhost before you have done any of it.
 
 ### Order of work
 
-0. Publish the Tailscale guide.
-1. Worktree `CarGame-ledorepo`, branch `infra/infra-11-lanes-tab`, dev dashboard on :8011 against a scratch
+0. Publish the the private network guide.
+1. Worktree `CarGame-tracker`, branch `infra/infra-11-lanes-tab`, dev dashboard on :8011 against a scratch
    data folder. WIP commits each step.
 2. Server routes + the check script. 3. The Lanes view. 4. Import script, run against a scratch folder.
 5. **Cutover**, at a quiet moment called with the orchestrator: it stops writing the artifact, I run the
@@ -176,7 +176,7 @@ An answered owed item moves to an `answered/` folder so "what is new" is a direc
       this data directory only**; it still never edits a ticket.
 - [x] The orchestrator handoff's "On wake" and LANE-AGENT-BRIEF read and write those files instead of the artifact
       db. The publish ritual (read every line, `page-scripts.mjs`, republish) is deleted.
-- [x] Reachable from the owner's phone over Tailscale; the intake box and owed cards are usable at phone width.
+- [x] Reachable from the owner's phone over the private network; the intake box and owed cards are usable at phone width.
 - [x] One-time import of the artifact's `inbox`, `owed`, `lanes`, `tasks` collections; the artifact gets a banner
       pointing at the local page and is then left alone.
 - [x] The server starts at login (done as a SessionStart hook, not launchd: owner preference), so the page is
@@ -185,15 +185,15 @@ An answered owed item moves to an `answered/` folder so "what is new" is a direc
 ## Decisions
 - 2026-11-12, owner: the app and its private data live in their **own private repo**, not the public game repo.
   Tickets and decision records stay in the game repo beside the code. The owner will use it on other projects.
-  Open: one generic `ledorepo` or one per project — recommended one generic repo: the app at the top, a folder per
+  Open: one generic `tracker` or one per project — recommended one generic repo: the app at the top, a folder per
   project (`projects/cargame/` holding inbox, owed, dive answers and that project's memory backup), and a small
   config line per project giving the path of its checkout.
-- 2026-11-12, owner: must be usable **anywhere**, not only at the Mac. So: Tailscale (a private network between the
-  owner's devices) on the Mac and phone, the server listening on the Tailscale address only, and the Lanes page
+- 2026-11-12, owner: must be usable **anywhere**, not only at the Mac. So: the private network (a private network between the
+  owner's devices) on the Mac and phone, the server listening on the the private network address only, and the Lanes page
   laid out for a phone screen.
 - 2026-11-13, owner: build it as a **Lanes tab in the existing dashboard** (`tools/dashboard/`, :8010), not a new
   app. Only the data (inbox, owed, lanes, dive answers) lives in the private repo, at
-  `~/CodeShit/ledorepo/projects/cargame/`. The generic core is pulled out into ledorepo when a second project
+  `$TRACKER_DIR/`. The generic core is pulled out into tracker when a second project
   needs it, not before. This narrows the "own private repo" ruling above to the data.
 
 ## Open questions
@@ -208,9 +208,9 @@ An answered owed item moves to an `answered/` folder so "what is new" is a direc
 - 2026-11-13: built on `infra/infra-11-lanes-tab`, landed on main 5b8c0e88 at a cutover window called with the
   orchestrator. Imported 88 inbox items, 25 owed, 5 lanes; 74 stale answers archived in `answered/`. Checks:
   `node tools/dashboard/data-api.check.mjs` PASS; a headless-Chrome run of intake / owed answer / agent reply /
-  reload / phone width PASS on a copy of the data before cutover. Tailscale: the Mac is `m4air`, reachable at
-  `http://m4air:8010/` from the Mac itself; the phone is on the network. **Not yet verified: the page opened
+  reload / phone width PASS on a copy of the data before cutover. The Mac is reachable at
+  `http://localhost:8010/` from the Mac itself; the phone is on the network. **Not yet verified: the page opened
   from the phone.** The artifact got no banner (its page source is deleted; it is simply no longer written).
 - Left out by the approved plan: the owner's per-task status button and note box (tasks are read-only), the
   static "Closed since" lists.
-- 2026-11-13: the owner sent an inbox item from the phone over Tailscale and it arrived as a file. Closed.
+- 2026-11-13: the owner sent an inbox item from the phone over the private network and it arrived as a file. Closed.

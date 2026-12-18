@@ -18,7 +18,7 @@ Opus lane builds both, behind one switch, plus a screenshot sheet; orchestrator 
 The chevrons, turn arrows and wrong-way arrows are translucent, speckled, and flood the screen cyan from inside (art fixes 1, 2; direction A; the dive's [arrow-slab] check: "a white and pale-blue slab fills a third of the frame"). Build two replacements and let the owner pick.
 
 ## Description
-Sources: the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k; .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [arrow-slab].
+Sources: the art-pass artifact [link removed] and owed card artpass-5k; .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [arrow-slab].
 
 Version 1, owner: "make them like 'currents in the wind. swoopy magical trails' of an effect we can later use for spirit interactions in the world. should be either translucent white or slightly earthy. see if you can devise a simple cheap shader for this maybe? or maybe just animate some line art for each type of arrow?" Keep it reusable (spirits).
 Version 2, owner: the flat opaque version (art direction A: one flat faceted colour, no noise).
@@ -40,7 +40,7 @@ Open: which arrow types (turn, chevron, wrong-way, destination) each version cov
 - Wind-trail vs flat opaque: owner chooses after the sheet.
 
 ## Links
-the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k
+the art-pass artifact [link removed] and owed card artpass-5k
 
 ## Files
 src/guidance*.js · src/road-arrows*.js · ART-STYLE.md

@@ -1877,7 +1877,7 @@ measured verdicts + the shipped junction-chord-pin fix are the "BUG-53 worked" s
 remaining decision is next-step 2 below, and its old file is a closed-merged stub in
 `.planning/todos/completed/`.)
 
-**Branch:** `feature/corridor-router` at `100dc29`, worktree `/Users/ledogen/CodeShit/CarGame-corridor-router`,
+**Branch:** `feature/corridor-router` at `100dc29`, worktree `~/CodeShit/CarGame-corridor-router`,
 dev server **:3343**, tree CLEAN. Main is untouched and still ships v1 — the swap is one merge at
 sign-off. (Planning docs commit to main; code to the branch. Both trees clean as of this handoff.)
 Battery: `node perf-runs/v2-integration-check.mjs`. Gallery: `perf-runs/gallery.html` (§8 = the
@@ -1989,7 +1989,7 @@ the next owner moment is a DRIVEN feel pass. (BUG-53 is absorbed into this file 
 second ticket to read.)
 
 **Fastest way back in:**
-1. `cd /Users/ledogen/CodeShit/CarGame-corridor-router && npm run dev -- --port 3343 --strictPort`
+1. `cd ~/CodeShit/CarGame-corridor-router && npm run dev -- --port 3343 --strictPort`
    — drive `?seed=20|11|67|6`, map on **M**, price sliders under `Roads → Router v2 (prices)`.
 2. `node perf-runs/v2-integration-check.mjs` — one line per eval seed, the contract at a glance.
 3. `node test/overlap-census.mjs` — the BUG-53 defect state per seed; its per-pair overlap detail

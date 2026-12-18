@@ -3,7 +3,7 @@
 Supersedes `HANDOFF-2026-09-28-FEAT-84-85-revert-and-state.md` for STATE. The 09-27 handoff still
 holds the shader rule order; read it after this one.
 
-**Branch `feature/roadside-cover`** (worktree `/Users/ledogen/CodeShit/CarGame-roadside-cover`,
+**Branch `feature/roadside-cover`** (worktree `~/CodeShit/CarGame-roadside-cover`,
 dev `:3754`; main's is `:8000`). **main (`321acf3`) is MERGED IN** at `66a9716` (PERF-33 scheduler,
 BUG-72/73/76/78 — needed before measuring stutter; three conflict hunks resolved as unions).
 Commits since the 09-28 handoff: `b1e561f` (pass 16 + BUG-74 cut side + rock tumble + PERF-34

@@ -12,7 +12,7 @@ The script's header explains the details. This page covers running it on the Win
   per-user `AppData\Local` install. If it lives anywhere else, pass `--chrome=<full path to chrome.exe>`.
 - **git**, and about 1 GB free for a night's output. The screenshots are most of it.
 - **A machine that does not sleep.** On Windows: Settings → System → Power → Screen and sleep → "never" while plugged
-  in. On the Mac, start the run under `caffeinate -i`. If the machine sleeps anyway, the run survives: every world whose
+  in. On the Mac, start the run under `a keep-awake wrapper (macOS `caffeinate -i`)`. If the machine sleeps anyway, the run survives: every world whose
   connection dropped is booted again on waking. The hours asleep are simply lost.
 
 ## Set up once
@@ -41,7 +41,7 @@ node test/autoplay.mjs --hours=8 --fake-audio
 Mac:
 
 ```
-caffeinate -i node test/autoplay.mjs --hours=8 --fake-audio
+a keep-awake wrapper (macOS `caffeinate -i`) node test/autoplay.mjs --hours=8 --fake-audio
 ```
 
 `--fake-audio` gives Chrome a silent audio output, so the game's sound engine runs without a sound card.

@@ -92,7 +92,7 @@ Where a layer cannot be proven cheaply, mark the patch invalid for that disc. Co
 ## Steps
 
 1. Branch off main (after the PERF-37 branch lands). Read PERF-42's ticket and `wip/perf-42/*` (in
-   `/Users/ledogen/CodeShit/CarGame-perf37/wip/perf-42/`, git-invisible; copy what is useful).
+   `~/CodeShit/CarGame-perf37/wip/perf-42/`, git-invisible; copy what is useful).
 2. Extend `test/hint-reuse.mjs` into the patch's exactness gate: every layer, points within `PATCH_R`, junction pads,
    bands, bores, kinks, POI pads, causeways — `|patch − fresh| ≤ 2.5 mm` (the tread solve's budget; the existing 1–2 mm
    residual is the deck-edge lip on 12 m arcs) and the patch valid on ≥ 80 % of driven positions. Write it FIRST, red.

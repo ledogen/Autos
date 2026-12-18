@@ -86,3 +86,7 @@ test/.scratch/
 
 # INFRA-19: run-all.mjs records each gate's last seconds here to run the longest first (per checkout)
 test/.gate-times.json
+
+# Per-machine private settings (INFRA-23): tracker folder path, private page links
+.planning/local.json
+.planning/local-links.md

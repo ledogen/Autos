@@ -2,6 +2,7 @@
 // Starts its own Vite on this checkout, boots free roam (?nomenu=1&seed=6, test seed) and screenshots the chase view of the
 // truck once per factory paint (data/factory-paints.js) -> <out>/<id>.png. Default out: wip/feat-241/ of the main checkout.
 // Run it through the Chrome queue: tools/chrome-slot.sh node test/feat241-sheet.mjs
+import { homedir } from 'node:os'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,7 +12,7 @@ import { FACTORY_PAINTS } from '../data/factory-paints.js'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const arg = (k, d) => args.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d
-const out = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/feat-241')
+const out = arg('out', join(homedir(), 'CodeShit/CarGame/wip/feat-241'))
 const HTTP = +arg('http', 8241), CDP = +arg('cdp', 9241)
 mkdirSync(out, { recursive: true })
 

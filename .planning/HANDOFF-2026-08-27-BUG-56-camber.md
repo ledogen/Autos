@@ -25,8 +25,8 @@ Read this, then `.planning/todos/pending/bug-56-junction-fork-disjunction.md`, t
 
 | | |
 |---|---|
-| Code | worktree `/Users/ledogen/CodeShit/CarGame-corridor-router`, branch `feature/corridor-router`, dev **:3343** |
-| Docs / tickets | `/Users/ledogen/CodeShit/CarGame` (main) — the established split, confirmed correct by the owner 2026-08-27 |
+| Code | worktree `~/CodeShit/CarGame-corridor-router`, branch `feature/corridor-router`, dev **:3343** |
+| Docs / tickets | `~/CodeShit/CarGame` (main) — the established split, confirmed correct by the owner 2026-08-27 |
 | Head | `63b0e21` fork band arc allocation |
 | Gate suite | `npm run test:all` → 47/51. Reds: `junction-stitch` (BUG-56, allowed red), `paper-tour`, `mission-network`, `pond-route-around` (three booked instrument re-baselines) |
 

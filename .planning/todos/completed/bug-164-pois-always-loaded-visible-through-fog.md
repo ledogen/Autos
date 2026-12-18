@@ -71,7 +71,7 @@ on this GPU). Raw: `wip/bug-164/census.log` and `*-census.json` in the perf work
 
 ## Links
 Before/after pair (the service station 548 m out, seed 1768572700): `wip/bug-164/before-1768572700-asis.png` vs
-`wip/bug-164/after-1768572700-asis.png` in /Users/ledogen/CodeShit/CarGame-perf.
+`wip/bug-164/after-1768572700-asis.png` in ~/CodeShit/CarGame-perf.
 
 ## Files
 `src/main.js` (`_poiYards`, `_rebuildPoiMarkers`, `_updateMissionRings`) · `test/poi-draw-census.mjs` (the probe, not a gate)

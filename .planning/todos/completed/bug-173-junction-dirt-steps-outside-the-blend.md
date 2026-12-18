@@ -35,7 +35,7 @@ and each one traces to something outside the blend. In every case the physics gr
 | 917338424 | two gore lines | 0.55 m, 0.38 m | resolver class (winner or rival switch) |
 | 169372896 | one gore line | 0.47 m | resolver class |
 
-How each was traced: `wip/bug-156/pt.mjs` (in the land/bug-156 worktree, `/Users/ledogen/CodeShit/CarGame-land-156/wip/bug-156/`; wip is git-invisible, copy it before removing that worktree) walks a straight line at 5 cm and prints the
+How each was traced: `wip/bug-156/pt.mjs` (in the land/bug-156 worktree, `~/CodeShit/CarGame-land-156/wip/bug-156/`; wip is git-invisible, copy it before removing that worktree) walks a straight line at 5 cm and prints the
 winner run, its arc, the rivals, the pad and the connector flag at each sample. `wip/bug-156/census.mjs` gives the
 per-leg worst step and its class.
 

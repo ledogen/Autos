@@ -291,7 +291,7 @@ cap it at fewer slots.</p>
 <h2>Appendix: the browser run that turns the estimates into measurements</h2>
 <p>One command, run from the lane's worktree. It starts its own Vite and Chrome, takes about 12 minutes and wants a
 quiet machine:</p>
-<pre>cd /Users/ledogen/CodeShit/CarGame-l402 &amp;&amp; node test/feat402-light-probe.mjs</pre>
+<pre>cd ~/CodeShit/CarGame-l402 &amp;&amp; node test/feat402-light-probe.mjs</pre>
 <p>It boots the real game on two random seeds at your canvas. At Normal and High, near and vista views, it swaps the
 lighting in place without touching <code>src/</code>:</p>
 <ul>
@@ -303,7 +303,7 @@ lighting in place without touching <code>src/</code>:</p>
 </ul>
 <p>For each it records GPU active cycles (busy share × clock), draw calls, programs and the worst frame after the
 switch. Once per page it times the probe fit and the pre-blur. Look sheet: base, probe and map side by side at 07:30,
-12:00 and 19:00. All of it goes to <code>/Users/ledogen/CodeShit/CarGame/wip/feat-402/</code>.</p>
+12:00 and 19:00. All of it goes to <code>~/CodeShit/CarGame/wip/feat-402/</code>.</p>
 <p>The pure-node probes behind sections 1 and 2: <code>node test/feat402-sky-fill.mjs</code> and
 <code>node test/feat402-glb-materials.mjs</code>.</p>
 <p>Sources: <a href="https://threejs.org/manual/pages/webgpurenderer.html">three.js manual, WebGPURenderer</a> ·

@@ -15,4 +15,4 @@ supersedes:
 
 **Replaces.** Nothing. It is a cap on the junction's own recovery, not a grade smoother (DEC-065 stands), and the 38 % hard ceiling does not move (DEC-047).
 
-**Source.** ledorepo `answered/bug200-hairpin-grade-pick.json`, 2026-11-17. Choice in the owner's words; the description of E is the investigating agent's, approved by him.
+**Source.** tracker `answered/bug200-hairpin-grade-pick.json`, 2026-11-17. Choice in the owner's words; the description of E is the investigating agent's, approved by him.

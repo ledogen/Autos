@@ -12,7 +12,7 @@ lane: Perf
 # BUG-186: Windows: a lag spike to about 5 fps roughly 10 s after loading, and again on long drives
 
 ## Next steps
-Orchestrator: land `land/bug-186` (two src files), then the owner drives off at once on Windows on main (m4air:8001). If it still
+Orchestrator: land `land/bug-186` (two src files), then the owner drives off at once on Windows on main (localhost:8001). If it still
 drops, the owner adds `?hitch=1` to the URL, drives into the spike, opens the console (F12) and runs `__hitchDump()`: say whether
 the slow lines carry "+N shaders".
 
@@ -50,7 +50,7 @@ through ANGLE into D3D HLSL, whose compiler is the slow step (public Mozilla and
 3–10× slower than native GL; old data, not re-checked against today's Chrome). 72 waits in 6 s at even 50 ms each is 3.6 s of stall in 6 s: the owner's uneven ~5 fps.
 Two changes since the pushed build made it: BUG-175 (c74264e5) made the late sweep DRAW each state (blocking) instead of
 `renderer.compile` (issued, never waited on), and the light cull (ec6d28e7) raised the states from 10 to 15 (+50 % variants).
-The Windows build assumed: main served from m4air:8001 (Vite dev on the main checkout, the "newer build"). On the pushed Pages
+The Windows build assumed: main served from localhost:8001 (Vite dev on the main checkout, the "newer build"). On the pushed Pages
 build the sweep cannot block, so if the owner saw it THERE this fix does not cover that case.
 
 ### Fix (land/bug-186)

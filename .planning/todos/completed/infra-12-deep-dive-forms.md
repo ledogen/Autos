@@ -4,12 +4,12 @@ type: infra
 status: closed
 severity: major
 opened: 2026-11-12
-source: owner, 2026-11-12 — the "ledorepo" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
+source: owner, 2026-11-12 — the "tracker" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
 relates: INFRA-11 (requires), INFRA-10, .planning/pages/mission-feel-review.html (the nearest existing example)
 ---
 lane: unplaced (tooling — orchestrator or a Spare agent; touches no game code)
 
-# INFRA-12: ledorepo — deep-dive documents that are also the answer form
+# INFRA-12: tracker — deep-dive documents that are also the answer form
 
 ## Next steps
 None. Closed. Rulings from a submitted dive become decision records under INFRA-10.
@@ -51,7 +51,7 @@ Every `<dive-q>` with options also gets a note box under its buttons. The file l
 your saved answers, autosaves (600 ms after you stop typing, and at once when you leave a box), and adds
 the Submit button and a "back to the tracker" link. An agent writing a dive never writes form code.
 
-**Your answers** save to the private folder, `…/ledorepo/projects/cargame/dives/<slug>.answers.json`:
+**Your answers** save to the private folder, `$TRACKER_DIR/dives/<slug>.answers.json`:
 `{status, openedAt, submittedAt, answers: {<question id>: {choice, note}}}`.
 
 **The status** is set by the script from what you did, never by hand:

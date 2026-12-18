@@ -440,7 +440,7 @@ const LINK_RE = /\[([^\]]+)\]\(([^)\s]+)\)/;
 const CODE_RE = /`[^`\n]+`/;
 // INFRA-17: addresses and absolute local paths on cards. Runs on ESCAPED text, so no `<`, `>` reaches a href;
 // the classes also stop at quotes, `&` and `)` so a match can never leave the attribute it lands in.
-const URL_RE = /https?:\/\/(?:localhost|m4air)(?::\d+)?(?:\/[^\s`)"'&\]]*)?/;
+const URL_RE = /https?:\/\/localhost(?::\d+)?(?:\/[^\s`)"'&\]]*)?/;
 const ABS_RE = /\/Users\/ledogen\/CodeShit\/[^\s`)"'&\]]+/;
 const SERVED_RE = /\.(?:png|jpe?g|gif|webp|html|json|jsonl|txt|log|md)$/i;   // the types GET /file serves (index.mjs FILE_TYPES)
 const IMG_RE = /\.(?:png|jpe?g|gif|webp)$/i;
