@@ -533,7 +533,12 @@ is 40 s of random takes at random gaps (1.5–6 s) and levels (−8–0 dB). In 
 status: wip · group: world
 FEAT-26/27. Impossible to stage. Sonniss / CC0 Freesound "rockfall", "landslide", layered with the
 material transients above. AI generator as a fallback.
-- **FEAT-379 (agent cut, owner's ear pending):** two takes, `r1-regular` and `r1-boss`, in `wip/audio/rock-slide/` and `wip/audio/rock-slide-boss/`: a rumble bed (Soundrangers *rockslide_02*; boss adds a lowpassed thunder tail) under four per-rock impacts (Soundrangers boulder/brick, Antisample *Garbage 09*), and for the boss a recorded blast crack (Soundrangers Thunder *big_crack_02*) under the cartoon blast. Cuts: `wip/audio/rock-slide/cut.sh`.
+- **FEAT-379 (agent cut):** the regular roadside slide, `src/rockslide-audio.js`: a rumble bed (Soundrangers *rockslide_02*) under four per-rock impacts (Soundrangers boulder/brick, Antisample *Garbage 09*). Cuts: `wip/audio/rock-slide/cut.sh`; takes rendered by `wip/audio/rock-slide/render.mjs`.
+- **Owner's ear, 2026-12-18 (DEC-763):** "workable", but heard from where the slide is, and a heavy low-pass ("the little pebbles"). Done: the bed is the moving mass × 1/d past 12 m, panned to the slide; all of it through a 500 Hz low-pass. Takes `r2-regular-30m` / `r2-regular-120m` (the same slide at two distances).
+
+### Rock slide boss
+status: wip · group: world
+FEAT-379, `src/rockslide-audio.js`. The boss run's blasting slides: the regular bed's fall with a lowpassed thunder tail under it (heavier, louder), the same per-rock impacts pitched down 18 % for the bigger rocks, and a recorded blast crack (Soundrangers Thunder *big_crack_02*) under charge-audio.js's cartoon blast. Same 1/d (past 20 m) and 500 Hz low-pass as the regular slide (DEC-763). Takes: `r1-boss` (before DEC-763), `r2-boss`.
 
 ### Day birds
 status: wip · group: world
