@@ -84,7 +84,7 @@ Rows:
 - [ ] First job pays something the player can see (pay and tip not both nil) (slice 4)
 - [ ] Key strip keys introduced (V, X, hold B at least) or labelled (slice 8)
 - [ ] FEAT-404's five rows (slices 2, 3, 4, 6, 7)
-- [ ] FEAT-395: loading-screen hints replace the loading note (slice 1)
+- [x] FEAT-395: loading-screen hints replace the loading note (slice 1)
 - [ ] FEAT-396: second act, Katie's camping supplies and Larry's truck upgrades (slice 9)
 - [ ] Owner answered the deep dive FEAT-403-tutorial-rework
 
@@ -118,3 +118,4 @@ LOAD_HINT_STORY) · src/dialogue.js · src/dialogue-view.js · src/hints.js · s
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
 - 2026-12-17 tp1217: plan written (9 slices in Next steps) + deep dive FEAT-403-tutorial-rework (9 calls). Planning only.
+- 2026-12-17 ts1: slice 1 built: LOAD_HINT_STORY deleted; loading screen shows a random non-anchored data/hints.js line (device-aware, never the same twice running); hints.mjs checks it. 16 gates green.
