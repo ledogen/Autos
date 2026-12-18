@@ -4,11 +4,12 @@
 //   node test/feat411-shots.mjs [--out=<dir>] [--seed=6] [--part=chipRace] [--fake-audio]
 // Writes <out>/shop-<part>.png, <out>/shop-<part>-big.png (Big UI) and <out>/maint-power-mods.png.
 import { mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { launchChrome, connect, sleep, screenshot, freePort } from './lib/cdp.mjs'
 import { startVite, pageCtl, goLive, skipOpening, parkAtAutoShop } from './lib/story-boot.mjs'
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
-const OUT = arg('out', new URL('../wip/FEAT-411', import.meta.url).pathname), SEED = arg('seed', '6'), PART = arg('part', 'chipRace')
+const OUT = arg('out', `${homedir()}/CodeShit/CarGame/wip/FEAT-411`), SEED = arg('seed', '6'), PART = arg('part', 'chipRace')
 mkdirSync(OUT, { recursive: true })
 
 const v = await startVite(process.cwd())
@@ -22,8 +23,9 @@ try {
   await skipOpening(ctl)
   const shopId = await parkAtAutoShop(ctl)   // the nearest auto shop's lift, parked, the screen up past the chooser
   // The look needs the part on the shelf: put it in random slot 0 (the same module instance main.js reads).
-  await js(`(async () => { const m = await import('/src/shop-stock.js'); m.runShelves.shops[${JSON.stringify(shopId)}].slots[0] = { id: '${PART}', cond: 1, expiresAt: window.__day().clockH() + 30 } })()`)
+  await js(`(async () => { const m = await import('/src/shop-stock.js'); m.runShelves.shops[${JSON.stringify(shopId)}].slots[0] = { id: '${PART}', cond: 1, expiresAt: window.__day().clockH() + 30 }; m.runShelves.shops[${JSON.stringify(shopId)}].slots[1] = { id: 'arbFrontSport', cond: 1, expiresAt: window.__day().clockH() + 30 } })()`)
   await js('document.querySelector("#svc-screen [data-tab=maint]")?.click()'); await sleep(200)
+  await js(`document.querySelector('#svc-screen [data-act=node][data-d="0"][data-id="engine"]')?.click()`); await sleep(300)
   await screenshot(client, `${OUT}/maint-engine-row.png`)   // item 4: the engine row's labelled figures
   await js(`document.querySelector('#svc-screen [data-act=node][data-id="mods"]')?.click()`); await sleep(300)
   await screenshot(client, `${OUT}/maint-power-mods.png`)
@@ -40,10 +42,11 @@ try {
   // item 3: a long name hovered, mid-scroll (slot 1 holds the sport front anti-roll bar)
   await js('window.__applyUiScale(100)'); await sleep(300)
   await js('document.querySelector("#svc-screen [data-act=node][data-item=\'' + PART + '\']")?.click()'); await sleep(200)
-  const long = await js(`(async () => { const m = await import('/src/shop-stock.js'); m.runShelves.shops[${JSON.stringify(shopId)}].slots[1] = { id: 'arbFrontSport', cond: 1, expiresAt: window.__day().clockH() + 30 } })()`)
   await sleep(500)
   const r = await js(`(() => { const b = document.querySelector('#svc-screen [data-slot="1"]')?.getBoundingClientRect(); return b && [b.x + 40, b.y + b.height / 2] })()`)
-  if (r) { await client.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0], y: r[1] }); await sleep(1500); await screenshot(client, `${OUT}/shop-name-scroll.png`) }
+  if (r) { await client.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0], y: r[1] }); await sleep(1000); await screenshot(client, `${OUT}/shop-name-scroll-1s.png`)
+    const t = await js('parseFloat(getComputedStyle(document.querySelector("#svc-screen .sv-scroll")).getPropertyValue("--sv-t")) || 0')
+    await sleep(Math.max(0, t * 1000 - 1000 - 250)); await screenshot(client, `${OUT}/shop-name-scroll-hold.png`) }   // ~250 ms before the cycle ends = inside the 0.5 s hold
   console.log(`FEAT-411 shots in ${OUT} · dyno panel ${panel ? 'drawn' : 'MISSING'} · tick px @100% ${tick100} @140% ${tick140} (want >= 12)`)
   if (!panel) process.exitCode = 1
 } finally { cleanup(); try { v.proc.kill() } catch {} }

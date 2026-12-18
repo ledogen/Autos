@@ -355,7 +355,7 @@ export class ServiceScreen {
     if (free !== this._free) { this._free = free; this.screen.style.setProperty('--svc-free', `${free}px`); this.screen.classList.toggle('dy-under', free - 28 < 280) }
     // FEAT-411: the dyno's viewBox is scaled to the panel, so its ticks are sized in viewBox units to land at 12 px as drawn
     const dy = this.card.querySelector('.sv-dyno'), dyW = dy?.clientWidth
-    if (dyW) { const fs = `${(12 * DYNO_BOX.W / dyW).toFixed(2)}px`; if (dy.style.fontSize !== fs) dy.style.fontSize = fs }
+    if (dyW) { const fs = `${(Math.ceil(1200 * DYNO_BOX.W / dyW) / 100)}px`; if (dy.style.fontSize !== fs) dy.style.fontSize = fs }
     // FEAT-411: a shelf name wider than its row slides while hovered / pad-highlighted (CSS .sv-scroll; distance measured here)
     const rowEl = (this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null)?.closest('.sv-line[data-slot]')
     if (rowEl !== this._slideRow) {
