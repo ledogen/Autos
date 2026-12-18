@@ -51,7 +51,6 @@ window.__chase = exitFreecam   // FEAT-414: test/feat414-shots.mjs hands the cam
 // harness toggles prop shadow casting and reads renderer.info through these.
 window.__props = () => propSystem
 window.__renderer = () => renderer
-window.__scene = () => scene   // BUG-337: test/bug337-shop.mjs hides one scene child at a time and shoots the shop
 import { makeBoomProbe } from './camera-boom.js'
 window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase heading after a freecam exit (R-11)
 import { createFilmCam } from './film-cam.js'   // FEAT-399: the filming rigs (dev tool, debug panel -> Filming)
@@ -4240,7 +4239,8 @@ function _updateMissionRings () {
   const showR = poiRingShowR()
   for (const [id, ring] of _poiRings) {
     const near = Math.hypot(ring.position.x - vp.x, ring.position.z - vp.z) <= showR
-    ring.visible = pickIds.includes(id) || (near && id !== activeId && !onMission && !ring.userData.hidden)
+    // BUG-337: parked on the shop's lift you stand INSIDE its orange curtain; its strands streaked across the truck in the service view.
+    ring.visible = !serviceScreen.isOpen && (pickIds.includes(id) || (near && id !== activeId && !onMission && !ring.userData.hidden))
   }
   // FEAT-50: pump zones show on a job too — running low mid-route is exactly when you need them —
   // and drop away while the pump is open (you are already in one).
