@@ -75,7 +75,7 @@ import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its s
 import { MENU_PLACES, MENU_CAM, menuCamLocal, menuLensShiftMm, uiZoom } from '../data/menu-places.js'   // FEAT-365: the menu world's place and shot
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
-import { initHints, hintsNewRun, hintFire, hintUse, hintsTaught, hintsSeen, hintsReset } from './hints.js'   // FEAT-395: first-time hints + the how-to page
+import { initHints, hintsNewRun, hintFire, hintUse, hintsTaught, hintsSeen, hintsReset, hintLoadingHtml } from './hints.js'   // FEAT-395: first-time hints + the how-to page
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
@@ -1423,8 +1423,6 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase()
   if (map2d.isOpen()) { if (k === 'c') hintUse('mapPan'); else if (k === 'q') hintUse('mapShop') } else if (k === 'c' && !e.shiftKey) hintUse('camera')
 })
-// FEAT-395: the pad drove for the first time (gamepad.js sets body.pad-on): its three partly taught gestures.
-new MutationObserver(() => { if (document.body.classList.contains('pad-on') && storySystem.isActive() && !_inTutorial()) { hintFire('padMap'); hintFire('padDrive'); hintFire('holdB') } }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
 window.__openMenus = () => _menus.filter(m => m.isOpen()).map(m => m.name)   // dev handle — test/cdp-smoke.mjs skipMenus
 
 // ── "spawn point set" toast (feature/teleport) ────────────────────────────────────────────
@@ -8084,7 +8082,7 @@ const CAMP_VIEW_OK  = 0.3   // …and at/above this it is at least open; below, 
 // The truck's disclaimer (owner, 2026-10-19), on its face and its sleep timer.
 // FEAT-409: the numbers (h of energy per h asleep: day.js recoveryRate), live from the params so a slider edit shows.
 const _rate = (v) => (+daySystem.recoveryRate(v)).toFixed(2).replace(/\.?0+$/, '')
-const TRUCK_SLEEP_NOTE = () => `<span class="cp-dim">your truck rests ${_rate('truck')} h per hour; campsites ${_rate(0)} to ${_rate(1)}</span>`
+const TRUCK_SLEEP_NOTE = () => `<span class="cp-dim">campsites provide more rest than your truck (truck ${_rate('truck')} h per hour, campsites ${_rate(0)} to ${_rate(1)})</span>`   // the owner's 10-19 line, numbers after it (FEAT-409)
 
 /**
  * Render the camp dialogue. day.js/camp.js stay renderer-agnostic (the mission-panel pattern) —
@@ -9953,7 +9951,7 @@ const storySystem = new StorySystem({
   // signal that covers every story entry (main menu, pause button, a rejected-seed retry), so the
   // stage is raised and dropped from here rather than at each call site.
   isGroundReady: () => !terrainSystem || terrainSystem.isRingSettled(),
-  setLoading: (visible, text) => { if (visible) _enterStageLoad(text, LOAD_HINT_STORY); else _exitStageLoad() },
+  setLoading: (visible, text) => { if (visible) _enterStageLoad(text, true); else _exitStageLoad() },
   getVehiclePosition: () => ({ x: vehicleState.position.x, z: vehicleState.position.z }),
   isMissionActive: () => !!missionSystem?.isActive(),
   onStoryRoad: (x, z) => _onBossRoads(x, z),   // FEAT-326 PROTOTYPE: the wall leaves the boss world's roads alone
@@ -10180,6 +10178,8 @@ const storySystem = new StorySystem({
     roadSystem.update(roadStreamCenter())
   },
 })
+// FEAT-395: the pad drove for the first time (gamepad.js sets body.pad-on): its three partly taught gestures. Below storySystem: an observer above it fired in its TDZ (pad-e2e console error).
+new MutationObserver(() => { if (document.body.classList.contains('pad-on') && storySystem.isActive() && !_inTutorial()) { hintFire('padMap'); hintFire('padDrive'); hintFire('holdB') } }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
 initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
 
 // ── Story-mode seed prompt (FEAT-43) ──────────────────────────────────────────────────────
@@ -10266,8 +10266,6 @@ function _hideMainMenu () {
   const el = document.getElementById('main-menu')
   if (el) { el.style.display = 'none'; el.classList.remove('settings', 'setup') }
 }
-// The region-freeze blurb is a STORY-MODE fact; it was showing on free-roam and lab loads too.
-const LOAD_HINT_STORY = 'the whole region is routed once, up front — after this the roads are frozen and no routing runs while you drive.'
 
 // PERF-58 (owner inbox 2026-12-13: "it reverts back to the cream background while loading instead of holding the menu world"):
 // a load started from the menu world holds that world's last frame on screen until the new world is handed over. Two live
@@ -10290,7 +10288,7 @@ function _dropMenuFrame () {
   _heldEl.width = _heldEl.height = 0   // frees the bitmap
 }
 /** Raise the stage over a load. Idempotent — story.js pumps setLoading with fresh text each stage. */
-function _enterStageLoad (text, hint = '') {
+function _enterStageLoad (text, hint = false) {   // hint: show a first-time-hint line (data/hints.js, DEC-746)
   _holdMenuFrame()   // PERF-58: BEFORE _hideMainMenu, which ends _menuWorldShown()
   _hideMainMenu()
   menuStage.setActive(true)
@@ -10302,7 +10300,8 @@ function _enterStageLoad (text, hint = '') {
   const t = document.getElementById('sl-text')
   if (t && text) t.textContent = text
   const hintEl = document.getElementById('sl-hint')
-  if (hintEl) hintEl.textContent = hint && _seedSwap ? `seed ${_seedSwap.from} could not be built: playing ${_seedSwap.to}. ${hint}` : hint
+  if (hintEl && hint) hintEl.innerHTML = (_seedSwap ? `seed ${_seedSwap.from} could not be built: playing ${_seedSwap.to}. ` : '') + hintLoadingHtml(document.body.classList.contains('pad-on'))
+  else if (hintEl) hintEl.textContent = ''
 }
 /** The world is ready: drop the stage and hand the screen (and the fixed-step block) back. */
 function _exitStageLoad () {
@@ -10393,7 +10392,7 @@ async function _startStory (seed, world = _world(), gearbox = _settings.gearbox,
   damageModel.fatalImpact = null     // FEAT-146: a fatal hit before the run is not this run's death
   if (!resume && !scenario && !returnSeed) clearRun()   // FEAT-42: one slot — a new game discards the saved run (a scenario is not a game)
   if (_labActive) exitLab()
-  _enterStageLoad('entering the region\u2026', LOAD_HINT_STORY)   // ahead of enter(), so the world is never on screen mid-reseed
+  _enterStageLoad('entering the region\u2026', true)   // ahead of enter(), so the world is never on screen mid-reseed
   gaugeCluster.seedOdometer()   // FEAT-49: a story entry is a fresh run — fresh jalopy, fresh mileage
   setHeadlightMode(0)           // ...with its lights off (owner, 2026-10-20)
   damageModel.engineTempC = DAMAGE_PARAMS.tempAmbientC   // FEAT-51: ...and a cold engine

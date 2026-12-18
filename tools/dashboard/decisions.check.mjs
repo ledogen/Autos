@@ -28,7 +28,7 @@ for (const name of existsSync(DIR) ? readdirSync(DIR).filter((n) => /^dec-.*\.md
   if (recs.has(fm.id)) err(`duplicate id ${fm.id}`);
   if (!STATUSES.includes(fm.status)) err(`status "${fm.status}" is not one of ${STATUSES.join(' / ')}`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fm.decided || '')) err(`decided "${fm.decided}" is not a date`);
-  if (!AREAS.includes(fm.area)) err(`area "${fm.area}" is not one of ${AREAS.join(' / ')}`);
+  if (fm.status !== 'superseded' && !AREAS.includes(fm.area)) err(`area "${fm.area}" is not one of ${AREAS.join(' / ')}`);   // a superseded record is frozen as written (DEC-755's invalid area, fixed by DEC-761)
   if (!fm.governs) err('governs is empty');
   for (const label of ['Ruling', 'Why', 'Replaces', 'Source']) if (!text.includes(`**${label}.**`)) err(`no **${label}.** line`);
   if (!new RegExp(`^# ${fm.id}: \\S`, 'm').test(text)) err('no "# DEC-NNN: title" heading');

@@ -54,3 +54,4 @@ looks at the cream backdrop while it builds.
 - 2026-12-17 orchestrator: step 2 browser check (wip/perf-58/menu-load-held.json, 3 runs): cream after the start click in 0/3 runs, the held frame stays up until the run HUD (13.1 s median to the HUD, held frame off at 14.7 s). Step 3 (the bake) dispatched to lane p58c on land/perf-58-bake.
 - 2026-12-17: step 3 (lane p58c): data/menu-network.json (111 KB, 10 runs) + src/menu-bake.js, adopted in main.js's menu seat;
   gate test/menu-bake.mjs (fresh-build equality + exact decode). Browser measure owed (Next steps).
+- 2026-12-17 orchestrator: step 3 measured on main (wip/perf-58/menu-load-bake.json, 5 cold runs, built app): menu shown 2.60 s median (was 4.24 s; range 2.56–2.67). 'reseat: menu bake adopted' at 0.69 s, first frame 0.86 s.
