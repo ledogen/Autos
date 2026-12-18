@@ -21,7 +21,6 @@ try {
   await goLive(client, ctl, { port: v.port, seed: SEED })
   await skipOpening(ctl)
   await parkAtAutoShop(ctl)
-  await js('document.querySelector("#svc-screen [data-act=back], #svc-screen .sv-close")?.click()')   // best effort; the card stays if absent
   await sleep(800)
   // Suspects: top-level scene children that draw particles / fire; indexes are stable inside this one run.
   const info = await js(`(() => { const sc = window.__scene(); return sc.children.map((o, i) => {
