@@ -7,6 +7,7 @@
 // (a live binding) and _jobBeat, and hands _previewEat to the inventory wiring.
 
 import { DAY_PARAMS } from './day.js'
+import { formatMass } from './units.js'   // FEAT-408
 import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
@@ -150,7 +151,7 @@ function _promiseRows (m) {
   if (!j || !m.isOnJob() || j.expired || j.failed || !j.fromPoi) return null
   const kind = _missionKind(j)
   if (kind === 'haul') { const n = getHaul()?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }] }
-  if (kind === 'freight') return [{ label: 'Cargo', what: `${j.cargoKg} kg` }]
+  if (kind === 'freight') return [{ label: 'Cargo', what: formatMass(j.cargoKg) }]
   if (kind || _rtShown || !_rtLayout || _rtKey !== j) return null
   const b = _rtLayout.bands.find(b => m.elapsed < b.t1)
   if (!b || !isFinite(b.t1)) return null

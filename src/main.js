@@ -17,7 +17,7 @@
  */
 
 import * as THREE from 'three'
-import { formatDistance } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
+import { formatDistance, formatMass, formatMph, pricePerVolume, setUnits } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
 import { LiveExposure } from './exposure.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry, CHASSIS_PROFILE } from './physics.js'
@@ -1761,6 +1761,7 @@ const _settings = loadSettings()
 const _LIVE = { steerAssist: PAD_PARAMS, oversteerAssist: PAD_PARAMS, steerShape: PAD_PARAMS, clutchAssist: RANGER_PARAMS, abs: RANGER_PARAMS,
   throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnSpeed: PAD_PARAMS, reverseFlip: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
+setUnits(_settings.units)   // FEAT-408
 setShakeOn(_settings.screenShake)   // FEAT-367: the one setting with no _LIVE object — applied here and on change
 initHints(document.getElementById('hint-toast'), () => _settings.hints)
 window.__hints = { fire: hintFire, seen: hintsSeen,
@@ -1825,6 +1826,7 @@ const SELECTORS = {
                   opts: [...Array.from({ length: 21 }, (_, i) => [i / 4, `${(i / 4).toFixed(2)} s`]), [ORBIT_HOLD_NEVER, 'never']] },
   orbitReturnSpeed: { name: 'orbit re-center speed', slider: true, max: 600, opts: Array.from({ length: 20 }, (_, i) => [(i + 1) * 30, `${(i + 1) * 30} °/s`]) },
   reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
+  units:        { name: 'units', opts: [['imperial', 'imperial'], ['metric', 'metric']] },   // FEAT-408 (DEC-743): src/units.js
   hints:        { name: 'first-time hints', opts: [[true, 'on'], [false, 'off']] },   // FEAT-395 (src/hints.js)
   screenShake:  { name: 'screen shake', opts: [[true, 'on'], [false, 'off']] },   // FEAT-367 (src/hit-feedback.js)
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
@@ -1891,6 +1893,7 @@ function _cycleSelector (b, dir) {
   if (key === 'uiScale') _applyUiScale(next)
   if (key === 'padLayout') _syncPadLayout()
   if (key === 'screenShake') setShakeOn(next)
+  if (key === 'units') { setUnits(next); gaugeCluster.repaintUnits() }
   _renderSelectors()
 }
 /** Wire a selector row's clicks (◂ / ▸ / a slider's bar). Rows built later (the scenario list's) call it too. */
@@ -6052,7 +6055,7 @@ const _boardView = {
     if (!sells && !pump) return null
     const now = daySystem.clockH(), next = sells ? _shelfNext(q.id, now, q.type) : null, tier = economySystem.tierNow()
     return {
-      price: pump ? `$${formatMoney(_pumpPrice(q))}/gal` : null,
+      price: pump ? `$${pricePerVolume(_pumpPrice(q))}` : null,
       next: next ? `new stock in ${next}` : null,
       opens: sells,
       items: sells && open ? shelf(q.id, now, q.type).filter(Boolean).map(e => ({
@@ -6199,7 +6202,7 @@ function _fragileLinesOf (j) {
 function _missionDeedNeed (j) {
   if (j.fragile) return `${Math.round(_fragileLinesOf(j).B * 100)}%+ intact`
   if (j.bundles) return `${rankTable('haul', j.terms?.region ?? 1, 'firewood').B}+ bundles`
-  if (j.cargoKg) return `a ${rankTable('freight', j.terms?.region ?? 1).B} kg+ load`
+  if (j.cargoKg) return `a ${formatMass(rankTable('freight', j.terms?.region ?? 1).B)}+ load`
   return 'B or better'
 }
 /** The job's kind for gateLine / deedLine, and the cargo id those read the tables by. */
@@ -10832,8 +10835,8 @@ function _expeditionRows (row, req) {
 function _runEndWhy (kind) {
   const f = damageModel.fatalImpact
   if (kind === 'crash' && f) {
-    return `<div class="re-why">hit at ${Math.round(f.mph)} mph &mdash; ${f.region} &middot; at ${Math.round(f.armor * 100)} % armor `
-      + `the ${f.region} could take ${Math.round(fatalMph(f.armor))} mph; fresh it takes ${Math.round(fatalMph(1))}</div>`
+    return `<div class="re-why">hit at ${formatMph(f.mph)} &mdash; ${f.region} &middot; at ${Math.round(f.armor * 100)} % armor `
+      + `the ${f.region} could take ${formatMph(fatalMph(f.armor))}; fresh it takes ${formatMph(fatalMph(1))}</div>`
   }
   if (kind !== 'broke') return ''
   // What stranded it, and the cheapest of the Recovery card's cures: what the wallet fell short of — or, given up

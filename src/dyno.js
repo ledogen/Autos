@@ -9,7 +9,7 @@
 import { PARTS } from '../data/parts.js'
 import { engineFor } from './parts.js'
 import { engineTorqueAt, revLimiterCut } from './drivetrain.js'
-import { NM_TO_LBFT, KW_TO_HP } from './units.js'
+import { powerOf, torqueOf } from './units.js'   // FEAT-408: hp + lb·ft, or kW + N·m by the units setting
 
 export const DYNO_STEP_RPM = 50
 /** The plot box, in SVG units (the card's body is ~490 CSS px wide, so 1 unit ≈ 1 px and the 12-unit labels read 12 px). */
@@ -29,8 +29,8 @@ export function dynoCurve (fitted, step = DYNO_STEP_RPM) {
   return { redline: e.engineRedlineRPM, pts }
 }
 
-const hp = (p) => p.kW * KW_TO_HP
-const lbft = (p) => p.nm * NM_TO_LBFT
+const hp = (p) => powerOf(p.kW)[0]
+const lbft = (p) => torqueOf(p.nm)[0]
 
 /** The scales a sheet uses: x 0 → the next 1000 rpm past the higher limiter's cut, y 0 → the next 50 past the highest value. */
 export function dynoScale (curves) {
@@ -59,6 +59,6 @@ export function dynoHtml (id, engine) {
     return `${Math.round(f(a))} → ${Math.round(f(b))} ${unit} @ ${b.rpm}`
   }
   const redTxt = stock.redline === mod.redline ? `redline ${mod.redline}` : `redline ${stock.redline} → ${mod.redline}`
-  return svg + `<div class="sv-dyleg"><span><i class="hp"></i>power ${peak(hp, 'hp')}</span><span><i class="tq"></i>torque ${peak(lbft, 'lb·ft')}</span></div>`
+  return svg + `<div class="sv-dyleg"><span><i class="hp"></i>power ${peak(hp, powerOf(1)[1])}</span><span><i class="tq"></i>torque ${peak(lbft, torqueOf(1)[1])}</span></div>`
     + `<div class="sv-dyleg"><span>thin = stock · rpm × 1000</span><span><i class="red"></i>${redTxt}</span></div>`
 }
