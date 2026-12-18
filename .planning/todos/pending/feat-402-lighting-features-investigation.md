@@ -44,3 +44,4 @@ change (sky.js), the obvious IBL source.
 - 2026-12-17, l402: dive `.planning/dives/FEAT-402-lighting.html` (brick by brick, stay on WebGLRenderer: SH sky fill + BUG-333,
   sky reflections on Standard materials, contact shadow, own light pool). Pure-node probes measured: sky fill sun-side/away 1.16–1.53,
   SH fit ≤ 3.2 %, 4.7 ms CPU; 807 GLB materials, 75 glossy/glass. Browser probe `test/feat402-light-probe.mjs` written, not run (DEC-630).
+- 2026-12-17 owner (DEC-760): after the light pool lands, porch lights on trailer homes as real point lights (FEAT-419 follow-on).
