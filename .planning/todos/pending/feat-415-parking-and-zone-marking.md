@@ -25,7 +25,7 @@ Finding: Mom's card fires 440 ft out and no marked spot can be seen; a parked tr
 Also the objective should say "park" when the truck has arrived and not stopped.
 
 ## Tracker
-- [ ] One zone mark (painted spot, or wind effect) for park / leave-the-circle / pump spaces
+- [ ] One zone mark (painted spot, or wind effect) for park / leave-the-circle / pump spaces — wind curtain built behind the FEAT-414 switch; owner picks
 - [ ] Orange box in the trailer yard removed or made a real marker
 - [ ] Objective changes (or nudges) when the truck is in the spot but not parked
 
@@ -36,4 +36,5 @@ the art-pass artifact [link removed] and owed card artpass-5k
 src/zones*.js · src/poi*.js · src/mission*.js
 
 ## Log
+- 2026-12-17 lane f414 (shared with FEAT-414): the zone curtains (orange park spot, blue pump, green start circle, green paper halo) take the same switch: flat = today's curtain, wind = strands rising round the wall in the zone's own colour (`wind-trail.js` patchCurtain). The marker choice, the orange-box question and the "park" objective text are still open.
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.

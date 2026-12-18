@@ -23,6 +23,7 @@
  */
 
 import * as THREE from 'three'
+import { patchGuide, trailRibbon } from './wind-trail.js'
 
 // ── tuning ──────────────────────────────────────────────────────────────────────────────────
 const BAKE_DS      = 6      // m between baked route vertices
@@ -76,8 +77,12 @@ const REVISIT_ARC_M = 150   // m
 // well inside the ~50 m at which this network's hairpins fold back on themselves.
 const FWD_V        = 15
 const BACK_V       = 8
-// The overlay's one color — chevrons, junction arrow and destination ring share the material.
-export const GPS_COLOR = 0x66e0ff
+// FEAT-414 (owner, 2026-12-17, DEC-753): the one look is WIND, white: "currents in the wind, swoopy magical trails", thin
+// ribbons with comets running along them (wind-trail.js). Normal alpha blending (the old ADDITIVE cyan flooded the screen
+// from inside the junction board), fading inside 3 m of the camera. Self-lit: glow is the emissive share, lit the diffuse
+// share by day; setNight trades them (DEC-329). "A lot more visible": material opacity 1 and glow 1.6 (were 0.85, 1.0), plus the
+// brighter strand in wind-trail.js.
+export const GUIDE_LOOK = { color: 0xf2efe6, lit: 0, glow: 1.6 }
 // FEAT-238 / DEC-329: at night the overlay's OWN glow drops to this fraction of its day value (a faint
 // trace so the far chevrons stay findable) and the headlights light the glyphs instead.
 export const GPS_NIGHT_FLOOR = 0.12
@@ -290,73 +295,63 @@ export function sampleRoute (route, s, hint = 0) {
 
 // ── geometry ────────────────────────────────────────────────────────────────────────────────
 
-/**
- * A flat "V" chevron lying in XZ, apex pointing local +Z (the travel direction). Hand-built
- * rather than extruded: it is four triangles and needs no shape triangulation at load.
- */
-function _chevronGeometry () {
-  const W = 1.5, D = 1.6, T = 0.6
-  //      p0 apex-outer            p3 apex-inner
-  const p = [
-    [0, D / 2], [W, -D / 2], [W, -D / 2 - T], [0, D / 2 - T], [-W, -D / 2], [-W, -D / 2 - T],
-  ]
-  const tri = [[0, 1, 2], [0, 2, 3], [0, 3, 5], [0, 5, 4]]   // wound so the normal is +Y
-  const pos = []
-  for (const [a, b, c] of tri) {
-    for (const k of [a, b, c]) pos.push(p[k][0], 0, p[k][1])
+// ── FEAT-414 geometry: the glyphs drawn as trails (wind-trail.js) ──
+const V = (x, y, z) => new THREE.Vector3(x, y, z)
+const bez = (a, b, c, d, n = 20) => new THREE.CubicBezierCurve3(a, b, c, d).getPoints(n)
+const UP = V(0, 1, 0), FACE = V(0, 0, 1)
+const radial = (p) => V(p.x, 0, p.z).normalize()
+const TRAIL_W = 0.5    // m: a strand's width at its widest (0.32 read thin from the chase camera, owner 12-17 "then thicker")
+
+/** The chevron as two swooping arms that cross just past the apex, plus a short centre thread. XZ, apex +Z. */
+function _windChevron () {
+  const arm = (s) => ({ pts: bez(V(-1.9 * s, 0, -1.8), V(-1.3 * s, 0, -0.2), V(-0.6 * s, 0, 0.5), V(0.25 * s, 0, 1.0)),
+    normal: UP, w: TRAIL_W, seed: s > 0 ? 0 : 0.5 })
+  return trailRibbon([arm(1), arm(-1),
+    { pts: bez(V(0, 0, -2.2), V(0.25, 0, -1.4), V(-0.25, 0, -0.6), V(0, 0, 0.1)), normal: UP, w: TRAIL_W * 0.7, seed: 0.25 }])
+}
+
+/** The junction board as three swaying shaft threads and two head strands sweeping into the tip. XY, tip +X, bottom y = 0. */
+function _windArrow () {
+  const cy = 1.6, strands = []
+  for (const [k, dy] of [[0, -0.5], [1, 0], [2, 0.5]]) {
+    const pts = []
+    for (let i = 0; i <= 24; i++) {
+      const x = -3.75 + 6.4 * i / 24
+      pts.push(V(x, cy + dy + 0.22 * Math.sin(x * 1.1 + k * 2.1), 0))
+    }
+    strands.push({ pts, normal: FACE, w: TRAIL_W, seed: k * 0.31 })
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.computeVertexNormals()
-  return g
+  for (const s of [1, -1]) strands.push({ pts: bez(V(0.2, cy + 1.9 * s, 0), V(1.6, cy + 1.4 * s, 0), V(2.9, cy + 0.5 * s, 0), V(3.85, cy, 0)),
+    normal: FACE, w: TRAIL_W, seed: s > 0 ? 0.6 : 0.85 })
+  return trailRibbon(strands)
 }
 
-/**
- * The junction arrow: a plain flat arrow standing UPRIGHT on its edge, like a sign board, tip
- * pointing along local +X.
- *
- * It stands vertically because a horizontal glyph is the one thing a driver cannot see — from a
- * chase cam you meet it almost exactly edge-on, which is what killed the earlier flat curved
- * version. Standing up, it presents its face; and because the whole board is aimed straight down
- * the road you are meant to take, the direction it indicates IS its orientation. No left/right
- * variants, no turn-angle sweep — the road does the talking.
- *
- * Built in XY (x = along the arrow, y = up) with its bottom edge on y = 0, so the mesh position
- * is where it stands.
- */
-function _arrowGeometry () {
-  const L = 7.5, hl = 3.2, shaft = 1.5, hw = 3.2   // total length, head length, shaft/head heights
-  const s = new THREE.Shape()
-  s.moveTo(0, -shaft / 2)
-  s.lineTo(L - hl, -shaft / 2)
-  s.lineTo(L - hl, -hw / 2)
-  s.lineTo(L, 0)
-  s.lineTo(L - hl, hw / 2)
-  s.lineTo(L - hl, shaft / 2)
-  s.lineTo(0, shaft / 2)
-  s.closePath()
-  const g = new THREE.ShapeGeometry(s)
-  // Center it on the node along its length, and lift so the board sits ON the mesh origin.
-  g.translate(-L / 2, hw / 2, 0)
-  return g
+/** The objective marker as three threads spiralling down a cone onto its tip (y = 0), running downward. */
+function _windMarker () {
+  const L = OBJ_ARROW_H, strands = []
+  for (let k = 0; k < 3; k++) {
+    const pts = []
+    for (let i = 0; i <= 30; i++) {
+      const u = i / 30, r = 0.05 + 0.85 * (1 - u), a = k * 2.0944 + u * 1.25 * 6.2832
+      pts.push(V(r * Math.cos(a), 0.1 + (L - 0.1) * (1 - u), r * Math.sin(a)))
+    }
+    strands.push({ pts, normal: radial, w: TRAIL_W * 0.8, seed: k / 3 })
+  }
+  return trailRibbon(strands)
 }
 
-/**
- * FEAT-297: the marker over an off-road objective: a down arrow with its TIP on y = 0 and its tail up. Two crossed
- * vanes (one in XY, one in ZY), so it reads from every side as it spins instead of vanishing edge-on twice a turn.
- */
-function _markerGeometry () {
-  const L = OBJ_ARROW_H, hl = L * 0.45, shaft = L * 0.18, hw = L * 0.6
-  const s = new THREE.Shape()
-  s.moveTo(0, 0)
-  s.lineTo(hw / 2, hl)
-  s.lineTo(shaft / 2, hl)
-  s.lineTo(shaft / 2, L)
-  s.lineTo(-shaft / 2, L)
-  s.lineTo(-shaft / 2, hl)
-  s.lineTo(-hw / 2, hl)
-  s.closePath()
-  return [new THREE.ShapeGeometry(s), new THREE.ShapeGeometry(s).rotateY(Math.PI / 2)]
+/** The destination ring as three currents circling it, each rising and falling once round (radius 6, like the torus). */
+function _windRing () {
+  const strands = []
+  for (let k = 0; k < 3; k++) {
+    const pts = []
+    for (let i = 0; i <= 64; i++) {
+      const a = k * 2.0944 + i / 64 * 6.2832 * 0.8
+      pts.push(V(6 * Math.cos(a), 0.6 * Math.sin(a * 2 + k), 6 * Math.sin(a)))
+    }
+    strands.push({ pts, normal: radial, w: TRAIL_W * 1.2, seed: k / 3 })
+  }
+  return trailRibbon(strands)
 }
 
 /** DEC-287: the start board goes once the truck is START_GONE_M from where it accepted, either way. */
@@ -396,28 +391,21 @@ export class GpsSystem {
     this.group.renderOrder = 3
     scene.add(this.group)
 
-    // Additive so the distance fade is honest (a brightness ramp on an opaque glyph just reads as
-    // a different color) and so the overlay never hides the road under it.
-    // FEAT-238: Lambert, not Basic, so the headlight spots can reach it. By day the diffuse term is 0 and
-    // the emissive term is the whole look (identical to the old Basic); setNight() trades them.
+    // FEAT-414: normal alpha blending (additive flooded the screen from inside the board), one material per glyph so
+    // each fades on its own opacity, all patched by wind-trail.js (near fade, instance fade, the wind strand).
+    // FEAT-238: Lambert so the headlights reach it; setNight trades lit for glow.
     this._mats = []
     const mat = () => {
-      const m = new THREE.MeshLambertMaterial({
-        color: 0x000000, emissive: GPS_COLOR, transparent: true, depthWrite: false, toneMapped: false,
-        side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-      })
-      // Instance colour (the chevrons' distance fade) multiplies the diffuse term only; make it scale the glow too.
-      m.onBeforeCompile = (sh) => {
-        sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;',
-          '#ifdef USE_COLOR\nvec3 totalEmissiveRadiance = emissive * vColor.rgb;\n#else\nvec3 totalEmissiveRadiance = emissive;\n#endif')
-      }
+      const m = patchGuide(new THREE.MeshLambertMaterial({
+        color: GUIDE_LOOK.color, emissive: GUIDE_LOOK.color, transparent: true, side: THREE.DoubleSide, flatShading: true,
+      }))
       this._mats.push(m)
       return m
     }
 
-    this._chevGeo = _chevronGeometry()
+    const windArrow = _windArrow()
     this._chevMat = mat()
-    this._chev = new THREE.InstancedMesh(this._chevGeo, this._chevMat, CHEV_COUNT)
+    this._chev = new THREE.InstancedMesh(_windChevron(), this._chevMat, CHEV_COUNT)
     this._chev.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     this._chev.frustumCulled = false
     this._chev.renderOrder = 3
@@ -425,38 +413,31 @@ export class GpsSystem {
     for (let i = 0; i < CHEV_COUNT; i++) this._chev.setColorAt(i, new THREE.Color(1, 1, 1))
     this.group.add(this._chev)
 
-    this._arrowGeo = _arrowGeometry()
     this._arrowMat = mat()
-    this._arrow = new THREE.Mesh(this._arrowGeo, this._arrowMat)
+    this._arrow = new THREE.Mesh(windArrow, this._arrowMat)
     this._arrow.frustumCulled = false
     this._arrow.renderOrder = 3
     this._arrow.visible = false
     this.group.add(this._arrow)
 
     this._objMat = mat()
-    this._objArrow = new THREE.Group()   // FEAT-218 / FEAT-297: the down arrow over an off-road objective
-    for (const g of _markerGeometry()) {
-      const m = new THREE.Mesh(g, this._objMat)
-      m.frustumCulled = false
-      m.renderOrder = 3
-      this._objArrow.add(m)
-    }
+    this._objArrow = new THREE.Mesh(_windMarker(), this._objMat)   // FEAT-218 / FEAT-297: the down arrow over an off-road objective
+    this._objArrow.frustumCulled = false
+    this._objArrow.renderOrder = 3
     this._objArrow.visible = false
     this.group.add(this._objArrow)
 
     this._startMat = mat()
     // DEC-287/DEC-303: the same arrow, fixed at the mission's start, laid FLAT (a copy of the geometry: xy -> xz, centered)
-    this._startArrow = new THREE.Mesh(this._arrowGeo.clone().translate(0, -1.6, 0).rotateX(-Math.PI / 2), this._startMat)
+    this._startArrow = new THREE.Mesh(windArrow.clone().translate(0, -1.6, 0).rotateX(-Math.PI / 2), this._startMat)
     this._startArrow.rotation.order = 'YZX'   // yaw, then pitch with the grade, then roll with the bank
     this._startArrow.frustumCulled = false
     this._startArrow.renderOrder = 3
     this._startArrow.visible = false
     this.group.add(this._startArrow)
 
-    this._ringGeo = new THREE.TorusGeometry(6, 0.35, 8, 40)
-    this._ringGeo.rotateX(Math.PI / 2)
     this._ringMat = mat()
-    this._ring = new THREE.Mesh(this._ringGeo, this._ringMat)
+    this._ring = new THREE.Mesh(_windRing(), this._ringMat)
     this._ring.frustumCulled = false
     this._ring.renderOrder = 3
     this._ring.visible = false
@@ -464,7 +445,10 @@ export class GpsSystem {
 
     this._dummy = new THREE.Object3D()
     this._col = new THREE.Color()
+    this._night = 0
     this.enabled = true
+    for (const m of this._mats) m.depthWrite = false   // the trails are see-through
+    this.setNight(0)
   }
 
   /** FEAT-41 seam: the story-mode assists page flips this. */
@@ -475,10 +459,12 @@ export class GpsSystem {
 
   /** FEAT-238: n = night factor 0..1 (1 = dark). Own glow falls to GPS_NIGHT_FLOOR, lit term (headlights) rises. */
   setNight (n) {
-    const glow = 1 - n * (1 - GPS_NIGHT_FLOOR)
+    this._night = n
+    const L = GUIDE_LOOK, glow = (1 - n * (1 - GPS_NIGHT_FLOOR)) * L.glow
     for (const m of this._mats) {
+      m.emissive.set(L.color)
       m.emissiveIntensity = glow
-      m.color.set(GPS_COLOR).multiplyScalar(n * GPS_LIT_GAIN)
+      m.color.set(L.color).multiplyScalar(L.lit + n * (GPS_LIT_GAIN - L.lit))
     }
   }
 
