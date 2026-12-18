@@ -172,6 +172,12 @@ when an owner answer opens work; Sonnet for text/UI.
 PgNNezGD1aoFJL1LVnUoKc) · feat397-listen-4 · feat398-squeal-listen-4 · feat402-lighting-dive · feat400-prices-period · plus the older
 feat120-clips, feat167-descs, feat379-rock-slide-listen, feat399-try-rigs, givers-lines.
 
+**Running agents (all systems go, owner 12-17 23:00: "use it all")** — each has a `lanes/<id>.now` line with its agent id:
+f414 (wind-white brighter, losers deleted; CarGame-land-feat-414-arrows) · p58c (PERF-58 step 3 menu bake; CarGame-land-perf-58-bake) ·
+pv1217 (INFRA-23 privacy scrub; CarGame-land-infra-23) · un1217 (FEAT-409/410; CarGame-land-ui-needs) · uc1217 (FEAT-405/408;
+CarGame-land-ui-cards) · f418 (nature options; CarGame-land-nature) · f419 (night look; CarGame-land-night) · f411 (shop dyno;
+CarGame-land-dyno). On each report: run its BROWSER JOB, land (merge --no-ff; one smoke per batch), card for looks.
+
 **Ready / in flight**
 - FEAT-388 auto box: land/feat-388-box @ 7c3f4a29 (CarGame-land-feat-388-box), DEC-749. Touge auto 0.681 -> 0.675 of par, 0 trouble.
   64 affected gates --serial + fingerprint-physics running -> wip/feat-388k/gates-64.log, fp-*.json. Green -> merge --no-ff, then the
