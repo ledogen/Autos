@@ -52,7 +52,7 @@ export const withPart = (fitted, id) => ({ ...fitted, [PARTS[id].slot]: id })
 /** FEAT-411: a power item's figure — the whole-hp change in peak power fitting it makes ("+13 hp", "−4 hp", "±0 hp"). */
 export function hpFigure (id, fitted) {
   const d = Math.round(peakHp(withPart(fitted, id))) - Math.round(peakHp(fitted))
-  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} hp`
+  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} ${powerOf(1)[1]}`
 }
 
 /** The dyno sheet for power mod `id` on the fitted set `fitted` (socket → part id, with an engine): an inline SVG and a
