@@ -1,8 +1,8 @@
 # Handoff 2026-11-12 (late night) — PERF-43 the per-wheel surface patch (in progress), then PERF-45, PERF-41, PERF-44
 
-**Worktree** `/Users/ledogen/CodeShit/CarGame-perf43` · **branch** `perf/perf-43-surface-patch` (off main 3d008134) ·
+**Worktree** `~/CodeShit/CarGame-perf43` · **branch** `perf/perf-43-surface-patch` (off main 3d008134) ·
 **port** 8043 (no server running; for an owner look: `nohup npx vite --port 8043 --strictPort > /tmp/v8043.log 2>&1 &`).
-Window title `CarGame-perf43 :8043`. Work ONLY here; start every Bash call with `cd /Users/ledogen/CodeShit/CarGame-perf43 && …`.
+Window title `CarGame-perf43 :8043`. Work ONLY here; start every Bash call with `cd ~/CodeShit/CarGame-perf43 && …`.
 Commit WIP every step (`git commit -m 'wip(PERF-43): …' -- <paths>`).
 
 ## Where things stand — PERF-43 CLOSED (owner, 2026-11-12); next is PERF-41
@@ -32,8 +32,8 @@ measured saving with before/after screenshot sheets; the owner picks (the look i
 ## Tools (git-invisible)
 
 - `wip/perf-42/spots.mjs <seed> <run dir> A` — query µs at bench spike vs calm positions. Run dir:
-  `/Users/ledogen/CodeShit/CarGame-perf37/perf-runs/2026-11-12-branch-connector-fix/`. A copy for main's side is in
-  `/Users/ledogen/CodeShit/CarGame/wip/perf-43/` (interleave A/B when the machine is loaded; quiet beats both).
+  `~/CodeShit/CarGame-perf37/perf-runs/2026-11-12-branch-connector-fix/`. A copy for main's side is in
+  `~/CodeShit/CarGame/wip/perf-43/` (interleave A/B when the machine is loaded; quiet beats both).
 - `wip/perf-43/prof-all.mjs <seed> <dir> A` under `node --cpu-prof --cpu-prof-dir=wip/perf-43/prof`, then
   `node wip/perf-42/under.cjs wip/perf-43/prof queryContacts` — inclusive/self time under the query, all spike positions.
 - `wip/perf-43/count.mjs <seed> <dir> A` — per-query call counts (resolves, searches, Newton evaluations).

@@ -1,6 +1,6 @@
 # Handoff — FEAT-39 GPS navigation assist (branch `feature/gps`)
 
-**Date:** 2026-07-21 · **Branch:** `feature/gps` · **Worktree:** `/Users/ledogen/CodeShit/CarGame-gps`
+**Date:** 2026-07-21 · **Branch:** `feature/gps` · **Worktree:** `~/CodeShit/CarGame-gps`
 **Base:** local `main` @ `dd80649` · **Status:** complete, user-previewed, unpushed, ready to merge.
 **All 38 gates green on the final code** (`npm run test:all` at `ff6a836`) — nothing to re-run.
 

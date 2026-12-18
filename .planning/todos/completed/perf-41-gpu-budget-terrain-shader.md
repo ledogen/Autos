@@ -11,7 +11,7 @@ source: PERF-37 session 3 (owner play on the PERF-38/39 branch, 2026-11-12) — 
 relates: [PERF-37 (parent; session 3 and the GPU split are recorded there), PERF-40 (the bench that measures these),
   PERF-11 (Normal's 1200-line render cap), FEAT-84 (the terrain surface shader), FEAT-85 (ground cover), PERF-16 (the
   on-demand shadow pass)]
-branch: perf/perf-37-tire-map — worktree /Users/ledogen/CodeShit/CarGame-perf37
+branch: perf/perf-37-tire-map — worktree ~/CodeShit/CarGame-perf37
 ---
 
 # PERF-41 — the GPU budget: the terrain's per-pixel shading
@@ -90,7 +90,7 @@ Tool: `wip/perf-41/gpucmp.mjs` (git-invisible). Note: GPU ms/frame does NOT move
 Pixels moved > 8/255 vs base: same-picture build 0.02–0.19 % (one 0.93 %), inside the base-vs-base rep floor of
 0.05–0.26 %. All four: 0.8–5.7 %, and only 0.01–0.08 % moved more than 32/255. The baked-noise bake costs ~59 ms at boot
 (512², 64 cells, a 213 m repeat at the 0.3 /m mottle scale). Seed 17535907's vista view crashed Chrome on base too
-(not this branch). Owner's sheet: https://claude.ai/artifact/CPc7eCYh59L3ktcM4nA61y
+(not this branch). Owner's sheet: [link removed]
 
 Lever 4 probe (`wip/perf-41/shadowprobe.mjs`, driving, unquiet machine, so ms are indicative only). The day clock is NOT
 the per-frame cost: day.js pushes the sun on a 0.1 h ladder (~one step per 6 s), so the far cascade re-renders only on
@@ -110,7 +110,7 @@ Owner, 2026-11-13: the baked noise (1b) is APPROVED, so lever 1 ships whole (1a+
   Valid seed 1768572700: drive 844 vs 844 Mcyc/s. Seed 17535907: 739 vs 751 (the no-cover drive was short). The
   ceiling is about 0. The 178 k cover triangles in the near pass do not show in the GPU's total load. Leave them as they are.
 - **Lever 1 while driving:** main 908 → 844 Mcyc/s (−7 %) on the valid seed. Parked −7…−11 % (bench) / −8…−18 % (fixed views).
-- Sheet updated: https://claude.ai/artifact/CPc7eCYh59L3ktcM4nA61y
+- Sheet updated: [link removed]
 
 ### 2026-11-13, resolution — lever 1 ships, the rest closed (owner)
 Owner: "res cap shouldnt be necessary to get the game super snappy. drop the fade and shadow changes, smoke and commit."

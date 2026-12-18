@@ -4,19 +4,19 @@ type: infra
 status: open
 severity: major
 opened: 2026-11-12
-source: owner, 2026-11-12 — the "ledorepo" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
+source: owner, 2026-11-12 — the "tracker" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
 relates: INFRA-11
 ---
 lane: unplaced (tooling — orchestrator or a Spare agent; touches no game code)
 
-# INFRA-13: ledorepo — private GitHub backup of memory, skills, hooks and the tracker data
+# INFRA-13: tracker — private GitHub backup of memory, skills, hooks and the tracker data
 
 ## Next steps
 Owner: Time Machine (or an equivalent whole-disk backup). `wip/` is decided: not backed up (DEC-195). The backup itself runs.
 
 ## Summary
 Claude Code state that lives outside the game repo (the memory folders, the hand-made skills, hooks, settings) and
-the tracker's data are backed up to the private `ledorepo` repo by hooks. Still exposed: `wip/` (66 MB of
+the tracker's data are backed up to the private `tracker` repo by hooks. Still exposed: `wip/` (66 MB of
 in-progress models and audio, git-invisible by design, left out by the owner's choice, DEC-195) and the machine as a whole (Time Machine is off).
 
 ## Description
@@ -39,7 +39,7 @@ preference), three skills (worktree, window-title, blender-game-asset), the `wor
 - [ ] Turn on Time Machine or an equivalent whole-disk backup — the cheap, complete answer to "the laptop died".
 
 ## Decisions
-- 2026-11-12, owner: the private repo is the ledorepo repo itself (see INFRA-11 § Decisions); the backup is a
+- 2026-11-12, owner: the private repo is the tracker repo itself (see INFRA-11 § Decisions); the backup is a
   folder in it.
 - 2026-11-13, owner: unpushed commits on main (7 on 2026-11-12; a push deploys Pages) are an accepted risk for
   now. **Loose end**, not work: no second remote is built. Revisit before closing this ticket.
@@ -50,7 +50,7 @@ preference), three skills (worktree, window-title, blender-game-asset), the `wor
 `~/.claude/settings.json` · `wip/`
 
 ## Log
-- 2026-11-13: the owner created `git@github.com:ledogen/ledorepo.git` (private). Cloned to `~/CodeShit/ledorepo`.
+- 2026-11-13: the owner created `the private tracker repo` (private). Cloned to `the private tracker folder`.
   `backup.sh` copies every project's memory folder (CarGame, AgenticFortress, alienhunt), the three hand-made
   skills, the hook, `settings.json`, and CarGame's `.claude/settings.local.json` + `RESUME.md`. First backup
   pushed (200 files, 1.1 MB). Restore check: a fresh clone's CarGame memory folder is byte-identical to the live one.

@@ -1,6 +1,6 @@
 # Handoff — tire-on-rock physics (BUG-99), Lane B, 2026-10-29
 
-**Worktree** `/Users/ledogen/CodeShit/CarGame-machine` · **branch** `feature/machine` · **serve** `:3282`
+**Worktree** `~/CodeShit/CarGame-machine` · **branch** `feature/machine` · **serve** `:3282`
 (if it is down: `npx vite --port 3282 --strictPort` from the worktree). Work ONLY there; own only Lane B's
 files. `git merge main` before starting. The owner tests on :3282 because main moves as other lanes merge.
 
@@ -45,4 +45,4 @@ cooldown, then the bugs BUG-89, BUG-54, BUG-92 (see HANDOFF-2026-10-24-consolida
 § Lane B).
 
 Before the owner /clears you: commit, set your task rows on the tracker page
-(https://claude.ai/artifact/8P7QDPAaKxKPtJuf6zvRVH), rewrite `lanes/b`'s handoff there.
+([link removed]), rewrite `lanes/b`'s handoff there.

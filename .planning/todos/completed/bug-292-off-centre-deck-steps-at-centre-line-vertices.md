@@ -17,7 +17,7 @@ lane: unplaced
 2. Or keep it open: there is nothing in `src/` to cure, so no prototype was built (a cure would move nothing the wheel rides).
 Two real, separate finds the census surfaced, each worth its own ticket if the owner wants them (see Description):
 a 15 cm deck drop at 28 points (= roadClearanceMargin), and centre-line grade breaks up to ~19 % inside 8 m (DEC-065 / DEC-409 ground).
-Sheet: `/Users/ledogen/CodeShit/CarGame/wip/bug-292-sheets/bug292-wheel-trace.png` (+ .svg).
+Sheet: `~/CodeShit/CarGame/wip/bug-292-sheets/bug292-wheel-trace.png` (+ .svg).
 
 ## Summary
 The claimed step (2·l·tan(φ/2)·grade at each centre-line vertex) does not exist in the deck the wheels ride, nor in the

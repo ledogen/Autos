@@ -53,7 +53,7 @@ Verified directly on 2026-08-16:
 ```
 $ title.sh --print                                    # what the hook computes
 CarGame  :8000 :8010
-$ title.sh --print /Users/ledogen/CodeShit/CarGame-par-reanchor
+$ title.sh --print ~/CodeShit/CarGame-par-reanchor
 CarGame-par-reanchor  :3872
 ```
 
@@ -62,9 +62,9 @@ worktree path (INFRA-04 fact #2). Confirmed live:
 
 | port | pid | cwd |
 |---|---|---|
-| 8000 | 35184 | `/Users/ledogen/CodeShit/CarGame` (main's dev server) |
+| 8000 | 35184 | `~/CodeShit/CarGame` (main's dev server) |
 | 8010 | 11155 | main — the `npm run dash` dashboard |
-| 3872 | 87487 | `/Users/ledogen/CodeShit/CarGame-par-reanchor` |
+| 3872 | 87487 | `~/CodeShit/CarGame-par-reanchor` |
 
 **The write itself is not the problem, and a fixer should not go hunting there.** `title.sh`
 distinguishes success from failure explicitly — success prints `window title: <t>` on stdout, failure

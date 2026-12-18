@@ -199,7 +199,7 @@ recovery each switched off.
 ## 8. 2026-09-14 — wrap-up rulings and the push
 
 Owner rulings after reviewing the FEAT-77 page's sites against current main
-(https://claude.ai/code/artifact/9e8d5edd-a7eb-4d97-aaa7-3539cbfe5a2e — then/now for every site
+([link removed] — then/now for every site
 they commented on; every "now violating" site of 2026-09-08 is clear on main, the "persisting"
 seed 3 row shrank 140 → 16 m, and the "five roads" tangle and the red mission edge are gone
 because the crossing rung deleted a leg at each — identical on main before and after the

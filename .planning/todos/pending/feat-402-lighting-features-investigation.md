@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-402: Lighting features investigation: many lights, reflections, AO, and whether WebGPURenderer is the elegant route
 
 ## Next steps
-Orchestrator: run the browser probe (`cd /Users/ledogen/CodeShit/CarGame-l402 && node test/feat402-light-probe.mjs`, ~12 min,
+Orchestrator: run the browser probe (`cd ~/CodeShit/CarGame-l402 && node test/feat402-light-probe.mjs`, ~12 min,
 quiet machine, out to main's `wip/feat-402/`), fold its numbers into the dive's "(probe)" cells, then put the dive
 `FEAT-402-lighting` on the owner's page. Owner: answer the dive.
 
@@ -44,3 +44,5 @@ change (sky.js), the obvious IBL source.
 - 2026-12-17, l402: dive `.planning/dives/FEAT-402-lighting.html` (brick by brick, stay on WebGLRenderer: SH sky fill + BUG-333,
   sky reflections on Standard materials, contact shadow, own light pool). Pure-node probes measured: sky fill sun-side/away 1.16–1.53,
   SH fit ≤ 3.2 %, 4.7 ms CPU; 807 GLB materials, 75 glossy/glass. Browser probe `test/feat402-light-probe.mjs` written, not run (DEC-630).
+- 2026-12-17 owner (DEC-760): after the light pool lands, porch lights on trailer homes as real point lights (FEAT-419 follow-on).
+- 2026-12-18 owner (chat): the sky probe's full shape (+37 % average wall fill at noon) — "Leave it out for now. I'm curious what taking it would gain - if we decided to adjust the levels to make sense after". Owed: frames of the full shape renormalized so overall exposure matches, to show what the wall:roof ratio change buys.

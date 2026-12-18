@@ -19,4 +19,4 @@ supersedes:
 
 **Replaces.** DEC-063's token palette and its two accent colours, for Roamer's screens only. A red band for trouble (damage, failure) was part of the recommendation but the owner's answer was "one green"; it is not ruled.
 
-**Source.** Owner, in chat, 2026-11-29, answering the canvas https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp.
+**Source.** Owner, in chat, 2026-11-29, answering the canvas [link removed].

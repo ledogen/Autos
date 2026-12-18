@@ -1,13 +1,13 @@
 # Handoff — Lane B, 2026-11-05 (compute hold; five items built, waiting to land)
 
 > **Superseded (2026-11-06 evening):** the live Lane B handoff is the tracker page's `lanes/b` doc
-> (https://claude.ai/artifact/8P7QDPAaKxKPtJuf6zvRVH). The hold below is lifted and everything listed here has landed.
+> ([link removed]). The hold below is lifted and everything listed here has landed.
 
-**Worktree** `/Users/ledogen/CodeShit/CarGame-machine` · **branch** `feature/machine` · **serve** `:3282`
+**Worktree** `~/CodeShit/CarGame-machine` · **branch** `feature/machine` · **serve** `:3282`
 — **STOPPED under the orchestrator's compute hold: do not restart it, or run heavy gates / sweeps / CDP,
 until the hold is lifted** (the owner is playing on this machine). Light single gates are OK. Work ONLY in
 the worktree; own only Lane B's files. `git merge main` before starting. Commit WIP at every working step.
-Tracker page: https://claude.ai/artifact/8P7QDPAaKxKPtJuf6zvRVH (Lane B rows; `lanes/b` handoff + agent
+Tracker page: [link removed] (Lane B rows; `lanes/b` handoff + agent
 name — write your session name there on every resume).
 
 ## Built on feature/machine, not landed — the orchestrator lands them as one merge after the hold

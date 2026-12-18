@@ -2,7 +2,7 @@
 
 **For:** Fable (next session)
 **Date:** 2026-07-21
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-junction-fix`  · branch `feature/junction-fix` (off `main` @ 9945bb8)
+**Worktree:** `~/CodeShit/CarGame-junction-fix`  · branch `feature/junction-fix` (off `main` @ 9945bb8)
 **Dev server:** `http://localhost:3615` (Vite, `npm run dev -- --port 3615 --strictPort`, running in bg)
 **node_modules:** symlinked from main checkout (`ln -s ../CarGame/node_modules`) so headless gates/scripts resolve `three`.
 **Uncommitted:** `src/road.js`, `src/road-mesh.js` (main.js debug scaffolding already reverted). NOT yet committed — user has not signed off.
@@ -125,7 +125,7 @@ the visual/driving goal; fix root not symptom; worldgen character must EMERGE fr
   --pitch=-1.45 --wait=7000 --out=/tmp/x.png` — launches its own Chrome on CDP 9222, fresh page load,
   reads current disk (picks up edits without a build). Node ~(253,−131); good angles used: overhead
   `--pitch=-1.45`, ground `--height=6 --zoff=20 --pitch=-0.5`.
-- **Replay the capture:** `node test/replay.mjs /Users/ledogen/Downloads/autos-capture-1784696173802.json`
+- **Replay the capture:** `node test/replay.mjs ~/Downloads/autos-capture-1784696173802.json`
   (there are several newer captures in ~/Downloads too). Confirms headless==game at a mark.
 - **Live CDP introspection:** temporarily add `window.__rs = () => roadSystem; window.__rms =
   () => roadMeshSystem` right after the RoadMeshSystem ctor in main.js (line ~1857), then drive a small
@@ -148,5 +148,5 @@ the visual/driving goal; fix root not symptom; worldgen character must EMERGE fr
 
 ## When done
 Commit FIX 1/2/3 as e.g. `fix(road): render + flatten one-sided trident junction pads`. Merge via
-`bash /Users/ledogen/.claude/skills/worktree/scripts/wt.sh merge junction-fix` (user must confirm).
+`bash ~/.claude/skills/worktree/scripts/wt.sh merge junction-fix` (user must confirm).
 There's an existing pending ticket `.planning/todos/pending/feat-save-persistence.md` — unrelated.

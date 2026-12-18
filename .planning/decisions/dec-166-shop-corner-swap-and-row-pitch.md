@@ -18,4 +18,4 @@ place (DEC-165), and "Repair the wheel" stands. The shop's list rows are spaced 
 
 **Replaces.** The 4 px row padding (rows ~25 px for text, 36 px with an item icon).
 
-**Source.** ledorepo `owed/feat196-look.answer.json`, 2026-11-14, the owner's note.
+**Source.** tracker `owed/feat196-look.answer.json`, 2026-11-14, the owner's note.

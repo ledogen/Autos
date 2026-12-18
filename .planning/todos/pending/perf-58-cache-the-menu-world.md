@@ -11,10 +11,11 @@ relates: BUG-326, DEC-711, DEC-638, DEC-637, DEC-057
 # PERF-58: cache the menu world so the title scene shows at once
 
 ## Next steps
-- Browser check of step 2 (the held menu frame): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=3 --story --out=/Users/ledogen/CodeShit/CarGame/wip/perf-58/menu-load-held.json`
+- Browser check of step 2 (the held menu frame): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=3 --story --out=~/CodeShit/CarGame/wip/perf-58/menu-load-held.json`
   (expect "cream showed after the click in 0/3 runs") and `node test/cdp-smoke.mjs`.
-- Step 3, the menu cache (DEC-711/DEC-638): from the probe's boot table, a stored network/terrain for the pinned seed or
-  baked title meshes; the boot's 3.5 s of band build + terrain ring is what it can save.
+- Step 3 browser measure (the baked network): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=5 --out=~/CodeShit/CarGame/wip/perf-58/menu-load-bake.json`
+  vs wip/perf-58/menu-load.json; expect the mark `reseat: menu bake adopted` (not `override band build`) and the menu ~2 s sooner.
+- If the terrain ring (1.35 s) still matters after that, it is the next bake candidate (chunk heights; bigger file).
 
 ## Summary
 The menu world is a pinned seed nobody plays (DEC-637), so it may be stored rather than built (DEC-638). Today the player
@@ -22,7 +23,7 @@ looks at the cream backdrop while it builds.
 
 ## Tracker
 - [ ] cold menu load measured and split by stage
-- [ ] the cache built, with its download size stated
+- [x] the cache built, with its download size stated (road network only: data/menu-network.json 111 KB, 68 KB gzipped; browser measure owed)
 - [ ] starting a game keeps the menu world on screen (built 2026-12-14, held frame; browser check owed) as the backdrop while the new world loads, instead of cutting to the
   cream background (owner inbox 2026-12-13: "When you start a game from the main menu, it reverts back to the cream background
   while loading instead of holding the menu world as the back road")
@@ -32,6 +33,11 @@ looks at the cream backdrop while it builds.
 - Step 2 is a held FRAME, not a live menu world: every world system is a module singleton in one scene and the reseed
   disposes it in place, so two worlds cannot coexist without duplicating them all. The frame is a canvas-sized 2D bitmap
   (about 8 MB at 1920x1080, 21 MB at 2880x1800), freed at the hand-over. Loads with no menu world on screen keep the stage.
+- Step 3 bakes the menu seat's ROAD NETWORK (the 2.2 s band build), not a still image: an image depends on the window's size,
+  lens shift and quality, and needs Chrome to make and check. The bake is the network Worker's reply for that exact request,
+  adopted through RoadNetworkClient.adopt; its key is the seat, the radius and the values of the 36 params the build reads, so
+  any mismatch (another row, a world preset after a game, a quality radius) builds cold. test/menu-bake.mjs (gate) fails when a
+  fresh build differs from the file; `node test/menu-bake.mjs --write` regenerates it.
 - DEC-711, DEC-638 (the menu world may be baked), DEC-637, DEC-057 (played worlds stay cold)
 
 ## Links
@@ -46,3 +52,6 @@ looks at the cream backdrop while it builds.
   `#menu-held` in index.html) until `_exitStageLoad`/`_showMainMenu`; the loop draws nothing meanwhile. Probe counts `held`
   as not cream. Pure-node gates below; browser check owed.
 - 2026-12-17 orchestrator: step 2 browser check (wip/perf-58/menu-load-held.json, 3 runs): cream after the start click in 0/3 runs, the held frame stays up until the run HUD (13.1 s median to the HUD, held frame off at 14.7 s). Step 3 (the bake) dispatched to lane p58c on land/perf-58-bake.
+- 2026-12-17: step 3 (lane p58c): data/menu-network.json (111 KB, 10 runs) + src/menu-bake.js, adopted in main.js's menu seat;
+  gate test/menu-bake.mjs (fresh-build equality + exact decode). Browser measure owed (Next steps).
+- 2026-12-17 orchestrator: step 3 measured on main (wip/perf-58/menu-load-bake.json, 5 cold runs, built app): menu shown 2.60 s median (was 4.24 s; range 2.56–2.67). 'reseat: menu bake adopted' at 0.69 s, first frame 0.86 s.

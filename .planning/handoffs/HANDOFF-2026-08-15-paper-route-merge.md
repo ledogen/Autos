@@ -3,7 +3,7 @@
 **You are merging 29 commits that deliver FEAT-61 (the paper route), FEAT-60 (modelled POI markers)
 and FEAT-63 (the GPS re-plan). Read the whole of §1 before you type `git merge`.**
 
-Branch: `feature/paper-route` @ `4e2c52a`, worktree `/Users/ledogen/CodeShit/CarGame-paper-route`.
+Branch: `feature/paper-route` @ `4e2c52a`, worktree `~/CodeShit/CarGame-paper-route`.
 Merge base: `37489ef`. Tree is clean; every commit is gated.
 
 **Two owner rulings shape this merge, both 2026-08-15:** the topo map stays and only its customer

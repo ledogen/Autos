@@ -4,7 +4,7 @@
 Git reports this merge as CLEAN. It is not. There is exactly ONE thing to hand-resolve, it is four
 lines, and `git merge` will not flag it. Read §1 before you type anything.**
 
-Branch: `feature/router-v1-cull` @ `88dbff5`, worktree `/Users/ledogen/CodeShit/CarGame-router-v1-cull`.
+Branch: `feature/router-v1-cull` @ `88dbff5`, worktree `~/CodeShit/CarGame-router-v1-cull`.
 Merge base: `7d9bdcd`. Main is 4 commits ahead of that base at time of writing (`480a8db`).
 Branch tree is clean; all three commits are gated.
 

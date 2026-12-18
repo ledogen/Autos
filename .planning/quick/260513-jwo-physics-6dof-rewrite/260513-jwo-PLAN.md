@@ -64,16 +64,16 @@ Same module exports, same call signatures, no new dependencies.
 </objective>
 
 <execution_context>
-@/Users/ledogen/.claude/get-shit-done/workflows/execute-plan.md
+@~/.claude/get-shit-done/workflows/execute-plan.md
 </execution_context>
 
 <context>
-@/Users/ledogen/CodeShit/CarGame/CLAUDE.md
-@/Users/ledogen/CodeShit/CarGame/data/ranger.js
-@/Users/ledogen/CodeShit/CarGame/src/tire.js
-@/Users/ledogen/CodeShit/CarGame/src/physics.js
-@/Users/ledogen/CodeShit/CarGame/src/vehicle.js
-@/Users/ledogen/CodeShit/CarGame/src/main.js
+@~/CodeShit/CarGame/CLAUDE.md
+@~/CodeShit/CarGame/data/ranger.js
+@~/CodeShit/CarGame/src/tire.js
+@~/CodeShit/CarGame/src/physics.js
+@~/CodeShit/CarGame/src/vehicle.js
+@~/CodeShit/CarGame/src/main.js
 
 <interfaces>
 <!-- Locked exports — signatures must not change (D-05, D-06). -->
@@ -121,7 +121,7 @@ params fields added by this task (ranger.js):
     Do NOT remove any existing fields. Do NOT freeze the object.
   </action>
   <verify>
-    <automated>node -e "import('/Users/ledogen/CodeShit/CarGame/data/ranger.js').then(m => { const p = m.RANGER_PARAMS; console.assert(p.maxReverseTorque === 400, 'maxReverseTorque missing'); console.assert(p.corneringStiffness === 50000, 'corneringStiffness missing'); console.log('OK') })"</automated>
+    <automated>node -e "import('~/CodeShit/CarGame/data/ranger.js').then(m => { const p = m.RANGER_PARAMS; console.assert(p.maxReverseTorque === 400, 'maxReverseTorque missing'); console.assert(p.corneringStiffness === 50000, 'corneringStiffness missing'); console.log('OK') })"</automated>
   </verify>
   <done>
     RANGER_PARAMS contains maxReverseTorque: 400 and corneringStiffness: 50000.
@@ -153,7 +153,7 @@ params fields added by this task (ranger.js):
   </action>
   <verify>
     <automated>node -e "
-import('/Users/ledogen/CodeShit/CarGame/src/tire.js').then(m => {
+import('~/CodeShit/CarGame/src/tire.js').then(m => {
   // At rest: latVel=0, longVel=0 → slipAngle=0 → force=0
   const p0 = { corneringStiffness: 50000, _lateralVelocity: 0, _longitudinalVelocity: 0 }
   const f0 = m.computeLateralForce(0, 1000, p0)
@@ -275,8 +275,8 @@ import('/Users/ledogen/CodeShit/CarGame/src/tire.js').then(m => {
     <automated>node -e "
 // Smoke test: verify physics.js and ranger.js import without error
 Promise.all([
-  import('/Users/ledogen/CodeShit/CarGame/src/physics.js'),
-  import('/Users/ledogen/CodeShit/CarGame/data/ranger.js')
+  import('~/CodeShit/CarGame/src/physics.js'),
+  import('~/CodeShit/CarGame/data/ranger.js')
 ]).then(([phys, data]) => {
   console.assert(typeof phys.stepPhysics === 'function', 'stepPhysics missing')
   console.assert(typeof phys.getDriveTorque === 'function', 'getDriveTorque missing')
@@ -315,7 +315,7 @@ Promise.all([
     No functional change to vehicle.js.
   </action>
   <verify>
-    <automated>grep -n "maxReverseTorque\|maxBrakeTorque\|getDriveTorque" /Users/ledogen/CodeShit/CarGame/src/vehicle.js</automated>
+    <automated>grep -n "maxReverseTorque\|maxBrakeTorque\|getDriveTorque" ~/CodeShit/CarGame/src/vehicle.js</automated>
   </verify>
   <done>
     vehicle.js does not call getDriveTorque or reference maxBrakeTorque/maxReverseTorque in
@@ -391,7 +391,7 @@ Promise.all([
     Do NOT add imports — THREE.Object3D is already available via `import * as THREE from 'three'`.
   </action>
   <verify>
-    <automated>grep -n "carGroup\|Object3D" /Users/ledogen/CodeShit/CarGame/src/main.js</automated>
+    <automated>grep -n "carGroup\|Object3D" ~/CodeShit/CarGame/src/main.js</automated>
   </verify>
   <done>
     main.js contains `const carGroup = new THREE.Object3D()`.

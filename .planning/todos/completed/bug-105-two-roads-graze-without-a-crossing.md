@@ -4,7 +4,7 @@ type: bug
 status: closed 2026-11-07 — fixed: Stage 1/2 (14c6feb6), the loop trim + crossings promoted (bab775af), the overlap join (89658b12)
 severity: major
 opened: 2026-11-03
-source: owner capture /Users/ledogen/Downloads/autos-capture-1793661257788.json (seed 163384989, free roam, mark
+source: owner capture ~/Downloads/autos-capture-1793661257788.json (seed 163384989, free roam, mark
   (−12734, 14911)) — "legs intersecting". Owner, 2026-11-03: "document this as another thing we need to fix, also on main"
 relates: BUG-104 (two legs of ONE node overlap — a different pair shape), FEAT-77 (the clearance rule), test/lib/close-pairs.mjs,
   BUG-64 (earthwork between close roads)
@@ -36,7 +36,7 @@ should have crossed at a registered crossing or should have kept clear.
 - [x] The capture replays clean.
 - [x] The fix keeps every world window-invariant (the invariance and restream gates stay green).
 
-## Second capture of the class — /Users/ledogen/Downloads/autos-capture-1793661187695.json (2026-11-03)
+## Second capture of the class — ~/Downloads/autos-capture-1793661187695.json (2026-11-03)
 
 Sent as a tunnel collision; the BUG-67 re-assessment (proto/node-reseat, `wip/reseat/sibling.mjs`) found it is not one.
 Two legs of site node `-13,10,0` (seed 163384989, mark (−8224, 6860)) come out of their tunnels and CROSS each other
@@ -254,7 +254,7 @@ Stage 2 is the main fix, and its T-at-the-touch design gets written up here befo
 4. Stage 2: the shipped-line backstop. Design note here first, then build. Census to zero.
 5. Gates with re-justified pins, the random-seed gate leg, sheets, then the owner.
 
-Work on `feature/spare` (`/Users/ledogen/CodeShit/CarGame-spare`, :3885) after PERF-31 lands. Probes go in
+Work on `feature/spare` (`~/CodeShit/CarGame-spare`, :3885) after PERF-31 lands. Probes go in
 `wip/bug-105/`. The prototype `proto/bug-105` (`CarGame-bug105`) is the reference, and it is retired once Stage 1 is
 ported.
 
@@ -622,7 +622,7 @@ goes to the orchestrator.
 - Coverage follow-up `6db8d0c7`: BUG-105 healed `region-pieces`' split seed 3309753130, so BUG-85's filter went
   unexercised there. Replaced with 229165396, a census random seed whose planners' graph falls in 2 pieces and
   strands 1.5 km. All checks pass; it still needs landing.
-- **Open: the owner's four calls**, on the sheets page https://claude.ai/artifact/U18febBn14QDM9NiPZBhKB and the
+- **Open: the owner's four calls**, on the sheets page [link removed] and the
   tracker. Close this ticket once they are answered and built, or ruled "leave".
 
 **Correction (2026-11-06, PERF-27 quiet window): the acceptance numbers above were taken on seed 6, the boot seed — no
@@ -715,7 +715,7 @@ card", the brake race under load (ceilings ×5.1). The pad step alone then passe
 full rerun on a quiet box is owed.
 
 **Owed:**
-- The owner's answer on the page https://claude.ai/artifact/C4jUxhQbgiwyHwor2aq1Ho, tracker item `bug105-trim`: the
+- The owner's answer on the page [link removed], tracker item `bug105-trim`: the
   400 m cut-off, and the two sharp bends.
 - The full smoke on a quiet box.
 - The landing.
@@ -800,7 +800,7 @@ That leaves **one real overlap in 240 windows: 1394642004**, in the fresh seeds.
 368253,1465649,-1`, 960 m) lies within 8 m of `g:1,1,1:1,2,1` for ~80 m (1.2 m at the closest; within 22 m for 140 m).
 Reproduced from a window centred on the site.
 
-**The owner's call** (tracker item `bug105-overlap`; sheet https://claude.ai/artifact/TKp2wYytwJnKenJjHPmwDE):
+**The owner's call** (tracker item `bug105-overlap`; sheet [link removed]):
 - (a) **join with two Ts** (recommended): a T where they first touch, the shared ~80 m on the trunk's pavement, a T
   where they part. It keeps every connection and drops only the duplicate stretch.
 - (b) **drop the side road:** 960 m and its T. 0,1,0 → that T becomes 7.4 km by road instead of 0.96 km.

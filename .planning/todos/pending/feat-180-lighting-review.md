@@ -51,7 +51,7 @@ The low light starts really being limiting"
 
 ## The review page (Spare, 2026-11-07)
 
-https://claude.ai/artifact/DxWoxDmsUvjoaQ8CxxCksm. Built by `wip/feat-180/` (`shoot.mjs`, `gen-page.mjs`, `curve.mjs`, `page/`).
+[link removed]. Built by `wip/feat-180/` (`shoot.mjs`, `gen-page.mjs`, `curve.mjs`, `page/`).
 `src/` is untouched: the 8 pm frames swap `SKY_CYCLE.keyframes` in-page.
 
 - **Shots:** the truck on a road at 05, 06, 07, 09, 12, 16, 18, 19, 20 and 22:00 on random seeds 3583777560,

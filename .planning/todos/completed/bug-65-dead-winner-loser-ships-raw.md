@@ -46,7 +46,7 @@ class; seed 67 (−1688,165) is a promoted side road hugging its sibling near it
 ## Pictures
 
 - Seed 6 (−3040,4908) overhead + plan drawing (the arms of a switchback whose apex is the node):
-  https://claude.ai/code/artifact/28c7b3aa-0137-44ec-a97d-a9b235a41ad2
+  [link removed]
 
 ## Cost estimate
 

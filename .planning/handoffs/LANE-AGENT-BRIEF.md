@@ -10,11 +10,11 @@ The owner does not talk to you. The orchestrator does. CLAUDE.md applies in full
 ## Start
 
 1. Your prompt names your lane id (`a` / `b` / `c` / `s`), worktree, branch, port and the ONE task. Read your
-   handoff: the file `/Users/ledogen/CodeShit/ledorepo/projects/cargame/lanes/<id>.handoff.md` (plain markdown, yours alone to write; the tracker's Lanes tab
+   handoff: the file `$TRACKER_DIR/lanes/<id>.handoff.md` (plain markdown, yours alone to write; the tracker's Lanes tab
    at http://localhost:8010 shows it). Then read the task's ticket.
 2. Work ONLY in your worktree. **Your Bash working directory does not persist between calls**: start every Bash
    call with `cd <worktree> && …` (or use `git -C <worktree>`), and give Read/Edit absolute paths. An edit in
-   `/Users/ledogen/CodeShit/CarGame/` (main) is a mistake unless the orchestrator asked for it.
+   `~/CodeShit/CarGame/` (main) is a mistake unless the orchestrator asked for it.
 3. Merge main first if you're behind (`git merge main`), unless the branch is a landing branch already under review.
 4. **Before planning**: read the decision records that govern what you will touch
    (`grep -l -e <ticket id> -e <file> -e <subsystem word> .planning/decisions/*.md`) and list any conflict with the
@@ -30,7 +30,7 @@ The owner does not talk to you. The orchestrator does. CLAUDE.md applies in full
   measurement. Chrome is one shared queue and a lane that waits on it is stopped by the harness and never resumes
   on its own: that stalled a night of lanes on 2026-12-04. Instead: prove what you can pure-node, and when a
   picture or a browser run is needed, WRITE the script (one command, run from your worktree root, output to a
-  named folder under `/Users/ledogen/CodeShit/CarGame/wip/<ticket>/`), commit, and hand back with the exact
+  named folder under `~/CodeShit/CarGame/wip/<ticket>/`), commit, and hand back with the exact
   command under a line `BROWSER JOB:`. The orchestrator runs it and resumes you with the results if there is
   anything to fix. Hand back finished, never "waiting".
 - **A job over ~10 min** (a gate run, a soak, a census): start it detached, `nohup <cmd> > <log> 2>&1 &`, and wait
@@ -74,7 +74,7 @@ Every tool round re-sends your whole context, so cost grows with what you have R
 ## On stop: hand off, then report
 
 1. Commit everything (WIP is fine). Long jobs may keep running detached; name their logs.
-2. **Rewrite `/Users/ledogen/CodeShit/ledorepo/projects/cargame/lanes/<id>.handoff.md`** (the Write tool; no versions, nobody else writes
+2. **Rewrite `$TRACKER_DIR/lanes/<id>.handoff.md`** (the Write tool; no versions, nobody else writes
    it). Then write ONE line, `stopped (<done|blocked>): <one line> · <HH:MM>`, to `lanes/<id>.now` in the same folder (overwrite the whole file: it holds exactly one line, never append): the
    page shows it as the lane's "now" line. Touch no other file in that folder. The handoff is a resume
    prompt, NOT a diary: **≤ 40 lines, rewritten whole every time**. History belongs in tickets and commits. Sections:
