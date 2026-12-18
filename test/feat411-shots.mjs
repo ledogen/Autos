@@ -24,14 +24,26 @@ try {
   // The look needs the part on the shelf: put it in random slot 0 (the same module instance main.js reads).
   await js(`(async () => { const m = await import('/src/shop-stock.js'); m.runShelves.shops[${JSON.stringify(shopId)}].slots[0] = { id: '${PART}', cond: 1, expiresAt: window.__day().clockH() + 30 } })()`)
   await js('document.querySelector("#svc-screen [data-tab=maint]")?.click()'); await sleep(200)
+  await screenshot(client, `${OUT}/maint-engine-row.png`)   // item 4: the engine row's labelled figures
   await js(`document.querySelector('#svc-screen [data-act=node][data-id="mods"]')?.click()`); await sleep(300)
   await screenshot(client, `${OUT}/maint-power-mods.png`)
   await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()'); await sleep(200)
   await js(`document.querySelector('#svc-screen [data-act=node][data-item="${PART}"]')?.click()`); await sleep(400)
   const panel = await js('!!document.querySelector("#svc-screen .sv-dypanel .sv-dyno")')
   await screenshot(client, `${OUT}/shop-${PART}.png`)
+  // dyno tick size as drawn (floor 12 px), at 100 % and 140 %
+  const tick = `(() => { const t = document.querySelector('#svc-screen .sv-dyno text'), sv = t.ownerSVGElement; return +(parseFloat(getComputedStyle(t).fontSize) * sv.clientWidth / sv.viewBox.baseVal.width).toFixed(2) })()`
+  const tick100 = await js(tick)
   await js('window.__applyUiScale(140)'); await sleep(400)   // FEAT-355: the UI size slider at 140 % (the old Big)
   await screenshot(client, `${OUT}/shop-${PART}-big.png`)
-  console.log(`FEAT-411 shots in ${OUT} · dyno panel ${panel ? 'drawn' : 'MISSING'}`)
+  const tick140 = await js(tick)
+  // item 3: a long name hovered, mid-scroll (slot 1 holds the sport front anti-roll bar)
+  await js('window.__applyUiScale(100)'); await sleep(300)
+  await js('document.querySelector("#svc-screen [data-act=node][data-item=\'' + PART + '\']")?.click()'); await sleep(200)
+  const long = await js(`(async () => { const m = await import('/src/shop-stock.js'); m.runShelves.shops[${JSON.stringify(shopId)}].slots[1] = { id: 'arbFrontSport', cond: 1, expiresAt: window.__day().clockH() + 30 } })()`)
+  await sleep(500)
+  const r = await js(`(() => { const b = document.querySelector('#svc-screen [data-slot="1"]')?.getBoundingClientRect(); return b && [b.x + 40, b.y + b.height / 2] })()`)
+  if (r) { await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0], y: r[1] }); await sleep(1500); await screenshot(client, `${OUT}/shop-name-scroll.png`) }
+  console.log(`FEAT-411 shots in ${OUT} · dyno panel ${panel ? 'drawn' : 'MISSING'} · tick px @100% ${tick100} @140% ${tick140} (want >= 12)`)
   if (!panel) process.exitCode = 1
 } finally { cleanup(); try { v.proc.kill() } catch {} }
