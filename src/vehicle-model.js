@@ -41,6 +41,7 @@ import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { CHUNK_SIZE } from './terrain-height.js'   // FEAT-223: the prop-shadow atlas tiles one chunk each
 import { camberLean, toeOffset } from './alignment.js'
 import { carcassRadialOffset, wheelRunoutOf, runoutAtContact, wheelRadiusOf } from './suspension.js'
+import { createContactShadow, CONTACT_SHADOW } from './contact-shadow.js'
 import { REV_THRESHOLD } from './drivetrain.js'
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore
 
@@ -277,6 +278,8 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // syncMeshesToState drives carGroup.position and carGroup.quaternion; children follow automatically.
   const carGroup = new THREE.Object3D()
   scene.add(carGroup)
+  const contactShadow = createContactShadow(scene)   // FEAT-402: on the ground, not a carGroup child
+  const _contacts = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], _csFwd = new THREE.Vector3()
 
   // ── Headlight beam cookies (SpotLight.map) ─────────────────────────────────
   // A projected grayscale texture multiplies the spot's output, so the cookie IS the beam's intensity
@@ -774,7 +777,15 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
           (front ? (params.suspensionBodyOffsetFront || 0) : (params.suspensionBodyOffsetRear || 0))
         const strutLen = (front ? params.suspensionRestLengthFront : params.suspensionRestLengthRear) - (state.strutComp?.[i] ?? 0)
         wheelMeshes[i].position.set(mx, my - strutLen, mz)
+        // FEAT-402: this tire's contact point, world (hub minus the wheel radius along body-down), for the contact shadow.
+        _contacts[i].set(mx, my - strutLen - params.wheelRadius, mz).applyQuaternion(state.quaternion).add(state.position)
       }
+    }
+    {
+      let loaded = 0
+      for (let i = 0; i < 4; i++) if ((state.wheelDebug?.[i]?.fn ?? 0) > 0) loaded++
+      contactShadow.update(_contacts, loaded, _csFwd.set(0, 0, -1).applyQuaternion(state.quaternion),
+        (params.trackFront + params.trackRear) / 2, params.wheelbase)
     }
 
     // ── Light response ──────────────────────────────────────────────────────
@@ -850,6 +861,11 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
       .name('cycle headlights (L)')
 
     const reapply = () => applyHeadlights()
+    const cs = f.addFolder('Contact shadow (FEAT-402)'); cs.close()
+    cs.add(CONTACT_SHADOW, 'enabled').name('contact shadow')
+    cs.add(CONTACT_SHADOW, 'opacity', 0, 1, 0.01)
+    cs.add(CONTACT_SHADOW, 'padW', 0, 1, 0.01).name('pad width (m)')
+    cs.add(CONTACT_SHADOW, 'padL', 0, 2, 0.01).name('pad length (m)')
     // Day/night: how dim the CAST pools are in full daylight (0 = invisible, 1 = same as night).
     f.add(LIGHT_ENV, 'dayScale', 0, 1, 0.01).name('day cast scale')
 
