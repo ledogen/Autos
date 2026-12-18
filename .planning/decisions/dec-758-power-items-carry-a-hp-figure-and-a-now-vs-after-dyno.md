@@ -1,6 +1,6 @@
 ---
 id: DEC-758
-status: draft
+status: standing
 decided: 2026-12-17
 area: ui
 governs: FEAT-411, FEAT-189, DEC-010, src/dyno.js, src/service-screen.js, power mods, dyno curve, shop
@@ -18,3 +18,5 @@ Read as: a power item's shelf row shows the change in peak power fitting it make
 **Replaces.** DEC-010 ("No number on a part, ever") for power items only — draft because the two conflict: it stands for every other part. DEC-595's in-row sheet against the bare stock engine.
 
 **Source.** Owner, FEAT-400 findings dive answers, 2026-12-17; built by lane f411. The reading above (where the figures sit, "current" = the fitted set, the two tokens) is an agent's and awaits approval.
+
+**Approved.** Owner, chat 2026-12-18: "Approve DEC-758".

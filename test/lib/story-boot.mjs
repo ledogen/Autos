@@ -78,3 +78,38 @@ export async function skipOpening (ctl) {
   if (await js('window.__vs.ignition?.state') !== 'running') { await key('i', true); await until(() => js('window.__vs.ignition?.state === "running"'), 8000); await key('i', false) }
   if (await js('!!window.__vs.parked')) await tap(' ')
 }
+
+/**
+ * Seat the truck in the nearest live auto shop's park box (its lift: window.__towSeat, as cdp-smoke does) and park it the
+ * way cdp-smoke's park() does, so the page sees a fresh parked EDGE (its 10 Hz trigger opens the service screen on it):
+ * wait out the teleport's drop, release a latched brake, hold Space to rest, let go, tap to latch if it is not. One re-try
+ * (release, park again). Returns the shop's id with the screen up, past the Shop / Jobs chooser (FEAT-394). Throws with
+ * the page's state when the screen never opens. FEAT-411's shot scripts use it.
+ */
+export async function parkAtAutoShop ({ js, key, tap }) {
+  const seat = await js(`(() => { const v = window.__vs.position, q = window.__map2d()._getPois().filter(q => q.type === 'autoShop' && !q.hidden)
+    .sort((a, b) => Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z))[0]
+    if (!q) return null; const s = window.__towSeat(q); return { id: q.id, x: s.x, z: s.z, h: s.heading } })()`)
+  if (!seat) throw new Error('no auto shop in this region')
+  await js(`window.__seated = false; window.__teleport(${seat.x}, ${seat.z}, ${seat.h}).then(() => { window.__seated = true })`)
+  if (!await until(() => js('window.__seated'), 30000)) throw new Error('teleport never seated')
+  const speed = 'window.__vs.velocity.length()'
+  await until(() => js(`${speed} < 0.3`), 10000)   // the 0.5 m drop lands and settles
+  const open = () => js('document.getElementById("svc-screen").checkVisibility()')
+  for (let i = 0; i < 2 && !await open(); i++) {
+    if (await js('!!window.__vs.parked')) { await tap(' '); await sleep(400) }   // a fresh edge
+    await key(' ', true); await sleep(500)
+    await until(() => js(`${speed} < 0.5`), 20000)
+    await key(' ', false); await sleep(100)
+    if (!await js('!!window.__vs.parked')) await tap(' ')
+    await until(open, 5000)
+  }
+  if (!await open()) {
+    const st = await js(`JSON.stringify({ parked: window.__vs.parked, speed: +${speed}.toFixed(2), at: [+window.__vs.position.x.toFixed(1), +window.__vs.position.z.toFixed(1)],
+      seat: [${seat.x.toFixed(1)}, ${seat.z.toFixed(1)}], tutorial: window.__tutorial?.().phase, mission: window.__mission?.().state,
+      dialogue: getComputedStyle(document.getElementById('dialogue-panel')).display })`)
+    throw new Error(`no service screen at the shop ${seat.id}: ${st}`)
+  }
+  await js('document.querySelector("#svc-screen [data-act=shop]")?.click()')   // FEAT-394: past the Shop / Jobs chooser
+  return seat.id
+}

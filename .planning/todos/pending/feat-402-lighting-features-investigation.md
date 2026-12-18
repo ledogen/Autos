@@ -54,3 +54,5 @@ change (sky.js), the obvious IBL source.
 - 2026-12-18, sk1218: DEC-770 (2fc8bc50). Brick 1 74c1b5bb: LightProbe = the old hemisphere + the sky's compass variation (roof,
   floor, compass-mean wall unchanged; toward/away 1.12 noon, 1.50 at 19:00, the real sky's). Contact shadow 06c56c7e (default on,
   Vehicle Lights › Contact shadow). Gates sky-probe, contact-shadow. Unverified in a browser: the look frames are a BROWSER JOB.
+- 2026-12-17 owner (DEC-760): after the light pool lands, porch lights on trailer homes as real point lights (FEAT-419 follow-on).
+- 2026-12-18 owner (chat): the sky probe's full shape (+37 % average wall fill at noon) — "Leave it out for now. I'm curious what taking it would gain - if we decided to adjust the levels to make sense after". Owed: frames of the full shape renormalized so overall exposure matches, to show what the wall:roof ratio change buys.
