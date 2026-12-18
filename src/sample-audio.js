@@ -29,6 +29,7 @@ const NAMES = [
   'bump/low', 'bump/med', 'bump/high', 'handbrake/pull', 'handbrake/release',
   'engine/keyoff', 'engine/starter-take',
   'money/paid', 'money/paying', 'ambience/camp-zip',
+  ...sets('rockslide/impact', 4), 'rockslide/bed', 'rockslide/bed-boss', 'rockslide/blast',   // FEAT-379
   'ambience/birds-1', 'ambience/birds-2', 'ambience/campfire', 'ambience/jobsite', 'ambience/stream-far', 'ambience/stream-near',
   ...SHOP_TOOLS.flat(),
 ]
@@ -61,20 +62,21 @@ function pickName (pick) {
 
 /**
  * @param {string|string[]} pick
- * @param {{gain?:number, jitter?:boolean, at?:number, fadeIn?:number, from?:number}} [o] gain is linear; `at` s from now; `from` s into the take
+ * @param {{gain?:number, jitter?:boolean, at?:number, fadeIn?:number, from?:number, rate?:number, pan?:number}} [o] gain is linear; `at` s from now; `from` s into the take; `rate` × the pitch; `pan` −1 (left) … 1 (right)
  * @returns {{src:AudioBufferSourceNode, gain:GainNode, dur:number}|null}
  */
-export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0, from = 0 } = {}) {
+export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0, from = 0, rate = 1, pan = 0 } = {}) {
   const ctx = liveContext(), buf = ctx && bufs.get(pickName(pick))
   if (!buf) return null
   const t = ctx.currentTime + at
   const src = ctx.createBufferSource()
   src.buffer = buf
-  if (jitter) src.playbackRate.value = jit(0.075)
+  src.playbackRate.value = rate * (jitter ? jit(0.075) : 1)
   const g = ctx.createGain()
   const level = gain * (jitter ? db(3) : 1)
   if (fadeIn) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + fadeIn) } else g.gain.value = level
-  src.connect(g); g.connect(getWorldBus())
+  src.connect(g)
+  if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(getWorldBus()) } else g.connect(getWorldBus())
   src.start(t, from)
   return { src, gain: g, dur: (buf.duration - from) / src.playbackRate.value }
 }

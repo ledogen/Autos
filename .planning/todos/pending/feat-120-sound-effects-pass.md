@@ -530,9 +530,10 @@ is 40 s of random takes at random gaps (1.5–6 s) and levels (−8–0 dB). In 
 ## Library
 
 ### Rock slide
-status: todo · group: world
+status: wip · group: world
 FEAT-26/27. Impossible to stage. Sonniss / CC0 Freesound "rockfall", "landslide", layered with the
 material transients above. AI generator as a fallback.
+- **FEAT-379 (agent cut, owner's ear pending):** two takes, `r1-regular` and `r1-boss`, in `wip/audio/rock-slide/` and `wip/audio/rock-slide-boss/`: a rumble bed (Soundrangers *rockslide_02*; boss adds a lowpassed thunder tail) under four per-rock impacts (Soundrangers boulder/brick, Antisample *Garbage 09*), and for the boss a recorded blast crack (Soundrangers Thunder *big_crack_02*) under the cartoon blast. Cuts: `wip/audio/rock-slide/cut.sh`.
 
 ### Day birds
 status: wip · group: world

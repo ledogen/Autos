@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-379: Rock slide sounds, one for the boss's slides and one for a regular slide
 
 ## Next steps
-Re-download the Sonniss pack below (owner), then a lane cuts takes and wires them to the two slide kinds.
+Built and wired (land/feat-379-rock-slide). Owner listens to the two takes in the Sounds tab (Rock slide card); browser: cdp-smoke's rockslide step.
 
 ## Summary
 FEAT-120's "Rock slide" row is still todo. Two sounds: the boss run's blasting slides (bigger, a blast then the fall) and the
@@ -25,12 +25,13 @@ Library (`python3 -I wip/sonniss/sort.py find rock`): best source "Soundrangers 
 the per-rock impacts (the slide's bodies already exist: an impact per rock contact, capped).
 
 ## Tracker
-- [ ] Takes in wip/audio/rock-slide-boss and wip/audio/rock-slide (the Sounds tab plays them)
-- [ ] Wired: boss slides vs regular slides, distance-attenuated, a cap on per-rock voices
+- [x] Takes in wip/audio/rock-slide-boss and wip/audio/rock-slide (the Sounds tab plays them)
+- [x] Wired: boss slides vs regular slides, distance-attenuated, a cap on per-rock voices
 - [ ] Owner's ear
 
 ## Files
-`src/*-audio.js` · `src/boss-slide.js` · `src/rockslide.js`
+`src/rockslide-audio.js` · `src/sample-audio.js` · `src/main.js` · `assets/audio/rockslide/` · `test/rockslide-audio.mjs`
 
 ## Log
 - 2026-12-09: minted from the tracker inbox (20261209084210-x4lc).
+- 2026-12-14: built on land/feat-379-rock-slide. Sources all on disk (Soundrangers Foley Rocks + Thunder, Antisample Rocks and Stones); 944 KB added. Blast layers UNDER the cartoon blast (DEC-496 "the blast feels good"), which stays.

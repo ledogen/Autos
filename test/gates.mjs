@@ -482,6 +482,8 @@ export const GATES = [
     desc: 'FEAT-345: reverse whine mesh rate from shaft speed and tooth count; silent unless a manual is in reverse' },
   { file: 'audio-clock-guard.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
     desc: 'PERF-47: every per-frame audio update is guarded against a bad clock' },
+  { file: 'rockslide-audio.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-379: rock-slide sound reads the slides only: free fall silent, a ground hit one impact, a shower capped at 6 voices, far rocks silent' },
   { file: 'crank-sounds.mjs', subsystem: 'app', cost: 'fast', extraDeps: [],
     desc: 'BUG-294: while the starter cranks only the recorded crank sounds; the engine-sim motoring rows are key-off only' },
   { file: 'page-scripts.mjs', subsystem: 'docs', cost: 'fast', extraDeps: ['tools/dashboard', '.planning/dives'],
