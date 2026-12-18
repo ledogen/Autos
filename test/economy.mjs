@@ -23,7 +23,7 @@
 // Pure node: no THREE, no worldgen, no DOM.
 import {
   ECONOMY_PARAMS, dayTier, rankTable, payoutFor, pointsFor,
-  runEconomy, EconomySystem, formatDeeds, basePay, payRange, splitPayout, bonusEarned, RANKS,
+  runEconomy, EconomySystem, formatDeeds, deedLabel, basePay, payRange, splitPayout, bonusEarned, RANKS,
   expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid,
 } from '../src/economy.js'
 import { RANK_COLOR } from '../src/ui-colors.js'
@@ -287,6 +287,7 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   check('20 C-grades === exactly 10.0 points (integer halves, no float drift)', eco.points() === 10.0)
   check('formatDeeds renders halves as a decimal, not the ½ glyph (owner, 2026-08-09 — the fraction was a smudge at HUD size)',
     formatDeeds(7) === '3.5' && formatDeeds(1) === '0.5' && formatDeeds(4) === '2')
+  check('BUG-334: the result card prints the whole award (1.5 -> "1.5", not "1")', deedLabel(1.5) === '1.5' && deedLabel(1) === '1' && deedLabel(0.5) === '1/2')
 }
 
 // FEAT-184 (DEC-150): a played tutorial runs on pocket change; the paycheck lands once, at its end.
