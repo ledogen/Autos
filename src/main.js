@@ -8222,6 +8222,7 @@ document.addEventListener('keydown', (e) => {
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
   _toggleCampSeek()
 })
+document.getElementById('lights-icon')?.addEventListener('click', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' })))   // DEC-771: the key strip's headlights row = the L key (vehicle-model.js)
 document.getElementById('cp-make')?.addEventListener('click', _makeCamp)
 document.getElementById('cp-cancel')?.addEventListener('click', _closeCampUi)
 document.getElementById('cp-break')?.addEventListener('click', _breakCamp)

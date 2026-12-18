@@ -2082,6 +2082,16 @@
           <div id="camp-prompt-text"></div>
         </div>
       </div>
+      <!-- DEC-771: the headlights key (off / low / high), always there. A click or the pad's menu pick sends the L keydown vehicle-model.js listens for. -->
+      <div class="hud-row" id="lights-row" data-name="Headlights">
+        <div class="hud-icon" id="lights-icon" title="headlights: off / low / high (L)">
+          <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <path d="M24,9 C14,9 9,14 9,20 C9,26 14,31 24,31 Z" fill="currentColor"/>
+            <path d="M28,13 H37 M28,20 H37 M28,27 H37" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <span class="keycap">L</span>
+        </div>
+      </div>
     </div>
   </div>
 
