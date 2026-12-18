@@ -12,8 +12,7 @@ lane: unplaced
 # PERF-59: render much further at no added cost (options for the owner)
 
 ## Next steps
-- Orchestrator (DEC-732/733, option F built with the canopy shell): run the F BROWSER JOBS (Log 2026-12-16, second entry) — GPU vs main per tier, plus far-billboard reaches inside the branch (`Normal@0/300`, `High@550`), shots, cdp-smoke. Then an owner look card on the shots.
-- Set the reaches from the numbers (DEC-733): High's `farTrees` down until High is within +5 % of main on the Air; Normal's cost nearer Low's than High's (`Normal@300` or shell-only if 450 is not). Then bench with PERF-40 and land. Then C → B → D (DEC-732).
+- Orchestrator: BROWSER JOBS (Log 2026-12-17, p59g): fog before/after shots → owner look on the new fog (DEC-759); the free-cam-backwards pop check on High. Then bench with PERF-40 and land. Then C → B → D (DEC-732/734).
 
 ## Summary
 Today the world ends at 184 m on Normal: a fog edge closes there, because that is where the built terrain ends.
@@ -334,7 +333,10 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 - [x] canopy shell past the far billboards; Low shell-only (DEC-733)
 - [ ] BROWSER JOBS run for F: GPU per tier vs main and per reach, shots, cdp-smoke
 - [ ] reaches set from the numbers: High ≤ +5 % on the Air, Normal nearer Low than High (DEC-733)
-- [ ] owner look on F's shots (trees to the haze, no seam at the built edge)
+- [x] owner look on F's shots (trees to the haze, no seam at the built edge): "Looks right: bench and land it" (12-17)
+- [x] the far-ring pop on a fast run fixed (old ring + hole kept until the new square is built), gate `terrain-far`
+- [x] fog thin near the player, ramping from the far ring (DEC-759), `fogNear` per tier
+- [ ] BROWSER JOBS: fog shots + owner look; free-cam-backwards pop check on High
 - [ ] benched (PERF-40) and landed
 
 ## Decisions
@@ -384,3 +386,10 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 - 2026-12-17 owner, card perf59-far-forest-look: "Looks right: bench and land it" — note: "maybe we experiment with lowering the fog and allowing the edge to be seen. Maybe just distributing the fog more densely near the edges and more sparsely near the player would give me what I want. I do think fog helps sell the canopy shell in the far ring, and I think it hides the transition from canopy shell to billboard quite well. I just think it adds an ugly tint and desaturation to everything that should be eye candy to the player. So I'd like for it to be pushed as far out as is not distracting, or rather thin near the player out until about where the far ring starts, and then it ramps up in fogginess out there a little bit more quickly. the fog just uglies up everything. I'm also noticing on high when freecaming, especially freecaming backwards, it looks like we lose the entire far ring occasionally and then it pops back in after a second. I think it might have to do with the way that the near ring border is drawn. maybe Sometimes maybe we don't have the near ring last tiles and so the far ring doesn't know how to connect to the world so it just completely vanishes and pops back in. Other than that distracting fact, this works exceptionally well. I particularly like the way that the trees pop in. I think the distant thinning and 1.2x scale is working really well. the fog helps sell the far ring canopy shell but uglies up the landscape nearby"
 - 2026-12-17 owner, card perf59-stripe-look: "Looks right: bench and land it"
 - 2026-12-17 orchestrator: 4-rep view-cost F vs main (wip/perf-59/view-cost-f4b.log, 0/192 invalid): High +2.5 % near / -5.1 % vista, Normal +3.8/+2.7, Low -5.0/-9.7; High@550 +10/+12 is main's own swing. Reaches stay 450/700/1000 (DEC-733 met). Card perf59-far-forest-look (sheet https://claude.ai/artifact/PgNNezGD1aoFJL1LVnUoKc).
+- 2026-12-17 (lane p59g): POP root cause: `_updateFar` dropped the far ring once the stream ran 2 chunks past its hole, and a new one waited for the whole square + the Worker (~1 s at free-cam speed, the leading row builds last). Fix 3419f368: drop only past k chunks (a jump); `_updateChunkRing` keeps the live ring's hole; a late reply swaps in if its hole is whole. Gate terrain-far reproduces it (fails on the old code).
+- 2026-12-17 (lane p59g): FOG (DEC-759) f3f91d6d: haze drawn at fogDensity × fogNear (Low 0.7, others 0.5; the reach stays FAR_HAZE_K / fogDensity), edge term smoothstep from the far ring's inner edge to the far trees' end (else the reach), was 0.4 r → r. Fog %, old → new:
+  Low    100 m 47→27 · 300 m 100→100 · far ring 120 m 60→36 · shell 150 m 76→51 · haze 247 m 100→100
+  Normal 100 m 15→4 · 300 m 76→40 · far ring 184 m 42→13 · billboard→shell 400 m 92→91, 450 m 96→100 · haze 494 m 100
+  High   100 m 7→2 · 300 m 48→15 · far ring 376 m 64→23 · billboard→shell 650 m 95→94, 700 m 98→100 · haze 733 m 100
+  Ultra  100 m 4→1 · 300 m 30→9 · far ring 504 m 64→22 · billboard→shell 939 m 98→97 · haze 989 m 100
+  No shader program change (uniform values only). Free-cam pop BROWSER job: test/perf59-freecam-pop.mjs (3319197e).
