@@ -4,7 +4,7 @@ const mem = {}
 globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v) } }
 const el = { cls: new Set(), innerHTML: '', style: {}, classList: { add (c) { el.cls.add(c) }, remove (c) { el.cls.delete(c) } } }
 const timers = []; globalThis.setTimeout = (f) => timers.push(f)   // the show / gap timers never fire: the first hint stays "up", the rest wait their turn
-const { initHints, hintsNewRun, hintFire, hintUse, hintsSeen } = await import('../src/hints.js')
+const { initHints, hintsNewRun, hintFire, hintUse, hintsSeen, hintLoadingHtml } = await import('../src/hints.js')
 globalThis.document = { getElementById: () => null, querySelector: () => ({ getBoundingClientRect: () => ({ left: 100, right: 300, top: 60, bottom: 80, width: 200 }) }) }
 globalThis.innerWidth = 1000; globalThis.innerHeight = 700
 let fails = 0
@@ -31,5 +31,9 @@ hintFire('offers'); check(JSON.parse(mem['autos-hints/1']).h.offers.n === 2, 'it
 hintUse('camp'); hintsNewRun(); hintsNewRun(); hintsNewRun(); hintFire('camp')
 check(JSON.parse(mem['autos-hints/1']).h.camp.used === true && JSON.parse(mem['autos-hints/1']).h.camp.n === 1, 'a used hint returned')
 on = false; hintFire('quick'); check(!JSON.parse(mem['autos-hints/1']).h.quick, 'a hint fired with hints off')
+// FEAT-403 slice 1 (DEC-746): the loading screen shows a hint line; the developer note is gone
+{ const { readFileSync } = await import('node:fs')
+  check(!readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('LOAD_HINT_STORY'), 'the developer loading note is back in main.js')
+  for (const pad of [false, true]) { let prev = ''; for (let i = 0; i < 20; i++) { const h = hintLoadingHtml(pad); check(h && !h.includes('this meter') && h !== prev, `loading hint (pad=${pad}) empty, anchored or repeated: ${h}`); prev = h } } }
 if (fails) process.exit(1)
 console.log('hints: ok')

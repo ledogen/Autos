@@ -50,7 +50,7 @@ seated in it, low beam on, noon and 17:30, main vs fix, plus the three seam cand
 ## Owner's call page (Spare, 2026-11-06)
 
 The 11-05 sheet was never queued as an owed call (the orchestrator confirmed). It is now one phone-width page,
-https://claude.ai/artifact/WvJkABRWGG5rZ35BimnXvk, generated into `wip/bug-112/page/` from the 11-05 frames.
+[link removed], generated into `wip/bug-112/page/` from the 11-05 frames.
 - **The light:** noon and 17:30, 60 m in and at the mouth.
 - **The seams:** the portal at noon and dusk, with the three candidates numbered.
 - **The calls:**

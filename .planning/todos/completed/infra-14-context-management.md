@@ -4,12 +4,12 @@ type: infra
 status: closed
 severity: minor
 opened: 2026-11-12
-source: owner, 2026-11-12 — the "ledorepo" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
+source: owner, 2026-11-12 — the "tracker" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
 relates: INFRA-11, .planning/handoffs/HANDOFF-2026-10-25-orchestrator.md, .planning/handoffs/LANE-AGENT-BRIEF.md
 ---
 lane: unplaced (tooling — orchestrator or a Spare agent; touches no game code)
 
-# INFRA-14: ledorepo — nobody clears a session by hand
+# INFRA-14: tracker — nobody clears a session by hand
 
 ## Next steps
 None. Closed 2026-11-14: the orchestrator applies the handoff text in `wip/infra-14/orchestrator-handoff-patch.md`

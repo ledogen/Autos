@@ -44,7 +44,7 @@ export function _updateEnergyMeter () {
     const root = document.getElementById('energy-meter')
     if (!root) return
     _emEls = { root, strip: document.getElementById('em-strip'), hView: document.getElementById('hm-view'), hStrip: document.getElementById('hm-strip'),
-      eGhost: document.querySelector('#energy-meter .sc-ghost'), hGhost: document.querySelector('#hm-view .sc-ghost') }
+      rate: document.getElementById('em-rate'), eGhost: document.querySelector('#energy-meter .sc-ghost'), hGhost: document.querySelector('#hm-view .sc-ghost') }
     _paintCells('em-seg', STAGE_COLOR)
     _paintCells('hm-seg', HUNGER_COLOR)
   }
@@ -64,6 +64,8 @@ export function _updateEnergyMeter () {
   if (!on) return
   _ghost(_emEls.eGhost, _emKnots, daySystem.fullEnergyH() - (_jobAfter?.energyH ?? 0), daySystem.fullEnergyH() - daySystem.energyH(), _jobAfter)
   _tapeTo(_emEls.strip, tapeX(daySystem.fullEnergyH() - daySystem.energyH(), _emKnots, TAPE_CELL_W))
+  const n = daySystem.drainArrows()   // FEAT-409
+  if (n !== _emRate) { _emRate = n; _emEls.rate.textContent = '▼'.repeat(n); if (n) hintFire('rate') }
   // FEAT-198 (owner, 2026-11-11): hunger mirrors energy. Hidden with hunger switched off (the debug toggle: hungerWord() is null).
   const hLeft = _hmPreviewH ?? daySystem.fedLeftH()
   const hw = daySystem.hungerWord(hLeft)
@@ -90,7 +92,7 @@ export function _previewEat (id) {
   const it = id && ITEMS[id]
   _hmPreviewH = it?.kind === 'food' && it.satiety != null ? daySystem.leftAfterMeal(foodSatietyH(id, _kitAtCamp())) : null
 }
-let _hmWord
+let _hmWord, _emRate = 0
 /** The hunger strip's full end: the satiety cap (FEAT-250: foods stack up to it — DaySystem.eat). */
 const _hmTopH = () => DAY_PARAMS.satietyCapH
 

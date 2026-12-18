@@ -1461,6 +1461,8 @@
     .sc-l { color: var(--r-dim); align-self: center; height: 32px; line-height: 32px; }   /* DEC-570: centered on the WHOLE scroller (window + arrow), not on the tape */
     .sc-arrow { border-top-color: var(--r-ink); }
     /* FEAT-372: the hollow pointer where the open service checkout's hours will leave the bar (run-hud.js _previewJob) */
+    /* FEAT-409: 1-3 down-arrows when the energy drain is accelerated (day.js drainArrows) */
+    .sc-rate { position: absolute; right: 18px; top: 0; font: normal 14px/14px var(--font); color: var(--r-red); }
     .sc-ghost { display: none; position: absolute; top: 0; width: 14px; text-align: center; font: normal 14px/14px var(--font); color: var(--r-ink); }
     #run-hud .rh-deeds { color: var(--r-ink); }
     #run-hud .rh-clock { color: var(--r-ink); font-weight: 700; letter-spacing: 0; }
@@ -2007,7 +2009,7 @@
          state; the creep is the only warning. Cell colors are painted by main.js from STAGE_COLOR / HUNGER_COLOR (day.js);
          the tape is placed per frame by _updateEnergyMeter with tapeX (rank-timer.js). -->
     <div id="energy-meter">
-      <div class="sc"><span class="sc-l">Energy</span><div class="sc-v"><i class="sc-arrow"></i><i class="sc-ghost">▽</i>
+      <div class="sc"><span class="sc-l">Energy</span><div class="sc-v"><i class="sc-arrow"></i><i id="em-rate" class="sc-rate"></i><i class="sc-ghost">▽</i>
         <div class="sc-tape" id="em-strip"><b id="em-seg-rested">rested</b><b id="em-seg-sleepy">sleepy</b><b id="em-seg-tired">tired</b><b id="em-seg-exhausted">exhausted</b></div></div></div>
       <div class="sc" id="hm-view"><span class="sc-l">Hunger</span><div class="sc-v"><i class="sc-arrow"></i><i class="sc-ghost">▽</i>
         <div class="sc-tape" id="hm-strip"><b id="hm-seg-stuffed">stuffed</b><b id="hm-seg-full">full</b><b id="hm-seg-content">content</b><b id="hm-seg-peckish">peckish</b><b id="hm-seg-hungry">hungry</b></div></div></div>

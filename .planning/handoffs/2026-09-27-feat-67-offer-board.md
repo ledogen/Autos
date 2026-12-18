@@ -1,6 +1,6 @@
 # Handoff — FEAT-67 mission board (2026-09-27)
 
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-feat-67` · **branch:** `feature/feat-67` (off main `c5212f2`).
+**Worktree:** `~/CodeShit/CarGame-feat-67` · **branch:** `feature/feat-67` (off main `c5212f2`).
 Do ALL work inside the worktree (absolute paths, `git -C`). Preview server not started yet — start it
 at Phase C: `bash ~/.claude/skills/worktree/scripts/wt.sh serve feat-67`.
 

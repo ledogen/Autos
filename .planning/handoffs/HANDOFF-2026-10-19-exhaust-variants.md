@@ -1,6 +1,6 @@
 # HANDOFF 2026-10-19 — Exhaust variants: stock / sport / race / open headers (FEAT-120 follow-up)
 
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-engine-audio` · **branch:** `feature/engine-audio`
+**Worktree:** `~/CodeShit/CarGame-engine-audio` · **branch:** `feature/engine-audio`
 (local commit `8b1b67e` on top of the main merge `c851170` — NOT pushed yet) · **port:** 3102
 (`node node_modules/vite/bin/vite.js --port 3102 --strictPort` from the worktree; `node_modules` is a
 symlink to main's, excluded via `.git/info/exclude`). Work here, never on main.

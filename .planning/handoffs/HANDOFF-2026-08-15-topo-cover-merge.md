@@ -1,7 +1,7 @@
 # HANDOFF — merging `feature/topo-cover` into main
 
 **Date:** 2026-08-15
-**Branch:** `feature/topo-cover` (worktree `/Users/ledogen/CodeShit/CarGame-map`, served on :3662)
+**Branch:** `feature/topo-cover` (worktree `~/CodeShit/CarGame-map`, served on :3662)
 **Base:** branched from `main` at `f5bb365`
 **Tag used in commits:** `feat(16)` — extends FEAT-16 (2D map). No ticket file exists for this work.
 

@@ -6,10 +6,10 @@ workstreams A–E is built yet.** One unrelated fix shipped on the way (the depa
 
 | | |
 |---|---|
-| Code | worktree `/Users/ledogen/CodeShit/CarGame-corridor-router`, branch `feature/corridor-router`, dev **:3343** |
+| Code | worktree `~/CodeShit/CarGame-corridor-router`, branch `feature/corridor-router`, dev **:3343** |
 | Head | `9e561ca` — one commit past the BUG-56 build pass |
 | Docs | this file, on **main** (`df9e835`). The docs-on-main / code-on-worktree split is owner-confirmed |
-| Artifact | https://claude.ai/code/artifact/2199dded-3980-49c0-ac8b-97879204966e — all 19 sites, plan panel + in-game view + facts, the class definitions, the shared root cause, and the rulings |
+| Artifact | [link removed] — all 19 sites, plan panel + in-game view + facts, the class definitions, the shared root cause, and the rulings |
 
 Read the artifact first. It has the pictures, and every number below is on it.
 

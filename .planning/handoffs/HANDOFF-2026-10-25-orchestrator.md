@@ -1,6 +1,6 @@
 # Handoff — the orchestrator agent (standing brief; trimmed to what is live, 2026-11-09)
 
-Worktree: /Users/ledogen/CodeShit/CarGame (the main checkout)
+Worktree: ~/CodeShit/CarGame (the main checkout)
 Branch:   main — the INTEGRATION branch; lanes land into it, small fixes commit straight on it
 Serve:    http://localhost:8000 (`npm run dev`), dashboard http://localhost:8010 (`npm run dash`)
 History:  the dated "State …" logs were cut twice: 10-25..11-09 (read `git show 365e01ca:<this file>`) and 11-24..12-14 (read
@@ -17,14 +17,14 @@ subagent, one task per agent; the fresh agent IS the clear.** Their rules: `.pla
 (they read it themselves; never retype it). No context watching (owner: "no need to watch context like a hawk…
 just spawn a new subagent for task").
 - **Spawn** (Agent tool, `model: opus`, general-purpose, NO `isolation` — they use the lane worktrees below):
-  `You are Lane <X> (lane id <id>). Read /Users/ledogen/CodeShit/CarGame/.planning/handoffs/LANE-AGENT-BRIEF.md
+  `You are Lane <X> (lane id <id>). Read ~/CodeShit/CarGame/.planning/handoffs/LANE-AGENT-BRIEF.md
   and follow it. Worktree <path>, branch <branch>, port <port>. Your task: <ONE task>.` plus anything the page
   handoff doesn't have yet (an owner answer verbatim, a gate run still alive + its log). Size a task to be worth
   the ~48k an agent costs to start: bundle small items, and do one-liners yourself on main.
 - **Model and effort (DEC-193, owner 11-14):** physics and world-gen tasks `model: opus`, default effort. Routine
   tasks (UI restyles, number changes, bookkeeping, tooling) `model: sonnet`, `effort: medium`. Pace: at most two
   lane agents at a time, tasks sized ~100k and grouped by code area; ask the owner for the meter reading between batches.
-- **The page's "now" line** = the one-line file `/Users/ledogen/CodeShit/ledorepo/projects/cargame/lanes/<id>.now`. At spawn write `running: <task> · since <HH:MM> · <agent id>`; the
+- **The page's "now" line** = the one-line file `$TRACKER_DIR/lanes/<id>.now`. At spawn write `running: <task> · since <HH:MM> · <agent id>`; the
   agent overwrites it with `stopped (<done|blocked>): <one line> · <HH:MM>` when it hands off.
 - **On a report** (the agent's final message, ≤ 15 lines): LANDING → land it (below); OWED → one `owed/<id>.json` file each (§ The tracker);
   then spawn a FRESH agent for NEXT. Never SendMessage a finished agent to continue: that revives its whole
@@ -37,21 +37,21 @@ just spawn a new subagent for task").
   context: an owner ruling goes into its ticket or a DEC in the same change, a spawn into its `.now` line, and
   § Current state is rewritten at each landing, spawn and owner answer. Before a merge or a smoke, write it into
   § Current state (branch @ hash, the smoke's log path), so a compact mid-flight resumes from the file.
-- **Side work is a subagent too** (INFRA-14): a perf investigation, a tooling job (ledorepo), a one-off study. Spawn
-  it like a lane, with its own `lanes/<id>.json` + `.now` line so the board shows it (e.g. `l` for ledorepo). The
+- **Side work is a subagent too** (INFRA-14): a perf investigation, a tooling job (tracker), a one-off study. Spawn
+  it like a lane, with its own `lanes/<id>.json` + `.now` line so the board shows it (e.g. `l` for tracker). The
   owner then needs one terminal. A separate window is the exception: work that needs a quiet machine (a PERF-40
   bench window) or days of its own context.
 
 ## On wake
 0. **Arm the inbox ping** (the dashboard's *Ping orchestrator* button writes `ping.json` in the tracker's data folder).
    Run this with Bash `run_in_background` (detached; it re-invokes you when it exits, with no time limit):
-   `f=/Users/ledogen/CodeShit/ledorepo/projects/cargame/ping.json; t=$(stat -f %m "$f" 2>/dev/null || echo 0); until [ "$(stat -f %m "$f" 2>/dev/null || echo 0)" != "$t" ]; do sleep 5; done; echo "owner pinged: read the inbox"`
+   `f=$TRACKER_DIR/ping.json; t=$(stat -f %m "$f" 2>/dev/null || echo 0); until [ "$(stat -f %m "$f" 2>/dev/null || echo 0)" != "$t" ]; do sleep 5; done; echo "owner pinged: read the inbox"`
    When it exits, do step 2 now, then arm it again. Keep one armed at a time.
 1. `bash tools/lanes.sh` — every worktree's branch, ahead/behind, uncommitted files (a lane's WIP: never discard).
    A `lanes/<id>.now` line that says `running:` for an agent you are not running is stale: overwrite it with
    `stopped (blocked): <one line> · <HH:MM>`.
-2. The tracker's data folder `/Users/ledogen/CodeShit/ledorepo/projects/cargame/` (§ The tracker). New owner input is a directory listing:
-   `cd /Users/ledogen/CodeShit/ledorepo/projects/cargame && ls inbox | sed 's/\.reply//' | sort | uniq -u` lists inbox items with no reply yet;
+2. The tracker's data folder `$TRACKER_DIR/` (§ The tracker). New owner input is a directory listing:
+   `cd $TRACKER_DIR && ls inbox | sed 's/\.reply//' | sort | uniq -u` lists inbox items with no reply yet;
    `ls owed/*.answer.json` lists answered owed items → `cat` each, act, record it in the ticket, then
    `mv owed/<id>.json owed/<id>.answer.json answered/`. Re-list after every relay: answers arrive while you work.
 3. Four-line board summary to the owner, then drain the inbox. Each item, in order:
@@ -73,7 +73,7 @@ just spawn a new subagent for task").
 | B — the machine bites back | CarGame-machine + `CarGame-land-<ticket>` | feature/machine, land/bug-NNN | 3282 | damage.js, tire.js, recovery.js, parts.js, service*.js, data/parts.js, data/stock-weights.js, physics gates — and road-surface bugs it found (BUG-147/153/154/155) |
 | C — content | CarGame-content | feature/content | 3774 | assets/, wip/, src/*-audio.js, data/items.js rows + thumbnails, items.md, FEAT-120/121 |
 | Spare — front of mind | `CarGame-land-<ticket>` off main | land/<ticket> | 3887–3889 | whatever the task touches; tells the owning lane |
-All worktrees are siblings of this checkout (`/Users/ledogen/CodeShit/`); each `node_modules` is a symlink to
+All worktrees are siblings of this checkout (`~/CodeShit/`); each `node_modules` is a symlink to
 main's. Mission-board code (offer-board.js, mission.js, paper-route.js, economy.js, the map card) is yours or
 Spare's. Restart a dead server from its worktree: `npm run dev -- --port <port> --strictPort`.
 
@@ -87,7 +87,7 @@ Spare's. Restart a dead server from its worktree: `npm run dev -- --port <port> 
   **Never merge into main while a smoke runs** (this checkout serves the files). Agents never smoke.
 - A step that fails at high load is a flake until it fails alone (`SMOKE_STEPS=boot,<step>`); a random-seed pad-step
   miss has twice been a real bug, so replay it with `SMOKE_PAD_SEED=<n>` first.
-- Pass → fast-forward the lanes (`for s in run-shape machine content spare; do git -C /Users/ledogen/CodeShit/CarGame-$s merge -q --ff-only main; done`;
+- Pass → fast-forward the lanes (`for s in run-shape machine content spare; do git -C ~/CodeShit/CarGame-$s merge -q --ff-only main; done`;
   a diverged lane merges main itself), close the ticket, and have the land worktree removed.
 - **Never push** without the owner's word: pushing deploys Pages. origin = d7dc18e1 (pushed 11-08 on the owner's
   word); every landing since is unpushed. `npm run test:all` before a push or on request (no known red since 11-01).
@@ -111,7 +111,7 @@ Spare's. Restart a dead server from its worktree: `npm run dev -- --port <port> 
 - **The owner's page** is the dashboard's home tab, http://localhost:8010/ (`npm run dash`; a SessionStart hook
   starts it). It polls the folder every 5 s, so a file you write shows up by itself. There is no page source to
   edit and nothing to publish.
-- **The data** is `/Users/ledogen/CodeShit/ledorepo/projects/cargame/` — in the owner's PRIVATE repo, never in this one. One writer per file:
+- **The data** is `$TRACKER_DIR/` — in the owner's PRIVATE repo, never in this one. One writer per file:
   | File | Writer | Contents |
   |---|---|---|
   | `inbox/<id>.json` | owner | `{text, at}` |
@@ -134,10 +134,10 @@ Spare's. Restart a dead server from its worktree: `npm run dev -- --port <port> 
   them → read the answers, act, record each ruling in the ticket, `touch dives/<slug>.taken`, and move the owed
   pair to `answered/`. Never edit a dive's document after the owner has opened it: a follow-up is a new dive.
   Write JSON with the Write tool (whole file). Never write a file the owner owns. The folder is committed and
-  pushed by the ledorepo backup hooks; you never commit it.
-- **Item setup** https://claude.ai/artifact/HUjbtiQTyByViNedWtxhpu — Lane C's; answers in db `answers` (e.g.
+  pushed by the tracker backup hooks; you never commit it.
+- **Item setup** (local-links.md, key item-setup) — Lane C's; answers in db `answers` (e.g.
   `answers/_rarity`); its handoff `wip/_items-setup/HANDOFF.md`.
-- **Mission-feel review** https://claude.ai/artifact/YHLoevQnoJ1y5BYmksVVVZ — done; Q-6 (courier countdown digits) unruled.
+- **Mission-feel review** (local-links.md, key mission-feel-review) — done; Q-6 (courier countdown digits) unruled.
 
 **An owner call is a card, or it does not exist (owner, 2026-11-28).** The turn that says "waiting on your drive / your
 call" writes or updates the owed card (URL, what changed, numbered calls). A prototype held for a drive keeps ONE
@@ -171,6 +171,12 @@ when an owner answer opens work; Sonnet for text/UI.
 **Waiting on the owner (cards):** feat406-objective-words · feat406-uturn-arrow · feat407-new-game-words · bug334-docked-amount · feat414-arrow-look (flat vs wind; sheet PWydT8XrnwbTUwJsGeG3Yj) · perf59-far-forest-look (sheet
 PgNNezGD1aoFJL1LVnUoKc) · feat397-listen-4 · feat398-squeal-listen-4 · feat402-lighting-dive · feat400-prices-period · plus the older
 feat120-clips, feat167-descs, feat379-rock-slide-listen, feat399-try-rigs, givers-lines.
+
+**Running agents (all systems go, owner 12-17 23:00: "use it all")** — each has a `lanes/<id>.now` line with its agent id:
+f414 (wind-white brighter, losers deleted; CarGame-land-feat-414-arrows) · p58c (PERF-58 step 3 menu bake; CarGame-land-perf-58-bake) ·
+pv1217 (INFRA-23 privacy scrub; CarGame-land-infra-23) · un1217 (FEAT-409/410; CarGame-land-ui-needs) · uc1217 (FEAT-405/408;
+CarGame-land-ui-cards) · f418 (nature options; CarGame-land-nature) · f419 (night look; CarGame-land-night) · f411 (shop dyno;
+CarGame-land-dyno). On each report: run its BROWSER JOB, land (merge --no-ff; one smoke per batch), card for looks.
 
 **Ready / in flight**
 - FEAT-388 auto box: land/feat-388-box @ 7c3f4a29 (CarGame-land-feat-388-box), DEC-749. Touge auto 0.681 -> 0.675 of par, 0 trouble.

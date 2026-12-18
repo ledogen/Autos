@@ -15,4 +15,4 @@ supersedes:
 
 **Replaces.** Larry as speaker of tut-fuel.
 
-**Source.** ledorepo `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.
+**Source.** tracker `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.

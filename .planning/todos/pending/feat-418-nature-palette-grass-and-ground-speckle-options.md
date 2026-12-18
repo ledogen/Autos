@@ -18,7 +18,7 @@ Opus lane produces 2-3 options with a screenshot sheet (browser job); the owner 
 Lime grass is the most saturated colour on screen; ground speckle reads like a noise texture. Owner wants the grass nudged only, and wants options for the ground.
 
 ## Description
-Source: the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k (direction D).
+Source: the art-pass artifact [link removed] and owed card artpass-5k (direction D).
 
 Owner: "pull the grass towards other foliage a tiny bit. i still like the saturated look its more 'fun'. i think id also like the way color bands feel. I'm slightly worried that color bands would clash with the bump maps we have. I'm actually a fan of the gravel texture in bump map. It reads nicely at mid distances but not very well up close because you can see the pixelation. Maybe we can trade this for more prop scatter but I fear that would be too expensive. Especially if they're collidable then low quality needs to receive them as well."
 Options to produce: (a) grass nudge only; (b) colour bands on the ground, checked against the bump map; (c) bump map kept for mid distance, faded close up; (d) prop scatter instead, with the cost measured and low quality getting colliders (collidable props must exist in low quality too). Cost numbers, not guesses.
@@ -32,7 +32,7 @@ Options to produce: (a) grass nudge only; (b) colour bands on the ground, checke
 - Which ground option?
 
 ## Links
-the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k
+the art-pass artifact [link removed] and owed card artpass-5k
 
 ## Files
 src/terrain*.js · src/materials*.js · ART-STYLE.md

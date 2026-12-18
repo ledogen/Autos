@@ -9,7 +9,7 @@ Supersedes the movement notes in `HANDOFF-2026-08-19-damage-model.md`; everythin
 about the SEAM, the rulings, and the "do not rediscover these" list still stands and is not repeated
 here.
 
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-damage` · **branch** `feature/damage` · **dev server**
+**Worktree:** `~/CodeShit/CarGame-damage` · **branch** `feature/damage` · **dev server**
 `http://localhost:3686` (`npm run dev -- --port 3686 --strictPort`). The `node_modules` symlink is
 already in place.
 

@@ -1,6 +1,6 @@
 # QUAL-41 bug-hunt brief (shared by all six slices)
 
-You hunt CORRECTNESS bugs in ONE slice of the AUTOS repo (/Users/ledogen/CodeShit/CarGame, branch main). Read-only: the
+You hunt CORRECTNESS bugs in ONE slice of the AUTOS repo (~/CodeShit/CarGame, branch main). Read-only: the
 ONE file you write is `.planning/audits/QUAL-41/<slice>.md`, plus throwaway repro scripts in
 `/private/tmp/claude-501/s/776535502374/scratchpad/qual41-<slice>/`. Do not edit the repo, commit, run Chrome or Vite,
 or run the gate suite. Light node repro scripts against the headless code (the way test/*.mjs import src/) are welcome,

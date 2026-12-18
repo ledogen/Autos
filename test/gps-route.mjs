@@ -311,7 +311,8 @@ const seg = (centerline, s0, s1, gradeAt = level) => ({ centerline, gradeAt, s0,
     gps._arrow.geometry.computeBoundingBox()
     const b = gps._arrow.geometry.boundingBox
     check('arrow geometry is a vertical board (flat in local Z, tall in local Y)',
-      Math.abs(b.max.z - b.min.z) < 1e-9 && b.max.y - b.min.y > 2 && Math.abs(b.min.y) < 1e-6,
+      Math.abs(b.max.z - b.min.z) < 1e-9 && b.max.y - b.min.y > 2 && Math.abs(b.min.y) < 0.5,   // the trail strands sway a little below y = 0
+     
       `size (${(b.max.x - b.min.x).toFixed(1)}, ${(b.max.y - b.min.y).toFixed(1)}, ${(b.max.z - b.min.z).toFixed(1)}), minY=${b.min.y.toFixed(2)}`)
   }
 

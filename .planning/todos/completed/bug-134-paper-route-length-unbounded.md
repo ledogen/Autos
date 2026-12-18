@@ -40,7 +40,7 @@ How should a top route be bounded? Options for the owner, measured before asking
 
 ## Measured — the owner's sheet (Lane A, 2026-11-07, main with BUG-131)
 
-**Sheet:** https://claude.ai/artifact/MCwApgG44T1rG9uE9FWnbG. It has the question, the three choices, the two worst
+**Sheet:** [link removed]. It has the question, the three choices, the two worst
 seeds' plan maps and every seed's row. Answer on the tracker page's BUG-134 item.
 
 24 random seeds, each on the story region the game builds at its spawn. Tools: `wip/bug134/census.mjs`, `map.mjs`

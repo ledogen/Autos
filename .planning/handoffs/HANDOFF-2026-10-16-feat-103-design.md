@@ -1,15 +1,15 @@
 # HANDOFF 2026-10-16 — FEAT-103 design (the R1 conclusion), plus the open FEAT-74 branch
 
 ```
-FEAT-103 design:  main — /Users/ledogen/CodeShit/CarGame  (planning docs only; no code is expected)
-Open branch:      /Users/ledogen/CodeShit/CarGame-feat-74   feature/feat-74   http://localhost:3704
+FEAT-103 design:  main — ~/CodeShit/CarGame  (planning docs only; no code is expected)
+Open branch:      ~/CodeShit/CarGame-feat-74   feature/feat-74   http://localhost:3704
 State:            main clean at handoff. feature/feat-74 committed (fafa2e3), NOT merged: waiting on
                   the owner's preview and BUG-88 (below).
 ```
 
 **FEAT-103 is a design conversation, done on main in `.planning/` only.** Any code for FEAT-74 or
 BUG-88 goes ONLY in the worktree above. The next session starts anchored in the main repo, so every
-edit and command for that branch must target `/Users/ledogen/CodeShit/CarGame-feat-74`.
+edit and command for that branch must target `~/CodeShit/CarGame-feat-74`.
 
 ## The next session: FEAT-103 design
 

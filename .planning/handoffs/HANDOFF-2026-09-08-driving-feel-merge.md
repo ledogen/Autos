@@ -6,7 +6,7 @@ metre in and out (FEAT-82) — plus the previously unmerged `feature/junction-st
 ruled to be built on, and a par re-anchor to the new grip. Owner verdict on the merged tree:
 "a, b and c feel great."**
 
-Branch `feature/driving-feel`, worktree `/Users/ledogen/CodeShit/CarGame-driving-feel`, dev server
+Branch `feature/driving-feel`, worktree `~/CodeShit/CarGame-driving-feel`, dev server
 :3100. Main has NOT moved since the branch point (`2a5e275`), so the merge is conflict-free:
 
 ```bash

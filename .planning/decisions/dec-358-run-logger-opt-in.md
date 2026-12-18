@@ -26,4 +26,4 @@ or something like that"
 
 **Replaces.** Nothing. It is an explicit exception to CLAUDE.md § "src/ is the product" (no diagnostic plumbing in the frame loop): the logger is a shipped, opt-in debug feature, off by default, and records from events rather than per-frame probes wherever it can.
 
-**Source.** ledorepo `inbox/20261116232650-uv93.json`.
+**Source.** tracker `inbox/20261116232650-uv93.json`.

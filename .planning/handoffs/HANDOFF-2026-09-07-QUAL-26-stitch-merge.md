@@ -5,7 +5,7 @@ not moved since the branch point (`977c344`) and nothing else touches these line
 read before merging — this ships FOUR FEWER T junctions than main, deliberately, and you should agree
 with the reasoning before it lands.**
 
-Branch `feature/stitch` @ `7a22c3a`+, worktree `/Users/ledogen/CodeShit/CarGame-stitch`, dev on :8101.
+Branch `feature/stitch` @ `7a22c3a`+, worktree `~/CodeShit/CarGame-stitch`, dev on :8101.
 
 ---
 
@@ -104,7 +104,7 @@ player waits**.
   owed, and it is what stands between 65 and zero.
 - Departure angle across the surviving Ts: median 56° → 72°, acute (<60°) 21 of 38 → 10 of 35.
 - Owner reviewed eight before/after renders and called the improvement *"genuine, just subtle"*:
-  https://claude.ai/code/artifact/0a6a97d8-8307-4ccb-bc45-3f8ff215f468
+  [link removed]
 
 ## 5. DELIBERATELY NOT IN THIS BRANCH — the R6 bar
 

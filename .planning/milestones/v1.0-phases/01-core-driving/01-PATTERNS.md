@@ -748,7 +748,7 @@ All files are new — no existing `src/` directory. All patterns sourced from RE
 
 ## Metadata
 
-**Analog search scope:** `/Users/ledogen/CodeShit/CarGame/` (excluding `references/` per D-03)
+**Analog search scope:** `~/CodeShit/CarGame/` (excluding `references/` per D-03)
 **Files scanned:** 0 source analogs (greenfield — `src/` does not exist)
 **Pattern source:** `01-RESEARCH.md` verified code examples + first-principles specs
 **Pattern extraction date:** 2026-05-10

@@ -5,7 +5,7 @@ and cleared. `git merge feature/menus` from main should be a fast-forward-shaped
 merge with nothing to hand-resolve. §1 is the thing to re-check anyway if you are merging days
 later; everything after that is what shipped.**
 
-Branch: `feature/menus` @ `e6a222e`+, worktree `/Users/ledogen/CodeShit/CarGame-menus`, dev server
+Branch: `feature/menus` @ `e6a222e`+, worktree `~/CodeShit/CarGame-menus`, dev server
 on :8041. Merge base was `4a0016b`; main moved to `29274b2` (FEAT-76 wye→T) during the work, and
 `e6a222e` merges that in. Tree is clean.
 
@@ -135,7 +135,7 @@ landed and what did not — it stays **pending**, not completed.
 ## 7. Merging
 
 ```
-cd /Users/ledogen/CodeShit/CarGame
+cd ~/CodeShit/CarGame
 git merge --no-ff feature/menus
 npm run test:all          # expect the four standing reds, nothing new
 npm run dev               # boot should land on the AUTOS menu

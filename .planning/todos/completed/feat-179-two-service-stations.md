@@ -105,7 +105,7 @@ the second in two ways:
 2. **Zoomed out, the doctor's blue diamond (71 m away) covers the east shop's pale wrench.** `_drawPois` draws in
    roster order, and the doctor comes after the auto shop.
 
-Owner page: https://claude.ai/artifact/N3x8Co14XVye6XLkbXLpnf (shots in `wip/feat-179/shots/`). Tracker item
+Owner page: [link removed] (shots in `wip/feat-179/shots/`). Tracker item
 `feat179-map`:
 - (a) leave it, and close on the gate;
 - (b) pictogram places draw over the plain diamonds;

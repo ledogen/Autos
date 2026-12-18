@@ -4,7 +4,7 @@ type: feature
 status: open
 severity: minor
 opened: 2026-11-08
-source: owner, item setup page (https://claude.ai/artifact/HUjbtiQTyByViNedWtxhpu) answers 2026-11-08 19:27–19:57Z — `powermods` + one card per mod
+source: owner, item setup page ((local-links.md, key item-setup)) answers 2026-11-08 19:27–19:57Z — `powermods` + one card per mod
 relates: FEAT-121 (item tracker, § Power mods), FEAT-190 (engine swaps + tank), FEAT-191 (the turbo / supercharger sim), FEAT-192 (rarity tiers), items.md §3b
 ---
 lane: B (build) · C (fold into items.md / FEAT-121 + the page)
