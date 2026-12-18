@@ -8517,6 +8517,7 @@ function _renderMissionUI () {
         if (nb) nb.textContent = 'continue'
         break
       }
+      _hudHtml(panel.querySelector('.mp-title'), 'job done')   // FEAT-405: a delivered job's card is no "story mode" card either (as DEC-567's abandoned one)
       // FEAT-53: the letter wears its ratified rank colour (D·C·B·A·S = red·orange·yellow·white·
       // blue), the final letter (SM-INV-3: display only; the FEAT-87 strip shows it live). A paid
       // job adds its payout + good deeds; Quick Job says plainly that it pays nothing.

@@ -23,13 +23,15 @@ try {
   const shot = async (name, setup) => {
     try { await js(setup); await sleep(400); await screenshot(client, `${OUT}/${name}.png`) } catch (e) { bad++; console.log(`${name}: ${e.message}`) }
   }
-  const panel = (html) => `(async () => { const j = await import('/src/job-card.js'); const p = document.getElementById('mission-panel')
-    p.style.display = 'block'; p.querySelector('#mp-body').innerHTML = ${html}; document.getElementById('mission-hud').style.display = 'none' })()`
+  const panel = (html, title = 'job done') => `(async () => { const j = await import('/src/job-card.js'); const p = document.getElementById('mission-panel')
+    p.style.display = 'block'; p.querySelector('.mp-title').textContent = ${JSON.stringify(title)}; p.querySelector('#mp-body').innerHTML = ${html}; document.getElementById('mission-hud').style.display = 'none' })()`
   await shot('result-rank', panel("j._rankChip('A') + '<span class=\"mp-big\">2:13.4</span><br><span class=\"mp-dim\">Pay</span> <span class=\"mp-pay\">$9.40</span>'"))
   await shot('failure-destroyed', panel("j._abandonedCard({ elapsed: 154, payout: 0, cargo: { kind: 'fragile', health: 0 } })"))
   await shot('failure-hud', `(() => { const p = document.getElementById('mission-panel'); p.style.display = 'none'; const h = document.getElementById('mission-hud'); h.style.display = 'block'; h.classList.add('mh-bad'); document.querySelector('#mission-hud .hud-text').textContent = 'OUT OF TIME · park, press J to sign off (no pay)' })()`)
   await shot('job-modifier', panel("'<div class=\"jc-mods\">' + j._expand('<b class=\"jc-mod-name\">GENEROUS</b>', 'Generous: tips run higher on this job.', '?') + '</div>'"))
-  await shot('sleep-warn', `(() => { const w = document.getElementById('cp-job-warn'); w.style.display = 'block'; w.closest('[id]').style.display = 'block'; w.parentElement.style.display = 'block' })()`)
+  // The real camp card's sleep face (cp-truck -> cp-sleep, as cdp-smoke does), shown directly; the warning line is forced on, its condition is _syncSleepRow's.
+  await shot('sleep-warn', `(() => { document.getElementById('mission-panel').style.display = 'none'; document.getElementById('camp-panel').style.display = 'block'
+    document.getElementById('cp-truck')?.click(); document.getElementById('cp-sleep')?.click(); document.getElementById('cp-job-warn').style.display = 'block' })()`)
   console.log(`FEAT-405 shots in ${OUT}${bad ? ` · ${bad} step(s) failed` : ''}`)
   if (bad) process.exitCode = 1
 } finally { cleanup(); try { v.proc.kill() } catch {} }
