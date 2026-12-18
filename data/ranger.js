@@ -1017,7 +1017,13 @@ export const RANGER_PARAMS = {
   terrainTexBlendDepth: 0.22,  // [-] interface softness: 0 = hard height contest, 1 = plain crossfade
   terrainTexTileGrass:  2.0,   // m — tuft field repeat (1.6 was unreadable a few meters from the truck)
   terrainTexTileDirt:   2.4,   // m — clod/pebble field repeat
-  terrainTexTileRock:   8.0,   // m — fractured-plate field repeat (~1.5–2 m plates; 5 m read as cobbles)
+  terrainTexTileRock:   8.0,
+  // FEAT-418 ground-look options (src/terrain.js GROUND_LOOKS; debug Terrain Look → Ground look; ?groundLook=N).
+  // 0 = the shipped look. The near fade (options 2 and 4) runs the relief + albedo maps from flat at Lo m from the
+  // camera to full at Hi m.
+  terrainGroundLook:    0,
+  terrainNearFadeLo:    3,     // m
+  terrainNearFadeHi:    10,    // m   // m — fractured-plate field repeat (~1.5–2 m plates; 5 m read as cobbles)
   // Owner 2026-09-24: the green under the dirt should be more vibrant on FLAT dirt (fine on the
   // hills). Extra green saturation in the dirt hollows, scaled by flatness (0 = off).
 };

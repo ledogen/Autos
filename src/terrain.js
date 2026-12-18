@@ -42,6 +42,21 @@ import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a 
 // FEAT-05/FEAT-85: the vegetation share of a ground sample — flat enough (below grassSlopeMax,
 // feathered from half of it) AND below the treeline (feathered lo→hi). One definition, two
 // readers: _writeChunkVertexColors paints green by it, groundAt()/groundClassify() hand it to the scatter.
+/**
+ * FEAT-418 (owner 2026-12-17, direction D): the ground-look options behind one debug switch (Terrain Look →
+ * Ground look; `?groundLook=N`). 0 is the shipped look. bands = flat colour bands in place of the fine mottle;
+ * near = relief + albedo maps fade out close to the camera (the close-up pixelation); sharp = the dirt + rock maps
+ * baked at 512 px instead of 256 (the same fix at the source); gravel = extra small-rock (non-collidable) scatter
+ * candidates per chunk (data/flora.js scatter.zoneRocks.gravel) — the "trade the bump for props" option.
+ */
+export const GROUND_LOOKS = [
+    { name: 'Current' },
+    { name: 'Bands', bands: true },
+    { name: 'Fade near', near: true },
+    { name: 'Sharp maps', sharp: true },
+    { name: 'Fade near + gravel', near: true, gravel: 2400 },
+]
+
 export function vegBlendOf(slope, worldH, grassSlopeMax, treeLo, treeHi) {
     return (1 - _smooth01(grassSlopeMax * 0.5, grassSlopeMax, slope)) * (1 - _smooth01(treeLo, treeHi, worldH))
 }
@@ -242,7 +257,13 @@ export class TerrainSystem {
             // FEAT-383: the driveway's edge dither (x = band m, y = cell m; 0 = screen pixels). OFF here: only
             // driveMaterial (below) carries a live one, so the terrain and the bore floor never discard by it.
             uDriveEdge:       { value: new THREE.Vector2() },
+            // FEAT-418 ground-look options (GROUND_LOOKS, setGroundLook): uniforms only, so the program set never
+            // changes when the debug switch flips. uGroundBands 1 = the fbm mottle posterised into flat bands;
+            // uGroundNear = (on, lo m, hi m): relief + albedo maps fade to the flat palette nearer than lo..hi.
+            uGroundBands:     { value: 0 },
+            uGroundNear:      { value: new THREE.Vector3(0, params.terrainNearFadeLo ?? 3, params.terrainNearFadeHi ?? 10) },
         }
+        this._applyGroundLookUniforms()
         this._syncSurfacePalette()
         this._material.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, this._terrainUniforms)
@@ -259,6 +280,7 @@ export class TerrainSystem {
                 'uniform vec3 uSurfScale, uSurfAlbW; uniform float uSurfDepth, uSurfNormal;\n' +
                 'uniform float uUnderRockGreen, uSurfOn, uRockSparsity, uDirtRockFloor, uDirtPebbleGrey; uniform vec2 uRockGreenSlope, uBiomeDither;\n' +
                 'uniform vec3 uColGrass, uColDirt, uColRock, uRockGapGreen;\n' +
+                'uniform float uGroundBands; uniform vec3 uGroundNear; float gNear = 1.0;\n' +
                 'varying vec4 vSurf;\nvarying float vEdge;\nuniform vec2 uDriveEdge;\n' +
                 // FEAT-84: blended tangent-space normal (xy), written at <color_fragment> where the
                 // blend weights are computed, consumed at <normal_fragment_begin> (separate scope).
@@ -323,7 +345,13 @@ export class TerrainSystem {
                 if (uDetailScale > 0.0) {
                     tdT = texture2D(uNoiseTex, vWorldPos.xz * (uNoiseScale / 64.0));
                     float td_n = tdT.r;
-                    diffuseColor.rgb *= 1.0 + uMottle * uDetailScale * (td_n - 0.5);
+                    // FEAT-418 bands: the mottle (only — td_n still feeds the biome dither) from a ~3x coarser tap of the
+                    // same noise, cut into 4 flat steps of its 0..0.75 range: flat-colour patches with crisp faceted edges.
+                    float td_m = td_n;
+                    if (uGroundBands > 0.0) td_m = (floor(texture2D(uNoiseTex, vWorldPos.xz * (uNoiseScale * 0.35 / 64.0)).r * 5.333) + 0.5) / 5.333;
+                    diffuseColor.rgb *= 1.0 + uMottle * uDetailScale * (td_m - 0.5);
+                    // FEAT-418 near fade: 0 at uGroundNear.y m from the camera, 1 by .z (the bake's camera is 2 km up: 1).
+                    if (uGroundNear.x > 0.0) gNear = smoothstep(uGroundNear.y, uGroundNear.z, distance(vWorldPos, cameraPosition));
                     // FEAT-84: height-weighted three-way surface blend. Each zone's map carries an
                     // albedo MODULATION (rgb, 0.5 = ×1) and its HEIGHT (a). Weight' = vertex weight ×
                     // (1 + texel height); the tallest wins, feathered over uSurfDepth — so at a grass/
@@ -420,7 +448,7 @@ export class TerrainSystem {
                     // Per-zone albedo weights; an engineered CUT face (vSurf.w, rock) forces the
                     // rock albedo on. Fill embankments take no dirt albedo (owner 2026-09-25: the
                     // skirt read as "green with rocks poking through" — the map's baked tint).
-                    vec3 ts_aw = vec3(uSurfAlbW.x, uSurfAlbW.y, max(uSurfAlbW.z, vSurf.w)) * uDetailScale;
+                    vec3 ts_aw = vec3(uSurfAlbW.x, uSurfAlbW.y, max(uSurfAlbW.z, vSurf.w)) * (uDetailScale * gNear);
                     // A grey pebble is a rock (owner 2026-09-28 "they're brown"): it takes the rock
                     // map's albedo flecks too — the flat rock colour alone reads brown on sunlit
                     // dirt; the bright fragment flecks are what make a rock face read grey.
@@ -436,12 +464,12 @@ export class TerrainSystem {
                     // loses its relief too, so it stops reading as a brown rock — dirt is clods
                     // plus the grey stones, and the stone count still rises toward the rock zone.
                     float ts_dn = 1.0 - step(0.02, ts_pr) * (1.0 - ts_pg);
-                    tsNrm = (ts_ng * ts_b.x + ts_nd * ts_b.y * ts_dn + ts_nr * (1.0 - ts_steep) * ts_b.z) * (uSurfNormal * uDetailScale);
+                    tsNrm = (ts_ng * ts_b.x + ts_nd * ts_b.y * ts_dn + ts_nr * (1.0 - ts_steep) * ts_b.z) * (uSurfNormal * uDetailScale * gNear);
                     // Side-projected rock normal: tangent (u, v) → world (u along the face's
                     // horizontal axis, mirrored by ts_sgn; v up). Applied at <normal_fragment_begin>.
                     vec2 ts_nrs = ts_nRs.xy * 2.0 - 1.0;
                     tsNrmSide = (ts_xf ? vec3(0.0, ts_nrs.y, ts_nrs.x * ts_sgn) : vec3(ts_nrs.x * ts_sgn, ts_nrs.y, 0.0))
-                              * (ts_steep * ts_b.z * uSurfNormal * uDetailScale);
+                              * (ts_steep * ts_b.z * uSurfNormal * uDetailScale * gNear);
                     } else diffuseColor.rgb = mix(diffuseColor.rgb, uColRock, ts_rockW);   // textures off
                 } else diffuseColor.rgb = mix(diffuseColor.rgb, uColRock, ts_rockW);       // Low tier
                 // PERF-07: baked prop-shadow atlas. World XZ → toroidal tile (cx,cz mod N) → atlas UV
@@ -532,7 +560,7 @@ export class TerrainSystem {
                     float td_rock = max(smoothstep(uCliffLo, uCliffHi, td_slp),
                                         smoothstep(uTreeLo, uTreeHi, vWorldPos.y));
                     vec2 td_d = tdT.gb * 2.0 - 1.0;   // fbm(p + 0.6 x̂) − fbm(p), fbm(p + 0.6 ẑ) − fbm(p)
-                    normal = normalize(normal + mat3(viewMatrix) * (vec3(-td_d.x, 0.0, -td_d.y) * (uBump * uDetailScale * td_rock)));
+                    normal = normalize(normal + mat3(viewMatrix) * (vec3(-td_d.x, 0.0, -td_d.y) * (uBump * uDetailScale * td_rock * gNear)));
                     // FEAT-84: the blended surface normal map, planar in world XZ (same encoding as
                     // td_wb: x→−∂h/∂x, y→−∂h/∂z), rotated into view space like the fbm bump above.
                     normal = normalize(normal + mat3(viewMatrix) * (vec3(tsNrm.x, 0.0, tsNrm.y) + tsNrmSide));
@@ -1996,11 +2024,28 @@ export class TerrainSystem {
         const p = this._params
         // Only the dirt base is baked in; the rock color reaches the shader as uColRock, so a rock
         // color change must not trigger a ~40 ms re-bake that produces identical bytes.
-        return `${p.terrainDirtColor}`
+        return `${p.terrainDirtColor}|${GROUND_LOOKS[p.terrainGroundLook ?? 0]?.sharp ? 1 : 0}`
+    }
+
+    /**
+     * FEAT-418: switch the ground look (GROUND_LOOKS index). Uniforms, plus a re-bake of the surface maps when
+     * 'sharp' changes (~0.2–0.5 s once) — never a shader compile. The far bake atlas and the props are the
+     * caller's (main.js setGroundLook re-bakes the atlas and re-scatters for the gravel option).
+     */
+    setGroundLook(n) {
+        this._params.terrainGroundLook = n
+        this._applyGroundLookUniforms()
+        this._syncSurfacePalette()
+    }
+
+    _applyGroundLookUniforms() {
+        const L = GROUND_LOOKS[this._params.terrainGroundLook ?? 0] ?? GROUND_LOOKS[0], U = this._terrainUniforms
+        U.uGroundBands.value = L.bands ? 1 : 0
+        U.uGroundNear.value.x = L.near ? 1 : 0
     }
     _bakeSurfaceTextures() {
         const p = this._params
-        const t = makeSurfaceTextures(8401, 256, { dirt: p.terrainDirtColor })
+        const t = makeSurfaceTextures(8401, 256, { dirt: p.terrainDirtColor }, GROUND_LOOKS[p.terrainGroundLook ?? 0]?.sharp ? 512 : 256)
         t.key = this._surfTexKey()
         return t
     }

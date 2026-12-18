@@ -445,17 +445,19 @@ export function rockFields(seed, size) {
  * @param {{dirt?:number}} bases  palette hex color the dirt palette is relative to (rock is colored in the shader)
  * @returns {{ grass: {map, normalMap}, dirt: {map, normalMap}, rock: {map, normalMap} }}
  */
-export function makeSurfaceTextures(seed = 8401, size = 256, bases = {}) {
+export function makeSurfaceTextures(seed = 8401, size = 256, bases = {}, fine = size) {
   // Normal map .b = the field's own rank when the bake supplies one (dirt: per-pebble, 0 = soil),
   // else the per-texel height rank (rock: coverage, tallest fragments first; grass: unused).
-  const build = (fields) => ({
+  // `fine` (FEAT-418 'sharp maps'): the dirt + rock edge in px; the recipes are in tile fractions, so a finer
+  // bake is the same pattern with half-size texels.
+  const build = (fields, size) => ({
     map:       _tex(_packAlbedo(fields.mod, fields.H, size), size),
-    normalMap: _tex(_normalBytes(fields.H, size, fields.normalStrength, fields.rank ?? _rankOf(fields.H)), size),
+    normalMap: _tex(_normalBytes(fields.H, size, fields.normalStrength * size / 256, fields.rank ?? _rankOf(fields.H)), size),   // × size/256: the same world slope at any texel size (strengths were tuned at 256)
   })
   return {
-    grass: build(grassFields(seed, size)),
-    dirt:  build(dirtFields(seed + 1, size, bases.dirt ? _hexLin(bases.dirt) : undefined)),
-    rock:  build(rockFields(seed + 2, size)),   // granite color is the SHADER's (uColRock) — not baked
+    grass: build(grassFields(seed, size), size),
+    dirt:  build(dirtFields(seed + 1, fine, bases.dirt ? _hexLin(bases.dirt) : undefined), fine),
+    rock:  build(rockFields(seed + 2, fine), fine),   // granite color is the SHADER's (uColRock) — not baked
   }
 }
 
