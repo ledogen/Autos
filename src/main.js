@@ -61,6 +61,7 @@ import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineA
 import { ensureTireAudio, updateTireAudio, setTireAudioEnabled, setTireAudioVolumes, playTireBlowout } from './tire-audio.js'
 import { ensureWindAudio, updateWindAudio, setWindAudioEnabled, setWindAudioVolume } from './wind-audio.js'
 import { TerrainSystem } from './terrain.js'
+import { FAR_HAZE_K } from './terrain-far.js'   // PERF-59: where the far ring's fog closes
 import { RoadSystem, CHUNK_SIZE, ROAD_ROUTER_VERSION, BORE_SHADE_DEEP } from './road.js'
 import { perfAdd, perfMark, perfDump, perfReset, perfSnapshot, perfEnableUserTiming, perfFrameDt,
          perfEnableHitchLog, perfFrameBegin, perfFrameEnd, perfHitchReport, perfHitchDump, perfHitchReset, perfEvent } from './perf.js'  // ?prof / ?hitch profiler (D-arc / PERF-08 / PERF-26)
@@ -2195,7 +2196,8 @@ scene.fog = new THREE.FogExp2(0x9bb8d4, 0.004)
 // density 0 is a no-op, so toggling needs no scene surgery. Sky looks only recolor fog — unaffected.
 const _fogState = {
   disabled: _urlParams.has('nofog'),
-  presetDensity: 0.004,   // last preset-owned density; restored when the toggle re-enables fog
+  presetDensity: 0.004,   // last preset's fogDensity: sets the haze reach (the far ring's, _syncFogEdge)
+  nearDensity: 0.002,     // the density the scene's fog draws with (fogDensity × fogNear); restored when the toggle re-enables fog
 }
 if (_fogState.disabled) scene.fog.density = 0
 
@@ -2683,8 +2685,12 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 //   `warm` = rings GENERATED beyond the visible ring (pop-in lead). It grows with draw distance — a flat
 //   1-ring margin left obvious pop-in at High/Ultra. The fog hides the build frontier by construction:
 //   the sky fog's edge term is opaque at (ring + warm) chunks (_syncFogEdge).
-// fogDensity: the exp² haze, aerial perspective only (it no longer has to hide the edge), lighter as
-//   the tier sees further.
+// fogDensity: the exp² haze's REACH: the far ring runs to where it would be 98 % opaque (FAR_HAZE_K / fogDensity).
+//   Lighter as the tier sees further.
+// fogNear (PERF-59, DEC-759: thin near the player, ramping up fast from the far ring out): the haze the scene DRAWS is
+//   fogDensity × fogNear, and the edge term (_syncFogEdge) carries the rest from the far ring's inner edge to full
+//   at the far trees' end (the haze reach without them). Old vs new curve, per tier: the PERF-59 ticket Log.
+//   Low keeps more (0.7): its canopy shell starts at the far ring's first metre, 120 m out.
 // detailScale (PERF-05 × FEAT-05): Low is the low-end / GPU-bound path (PERF-05 found the residual
 //   stutter on weak iGPUs is render-bound), so it disables the per-pixel fbm shader entirely (0).
 //   Normal+ keep FEAT-05's tuned look (1.0). The shader gates on uDetailScale > 0.0, so 0 is a kill-switch.
@@ -2728,6 +2734,9 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 // Range cost is smaller than the extent numbers suggest: QUAL-18's edge fade already dissolved
 // shadows over the outer band, so the old ±220 was only fully shadowed to ~158 m anyway.
 // shadowTilePx: baked prop-shadow atlas resolution, texels per 64 m chunk (prop-shadow-bake.js).
+// farTrees (PERF-59 F, DEC-732/733): m the far forest's billboards reach (capped at the far ring), the dive's table; past
+//   it the far ring's canopy shell (_syncFogEdge). 0 = no far billboards: Low is shell-only (DEC-733). High's must hold
+//   +5 % on the Air (DEC-733: shorten it until it does) — measured by test/perf59-view-cost.mjs's `High@<m>` configs.
 //   Low = 0 → baked shadows OFF entirely (the tier already kills the realtime sun pass; the atlas is
 //   freed, not just hidden). Normal 256 (0.25 m/texel, the shipped look); High 384 and Ultra 512 are
 //   the 1.5×/2× density steps the GPU-to-burn tiers can afford (atlas VRAM 85 / 151 MB vs 37 MB —
@@ -2756,10 +2765,10 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 // clouds (FEAT-335): the instanced cumulus layer (src/clouds.js). Off on Low. cloudFade (m): where a cloud has sunk
 //   fully into the horizon haze, nearer on the nearer-fogged tiers [DEFAULT, owner 11-29 "bring the fog in closer"; was 9000 on all].
 const QUALITY_PRESETS = {
-  Low:    { ring: 1, warm: 1, fogDensity: 0.008, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false, clouds: false, cloudFade: 0 },
-  Normal: { ring: 2, warm: 1, fogDensity: 0.004, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true, clouds: true, cloudFade: 6000 },
-  High:   { ring: 3, warm: 3, fogDensity: 0.0027, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true, clouds: true, cloudFade: 7500 },
-  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true, clouds: true, cloudFade: 9000 },
+  Low:    { ring: 1, warm: 1, fogDensity: 0.008, fogNear: 0.7, detailScale: 0,   shadows: false, propRing: 1, lodRing: 0, bbRing: 2, resHeight: 720,  shadowMap: 1024, shadowExtent: 20, shadowTilePx: 0,   cover: false, coverFade: [0, 0],     coverDensity: 0,   terrainBake: false, clouds: false, cloudFade: 0, farTrees: 0 },
+  Normal: { ring: 2, warm: 1, fogDensity: 0.004, fogNear: 0.5, detailScale: 1.0, shadows: true,  propRing: 2, lodRing: 1, bbRing: 3, resHeight: 1200, shadowMap: 3072, shadowExtent: 40, shadowTilePx: 256, cover: true,  coverFade: [50, 110],  coverDensity: 1.0, terrainBake: true, clouds: true, cloudFade: 6000, farTrees: 450 },
+  High:   { ring: 3, warm: 3, fogDensity: 0.0027, fogNear: 0.5, detailScale: 1.0, shadows: true,  propRing: 3, lodRing: 2, bbRing: 6, resHeight: 1400, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 384, cover: true,  coverFade: [80, 150],  coverDensity: 1.6, terrainBake: true, clouds: true, cloudFade: 7500, farTrees: 700 },
+  Ultra:  { ring: 4, warm: 4, fogDensity: 0.002, fogNear: 0.5, detailScale: 1.0, shadows: true,  propRing: 4, lodRing: 2, bbRing: 8, resHeight: null, shadowMap: 4096, shadowExtent: 40, shadowTilePx: 512, cover: true,  coverFade: [100, 190], coverDensity: 2.2, terrainBake: true, clouds: true, cloudFade: 9000, farTrees: 1000 },
 }
 
 // PERF-07: set once the bake system exists (browser only — headless never constructs it), so
@@ -2786,12 +2795,41 @@ function applyRenderResolution () {
   renderer.setSize(window.innerWidth, window.innerHeight)  // re-stamp the backing buffer at the new ratio
 }
 
-// The sky fog's edge term (sky.js setWorldRadius) reaches 100 % where the drawn terrain ends: the visible ring
-// plus the warm ring, which is built and drawn, less the ≤ 8 m the stream center sits off the camera. Fully
-// fogged land IS the sky, so the edge, and any chunk still streaming in past it, cannot be seen from anywhere.
-// The lab is a clean room with no edge.
+// PERF-59 (DEC-726). The BUILT EDGE is the radius the built chunks always reach: the visible ring plus the warm
+// ring, less the ≤ 8 m the stream center sits off the camera. Everything standing on the chunks (trees, POIs,
+// road tiles, water) dissolves out over its last 64 m (sky.js setContentEdge), and so do the baked prop shadows
+// (QUAL-18's fade, clamped to it). The LAND runs on: the far ring (terrain-far.js) reaches where the tier's
+// exp² haze is 98 % opaque (FAR_HAZE_K / density: Low 247, Normal 494, High 733, Ultra 989 m; capped inside the
+// far plane), and the fog's edge term (sky.js setWorldRadius) closes there, so the ring's own edge is never
+// seen. Fully fogged land IS the sky. The lab is a clean room with no edge and no far ring.
+function _builtEdge () {
+  return _labActive || !terrainSystem ? Infinity : (terrainSystem._ringRadius + terrainSystem._warmMargin) * CHUNK_SIZE - 8
+}
+function _syncShadowFade () {
+  const ce = _builtEdge(), fs = FLORA_PARAMS.shadows?.fadeStart ?? 240, fe = FLORA_PARAMS.shadows?.fadeEnd ?? 380
+  terrainSystem?.setShadowFade(Math.min(fs, Math.max(ce * 0.5, ce - 64)), Math.min(fe, ce))
+}
+// PERF-59 F (DEC-733): the trees end at their own edge. With far billboards (farTrees past the built edge) they dissolve
+// over the last 50 m of their reach while the far ring's canopy shell rises in over the same band. Without (Low: shell
+// only) the near trees run on to the built square's edge (their billboard ring IS that square) and the shell takes over
+// there, from the far ring's first metre: they dissolve no earlier than before. No far ring: the content band.
+let _farTreeReach = 0
 function _syncFogEdge () {
-  skySystem.setWorldRadius(_labActive || !terrainSystem ? Infinity : (terrainSystem._ringRadius + terrainSystem._warmMargin) * CHUNK_SIZE - 8)
+  const built = _builtEdge()
+  const far = isFinite(built) ? Math.max(built, Math.min(camera.far * 0.99, FAR_HAZE_K / _fogState.presetDensity)) : Infinity
+  terrainSystem?.setFarRadius(far > built ? far : 0)
+  skySystem.setContentEdge(built)
+  const ft = far > built && isFinite(far) ? Math.min(far, QUALITY_PRESETS[_qualityName].farTrees ?? 0) : 0
+  _farTreeReach = ft > built ? ft : 0
+  if (!isFinite(built)) skySystem.setTreeEdge(0, 0)
+  else if (_farTreeReach) { skySystem.setTreeEdge(_farTreeReach - 50, _farTreeReach); terrainSystem?.setFarShell(_farTreeReach - 50, _farTreeReach) }
+  else if (far > built) { skySystem.setTreeEdge(0, 0); terrainSystem?.setFarShell(0, 1) }
+  else skySystem.setTreeEdge(Math.max(built * 0.5, built - 64), built)
+  // PERF-59 (DEC-759): with a far ring, the edge term ramps from its inner edge to full where the far trees end
+  // (Normal 450, High 700 m; the haze reach without them), so the billboard → canopy shell hand-off stays fogged.
+  if (far > built && isFinite(far)) skySystem.setWorldRadius(far, built, _farTreeReach || far)
+  else skySystem.setWorldRadius(far)
+  _syncShadowFade()
 }
 
 let _qualityName = 'Normal'   // the tier last applied (captures record it)
@@ -2804,6 +2842,8 @@ function applyQuality (name) {
   const p = QUALITY_PRESETS[name] ?? QUALITY_PRESETS.Normal
   _qualityName = QUALITY_PRESETS[name] ? name : 'Normal'
   if (terrainSystem) terrainSystem.setRingRadius(p.ring, p.warm)
+  _fogState.presetDensity = p.fogDensity   // before _syncFogEdge: the far ring's reach is read off it (PERF-59)
+  _fogState.nearDensity = p.fogDensity * p.fogNear
   _syncFogEdge()
   // roadRadius DERIVED from the visible ring (PERF-06): (ring+0.5)·2·CHUNK_SIZE = 2× the terrain axis
   // half-width = the square ring's diagonal corner (×√2) with a ×√2 lead. The road network is a CIRCLE
@@ -2812,8 +2852,7 @@ function applyQuality (name) {
   // Normal land exactly on today's 192/320; High/Ultra trim 512→448 / 640→576 (the old constants were
   // routed past anything renderable). Tied to ring so it can never drift out of sync with the terrain.
   if (roadSystem && !_regionRoadR) roadSystem.setRadius((p.ring + 0.5) * 2 * CHUNK_SIZE)   // dirty → next update() re-streams
-  _fogState.presetDensity = p.fogDensity
-  if (scene.fog && !_fogState.disabled) scene.fog.density = p.fogDensity
+  if (scene.fog && !_fogState.disabled) scene.fog.density = _fogState.nearDensity
   // Drive the FEAT-05 detail master from the tier. Mirrors setTerrainUniform: write the param (source
   // of truth + what the debug slider binds to) and push the live uniform to both the terrain and the
   // road-shoulder materials. The debug onChange refreshes the slider display to match.
@@ -2877,6 +2916,8 @@ if (_HITCH) {
 }
 if (_PROF) {
   window.__q = (name) => applyQuality(name)
+  // PERF-59 F: the far billboards' reach (m) on the live tier (0 = shell only), for test/perf59-view-cost.mjs's `<Tier>@<m>`
+  window.__farTrees = (m) => { QUALITY_PRESETS[_qualityName].farTrees = m; _syncFogEdge(); _syncImpostors?.(); return _farTreeReach }
   window.__barrelCube = (side, count) => { if (!_labActive) enterLab(); _buildBarrelCube(side, count); return debrisSystem.count }   // test/bench-barrels.mjs
   // renderer.info snapshot — draw calls / triangles / programs / GPU memory handles.
   window.__ri = () => ({
@@ -2937,6 +2978,9 @@ if (_PROF) {
     pos:    { x: vehicleState.position.x, y: vehicleState.position.y, z: vehicleState.position.z },
     speed:  Math.hypot(vehicleState.velocity.x, vehicleState.velocity.y, vehicleState.velocity.z),
     propChunks: propSystem ? propSystem.liveChunkCount() : 0,
+    farTrees:   propSystem ? propSystem.farForestStats().trees : 0,   // PERF-59 F: far-forest billboards drawn
+    farRing:    !!terrainSystem?._far.mesh,   // PERF-59: the far ring is up (test/perf59-freecam-pop.mjs counts its drop-outs)
+    farHole:    terrainSystem?._far.mesh ? [terrainSystem._far.hx, terrainSystem._far.hz] : null,   // PERF-59: its hole's chunk (how far it lags)
     // PERF-33: chunk keys live around a world XZ (the teleport-fill harness polls these)
     hasProps:   (cx, cz) => !!propSystem && propSystem.hasChunk(cx, cz),
     hasGround:  (cx, cz) => !!terrainSystem && terrainSystem._chunkMap.has(cx + ',' + cz),
@@ -3098,7 +3142,7 @@ const _gui = initDebug(RANGER_PARAMS, {
 
 // Fog kill-switch checkbox (see _fogState at the fog construction for the boot-param half).
 _gui.add(_fogState, 'disabled').name('Disable fog').onChange((v) => {
-  if (scene.fog) scene.fog.density = v ? 0 : _fogState.presetDensity
+  if (scene.fog) scene.fog.density = v ? 0 : _fogState.nearDensity
 })
 
 // Body paint color picker (visual-model) — recolors the imported truck's paint coat live.
@@ -9300,7 +9344,7 @@ const applyPropShadowMode = () => {
   // open-sun look then matches what a whole-key multiply produced, while ground the cascade
   // has already shadowed gets nothing added.
   terrainSystem._terrainUniforms.uShadowLightGain.value = 1 / SHADOW_FAR_SPLIT
-  terrainSystem.setShadowFade(FLORA_PARAMS.shadows?.fadeStart ?? 240, FLORA_PARAMS.shadows?.fadeEnd ?? 380)
+  _syncShadowFade()   // PERF-59: QUAL-18's fade, clamped to the built edge
 }
 _syncBakedShadows = applyPropShadowMode   // lets applyQuality push a tier's shadowTilePx (see there)
 propSystem.setShadowBake(shadowBake)
@@ -9322,6 +9366,10 @@ const applyPropImpostors = () => {
   // PropSystem (GUI rebuild, reseed) or switches tier lands here.
   const C = FLORA_PARAMS.scatter?.cover
   if (C) { propSystem.setCoverFade(C.fadeStart, C.fadeEnd); propSystem.setCoverWind(C.windStrength) }
+  // PERF-59 F (DEC-732/733): the far forest, billboards past the billboard ring out to the tier's farTrees (_syncFogEdge
+  // caps it at the far ring). Trees from the terrain Worker, committed only once the far land is drawn.
+  propSystem.setFarForest((chunks, params, cb) => terrainSystem.requestFarTrees(chunks, params, cb),
+    _farTreeReach, () => !!terrainSystem._far.mesh)
 }
 _syncImpostors = applyPropImpostors
 applyPropImpostors()
@@ -9485,7 +9533,7 @@ function enterLab () {
   // 400 m strip and hides the 150 m skidpad entirely from any useful vantage. The lab is a clean
   // room: thin it right out and restore the player's setting on the way back.
   if (scene.fog) { _labFogDensity = scene.fog.density; scene.fog.density = 0.00035 }
-  skySystem.setWorldRadius(Infinity)
+  _syncFogEdge()   // _labActive: no edge, no content dissolve, no far ring (PERF-59)
 
   if (terrainSystem) terrainSystem.setEnabled(false)   // stop streaming, not just drawing
   _setWorldgenVisible(false)

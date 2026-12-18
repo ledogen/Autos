@@ -176,5 +176,19 @@ console.log('6. riverbanks: clumps stand in the stream bank, never in the channe
   ok(bank.length > dryBand * 1.5, `the bank pass adds on top of the dry scatter (${bank.length} vs ${dryBand} in the band)`)
 }
 
+console.log('6. PERF-59 A\': the cover skips the built-edge dissolve, so it must end before the band starts on every tier')
+{
+  const { buildCoverMaterial } = await import('../src/props/prop-palette.js')
+  const m = buildCoverMaterial(C)
+  ok(m.coverMaterial.defines?.NO_EDGE_DISSOLVE !== undefined && m.groundMaterial.defines?.NO_EDGE_DISSOLVE !== undefined, 'cover + litter materials carry NO_EDGE_DISSOLVE')
+  const src = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  const tiers = [...src.matchAll(/^  (Low|Normal|High|Ultra):\s*\{ ring: (\d+), warm: (\d+),.*?coverFade: \[([\d.]+), ([\d.]+)\]/gm)]
+  ok(tiers.length === 4, 'found the four tier rows in main.js')
+  for (const [, name, ring, warm, , end] of tiers) {
+    const edge = (+ring + +warm) * SIZE - 8, bandStart = Math.max(edge * 0.5, edge - 64)
+    ok(+end < bandStart, `${name}: cover ends ${end} m < dissolve band start ${bandStart} m`)
+  }
+}
+
 console.log(fails ? `\nROADSIDE-COVER GATE: ${fails} FAILED` : '\nROADSIDE-COVER GATE: PASS')
 process.exit(fails ? 1 : 0)
