@@ -76,3 +76,4 @@ src/terrain*.js · src/materials*.js · ART-STYLE.md
 - 2026-12-17: lane f418 built the grass nudge + the five-way ground-look switch (commits 19dffc54..). Fingerprint
   identical to main. Browser job: test/feat418-shots.mjs (the old roadside/rock/grass framing, since replaced). Unverified: the GLSL compiles (no browser on a lane); GPU ms not measured (stats.json has calls/tris).
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-18 (orchestrator): quiet-machine cost rerun, GPU active cycles vs look 0 — High chase look 3 +2.0 %, look 5 +1.1 %; High ground look 3 +2.5 %, look 5 +0.2 %; drift 0.0 / -0.8 %; Low all within drift. Out: wip/feat-418/cost-rock2. Owner card feat418-views-look.
