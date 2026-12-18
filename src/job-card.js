@@ -122,9 +122,11 @@ export function _revealResult (body, letter = null) {
  * FEAT-113: the result card of a job signed off past its deadline (POI job and paper route alike). DEC-403: a demolition
  * job (`site` = { smashed, of }) keeps the shares its hits paid (`kept`), and gets no tip.
  */
-export function _expiredCard (dueH, site = null, kept = 0) {
-  if (!site) return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no pay</span>`
-  return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no tip</span>`
+export function _expiredCard (dueH, site = null, kept = 0, cleanupH = 0) {
+  // BUG-335: taking a strapped load off costs clock time (CLEANUP_H); the card says so instead of the clock just jumping.
+  const clean = cleanupH > 0 ? `<br><span class="mp-dim">${cleanupH} h to unstrap the load</span>` : ''
+  if (!site) return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no pay</span>` + clean
+  return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no tip</span>` + clean
     + `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>`
     + `<br><span class="mp-dim">Paid per target</span> <span class="mp-pay${kept > 0 ? '' : ' mp-bad'}">$${formatMoney(kept)}</span>`
     + ` <span class="mp-dim">yours to keep</span>`

@@ -45,3 +45,4 @@ looks at the cream backdrop while it builds.
 - 2026-12-14: step 2 (lane p58b): a load entered from the menu world holds its last frame (`_holdMenuFrame` in main.js,
   `#menu-held` in index.html) until `_exitStageLoad`/`_showMainMenu`; the loop draws nothing meanwhile. Probe counts `held`
   as not cream. Pure-node gates below; browser check owed.
+- 2026-12-17 orchestrator: step 2 browser check (wip/perf-58/menu-load-held.json, 3 runs): cream after the start click in 0/3 runs, the held frame stays up until the run HUD (13.1 s median to the HUD, held frame off at 14.7 s). Step 3 (the bake) dispatched to lane p58c on land/perf-58-bake.

@@ -12,7 +12,7 @@ lane: free lane
 # BUG-332: Playtest text fixes (off-the-books card, Larry typos, parked "Wrong way")
 
 ## Next steps
-Owner: decide whether DEC-236's word-for-word RUN_INTRO may take the two typo fixes (see Open questions). Then a browser look at the result card.
+A browser look at the result card.
 
 ## Summary
 Three plain wrong-text bugs both playtests found. The result card said "no deed (needed B or better)" on an off-the-books job. A parked truck showed "Wrong way. Turn around". Larry's cards carry typos.
@@ -21,13 +21,12 @@ Three plain wrong-text bugs both playtests found. The result card said "no deed 
 - [x] Result card prints "off the books · no deed on offer" when the job's `deeds` is `none` (src/main.js `_payRows`).
 - [x] "Wrong way" stays closed while the truck is under 1 m/s (src/gps.js `_updateWrongWay`).
 - [x] LARRY_CALL "its" → "it's" (data/dialogue.js).
-- [ ] RUN_INTRO typos: "its" → "it's", "an new" → "a new", full stop after "outside world" (blocked by DEC-236/DEC-326, owner's words).
+- [x] RUN_INTRO typos: "its" → "it's", "an new" → "a new", full stop after "outside world" (DEC-739, owner 12-17).
 
 ## Decisions
 - DEC-236 (superseded by DEC-326 for a played tutorial) holds RUN_INTRO "word for word", owner's words, "nothing else in the words is changed". DEC-326 keeps it as the skip's call.
 
 ## Open questions
-- May the three typos in RUN_INTRO (the skip path's four cards) be fixed? They are inside the owner's quoted words.
 
 ## Links
 FEAT-400 synthesis, § 5 "Wrong" and "Typos".
@@ -41,3 +40,4 @@ FEAT-400 synthesis, § 5 "Wrong" and "Typos".
   turned against the tutorial's line": that step seated a PARKED truck. DEC-287's words are "whenever the player is GOING the wrong way",
   and a parked truck facing back is the start arrow's job (DEC-297), so the smoke now cranks, releases the handbrake and holds W before it
   reads the alert. Smoke PASS 50 steps. Open: the RUN_INTRO typos wait on card bug332-larry-typos (DEC-326 / DEC-236 keep those words).
+- 2026-12-17 orchestrator: RUN_INTRO typos fixed on main at the owner's word (DEC-739).

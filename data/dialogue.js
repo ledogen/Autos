@@ -38,14 +38,14 @@ export const PAPER_ROUTE_INTRO = [
 export const RUN_INTRO = [
     {
         speaker: 'Uncle Larry', phone: true,
-        text: `Heyyo Billy, its your uncle Larry! Listen, I heard ol' <i>greasebeard</i> let you go. Just remember if you need a little cash `
+        text: `Heyyo Billy, it's your uncle Larry! Listen, I heard ol' <i>greasebeard</i> let you go. Just remember if you need a little cash `
             + `you can always sling a few papers on the route for me. If you prove you can deliver fast enough I can even expand the route.`,
     },
     {
         speaker: 'Uncle Larry', phone: true,
-        text: `Speaking of work, I hear there's an expedition camp up at the old {dir} road. I think they're looking to make an new supply route. `
+        text: `Speaking of work, I hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
             + `I heard them say they'd take anyone with {deeds} good deeds to their name. Don't expect it to be easy if you join up with them, `
-            + `but it might be the best way to get connected back up with the outside world`,
+            + `but it might be the best way to get connected back up with the outside world.`,
     },
     {
         speaker: 'Uncle Larry', phone: true,

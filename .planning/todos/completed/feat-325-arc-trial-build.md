@@ -1,7 +1,7 @@
 ---
 id: FEAT-325
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-11-23
 source: owner, 2026-11-23 — a three-part run arc, "maintenance days → upgrade days → boss"; the logged run showed no pull toward upgrades
@@ -162,3 +162,4 @@ data/parts.js for those parts. The V6 keeps main's description ("The factory six
 - 2026-11-24 night, owner: "i want groceries at the proposed .21 an hr." → groceries back to $2.50 for 12 h ($0.208 an hour), under DEC-407's $0.245 floor on purpose; the inventory gate's band check exempts groceries. If the trial's numbers are kept, this needs a record superseding DEC-407's floor for groceries.
 - 2026-11-24 night, owner: "can you merge all the other fixes from main into 8005 too? i.e. gps reroute, high render cap, etc? on 8005 reduce old tire price to $5" → main merged in (one conflict, data/shop-stock.js, the rucksack price comment; both sides said $20) and tireOld 6 → 5. Small gates green (inventory, shop-stock, service, parts, run-log, difficulty, jalopy); `node --check` on every changed src/data file. NOT run: the affected world gates and the browser smoke (the owner's heavy-testing hold).
 - 2026-11-24 night, owner: "rucksack should be for sale at the general store only. $20" → off the auto shop's ALWAYS row; an always row of the general store (was a rolled slot there), $20. The orchestrator's reading: "for sale" = always on the shelf, since the owner's run note was that no other pack was ever for sale.
+- 2026-12-17: CLOSED by the owner ("close 325 and 326"; the arc trial is over). `proto/arc-trial` is fully merged into main (0 commits of its own); the last box, the owner's logged run on the branch, was never done.
