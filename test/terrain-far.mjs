@@ -10,8 +10,8 @@
 //   reach     the ring reaches E in every direction (the fog closes inside it), surface normals point up.
 // Part 2, the swap rule (TerrainSystem with a stub Worker pool): a ring is requested only when the whole square
 //   around the stream chunk is built; the old ring stays while the new row builds; after the swap the kept band
-//   behind is hidden; a fast run keeps the old ring and its hole until the new square is built; a stream jump drops
-//   the ring and every chunk draws.
+//   behind is hidden; a fast run keeps the old ring and its hole until a new square is built, following the build
+//   front at sustained speed; a stream jump keeps the old ring until the new one lands (never no ring).
 import { height, makeTerrainNoise, CHUNK_SIZE as C } from '../src/terrain-height.js'
 import { buildFarRing, farLook, farSpacing, FAR_HAZE_K, FAR_SKIRT } from '../src/terrain-far.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
@@ -155,9 +155,18 @@ console.log('Part 2: the swap rule')
   for (const x of [5, 6]) for (let z = -k; z <= k; z++) add(x, z)
   step(3, 0)
   check(ts._far.hx === 3, 'the ring did not re-centre once the run\'s square was built')
-  // A stream jump: the ring's hole no longer overlaps the square — drop it, every chunk draws.
+  // Sustained speed (browser job, 100 m/s on High: the square around the stream chunk never completes): the ring
+  // follows the build front — it re-centres on the nearest built square back along the run, not on nothing.
+  for (const x of [7, 8, 9]) for (let z = -k; z <= k; z++) add(x, z)
+  step(8, 0)
+  check(ts._far.mesh && ts._far.hx === 6 && ts._far.hz === 0, `streaming lags: the ring did not follow to the nearest built square (hx ${ts._far.hx})`)
+  // A stream jump onto unbuilt ground: the old ring stays drawn (a far ring that could be drawn is never absent),
+  // then re-centres once the new square is built.
   step(9, 9)
-  check(!ts._far.mesh && vis(-1, 0) === true, 'a stream jump left the ring up (or a chunk hidden)')
+  check(ts._far.mesh && ts._far.hx === 6, 'a stream jump dropped the far ring before a new one was ready')
+  for (let x = 9 - k; x <= 9 + k; x++) for (let z = 9 - k; z <= 9 + k; z++) add(x, z)
+  step(9, 9)
+  check(ts._far.hx === 9 && ts._far.hz === 9, 'the ring did not re-centre after the jump once its square was built')
   // The lab hides everything, whatever the ring says.
   step(1, 0); ts.setChunksVisible(false)
   check(vis(0, 0) === false && (!ts._far.mesh || ts._far.mesh.visible === false), 'setChunksVisible(false) left land drawn')

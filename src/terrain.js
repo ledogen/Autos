@@ -726,15 +726,16 @@ export class TerrainSystem {
     }
 
     /**
-     * PERF-59: request, swap and retire the far ring. Its HOLE is the built square around hole chunk (hx, hz);
-     * a new ring is requested only once every chunk of the square around the CURRENT stream chunk is built, so
-     * the hole never opens over missing ground. Until it lands, the old ring stays: its square is still built
-     * (_updateChunkRing keeps every chunk of the ring's hole while the ring is up, however far the stream has run on).
-     * A ring more than k chunks off (a stream jump: the hole no longer overlaps the square), for another seed (epoch) or
-     * another ring size is dropped at once: the chunks then draw alone. Fast travel (a free-cam run outpacing the
-     * build) used to drop it at two chunks off: the whole far ring vanished until the new square was built and the
-     * Worker answered, about a second (owner, 2026-12-17). Now the old ring and its hole stay up until then.
-     * Main-thread cost: a few hundred map lookups while waiting, and one buffer upload per swap (every 64 m).
+     * PERF-59: request, swap and retire the far ring. Its HOLE is a fully built square of chunks, so the hole never
+     * opens over missing ground. THE RULE (owner, 2026-12-17: the whole far ring vanished on a fast free-cam run):
+     * a far ring that could be drawn is never absent. The old ring stays up until a new one lands, however far the
+     * stream has run on (its hole then sits off-centre; built chunks draw over the ring there, polygon offset), and
+     * _updateChunkRing keeps its hole's chunks (and a pending request's) built meanwhile. Only another seed (epoch)
+     * or ring size drops it. The new ring centres on the stream chunk once its square is built; while streaming lags
+     * behind (sustained speed), on the built square nearest it along the line back to the old hole, so the ring
+     * follows the build front instead of waiting for a square that never completes.
+     * Main-thread cost: a few hundred map lookups per candidate (≤ 2k + 1 of them) while waiting, and one buffer
+     * upload per swap (every 64 m).
      * @private
      */
     _updateFar(ccx, ccz) {
@@ -744,16 +745,26 @@ export class TerrainSystem {
         const want = f.R > (k + 0.5) * CHUNK_SIZE && this._workers.length > 0
         this._farShellU.uNoShell.value.set((ccx - k) * CHUNK_SIZE, (ccz - k) * CHUNK_SIZE, (ccx + k + 1) * CHUNK_SIZE, (ccz + k + 1) * CHUNK_SIZE)
         f.wantKey = want ? `${k}|${E}` : ''
-        if (f.mesh && (f.key !== f.wantKey || f.epoch !== this._epoch || Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz)) > k)) this._setFar(null)
+        if (f.mesh && (f.key !== f.wantKey || f.epoch !== this._epoch)) this._setFar(null)
         if (!want || f.pending) return
         if (f.mesh && f.hx === ccx && f.hz === ccz && f.look === f.wantLook) return
-        if (!this._squareBuilt(ccx, ccz, k)) return
+        // The centre: the stream chunk, else the first built square stepping back toward the live ring's hole.
+        const n = f.mesh ? Math.min(2 * k + 1, Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz))) : 0
+        let hx = ccx, hz = ccz, i = 0
+        for (; i <= n; i++) {
+            const t = n ? i / Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz)) : 0
+            hx = Math.round(ccx + (f.hx - ccx) * t); hz = Math.round(ccz + (f.hz - ccz) * t)
+            if (f.mesh && hx === f.hx && hz === f.hz && f.look === f.wantLook) return   // nothing nearer is built
+            if (this._squareBuilt(hx, hz, k)) break
+        }
+        if (i > n) return
         f.pending = true
+        f.reqHx = hx; f.reqHz = hz
         f.reqLook = f.wantLook
         const w = this._workers[this._rrCursor]
         this._rrCursor = (this._rrCursor + 1) % this._workers.length
         w.postMessage({ type: 'far', seq: ++f.seq, epoch: this._epoch, key: f.wantKey, look: farLook(this._params),
-            hx: ccx, hz: ccz, k, E, s: farSpacing(k) })
+            hx, hz, k, E, s: farSpacing(k) })
     }
 
     /** PERF-59: is every chunk of the (2k+1)² square around (cx, cz) built? @private */
@@ -790,9 +801,8 @@ export class TerrainSystem {
         f.pending = false
         f.ms = d.ms
         if (d.epoch !== this._epoch || d.key !== f.wantKey || this._enabled === false) return
-        // The stream ran on while the Worker built it: still swap it in if its hole is whole (only the live ring's hole is
-        // kept past the keep ring, so a trailing row of this one may be gone) and it is no further off than a kept ring.
-        if (Math.max(Math.abs(d.hx - (this._lastCcx ?? d.hx)), Math.abs(d.hz - (this._lastCcz ?? d.hz))) > d.k || !this._squareBuilt(d.hx, d.hz, d.k)) return
+        // The stream ran on while the Worker built it: swap it in if its hole is still whole (_updateChunkRing keeps it).
+        if (!this._squareBuilt(d.hx, d.hz, d.k)) return
         const g = new THREE.BufferGeometry()
         g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3))
         g.setAttribute('color', new THREE.BufferAttribute(d.col, 3))
@@ -1371,10 +1381,12 @@ export class TerrainSystem {
         // (Chebyshev distance), not the instant it leaves the build ring. Without the margin, idling
         // on a chunk boundary dispose↔rebuilds the edge row every frame (a stutter that feels random).
         const keepRadius = buildRadius + RING_KEEP_MARGIN
-        const far = this._far.mesh ? this._far : null   // PERF-59: the far ring's hole stays built while the ring is up (_updateFar)
+        // PERF-59: the live far ring's hole, and a pending one's, stay built (_updateFar): ≤ 2 extra squares of chunks.
+        const far = this._far, live = !!far.mesh, req = far.pending && far.reqHx !== undefined
         for (const [key, chunk] of this._chunkMap) {
             if (Math.max(Math.abs(chunk.cx - ccx), Math.abs(chunk.cz - ccz)) > keepRadius
-                && !(far && Math.max(Math.abs(chunk.cx - far.hx), Math.abs(chunk.cz - far.hz)) <= buildRadius)) {
+                && !(live && Math.max(Math.abs(chunk.cx - far.hx), Math.abs(chunk.cz - far.hz)) <= buildRadius)
+                && !(req && Math.max(Math.abs(chunk.cx - far.reqHx), Math.abs(chunk.cz - far.reqHz)) <= buildRadius)) {
                 this._scene.remove(chunk.mesh)
                 this._releaseChunkGeometry(chunk.mesh.geometry)  // PERF-05: recycle (was T-06-03 dispose)
                 this._chunkMap.delete(key)

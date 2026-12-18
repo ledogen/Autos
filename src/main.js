@@ -2963,6 +2963,7 @@ if (_PROF) {
     propChunks: propSystem ? propSystem.liveChunkCount() : 0,
     farTrees:   propSystem ? propSystem.farForestStats().trees : 0,   // PERF-59 F: far-forest billboards drawn
     farRing:    !!terrainSystem?._far.mesh,   // PERF-59: the far ring is up (test/perf59-freecam-pop.mjs counts its drop-outs)
+    farHole:    terrainSystem?._far.mesh ? [terrainSystem._far.hx, terrainSystem._far.hz] : null,   // PERF-59: its hole's chunk (how far it lags)
     // PERF-33: chunk keys live around a world XZ (the teleport-fill harness polls these)
     hasProps:   (cx, cz) => !!propSystem && propSystem.hasChunk(cx, cz),
     hasGround:  (cx, cz) => !!terrainSystem && terrainSystem._chunkMap.has(cx + ',' + cz),
