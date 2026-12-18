@@ -45,7 +45,7 @@ try {
   await sleep(500)
   const r = await js(`(() => { const b = document.querySelector('#svc-screen [data-slot="1"]')?.getBoundingClientRect(); return b && [b.x + 40, b.y + b.height / 2] })()`)
   if (r) { await client.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0], y: r[1] }); await sleep(1000); await screenshot(client, `${OUT}/shop-name-scroll-1s.png`)
-    const t = await js('parseFloat(getComputedStyle(document.querySelector("#svc-screen .sv-scroll")).getPropertyValue("--sv-t")) || 0')
+    const t = await js('(document.querySelector("#svc-screen .sv-scroll .sv-slide")?.getAnimations()[0]?.effect.getTiming().duration ?? 0) / 1000')
     await sleep(Math.max(0, t * 1000 - 1000 - 250)); await screenshot(client, `${OUT}/shop-name-scroll-hold.png`) }   // ~250 ms before the cycle ends = inside the 0.5 s hold
   console.log(`FEAT-411 shots in ${OUT} · dyno panel ${panel ? 'drawn' : 'MISSING'} · tick px @100% ${tick100} @140% ${tick140} (want >= 12)`)
   if (!panel) process.exitCode = 1

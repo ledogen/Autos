@@ -154,10 +154,11 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-each { width: 56px; flex: none; text-align: right; }
 #svc-screen .sv-left { width: 88px; flex: none; text-align: right; white-space: nowrap; }
 #svc-screen .sv-line[data-slot] .sv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* FEAT-411: hovered, an overflowing name scrolls to its end at 40 px/s, holds 0.5 s, snaps back and repeats (the clip is the row's) */
-#svc-screen .sv-name.sv-scroll { text-overflow: clip; }
-#svc-screen .sv-name.sv-scroll > .sv-slide { display: inline-block; animation: sv-slide var(--sv-t) steps(1, end) infinite; animation-timing-function: linear; }
-@keyframes sv-slide { 0% { transform: translateX(0); } var(--sv-p) { transform: translateX(var(--sv-d)); } 100% { transform: translateX(var(--sv-d)); } }
+/* FEAT-411: hovered, an overflowing name slides (Web Animations in update(): 40 px/s, 0.5 s hold, snap back); the ellipsis is off while it does.
+   Specificity matches the rule above on purpose, it must win. */
+#svc-screen .sv-line[data-slot] .sv-name.sv-scroll { text-overflow: clip; }
+#svc-screen .sv-name.sv-scroll > .sv-slide { display: inline-block; }
+#svc-screen .sv-sub { display: block; white-space: normal; }
 #svc-screen .sv-name .sv-chip { display: inline-block; vertical-align: middle; margin-right: 4px; }
 #svc-screen .sv-cond { display: flex; align-items: center; gap: 4px; }
 #svc-screen .sv-chip { width: 28px; height: 28px; border-radius: 3px; flex: none; background-size: contain;
@@ -359,10 +360,16 @@ export class ServiceScreen {
     // FEAT-411: a shelf name wider than its row slides while hovered / pad-highlighted (CSS .sv-scroll; distance measured here)
     const rowEl = (this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null)?.closest('.sv-line[data-slot]')
     if (rowEl !== this._slideRow) {
-      this._slideRow?.querySelector('.sv-name')?.classList.remove('sv-scroll')
+      const was = this._slideRow?.querySelector('.sv-name')
+      if (was) { was.classList.remove('sv-scroll'); was.querySelector('.sv-slide')?.getAnimations().forEach(x => x.cancel()) }
       this._slideRow = rowEl
       const nm = rowEl?.querySelector('.sv-name'), over = nm ? nm.scrollWidth - nm.clientWidth : 0
-      if (over > 0) { nm.style.setProperty('--sv-d', `-${over}px`); nm.style.setProperty('--sv-t', `${(over / 40 + 0.5).toFixed(2)}s`); nm.style.setProperty('--sv-p', `${(over / 40 / (over / 40 + 0.5) * 100).toFixed(1)}%`); nm.classList.add('sv-scroll') }
+      if (over > 0) {
+        const move = over / 40, total = move + 0.5   // seconds
+        nm.classList.add('sv-scroll')
+        nm.querySelector('.sv-slide').animate([{ transform: 'translateX(0)', offset: 0 }, { transform: `translateX(-${over}px)`, offset: move / total }, { transform: `translateX(-${over}px)`, offset: 1 }],
+          { duration: total * 1000, iterations: Infinity, easing: 'linear' })
+      }
     }
     // FEAT-362: any shelf row under the pointer / highlight, food or not (the callback shows nothing for a non-food)
     const el = this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null
@@ -598,7 +605,7 @@ export class ServiceScreen {
         this._part('filter', 'Air filter', { socket: 'airFilter', track: 'airFilter', acts: sw }),
         this._part('radiator', 'Radiator', { socket: 'radiator', track: 'radiator', acts: rs }),
         this._part('engine', 'Engine', { socket: 'engine', track: 'engine', acts: rs, c: Math.min(d.get('engine'), d.get('oil')),   // old oil bands its section
-          info: pctIn('air filter life', d.get('airFilter')) + pctIn('oil life', d.get('oil')) + '<span class="sv-desc">engine</span>',   // the bar after it is the engine's own condition; low = worn
+          sub: pctIn('air filter life', d.get('airFilter')) + ' · ' + pctIn('oil life', d.get('oil')),   // own line under the title; the row's bar is the engine's condition
           pre: [this._act('Oil change', oil, btn('oil', 'change', d.get('oil') < 1, '', ' ok'))] }),
         // FEAT-325: the power mods, every socket data/parts.js marks `mod` (the Bolt-ons pattern).
         node('mods', 'Power mods', Object.keys(SLOTS).filter(k => SLOTS[k].mod).map(k => this._part(k, SLOTS[k].name, { socket: k, acts: sw })),
@@ -646,11 +653,11 @@ export class ServiceScreen {
 
   /** A part on the truck: its bar when it wears (a flat reads as nothing left), the fitted part's name when
    *  it isn't factory, then `pre` rows and its `acts` in order ('swap' with inventory, 'repair'). */
-  _part (id, label, { socket = null, track = null, acts = [], pre = [], info = '', c = null }) {
+  _part (id, label, { socket = null, track = null, acts = [], pre = [], info = '', sub = '', c = null }) {
     const d = this.service.damage, flat = !!track && isFlat(d, track), part = socket && this.service.parts.fitted(socket)
     const name = part && (!PARTS[part].stock || !track) ? ` <span class="sv-desc">${PARTS[part].name}</span>` : ''   // no bar: the name is the state
     const kids = [...pre, ...acts.map(a => a === 'swap' ? this._swapNode(socket) : this._repairNode(track)).filter(Boolean)]
-    return node(id, label + name, kids, (flat ? '<span class="sv-flat">flat</span>' : '') + info + (track ? bar(d.get(track), flat) : ''), c ?? (track ? (flat ? 0 : d.get(track)) : null))
+    return node(id, label + name + (sub ? `<span class="sv-sub">${sub}</span>` : ''), kids, (flat ? '<span class="sv-flat">flat</span>' : '') + info + (track ? bar(d.get(track), flat) : ''), c ?? (track ? (flat ? 0 : d.get(track)) : null))
   }
 
   /** Repair, for a repairable class; none for a replace-only one or a collapsed (scrap) wheel. */
