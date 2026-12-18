@@ -43,7 +43,7 @@ try {
   const long = await js(`(async () => { const m = await import('/src/shop-stock.js'); m.runShelves.shops[${JSON.stringify(shopId)}].slots[1] = { id: 'arbFrontSport', cond: 1, expiresAt: window.__day().clockH() + 30 } })()`)
   await sleep(500)
   const r = await js(`(() => { const b = document.querySelector('#svc-screen [data-slot="1"]')?.getBoundingClientRect(); return b && [b.x + 40, b.y + b.height / 2] })()`)
-  if (r) { await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0], y: r[1] }); await sleep(1500); await screenshot(client, `${OUT}/shop-name-scroll.png`) }
+  if (r) { await client.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r[0], y: r[1] }); await sleep(1500); await screenshot(client, `${OUT}/shop-name-scroll.png`) }
   console.log(`FEAT-411 shots in ${OUT} · dyno panel ${panel ? 'drawn' : 'MISSING'} · tick px @100% ${tick100} @140% ${tick140} (want >= 12)`)
   if (!panel) process.exitCode = 1
 } finally { cleanup(); try { v.proc.kill() } catch {} }
