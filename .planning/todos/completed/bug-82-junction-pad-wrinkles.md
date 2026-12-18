@@ -11,7 +11,7 @@ source: Owner report + capture `.planning/bug-captures/bug-82-seed244091065-pad-
 
 ## Handoff — read this first
 
-- **Work in the existing worktree** `/Users/ledogen/CodeShit/CarGame-junction-lip`, branch
+- **Work in the existing worktree** `~/CodeShit/CarGame-junction-lip`, branch
   `feature/junction-lip` (worktree skill rules: every edit and command targets that path, never main).
   Its `node_modules` is a symlink to main's. Preview: `npm run dev -- --port 3118 --strictPort`.
 - The branch already carries commit `9412ffa`: the **junction skirt**. Pads and deg-2 connectors drop a

@@ -8,7 +8,7 @@ severity: major
 source: user-capture (rangersim-capture-1785652557957.json) + follow-up driving
 relates_to: BUG-40 (closed — the partial fix that shipped), QUAL-16 deg-2 kink connectors,
   junction-flow stage 5 (_connectorDesignAt), QUAL-23 (wigglier regions breed more of these kinks)
-branch: feature/road-feel (worktree /Users/ledogen/CodeShit/CarGame-road-feel)
+branch: feature/road-feel (worktree ~/CodeShit/CarGame-road-feel)
 ---
 
 # QUAL-24: a deg-2 join should BE road, not two roads plus an overlay

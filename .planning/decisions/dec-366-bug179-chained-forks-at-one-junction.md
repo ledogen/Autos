@@ -21,4 +21,4 @@ lands only after he has seen ten generated chained forks.
 
 **Replaces.** Nothing. It answers the "ask before changing junction promotion" note (owner, 2026-11-13, memory).
 
-**Source.** ledorepo `answered/bug179-fork-chain.json`, 2026-11-17. Owner's words.
+**Source.** tracker `answered/bug179-fork-chain.json`, 2026-11-17. Owner's words.

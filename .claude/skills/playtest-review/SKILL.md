@@ -19,7 +19,7 @@ previous run's `SYNTHESIS.md` (the last one is `wip/feat-400/SYNTHESIS.md`). Run
 3. **Wait** until both report back, then `node tools/playtest-review-prep.mjs <package> --collect=<scratch>` (copies the reports into `<package>/reports/`).
    A reader that failed: rerun that one only.
 4. **Synthesis**: spawn one agent (`model: opus`, DEC-730) with "Read <prompts.synthesis> and do exactly what it says." It writes `<package>/SYNTHESIS.md`.
-5. **Publish** the synthesis as a page (Artifact tool, quickstart intent `other`). Run 1 is https://claude.ai/artifact/K8oM3cstgrW6PVFa1m8h9F; for a later run
+5. **Publish** the synthesis as a page (Artifact tool, quickstart intent `other`). Run 1 is the run-1 review page (see local-links.md, key playtest-run-1); for a later run
    republish to that URL or make a new page, and say which. Give the owner the link and the headline.
 6. **File the findings** (label on each finding: GAME / HARNESS / BOTH):
    - GAME findings and the game half of BOTH: add each to the ONE findings deep dive, `.planning/dives/FEAT-400-playtest-game-findings.html`

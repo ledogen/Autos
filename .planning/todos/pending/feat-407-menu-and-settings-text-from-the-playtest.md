@@ -18,7 +18,7 @@ Several one-liners the orchestrator can do on main (wip button, break camp label
 Small text and menu fixes from the playtest findings and the art pass, one ticket.
 
 ## Description
-Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) and the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k.
+Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) and the art-pass artifact [link removed] and owed card artpass-5k.
 
 1. [new-game-page] "POI spacing / terrain relief / road climbs / world code / free tows" before the first second. Owner: "we should rename these to fit casual/sim audience."
 2. [wip-text] + art fix 14. Owner: "kill the button"; "Get rid of spirits, change fish to 'fish (coming soon)'." So: the 'talk to the spirits (wip)' button goes; 'fish (wip)' becomes 'fish (coming soon)'. ONE-LINER.

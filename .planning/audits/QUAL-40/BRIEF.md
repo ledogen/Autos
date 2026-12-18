@@ -1,6 +1,6 @@
 # QUAL-40 auditor brief (shared by all six slices)
 
-You audit ONE slice of the AUTOS repo (/Users/ledogen/CodeShit/CarGame, branch main) for over-engineering. You are
+You audit ONE slice of the AUTOS repo (~/CodeShit/CarGame, branch main) for over-engineering. You are
 read-only. The ONE file you write is `.planning/audits/QUAL-40/<slice>.md`. Do not edit, commit, run Chrome, start
 Vite, or run gates. Keep any heavy process to 1. Never touch vendor/.
 

@@ -7,7 +7,7 @@
 
 ## State (verified 2026-08-04)
 
-- **Worktree exists and is untouched:** `/Users/ledogen/CodeShit/CarGame-paper-route`, branch
+- **Worktree exists and is untouched:** `~/CodeShit/CarGame-paper-route`, branch
   `feature/paper-route`, fast-forwarded to `b93afbb` (= `main`). No commits, no dirty files.
 - **Nothing from the plan is built.** Phase A (docs) has not been done either — `missions.md` §2 still
   carries the "not a timer, it's an inventory and a sunset" line the plan strikes.
@@ -53,7 +53,7 @@ Outcome: from Larry's POI near the spawn you take a route, hear him explain it o
 4 houses landing rolls on their targets before the morning-coffee deadline, and get paid on how fast,
 how accurate and how complete you were. Run it clean and he gives you a bigger route.
 
-Work happens in the worktree `/Users/ledogen/CodeShit/CarGame-paper-route` on `feature/paper-route`.
+Work happens in the worktree `~/CodeShit/CarGame-paper-route` on `feature/paper-route`.
 
 ---
 

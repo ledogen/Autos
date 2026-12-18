@@ -10,7 +10,7 @@ source: PERF-37 sessions 1–2 (owner play, 2026-11-11) — with the map open, t
   Owner, 2026-11-12: "Can we just cache the entire map as a vector image… build it during world generation and then
   freeze it and generate only the overlay icons and gps stuff thats actually live?" — plan approved the same day.
 relates: [PERF-37 (parent), PERF-39 (the tire half), BUG-68 (never freeze the adopt path for the map)]
-branch: perf/perf-37-tire-map — worktree /Users/ledogen/CodeShit/CarGame-perf37
+branch: perf/perf-37-tire-map — worktree ~/CodeShit/CarGame-perf37
 ---
 
 # PERF-38 — draw the map's world layers once, not on every pan

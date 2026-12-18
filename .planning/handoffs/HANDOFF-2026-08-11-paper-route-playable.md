@@ -6,7 +6,7 @@ section is still worth reading). The spec is `.planning/todos/pending/feat-paper
 ## State
 
 **The mission works and the owner has driven it**, on branch `feature/paper-route` in worktree
-`/Users/ledogen/CodeShit/CarGame-paper-route`. Their verdict: *"pretty hard lol — very challenging in
+`~/CodeShit/CarGame-paper-route`. Their verdict: *"pretty hard lol — very challenging in
 a good way hard."* Hard enough that they asked for it as a menu-launchable scenario (**FEAT-62**).
 
 `feature/poi-models` (FEAT-60) is merged into this branch and is NOT on main, so merging back

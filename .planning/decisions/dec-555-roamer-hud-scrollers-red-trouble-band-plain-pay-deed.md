@@ -22,4 +22,4 @@ Asked whether the warning is the scroller creeping toward the next value or a se
 
 **Replaces.** DEC-550's "one green band" for trouble cards only (damage, failure), where the band is road red; every other card stays olive. The energy and hunger bars and the fixed rank strip of the mock-ups.
 
-**Source.** Owner, comment thread on https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp, 2026-11-29 20:29 PST.
+**Source.** Owner, comment thread on [link removed], 2026-11-29 20:29 PST.

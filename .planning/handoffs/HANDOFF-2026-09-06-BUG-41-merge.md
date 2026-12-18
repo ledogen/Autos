@@ -5,7 +5,7 @@ re-anchored on v2 roads — where it turned out to need no change. There is ONE 
 `src/road.js`, and §1 gives the resolution verbatim. Read §4 before merging: this moves POI
 positions on merged runs, and it fixes three gate checks nobody attributed to this ticket.**
 
-Branch `feature/bug41` @ `ae7d36a`, six commits. Worktree `/Users/ledogen/CodeShit/CarGame-bug41`,
+Branch `feature/bug41` @ `ae7d36a`, six commits. Worktree `~/CodeShit/CarGame-bug41`,
 serving :3904.
 
 **Everything below was measured on the MERGED tree.** Main moved a long way while this branch was

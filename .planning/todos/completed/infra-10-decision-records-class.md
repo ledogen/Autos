@@ -5,12 +5,12 @@ status: closed
 closed: 2026-11-13
 severity: major
 opened: 2026-11-12
-source: owner, 2026-11-12 — the "ledorepo" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
+source: owner, 2026-11-12 — the "tracker" brief (sculpting a personal Jira: tracker + lanes + deep-dive forms)
 relates: INFRA-09, .planning/story-mode/DESIGN.md (SM-INV-1..15), CLAUDE.md, memory MEMORY.md § Standing do-nots
 ---
 lane: unplaced (tooling — orchestrator or a Spare agent; touches no game code)
 
-# INFRA-10: ledorepo — decision records (DEC-NN): the axioms in one place
+# INFRA-10: tracker — decision records (DEC-NN): the axioms in one place
 
 ## Next steps
 None: closed. Follow-ups live elsewhere: `campDeeds` 10 → 6 (DEC-120, the lanes); the three contradictions under
@@ -74,7 +74,7 @@ Rules:
 ### Build steps
 
 Worktree `CarGame-decisions`, branch `infra/infra-10-decision-records`, dev dashboard on :8011 with
-`LEDOREPO_DATA=<copy>`. Commit at every step.
+`TRACKER_DIR=<copy>`. Commit at every step.
 
 0. Copy this plan into the INFRA-10 ticket (Description) and record today's rulings under Decisions.
 1. **Dashboard, server** (`tools/dashboard/index.mjs`): read `.planning/decisions/*.md` inside `indexTickets()` as
@@ -215,7 +215,7 @@ Worktree `CarGame-decisions`, branch `infra/infra-10-decision-records`, dev dash
   pre-alpha tickets rulings since those are likely more current. im willing to provide 5 detailed axioms where we
   can answer many conflicts with one detailed ruling and answer up to 30 conflicts case-by-case"
 - 2026-11-13, owner: "a ruling can be an agents words if i approve them."
-- 2026-11-13, ledorepo session (not an owner ruling): a record whose ruling line is an agent's wording waits as
+- 2026-11-13, tracker session (not an owner ruling): a record whose ruling line is an agent's wording waits as
   `draft` until the owner approves it, so the freeze never has to be broken to fix a wording.
 - 2026-11-13, owner (dive): all five axioms approved; camp gate 6 deeds; wet-day par uses the day's grip.
 - 2026-11-13, owner (dive, AX-5 note): "One source of truth, no conflicts in the text should be the goal" (DEC-127).

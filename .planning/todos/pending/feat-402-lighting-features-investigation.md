@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-402: Lighting features investigation: many lights, reflections, AO, and whether WebGPURenderer is the elegant route
 
 ## Next steps
-Orchestrator: run the browser probe (`cd /Users/ledogen/CodeShit/CarGame-l402 && node test/feat402-light-probe.mjs`, ~12 min,
+Orchestrator: run the browser probe (`cd ~/CodeShit/CarGame-l402 && node test/feat402-light-probe.mjs`, ~12 min,
 quiet machine, out to main's `wip/feat-402/`), fold its numbers into the dive's "(probe)" cells, then put the dive
 `FEAT-402-lighting` on the owner's page. Owner: answer the dive.
 

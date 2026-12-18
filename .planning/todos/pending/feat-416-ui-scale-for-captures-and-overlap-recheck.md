@@ -18,7 +18,7 @@ FIRST (done, unverified): the capture now renders a 1440x900 viewport and shrink
 The AI playtest and art-pass frames are 960x600 at UI scale 100. The owner calls the UI enormous: the capture is not the real game. Fix it, and make the default scale a sane proportion of screen real estate. Many overlap findings may vanish.
 
 ## Description
-Sources: the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k (6, 26, B); .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [dash-covers], [title-cut].
+Sources: the art-pass artifact [link removed] and owed card artpass-5k (6, 26, B); .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [dash-covers], [title-cut].
 
 Owner: "First, adjust the UI size to be a reasonable proportion of screen real estate. Then evaluate this. I agree that some things overlap that probably don't have to." And: "Like many of these things, this probably actually isn't a problem at reasonable UI scales."
 
@@ -38,7 +38,7 @@ Setting: the harness may pass a window of 1920x1080 or set uiScale to match; the
 - If dialogue moves to the empty top left, what happens to the minimap plan?
 
 ## Links
-the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k
+the art-pass artifact [link removed] and owed card artpass-5k
 
 ## Files
 test/autoplay.mjs · src/settings.js · src/main.js _applyUiScale · src/hud.js

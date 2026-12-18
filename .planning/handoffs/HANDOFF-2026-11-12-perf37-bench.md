@@ -1,12 +1,12 @@
 # Handoff 2026-11-12 (evening) — PERF-37 branch: PERF-42 spikes, the PERF-40 bench's second pass
 
-**Worktree** `/Users/ledogen/CodeShit/CarGame-perf37` · **branch** `perf/perf-37-tire-map` (off main 07581275, not
+**Worktree** `~/CodeShit/CarGame-perf37` · **branch** `perf/perf-37-tire-map` (off main 07581275, not
 landed) · **dev server** :8039 (background Vite; the bench starts its own). Window title `CarGame-perf37 :8039`.
 
 Other worktrees this work made or uses:
-- `/Users/ledogen/CodeShit/CarGame-main0758` — detached at main 07581275 with cloned `node_modules`: the pinned A side of
+- `~/CodeShit/CarGame-main0758` — detached at main 07581275 with cloned `node_modules`: the pinned A side of
   the bench A/B (nothing can move under its Vite). Keep while A/Bs against 07581275 are wanted.
-- `/Users/ledogen/CodeShit/CarGame-nov01` — detached at 9a7e3d71 (Nov 01), for the third column. Owner 11-12: two
+- `~/CodeShit/CarGame-nov01` — detached at 9a7e3d71 (Nov 01), for the third column. Owner 11-12: two
   builds only for the rerun; still on disk.
 
 ## What happened this session (details: the PERF-42 ticket)

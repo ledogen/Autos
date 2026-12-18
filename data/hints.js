@@ -10,6 +10,8 @@
 // src/main.js at the event itself. DEC-321: no reset is taught, so no hint about resetting.
 export const HINTS = [
   { id: 'offers', kb: '{Q} / {E} to flip between the offers', pad: '{LB} / {RB} to flip between the offers' },
+  { id: 'vibe', text: 'Camp Vibe is how good this spot is for sleep: flat ground, a view, shade and water. A better vibe rests you faster.' },
+  { id: 'rate', text: 'Arrows on Energy mean it is draining faster than normal. Hunger does it: eat.', anchor: '#em-rate' },
   { id: 'camp', text: 'Cook, relight the fire or break camp from the camp card.' },
   { id: 'hilift', kb: '{Tab} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock', pad: 'Hold {@menu} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock' },
   { id: 'quick', kb: '{1} {2} {3} {4} to use the item in a quick slot, even while driving' },

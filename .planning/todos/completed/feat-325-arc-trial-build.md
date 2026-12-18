@@ -7,7 +7,7 @@ opened: 2026-11-23
 source: owner, 2026-11-23 — a three-part run arc, "maintenance days → upgrade days → boss"; the logged run showed no pull toward upgrades
 relates: FEAT-201, FEAT-165, FEAT-168, FEAT-304, DEC-408, DEC-441, DEC-302, src/parts.js, src/jalopy.js, data/parts.js
 ---
-lane: unplaced (prototype branch `proto/arc-trial`, worktree `/Users/ledogen/CodeShit/CarGame-arc`)
+lane: unplaced (prototype branch `proto/arc-trial`, worktree `~/CodeShit/CarGame-arc`)
 
 # FEAT-325: The arc trial — I4 jalopy, the V6 swap and power mods (first trial build)
 

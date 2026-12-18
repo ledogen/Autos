@@ -289,7 +289,7 @@ the junction landmark from the BUILT output (asset paths survive) · commit
 >   route-worker-sync gate compares SOURCE files, unaffected by build.
 > - **GLTF:** vehicle-model.js `new GLTFLoader().load(spec.url,…)` — confirm spec.url (procedural
 >   fallback vs a real .glb in assets/); if a real asset, place under public/ so it's copied.
-> - **Deploy:** repo remote = github.com:ledogen/Autos; no existing CI. Add `.github/workflows/deploy.yml`
+> - **Deploy:** repo remote = the public repo; no existing CI. Add `.github/workflows/deploy.yml`
 >   (checkout → setup-node → `npm ci` → `npm run build` → upload-pages-artifact `dist` → deploy-pages).
 >   USER MUST FLIP: repo Settings → Pages → Source = "GitHub Actions" (currently "Deploy from branch").
 >   Do NOT change Pages settings myself. Keeps source clean (no committed build output).
