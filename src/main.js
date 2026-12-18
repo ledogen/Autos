@@ -133,6 +133,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
+import { dockedLine, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -1516,9 +1517,24 @@ function _machineWords () {
   const steps = cond.map(stepOf)
   pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
+// FEAT-410 (DEC-767): plain System lines on the alert strip, each its own alert that closes after ALERT_WORD_S like a word.
+let _sayN = 0, _rotAt = 0
+const _rotWarned = new Set()
+function _say (text) { const id = 'say' + _sayN++; _alerts.open(id, text); _wordExpiry.set(id, performance.now() + ALERT_WORD_S * 1000) }
+/** Per frame: the morning line after a sleep, the afternoon line after a long skip, the rot warning (once a second). */
+function _feedbackLines () {
+  const k = daySystem.takeSkip()
+  if (k) { const l = k.sleep ? morningLine(k.hours, daySystem.clockH(), daySystem.stage()) : skipLine(k.fromH, k.hours); if (l) _say(l) }
+  const now = performance.now()
+  if (now < _rotAt) return
+  _rotAt = now + 1000
+  if (menuStage.isActive() || storySystem.isEntering()) { _rotWarned.clear(); return }
+  for (const l of rotLines(inventorySystem.list(), _rotWarned)) _say(l)
+}
 /** Per frame: expire old words, mirror the GPS wrong-way flag, and paint the alert the cycle shows. */
 function _paintAlerts (dt) {
   _pumpToasts()
+  _feedbackLines()
   // BUG-297 (DEC-607): a window open freezes the alerts: the cycle does not advance and a word's expiry is pushed out by the
   // time the window was up, so a word fired meanwhile starts its ALERT_WORD_S when the window closes. Critical alerts (DEC-327)
   // have no expiry and simply show again. #machine-word itself is CSS-hidden (body.win-open) so nothing draws over the window.
@@ -6898,6 +6914,8 @@ function _towTo (t, seat) {
   _spawnOverride = { align: true, drop: 0.3, ...seat }
   storySystem?.notifyTeleport()
   daySystem.advanceMinutes(t.hours * 60)
+  daySystem.takeSkip()   // the tow has its own line, not the afternoon's
+  _say(towLine(t.km, t.price, t.hours))   // FEAT-410 (DEC-767)
   void _reseatTruckAtSpawn().then(() => {
     _spawnOverride = prev
     _towOwed = true
@@ -8358,7 +8376,7 @@ const _BACK_HTML = `${keycap('Esc')}Back`
  *
  * `base`/`tip`/`spot` are dollars to the cent, all printed through formatMoney.
  */
-function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = null, haul = null, condition = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
+function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = null, haul = null, condition = null, docked = 0, gate = null, deedNeed = null, offBooks = false, site = null }) {
   // N-04 / FEAT-131 (owner, 2026-10-24: "yes pls build it"): the rows LAND in the promise order — what
   // was delivered, the base, the tip, the deed — a beat apart (.mp-reveal, one delay per row). The
   // cash tip counts up and the deed tally ticks from the old total to the new (_revealResult).
@@ -8387,7 +8405,7 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
     // R-20: the result says where each dollar came from — "Base pay" (docked for damage on fragile), then
     // "Speed tip", then the optional item (FEAT-199).
     + beat(`<br><span class="mp-dim">Base pay</span> <span class="mp-pay">$${formatMoney(base)}</span>`
-        + (condition != null && condition < 1 ? ` <span class="mp-dim">docked for damage</span>` : '')
+        + (condition != null && condition < 1 ? ` <span class="mp-dim">${dockedLine(docked)}</span>` : '')   // BUG-334 (DEC-765)
         + (site ? ` <span class="mp-dim">paid per target</span>` : ''))   // DEC-403: already in the wallet, a share a hit
     + row('Speed tip', formatMoney(tip), ` data-countup="${tip}"`)
     // FEAT-199: the optional item — earned (the buttons below pick: the cash, or the cash less its cost
@@ -8581,7 +8599,7 @@ function _renderMissionUI () {
           : paid
           ? _payRows({ base: r.base, tip: r.tip, points: r.points, bonus: m.mission?.bonus, award: r.award,
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
-                       condition: r.health ?? null, gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
+                       condition: r.health ?? null, docked: r.docked ?? 0, gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
                        deedNeed: _missionDeedNeed(m.mission), offBooks: m.mission?.deeds === 'none' })
           : (m.mission?.fromPoi ? '' : `<br><span class="mp-dim">test job &mdash; no pay</span>`))

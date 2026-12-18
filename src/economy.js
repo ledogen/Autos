@@ -499,7 +499,9 @@ export class EconomySystem {
         runEconomy.halfPoints += points * 2
         runEconomy.missions += 1
         if (result.letter in runEconomy.ranks) runEconomy.ranks[result.letter]++
-        return { payout, base, tip, points, award: this._award(mission?.bonus, result.letter) }
+        // BUG-334 (DEC-765): the card prints what the damage cost — the undamaged base less the base paid (0 off a fragile job).
+        const docked = result.health != null ? _cents(splitPayout(result.par, result.ratio, tier, mult, tipMult, mission?.terms?.thresholds).base - base) : 0
+        return { payout, base, tip, points, docked, award: this._award(mission?.bonus, result.letter) }
     }
 
     /**
