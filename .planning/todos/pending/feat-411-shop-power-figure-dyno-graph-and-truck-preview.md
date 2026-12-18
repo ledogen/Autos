@@ -18,7 +18,7 @@ Build the power figure first (small), then the dyno graph, then the shop/truck s
 The parts shop shows what a part does: a power figure, a dyno graph for power items, and the truck visibly changed beside the menu (off-road suspension raises it).
 
 ## Description
-Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) and the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k.
+Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) and the art-pass artifact [link removed] and owed card artpass-5k.
 
 1. [parts-no-numbers] Power mods read "Stock" with no price or power figure; shelf rows "3.45 final drive 43% $4.59" say nothing of the effect. Owner: "power figure would be nice. We could also build a dyno graph that sits to the left of the shopping menu but only on power items. There should be two curves plotted, one for current and one for after the mod. Current can be black and after the mod can be dark green or orange maybe."
 2. Art fix 24 (camera inside the shop building): owner: "The original idea was to put the shop on one side of the screen and show the truck on the other side of the screen. That way when you fit off-road suspension you can see how much taller it gets." Builds the backdrop fix as a feature.
@@ -34,7 +34,7 @@ Art fixes 21 (thumbnail styles) and 23 (tab focus) were not picked: leave on the
 - [ ] Engine row figures labelled
 
 ## Links
-the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k
+the art-pass artifact [link removed] and owed card artpass-5k
 
 ## Files
 src/auto-shop*.js · src/shop*.js · src/car-model*.js · UI-STYLE.md

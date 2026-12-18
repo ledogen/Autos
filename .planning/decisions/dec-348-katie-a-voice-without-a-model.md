@@ -25,4 +25,4 @@ after the paycheck (DEC-326).
 **Replaces.** DEC-320's "Katie is a phone voice only". The rest of DEC-320 (and its replacing DEC-146's camp-first-from-mom)
 stands.
 
-**Source.** DEC-345; DEC-320 (ledorepo cards of 2026-11-16).
+**Source.** DEC-345; DEC-320 (tracker cards of 2026-11-16).

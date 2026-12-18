@@ -13,7 +13,7 @@ detail maps blended by height at the interfaces, and a beaten-back wall of nativ
 sagebrush along every shoulder. Owner has reviewed screenshots through pass 4 but has NOT driven
 it, NOT ruled it done, and it is NOT committed.**
 
-Branch `feature/roadside-cover`, worktree `/Users/ledogen/CodeShit/CarGame-roadside-cover`, dev
+Branch `feature/roadside-cover`, worktree `~/CodeShit/CarGame-roadside-cover`, dev
 server `:3754` (Vite; restart with `cd <worktree> && npm run dev -- --port 3754 --strictPort`).
 Base is main at `cd585ad`; main has not moved. Main's own working tree carries UNRELATED
 uncommitted work (ranger.glb / ranger.py / road.js edits) — leave it alone.
@@ -52,7 +52,7 @@ three times across the passes. Fast gates for everything touched: green.
 
 To commit when the owner says so (one commit per ticket is the norm):
 ```bash
-cd /Users/ledogen/CodeShit/CarGame-roadside-cover
+cd ~/CodeShit/CarGame-roadside-cover
 git commit -m "feat(84): procedural grass/dirt/rock surface textures, height-blended" -- src/terrain-texture.js src/terrain.js data/ranger.js src/debug.js test/terrain-texture.mjs test/gates.mjs .planning/todos/pending/feat-84-terrain-surface-textures.md .planning/research/LAYOUT.md
 git commit -m "feat(85): roadside cover — ricegrass, wild rye, sagebrush along the shoulders" -- src/props data/flora.js src/road.js src/main.js test/roadside-cover.mjs .planning/todos/pending/feat-85-roadside-cover.md .planning/todos/pending/feat-86-lichen-on-rocks.md
 bash ~/.claude/skills/worktree/scripts/wt.sh merge roadside-cover     # then: wt.sh clean roadside-cover

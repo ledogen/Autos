@@ -268,8 +268,7 @@ DEC-112, DEC-564, DEC-565, DEC-630, DEC-635, DEC-637.
 
 ## Seen in passing (not over-engineering)
 
-- `test/part-selector-story.mjs:2` has the owner's full Tailscale host name (`m4air.tail…ts.net`) as its default URL,
-  in a public repo. `git grep -l tail74c75d` finds it in that file only. It disappears if the file goes with TEST-01.
+- `test/part-selector-story.mjs:2` had a private network host name as its default URL (since scrubbed, INFRA-23). It disappears if the file goes with TEST-01.
 - No performance waste was found in this slice; nothing here runs in the game's frame loop.
 
 net: about -3,900 lines possible (TEST-01 3,520 · TEST-02 ~175 · TEST-03 ~70 · TEST-08 ~140 · rest ~30), 0 dependencies.

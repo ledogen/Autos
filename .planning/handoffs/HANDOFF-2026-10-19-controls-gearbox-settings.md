@@ -1,7 +1,7 @@
 # HANDOFF 2026-10-19: controller → shift schedule → manual gearbox → settings page
 
 ```
-Worktree: /Users/ledogen/CodeShit/CarGame-feat-125-controller
+Worktree: ~/CodeShit/CarGame-feat-125-controller
 Branch:   feature/feat-125-controller   (off main 0b0f3cc; NOT merged)
 Serve:    http://localhost:3775          (npm run dev -- --port 3775 --strictPort, from the worktree)
 State:    everything committed through the FEAT-41 run setup (ce57b5b → 31507cb + the docs commit).
@@ -9,7 +9,7 @@ State:    everything committed through the FEAT-41 run setup (ce57b5b → 31507c
 ```
 
 **Work ONLY in this worktree.** A fresh session starts anchored in the main repo
-(`/Users/ledogen/CodeShit/CarGame`), so every edit and command must target the path above. Commit
+(`~/CodeShit/CarGame`), so every edit and command must target the path above. Commit
 with `git commit -- <paths>` (shared-tree rule).
 
 ## Where things stand

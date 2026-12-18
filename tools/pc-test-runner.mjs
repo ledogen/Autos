@@ -8,7 +8,7 @@
 //      `node test/run-all.mjs --all`, and Taildrops the log back to the Mac. It re-checks the hours and perf before each job.
 //
 // A PERF RUN on the PC waits while <state>/running.lock exists (test/AUTOPLAY.md says so).
-// State lives OUTSIDE the repo, beside this checkout: ../autos-pc-test/{in,done,logs,wt}. The Mac's tailscale name is
+// State lives OUTSIDE the repo, beside this checkout: ../autos-pc-test/{in,done,logs,wt}. The Mac's network name is
 // $AUTOS_MAC or the file ../autos-pc-test/mac-host (never committed: public repo).
 //
 // Install (once, from this checkout on the PC):

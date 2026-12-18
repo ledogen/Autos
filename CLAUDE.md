@@ -182,6 +182,12 @@ world" or what players get. World-gen calls for the owner sample random seeds. E
 not pick is random too (owner, 2026-11-06): free roam, the world built behind the menu, `?nomenu=1`. Only
 `?seed=` pins one, and the harnesses in `test/` pass `?seed=6` when they want the test seed.
 
+### Private paths and links (INFRA-23, DEC-753)
+
+The repo is public: no host names, no home path (`~` in docs, `os.homedir()` in code), no claude.ai links. The private tracker folder
+is read from `$TRACKER_DIR`, else `trackerDir` in the git-ignored `.planning/local.json` (`tools/tracker-dir.mjs`); private page links
+live in the git-ignored `.planning/local-links.md`. The `privacy-scrub` gate fails on any of them in a tracked file.
+
 ### Diagnostic tools (all live in test/, triggered externally)
 
 - **The main.js smoke (INFRA-07):** `node test/cdp-smoke.mjs [--headed]`, or `npm run test:all -- --browser`
@@ -261,7 +267,7 @@ the norm.
   **Browse it with `npm run dash`** (`tools/dashboard/`, serves :8010) — filterable list, rendered
   ticket bodies with cross-refs auto-linked, an "open in editor" jump, and a repo-stats page. Its home
   tab is **Lanes** (INFRA-11): the owner's intake box, the owed cards and the lane board. That tab's state is
-  one small JSON file per item in the owner's PRIVATE repo (`~/CodeShit/ledorepo/projects/cargame/`: `inbox/`,
+  one small JSON file per item in the owner's PRIVATE repo (`$TRACKER_DIR/`: `inbox/`,
   `owed/`, `lanes/`, `answered/`; the file-by-file contract is the comment above `DATA` in
   `tools/dashboard/index.mjs`), which agents read and write with plain file tools. A complex owner call is a
   **deep dive** (INFRA-12): an explainer page in `.planning/dives/<TICKET-ID>-<slug>.html` whose `<dive-q>` tags

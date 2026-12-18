@@ -1,6 +1,6 @@
 # Handoff 2026-10-24 — main is the integration branch, and the alpha in four lanes
 
-Main checkout: /Users/ledogen/CodeShit/CarGame (branch `main`, :8000, dashboard :8010) — INTEGRATION ONLY: nobody
+Main checkout: ~/CodeShit/CarGame (branch `main`, :8000, dashboard :8010) — INTEGRATION ONLY: nobody
 builds features here; lanes merge into it at task boundaries (`git merge --no-ff feature/<lane>` from main, gates first).
 State: clean after 7e298f52; every old branch (mission-recut, game-feel, parts, sleepy-steer) is merged and deleted.
 
@@ -10,10 +10,10 @@ and lands at a task boundary. The main checkout stays free for the items session
 
 | Lane | Worktree | Branch | Serve |
 |---|---|---|---|
-| A — the run has a shape | /Users/ledogen/CodeShit/CarGame-run-shape | feature/run-shape | http://localhost:3731 |
-| B — the machine bites back | /Users/ledogen/CodeShit/CarGame-machine | feature/machine | http://localhost:3282 |
-| C — content and polish | /Users/ledogen/CodeShit/CarGame-content | feature/content | http://localhost:3774 |
-| Spare — front of mind | /Users/ledogen/CodeShit/CarGame-spare | feature/spare | http://localhost:3885 |
+| A — the run has a shape | ~/CodeShit/CarGame-run-shape | feature/run-shape | http://localhost:3731 |
+| B — the machine bites back | ~/CodeShit/CarGame-machine | feature/machine | http://localhost:3282 |
+| C — content and polish | ~/CodeShit/CarGame-content | feature/content | http://localhost:3774 |
+| Spare — front of mind | ~/CodeShit/CarGame-spare | feature/spare | http://localhost:3885 |
 
 Each worktree's `node_modules` is a symlink to the main checkout's. Dev servers were started 2026-10-24
 (`npm run dev -- --port <port> --strictPort` from the worktree; restart the same way if one is gone).
@@ -30,7 +30,7 @@ Heavy gates: run `npm test` in your worktree; leave `npm run test:all` to the me
 
 Worktrees `CarGame-game-feel`, `CarGame-mission-recut`, `CarGame-parts` and their branches are deleted;
 their dev servers (:3776, :3554, :3115) stopped. Review page (verdicts, all keep):
-https://claude.ai/artifact/YHLoevQnoJ1y5BYmksVVVZ · item setup page: https://claude.ai/artifact/HUjbtiQTyByViNedWtxhpu
+(local-links.md, key mission-feel-review) · item setup page: (local-links.md, key item-setup)
 
 `feature/sleepy-steer` (20 % slower steer, drowsy steering ×0.75 → ×0.5) merged 2d59aa2c on the owner's word; gone too.
 Owner rulings 2026-10-24 (7e298f52): REPAIR_CAP 80 % and sport springs $15 ratified; FEAT-137 shelf numbers
@@ -114,10 +114,10 @@ Two mission-board tickets sit here too, each its own task (owner, 2026-10-24: "s
 **Since 2026-10-26 the live prompts are on the tracker page**: before a /clear a lane commits, sets its task rows
 and writes `lanes/<id>.handoff` to the page's db; the page shows that (or these static ones while it is empty).
 
-- **A:** "Worktree /Users/ledogen/CodeShit/CarGame-run-shape, branch feature/run-shape, serve :3731. Work ONLY there. Read .planning/handoffs/HANDOFF-2026-10-24-consolidation-and-alpha-lanes.md § Lane A, then .planning/todos/pending/feat-103-job-site-poi.md. Build FEAT-103's alpha slice. Own only Lane A's files; merge main in before you start."
-- **B:** "Worktree /Users/ledogen/CodeShit/CarGame-machine, branch feature/machine, serve :3282. Work ONLY there. Read the handoff § Lane B, then feat-93-hazard-punctures-any-condition.md and feat-94-driving-on-a-flat.md. Build FEAT-93 then FEAT-94. Own only Lane B's files."
-- **C:** "Worktree /Users/ledogen/CodeShit/CarGame-content, branch feature/content, serve :3774. Work ONLY there. Read the handoff § Lane C. Model ASSET-71 (the expedition camp) per .planning/research/ASSETS.md and ART-STYLE.md, then ASSET-32. Own only Lane C's files."
-- **Spare:** "Worktree /Users/ledogen/CodeShit/CarGame-spare, branch feature/spare, serve :3885. Work ONLY there. Read the handoff § Spare. Ask the owner what is front of mind; default to BUG-90."
+- **A:** "Worktree ~/CodeShit/CarGame-run-shape, branch feature/run-shape, serve :3731. Work ONLY there. Read .planning/handoffs/HANDOFF-2026-10-24-consolidation-and-alpha-lanes.md § Lane A, then .planning/todos/pending/feat-103-job-site-poi.md. Build FEAT-103's alpha slice. Own only Lane A's files; merge main in before you start."
+- **B:** "Worktree ~/CodeShit/CarGame-machine, branch feature/machine, serve :3282. Work ONLY there. Read the handoff § Lane B, then feat-93-hazard-punctures-any-condition.md and feat-94-driving-on-a-flat.md. Build FEAT-93 then FEAT-94. Own only Lane B's files."
+- **C:** "Worktree ~/CodeShit/CarGame-content, branch feature/content, serve :3774. Work ONLY there. Read the handoff § Lane C. Model ASSET-71 (the expedition camp) per .planning/research/ASSETS.md and ART-STYLE.md, then ASSET-32. Own only Lane C's files."
+- **Spare:** "Worktree ~/CodeShit/CarGame-spare, branch feature/spare, serve :3885. Work ONLY there. Read the handoff § Spare. Ask the owner what is front of mind; default to BUG-90."
 
 ## Gates
 
@@ -125,4 +125,4 @@ Full suite on the merged main (4e7095d4): 105/107, the two known reds road-tunne
 (FEAT-77). `node test/cdp-smoke.mjs`: 15/15 after it learned to read off the R-11 intro cards and the "For sale"
 heading (400dea6b). It flakes under load; rerun alone.
 
-**Tracker page** (lanes, per-task status, agent per lane): https://claude.ai/artifact/8P7QDPAaKxKPtJuf6zvRVH
+**Tracker page** (lanes, per-task status, agent per lane): [link removed]

@@ -79,7 +79,7 @@ road to the seed's probe point, which is usually off the road. The spawn is the 
 - Aside, not BUG-121: most keep-out rejections (91 of 101 on main) have no other run within `lat` by brute force,
   most likely the site's own road answering under a different run key. Worth its own look.
 
-**Owner sheet:** https://claude.ai/artifact/5Nvi71xzeE4mJyFg7utHFT, tracker item `bug121-spawn`:
+**Owner sheet:** [link removed], tracker item `bug121-spawn`:
 - (a) land it, and every world's spawn moves once;
 - (b) land it but keep today's spawn on the old lookup;
 - (c) hold.

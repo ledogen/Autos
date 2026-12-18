@@ -1,7 +1,7 @@
 # HANDOFF — the game-feel review branch (2026-10-23)
 
 ```
-Worktree: /Users/ledogen/CodeShit/CarGame-game-feel
+Worktree: ~/CodeShit/CarGame-game-feel
 Branch:   feature/game-feel   (off feature/mission-recut @ 5415f362 + its uncommitted fragile work, snapshotted as 1eb6dff3)
 Serve:    http://localhost:3776
 State:    round 1 committed (8524bf5d); ROUNDS 2 + 3 (R-17..R-34) uncommitted in the working tree pending the owner's verdicts
@@ -125,7 +125,7 @@ Courier did not settle in that drive (harness approach, not code — it settled 
 ## Review page
 
 The owner's keep/cut page (one row per change, verdict toggles that persist):
-https://claude.ai/artifact/YHLoevQnoJ1y5BYmksVVVZ
+(local-links.md, key mission-feel-review)
 
 Verdicts land in the page's store (collection `verdicts`, doc id = the row's tag). Read them back
 with `ArtifactData list verdicts` on that URL.

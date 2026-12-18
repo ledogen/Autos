@@ -1,6 +1,6 @@
 # HANDOFF 2026-10-18 — Engine audio, Mac side (FEAT-120 "Engine" + "Engine muffler reference")
 
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-engine-audio` · **branch:** `feature/engine-audio`
+**Worktree:** `~/CodeShit/CarGame-engine-audio` · **branch:** `feature/engine-audio`
 (pushed, tracks `origin`) · **port:** none yet; pick one with the worktree skill when you first run
 `npm run dev` here. Do the work in this worktree, never on main.
 

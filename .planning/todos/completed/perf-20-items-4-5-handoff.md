@@ -152,7 +152,7 @@ its own: `rm node_modules && npm install && npm install -D vite`.
   terrain-worker init lines). The route-worker-sync gate compares SOURCE files → unaffected by build.
 - **GLTF:** vehicle-model.js `new GLTFLoader().load(spec.url,…)` — confirm spec.url (procedural fallback
   vs a real .glb); if a real asset, place under public/.
-- **Deploy:** remote = github.com:ledogen/Autos; no existing CI. Add `.github/workflows/deploy.yml`
+- **Deploy:** remote = the public repo; no existing CI. Add `.github/workflows/deploy.yml`
   (checkout → setup-node → `npm ci` → `npm run build` → upload-pages-artifact `dist` → deploy-pages).
   USER MUST FLIP: Settings → Pages → Source = "GitHub Actions" (do NOT change Pages settings yourself;
   just NOTE it). Keeps source clean (no committed build output).

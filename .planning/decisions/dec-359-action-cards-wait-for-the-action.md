@@ -15,4 +15,4 @@ supersedes:
 
 **Replaces.** The `_cardHold` freeze and press-any-key for these cards only; every other card still holds the sim (DEC-147 era behaviour stands for them).
 
-**Source.** ledorepo `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.
+**Source.** tracker `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.

@@ -362,7 +362,7 @@ look during the merge smoke test rather than being treated as a blocker:
 
 ## Where the work happens
 
-Worktree `/Users/ledogen/CodeShit/CarGame-paper-route`, branch `feature/paper-route`.
+Worktree `~/CodeShit/CarGame-paper-route`, branch `feature/paper-route`.
 
 ## Resolution (2026-08-15)
 

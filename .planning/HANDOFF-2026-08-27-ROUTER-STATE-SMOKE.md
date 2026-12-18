@@ -6,9 +6,9 @@ findings in a browser artifact with pictures.
 
 | | |
 |---|---|
-| Code | worktree `/Users/ledogen/CodeShit/CarGame-corridor-router`, branch `feature/corridor-router`, dev server already up on **:3343** |
+| Code | worktree `~/CodeShit/CarGame-corridor-router`, branch `feature/corridor-router`, dev server already up on **:3343** |
 | Head | `f82dd08` (verify with `git log --oneline -1`) |
-| Docs | `/Users/ledogen/CodeShit/CarGame` (main) — the established split |
+| Docs | `~/CodeShit/CarGame` (main) — the established split |
 | Budget | up to **2 hours** and **50 % of the usage window**. Spend it; stop early only if the data stops paying |
 
 Read `.planning/HANDOFF-2026-08-27-BUG-56-build.md` first for what the router currently is and what

@@ -18,7 +18,7 @@ Opus lane: find what lights the night clouds (small fix), then add the house nig
 Keep the night dark and country-dark; add small lights on houses only; stop the clouds being brighter than the sky.
 
 ## Description
-Sources: the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k (25, 27, 28, E); .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [night-dark].
+Sources: the art-pass artifact [link removed] and owed card artpass-5k (25, 27, 28, E); .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [night-dark].
 
 27 night clouds: "agree theyre just way brighter than the sky esp right over the player. Is something lighting them?" Find the cause (cloud material lit by the sun/moon light, or fog colour) and tie to the sky night value.
 E: "We could potentially add small nightlights to POIs (houses, though, not fruit stands or the firewood vendor) but the point is for it to be dark and you're out in the country. largely keep it dark."
@@ -35,7 +35,7 @@ E: "We could potentially add small nightlights to POIs (houses, though, not frui
 - 2026-12-17, owner: Keep the night dark; keep the taillight pool; auto exposure stays (DEC-748).
 
 ## Links
-the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k
+the art-pass artifact [link removed] and owed card artpass-5k
 
 ## Files
 src/sky*.js · src/clouds*.js · src/poi*.js · src/lighting*.js

@@ -7,7 +7,7 @@
 #   tools/pc-test.sh [ref]    queue <ref> (default HEAD; run it inside any worktree)
 #   tools/pc-test.sh --get    collect the returned logs into main's wip/pc-test/results/
 #
-# The PC's tailscale name: $AUTOS_PC, or the file wip/pc-test/pc-host in the main checkout (never committed: public repo).
+# The PC's network name: $AUTOS_PC, or the file wip/pc-test/pc-host in the main checkout (never committed: public repo).
 set -e
 Q="$(git rev-parse --path-format=absolute --git-common-dir)/../wip/pc-test"
 mkdir -p "$Q/out" "$Q/results"

@@ -55,7 +55,7 @@ road-carved ground instead of raw: mixed (one pad 2.89 → 1.78, three worse), r
   (needs a road-side limit first), or leave them? On the card.
 
 ## Links
-Owed card `~/CodeShit/ledorepo/projects/cargame/owed/bug214-pad-walls-pick.json`. Sheets: wip/bug-214/sheet-A.jpg,
+Owed card `$TRACKER_DIR/owed/bug214-pad-walls-pick.json`. Sheets: wip/bug-214/sheet-A.jpg,
 wip/bug-214/sheet-siting.jpg (in the CarGame-land-feat180 worktree).
 
 ## Files
