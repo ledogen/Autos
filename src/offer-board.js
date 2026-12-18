@@ -1100,6 +1100,8 @@ export class OfferBoard {
             : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed` }
             // DEC-403: a demolition base is paid a share per target as each falls; the tip is time alone. PLACEHOLDER words.
             : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}: base per target, tip on time` }
+            // FEAT-405 row 7: a fragile job is scored on the cargo, so its pay line names no clock; the detail below says the tip is speed.
+            : sp.fragile ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}` }
             : { label: 'Pays', value: `${money(range.base)} – ${money(range.max)} based on speed` }
         // FEAT-359 (owner, 2026-12-03): the map card's body is four lines in one order — distance (set larger),
         // the facts (haul: bundles, cost, profit; the rest: what is carried and what it pays), the clocks, the deed.
@@ -1134,7 +1136,7 @@ export class OfferBoard {
                 detail: `${formatMass(HAUL_BUNDLE_KG)} a bundle; you choose how many at the yard and the picker shows the total` }
             : sp.targets ? { label: 'Targets', value: `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets`, lead: true,
                 detail: 'a share of the base is paid for each one down; the tip is time alone' }
-            : sp.fragile ? { label: 'Fragile type', value: sp.fragile.tierName, lead: true, detail: 'damage docks the base pay; the tip is still speed' }
+            : sp.fragile ? { label: 'Type', value: sp.fragile.tierName, lead: true, detail: 'damage docks the base pay; the tip is still speed' }
             : sp.load ? { label: 'Weight', value: formatMass(sp.massKg), lead: true,
                 detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
             : null
