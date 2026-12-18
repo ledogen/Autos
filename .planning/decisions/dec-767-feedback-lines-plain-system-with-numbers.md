@@ -1,6 +1,6 @@
 ---
 id: DEC-767
-status: draft
+status: standing
 decided: 2026-12-18
 area: ui
 governs: FEAT-410, src/feedback-lines.js, tow bill, morning line, time skip, food rot warning
@@ -20,3 +20,5 @@ supersedes:
 **Replaces.** Nothing.
 
 **Source.** Owner card answer, 2026-12-18; the wording is an agent's (status draft until the owner approves it). Built by lane us1218 in src/feedback-lines.js.
+
+**Approved.** Owner, chat 2026-12-18: "All good, land them".
