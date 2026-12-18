@@ -136,6 +136,10 @@ GPU — §C-2's `--use-angle=d3d11`). Register it `cost: heavy` behind a `--brow
 **Split:** Air = `npm test` (affected gates, inner loop). Ryzen runner = `test:all` + `cdp-smoke` on
 every push to a feature branch, required before merging to main. Actions cloud = deploy only.
 
+## Update 2026-12-18 — cross-machine gates (lane pcx, branch land/infra-01-xmachine-gates)
+
+Three gates were red only on the Windows PC (CPU float math, not Node). menu-bake: compares the decoded bake structurally, floats within 1e-9 relative (observed drift 4e-14 / 1e-13; a 1e-6 edit still fails), ints/keys/lengths exact, prints worst delta. steer-assist: hash is over steerAngle rounded to 1 urad (a 1-ulp input nudge moves pad/ai traces 1.5e-14 rad; keys trace is step-switched, no drift); old raw pins verified on the Mac first, new pins c0251563bee69850 / 14c3210a49fd6988 / d74a9ac50ee08d97. drive-ai: `src/autopilot.js` self-check main-module guard compared `file://${argv[1]}`, never true on Windows (argv `C:\x`, URL `file:///C:/x`), so the self-check printed nothing and the gate exited 1; guard now normalises slashes. PC confirm: `node test/run-all.mjs --only=menu-bake,steer-assist,drive-ai`.
+
 ## Update 2026-12-17 — DEC-735: file-transfer bundles + a scheduled task (supersedes the runner)
 
 `tools/pc-test.sh [ref]` (Mac) bundles the commits past origin/main and file-transfer them to the PC; `tools/pc-test.sh --get` collects
