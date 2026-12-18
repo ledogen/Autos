@@ -49,3 +49,8 @@ for (let k = 0; k < 3; k++) step(Array.from({ length: 50 }, (_, i) => i))
 check(starts - base <= 6, `a shower of hits is capped at 6 voices: ${starts - base} started`)
 x[60] = 500; v[60] = { x: 0, y: -9, z: 0 }; step([60]); base = starts; v[60] = { x: 0, y: 0, z: 0 }; step([60])
 check(starts === base, 'a rock beyond FAR_M is silent')
+// DEC-763: the bed is heard from the slide. A 30-rock slide at 60 m (min(1, 12/60) = 0.2 each) is 1/5 of the same slide at
+// 10 m, not saturated to full as the r1 cut's "attenuate, sum, then saturate" had it.
+const near = R.bedGain('regular', { m: 30, a: 30 }), far = R.bedGain('regular', { m: 30, a: 30 * 12 / 60 })
+check(near > 0 && Math.abs(far / near - 0.2) < 1e-9, `bed 60 m off is ${(20 * Math.log10(far / near)).toFixed(1)} dB under 10 m (want -14)`)
+
