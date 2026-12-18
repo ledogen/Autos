@@ -170,10 +170,12 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 /* FEAT-189 (DEC-595), FEAT-411: a power item's dyno sheet (src/dyno.js) in its own panel LEFT of the card ("a dyno graph that sits
    to the left of the shopping menu but only on power items", owner 2026-12-17) — now in ink (the token nearest black), with the
    part in olive (the dark green, "good"); power solid, torque dashed, each limiter a thin red rule. A direct child of the card
-   (position: relative), so the scrolling body does not clip it; its width is what is left of the screen beside the card. */
-#svc-screen .sv-dypanel { position: absolute; top: 0; right: calc(100% + 12px); width: min(340px, calc(100vw - 100% - 44px)); min-width: 220px;
+   (position: relative), so the scrolling body does not clip it; its width is what is left of the screen beside the card:
+   --svc-free, the card's measured left edge in the card's own px (update(); a vw is not, under the UI size's zoom, which
+   clipped the panel off the screen at 140 %), less the 12 px gap and a 16 px gutter. Under 220 px of room: under its columns. */
+#svc-screen .sv-dypanel { position: absolute; top: 0; right: calc(100% + 12px); width: min(340px, calc(var(--svc-free, 368px) - 28px));
   box-sizing: border-box; background: var(--card-bg); border: 1px solid var(--line-card); padding: 10px 12px 12px; }
-@media (max-width: 1130px) { #svc-screen .sv-dypanel { position: static; width: auto; min-width: 0; margin-top: 8px; flex: none; } }   /* no room beside the card: under its columns */
+#svc-screen.dy-under .sv-dypanel { position: static; width: auto; margin-top: 8px; flex: none; }   /* no room beside the card: under its columns */
 #svc-screen .sv-dyno { display: block; width: 100%; height: auto; margin: 2px 0 4px; }
 #svc-screen .sv-dyno text { fill: var(--text-dim); font: 12px var(--font); }
 #svc-screen .sv-dyno .g { stroke: var(--line); stroke-width: 1; }
@@ -343,6 +345,10 @@ export class ServiceScreen {
   update () {
     if (!this.isOpen) return
     if (!this.vehicleState.parked) { this.close(); return }
+    // FEAT-411: the room left of the card, for the dyno panel (CSS above). Rects are viewport px; / the zoom (rect over layout
+    // width) gives the card's own px. On change only: no style write per frame.
+    const r = this.card.getBoundingClientRect(), free = Math.round(r.left / (r.width / (this.card.offsetWidth || r.width || 1)))
+    if (free !== this._free) { this._free = free; this.screen.style.setProperty('--svc-free', `${free}px`); this.screen.classList.toggle('dy-under', free - 28 < 220) }
     // FEAT-362: any shelf row under the pointer / highlight, food or not (the callback shows nothing for a non-food)
     const el = this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null
     const eatId = el?.closest('[data-item]')?.dataset.item ?? null

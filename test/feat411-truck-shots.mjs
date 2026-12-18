@@ -24,7 +24,7 @@ try {
   const shopId = await parkAtAutoShop(ctl)   // the nearest auto shop's lift, parked, the screen up past the chooser
   // Both parts on the shelf, slots 0 and 1 (the same module instance main.js reads).
   await js(`(async () => { const m = await import('/src/shop-stock.js'), s = m.runShelves.shops[${JSON.stringify(shopId)}].slots
-    s[0] = { id: '${LIFT}', cond: 1, expiresAt: 1e9 }; s[1] = { id: '${POWER}', cond: 1, expiresAt: 1e9 } })()`)
+    s[0] = { id: '${LIFT}', cond: 1, expiresAt: window.__day().clockH() + 30 }; s[1] = { id: '${POWER}', cond: 1, expiresAt: window.__day().clockH() + 30 } })()`)
   await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()'); await sleep(300)
   const mouse = (x, y) => client.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
   const hover = async (id) => {

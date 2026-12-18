@@ -22,7 +22,7 @@ try {
   await skipOpening(ctl)
   const shopId = await parkAtAutoShop(ctl)   // the nearest auto shop's lift, parked, the screen up past the chooser
   // The look needs the part on the shelf: put it in random slot 0 (the same module instance main.js reads).
-  await js(`(async () => { const m = await import('/src/shop-stock.js'); m.runShelves.shops[${JSON.stringify(shopId)}].slots[0] = { id: '${PART}', cond: 1, expiresAt: 1e9 } })()`)
+  await js(`(async () => { const m = await import('/src/shop-stock.js'); m.runShelves.shops[${JSON.stringify(shopId)}].slots[0] = { id: '${PART}', cond: 1, expiresAt: window.__day().clockH() + 30 } })()`)
   await js('document.querySelector("#svc-screen [data-tab=maint]")?.click()'); await sleep(200)
   await js(`document.querySelector('#svc-screen [data-act=node][data-id="mods"]')?.click()`); await sleep(300)
   await screenshot(client, `${OUT}/maint-power-mods.png`)
