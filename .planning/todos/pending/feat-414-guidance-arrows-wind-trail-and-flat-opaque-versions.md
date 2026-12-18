@@ -12,7 +12,7 @@ lane: Opus (render/shader)
 # FEAT-414: Guidance arrows: build BOTH a wind-trail version and a flat opaque version; owner chooses
 
 ## Next steps
-Built on `land/feat-414-arrows`. Orchestrator runs the browser job (`node test/feat414-shots.mjs --out=/Users/ledogen/CodeShit/CarGame/wip/feat-414/shots`) and puts the choice on an owed card. On the owner's pick: delete the other look (GUIDE_LOOKS row, its geometry, and `wind-trail.js` if flat wins; the GUI row goes either way).
+Built on `land/feat-414-arrows`. Orchestrator runs the browser job (`node test/feat414-shots.mjs --out=~/CodeShit/CarGame/wip/feat-414/shots`) and puts the choice on an owed card. On the owner's pick: delete the other look (GUIDE_LOOKS row, its geometry, and `wind-trail.js` if flat wins; the GUI row goes either way).
 
 ## Summary
 The chevrons, turn arrows and wrong-way arrows are translucent, speckled, and flood the screen cyan from inside (art fixes 1, 2; direction A; the dive's [arrow-slab] check: "a white and pale-blue slab fills a third of the frame"). Build two replacements and let the owner pick.

@@ -8,7 +8,7 @@ import { launchChrome, connect, sleep, screenshot, freePort } from './lib/cdp.mj
 import { until, startVite, pageCtl, goLive, skipOpening } from './lib/story-boot.mjs'
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
-const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/FEAT-411'), SEED = arg('seed', '6'), PART = arg('part', 'chipRace')
+const OUT = arg('out', new URL('../wip/FEAT-411', import.meta.url).pathname), SEED = arg('seed', '6'), PART = arg('part', 'chipRace')
 mkdirSync(OUT, { recursive: true })
 
 const v = await startVite(process.cwd())

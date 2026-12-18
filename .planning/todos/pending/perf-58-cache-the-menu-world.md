@@ -13,7 +13,7 @@ relates: BUG-326, DEC-711, DEC-638, DEC-637, DEC-057
 ## Next steps
 - Browser check of step 2 (the held menu frame): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=3 --story --out=~/CodeShit/CarGame/wip/perf-58/menu-load-held.json`
   (expect "cream showed after the click in 0/3 runs") and `node test/cdp-smoke.mjs`.
-- Step 3 browser measure (the baked network): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=5 --out=/Users/ledogen/CodeShit/CarGame/wip/perf-58/menu-load-bake.json`
+- Step 3 browser measure (the baked network): `tools/chrome-slot.sh node test/menu-load-probe.mjs --n=5 --out=~/CodeShit/CarGame/wip/perf-58/menu-load-bake.json`
   vs wip/perf-58/menu-load.json; expect the mark `reseat: menu bake adopted` (not `override band build`) and the menu ~2 s sooner.
 - If the terrain ring (1.35 s) still matters after that, it is the next bake candidate (chunk heights; bigger file).
 
