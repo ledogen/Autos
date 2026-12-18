@@ -169,7 +169,7 @@ import { ShadowBakeSystem, ATLAS_N, TILE_PX, shearFromSun } from './props/prop-s
 import { TerrainBake } from './terrain-bake.js'   // PERF-48 lever 6: far terrain baked into an atlas (DEC-234)
 import { installShadowEdgeFade, installNearShadowCoupling } from './shadow-fade.js'   // QUAL-18 edge fade · BUG-78 near/far coupling
 import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuning folder (self-contained)
-import { lampsOn, homeLamps, shopLamps, setGlow, addPorchLamp, PORCH_MAT } from './poi-night.js'   // FEAT-214: POI night lights
+import { lampsOn, homeLamps, shopLamps, setGlow } from './poi-night.js'   // FEAT-214: POI night lights
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
 import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
 import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf } from './landing.js'   // BUG-286: put-downs land clear
@@ -4103,9 +4103,6 @@ function _wirePoiLamps (q, inst) {
   else if (q.type === 'residence' || q.tags?.includes('residence')) {
     const mats = homeLamps(inst)
     if (mats.length) _homeLamps.set(q.id, { mats, on: null })
-    // FEAT-419: a house's porch lamp, dusk to dawn on the shops' clock (one shared material, in the shop set)
-    const at = PROP_MODELS[q.modelKey]?.porchLamp
-    if (at) { addPorchLamp(inst, at); _shopLampMats.add(PORCH_MAT); _shopLampsOn = null }
   }
 }
 function _updatePoiNightLights () {
