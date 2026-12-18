@@ -710,7 +710,7 @@ No ASVS categories are newly applicable in Phase 3.
 ## Sources
 
 ### Primary (HIGH confidence)
-- [CONTEXT.md] `/Users/ledogen/CodeShit/CarGame/.planning/phases/03-tire-model/03-CONTEXT.md` — locked decisions D-01 through D-16
+- [CONTEXT.md] `~/CodeShit/CarGame/.planning/phases/03-tire-model/03-CONTEXT.md` — locked decisions D-01 through D-16
 - [src/tire.js] — existing function signatures and Phase 1 bodies
 - [src/physics.js] — force accumulation loop, getDriveTorque, contact loop structure
 - [src/vehicle.js] — key input handler pattern

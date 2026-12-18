@@ -13,7 +13,7 @@ Date: 2026-07-28/29.
 
 ## Where the work lives
 
-- **Worktree:** `/Users/ledogen/CodeShit/CarGame-poi-pads`, branch **`feature/poi-pads`**.
+- **Worktree:** `~/CodeShit/CarGame-poi-pads`, branch **`feature/poi-pads`**.
   `node_modules` installed. Dev server: `npm run dev -- --port 8137 --strictPort` (it was left
   running on **8137**).
 - **Main is clean** — the scoping copy of the ticket that briefly lived there as an untracked file

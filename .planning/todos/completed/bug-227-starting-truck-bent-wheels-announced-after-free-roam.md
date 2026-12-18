@@ -23,7 +23,7 @@ wheel is bent") under Katie's first card, 2 s each. A player who drives free roa
 The wheel values do not change over 8 s, so it is not settling damage: the alert system compares the new truck with
 the free-roam truck's state. Resetting the alert baselines after the truck roll did NOT fix it (tried and reverted on
 the P8 branch, 05399b8f), so the cause is elsewhere (order of the roll, the baseline and the first poll, or a second
-baseline). Seen in /Users/ledogen/CodeShit/CarGame-spare-base/wip/feat-288-p6/sheet.jpg, frame 01.
+baseline). Seen in ~/CodeShit/CarGame-spare-base/wip/feat-288-p6/sheet.jpg, frame 01.
 
 ## Tracker
 - [x] Root cause named: `_machineWords` nulls `_wordState.levels` on the menu / story entry but leaves `steps`; `pollWords`

@@ -1,26 +1,26 @@
-# Handoff — ledorepo (the owner's tracker tooling), 2026-11-13 (updated 11-14)
+# Handoff — tracker (the owner's tracker tooling), 2026-11-13 (updated 11-14)
 
-Worktree: none open. All work so far is landed on main (/Users/ledogen/CodeShit/CarGame), not pushed.
+Worktree: none open. All work so far is landed on main (~/CodeShit/CarGame), not pushed.
 Branch:   cut a new one per ticket, `infra/infra-NN-<slug>`, worktree `CarGame-<slug>`, off local main.
-Serve:    the live tracker is http://localhost:8010/ (phone: http://m4air:8010/ over Tailscale). Use :8011 with
-          `LEDOREPO_DATA=<a copy of the data folder>` for a dev copy. Never restart :8000 (main's game server).
+Serve:    the live tracker is http://localhost:8010/ (phone: http://localhost:8010/ from a phone on the same network). Use :8011 with
+          `TRACKER_DIR=<a copy of the data folder>` for a dev copy. Never restart :8000 (main's game server).
 State:    clean. Work ONLY in a worktree: a new session starts anchored in the main checkout.
 
-Resume word: `ledorepo`. Read this, then CLAUDE.md § "Communicating with the owner".
+Resume word: `tracker`. Read this, then CLAUDE.md § "Communicating with the owner".
 
-## What "ledorepo" is
+## What "tracker" is
 The owner's personal Jira: the dashboard in `tools/dashboard/` (this repo, public) + the private repo
-`~/CodeShit/ledorepo` (git@github.com:ledogen/ledorepo.git) holding the tracker's DATA
+`the private tracker folder` (the private tracker repo) holding the tracker's DATA
 (`projects/cargame/`: inbox, owed, lanes, dives, answered) and the BACKUP of Claude Code state (`backup/`).
 The file-by-file data contract is the comment above `DATA` in `tools/dashboard/index.mjs`.
 Owner rulings: the app stays in this repo until a second project needs it; only data is private; reachable
-anywhere (Tailscale, Mac = `m4air`); Lanes is the home tab; hooks, not launchd, for anything scheduled.
+anywhere (from a phone on the same network); Lanes is the home tab; hooks, not launchd, for anything scheduled.
 
 ## Done (all closed, in completed/)
 - INFRA-11 Lanes tab on local files (the claude.ai Alpha Lanes artifact is dead; never read or write it).
 - INFRA-12 deep dives: `.planning/dives/<TICKET-ID>-<slug>.html` + `<dive-q>` tags, `tools/dashboard/dive.js`.
 - INFRA-09 ticket template `.planning/todos/TEMPLATE.md`; ticket pages render in the fixed section order.
-- Backup: `~/CodeShit/ledorepo/backup.sh`, run by hooks in `~/.claude/settings.json` (SessionStart + Stop with
+- Backup: `the private tracker folder/backup.sh`, run by hooks in `~/.claude/settings.json` (SessionStart + Stop with
   `--hourly`; PreCompact + SessionEnd always). A SessionStart hook also starts the dashboard on :8010.
 - INFRA-10 decision records: `.planning/decisions/dec-NNN-<slug>.md`, Decisions tab, the freeze check
   `tools/dashboard/decisions.check.mjs`, rules in CLAUDE.md § Workflow. The records beat every other doc

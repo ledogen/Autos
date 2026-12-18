@@ -2,7 +2,7 @@
 
 **For:** next session (whoever merges this, or picks up the leftovers)
 **Date:** 2026-07-28
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-perf-26-warmscan` · branch `feature/perf-26-warmscan`
+**Worktree:** `~/CodeShit/CarGame-perf-26-warmscan` · branch `feature/perf-26-warmscan`
 (off `main` @ `a50090a`)
 **Dev server:** `http://localhost:8124` (Vite, `npm run dev -- --port 8124 --strictPort`, running in bg)
 **node_modules:** installed in-worktree (`npm install`) — headless gates resolve `three` fine.
@@ -106,7 +106,7 @@ cross-run worst-frame deltas. The ticket has carried this warning since 2026-07-
 ## Reproduce
 
 ```bash
-cd /Users/ledogen/CodeShit/CarGame-perf-26-warmscan
+cd ~/CodeShit/CarGame-perf-26-warmscan
 npm run dev -- --port 8124 --strictPort          # already running
 node test/hitch-report.mjs --scenario=stream --cpu=4 --duration=60 --port=8124 --cdp=9334
 node test/profile.mjs --scenario=coldload --port=8124 --cdp=9334

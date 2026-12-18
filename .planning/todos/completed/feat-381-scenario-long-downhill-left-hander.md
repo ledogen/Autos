@@ -13,7 +13,7 @@ lane: unplaced
 
 ## Next steps
 Built on land/feat-381-scenario (worktree CarGame-feat365): `storyRoads` + the trial `crest-to-valley`.
-1. Browser job: `node test/feat381-shots.mjs --out=/Users/ledogen/CodeShit/CarGame/wip/feat-381/shots` (own Vite): load, seat
+1. Browser job: `node test/feat381-shots.mjs --out=~/CodeShit/CarGame/wip/feat-381/shots` (own Vite): load, seat
    on the boss road, GPS, three pictures (start, tight left, finish), the window handed back on exit.
 2. BUG (owner's run 12-10): no countdown, no timer HUD. Cause not found statically; the browser job now checks both on a
    control (the descent) and this trial and dumps the HUD's DOM state. Fix, then land.

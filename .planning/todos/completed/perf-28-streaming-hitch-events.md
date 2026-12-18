@@ -208,7 +208,7 @@ foreign headless Chromes, and the load average was 2–4. Logs and JSON are in `
   These are frames carrying two physics steps (frame.physics 22–28 ms at ×4). The quiet-frame CPU is 8.1 ms
   against 7.4 ms (+0.7 ms at ×4, about +0.2 ms native). That is steady per-step cost from what landed since
   09-24 (FEAT-147/169/65/171…), not a streaming event, and it is n = 1 each. One more A/B pair would say whether
-  it is real. The base worktree is kept for that (`/Users/ledogen/CodeShit/CarGame-perf28-base`, :3732).
+  it is real. The base worktree is kept for that (`~/CodeShit/CarGame-perf28-base`, :3732).
 
 ### 2. Program churn (`--gpu`, native): none
 

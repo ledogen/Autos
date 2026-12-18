@@ -120,7 +120,7 @@ height change against streams/causeways/POIs, gates, cost of the extra solved-pr
 - [x] Reproduced headless (replay exact; deck walk, ribbon vs physics)
 - [x] Cause named and proven by experiment; today's landings cleared
 - [x] Census over 60 random seeds
-- [x] Screenshot sheet (`/Users/ledogen/CodeShit/CarGame/wip/bug-236/sheet.jpg`)
+- [x] Screenshot sheet (`~/CodeShit/CarGame/wip/bug-236/sheet.jpg`)
 - [x] Owner picked option 4 (diagnose the whole deck first; option 1 not to land alone)
 - [x] Option 1 built as wip + gate `connector-bank-runoff` (0487cef0, 0b096f51); proofs in the Log; NOT for landing alone
 - [x] Whole-deck diagnosis: 4 classes with toggles, shares of the 82, 3 unexplained

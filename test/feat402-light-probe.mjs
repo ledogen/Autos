@@ -15,16 +15,18 @@
 // calls, programs, and the worst frame in the 2.5 s after the switch (the recompile hitch). Once per page: the CPU ms
 // of the SH fit and the GPU ms of the PMREM bake (gl.finish fenced). Look sheet: base | sh | envAll at 3 hours.
 //
-//   cd /Users/ledogen/CodeShit/CarGame-l402 && node test/feat402-light-probe.mjs
-//   options: --seeds=2654449719,1172941705 --tiers=Normal,High --hold=6 --out=/Users/ledogen/CodeShit/CarGame/wip/feat-402
+//   cd ~/CodeShit/CarGame-l402 && node test/feat402-light-probe.mjs
+//   options: --seeds=2654449719,1172941705 --tiers=Normal,High --hold=6 --out=~/CodeShit/CarGame/wip/feat-402
 // Output: <out>/results.json, <out>/<seed>-<tier>-<view>-<variant>.png (base view, 12 h) and <out>/look-<seed>-<h>-<variant>.png.
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '')
 const { launchChrome, connect, sleep, freePort, startVite, until } = await import(`${ROOT}/test/lib/cdp.mjs`)
 const { spawn } = await import('node:child_process')
 const { mkdirSync, writeFileSync } = await import('node:fs')
 const SEEDS = arg('seeds', '2654449719,1172941705').split(','), TIERS = arg('tiers', 'Normal,High').split(',')
-const HOLD = +arg('hold', 6), OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/feat-402')
+const HOLD = +arg('hold', 6), OUT = arg('out', join(homedir(), 'CodeShit/CarGame/wip/feat-402'))
 const VIEWS = [['near', 7, 2.6, -0.18], ['vista', 30, 45, -0.45]]   // [name, m back, m up, pitch] (the PERF-59 pair)
 const VARIANTS = ['base', 'sh', 'envAll', 'shStd', 'pool8']
 const LOOK_HOURS = [7.5, 12, 19]

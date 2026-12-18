@@ -58,7 +58,7 @@ const boxes = [
 
 console.log('1. floored = today: every upshift at shiftUpRPM')
 for (const [name, P] of boxes) {
-  const { shifts } = ramp(P, () => 1, { toMph: 130 })   // the I4's 4→5 at 6000 rpm is ~119 mph
+  const { shifts } = ramp(P, () => 1, { toMph: 145 })   // the I4's 4→5 at 6000 rpm is ~138 mph locked up (DEC-749; a pinned ramp, not a top speed)
   const n = P.gearRatios.length - 1
   check(shifts.length === n && shifts.every(s => s.to === s.from + 1 && Math.abs(s.rpm - P.shiftUpRPM) < 60),
     `${name}: ${n} upshifts, each at ~${P.shiftUpRPM} rpm (${shifts.map(s => `${Math.round(s.rpm)}@${s.mph.toFixed(0)}mph`).join(', ')})`)
@@ -129,6 +129,51 @@ console.log('\n5. a shift takes time (owner 2026-11-20: "the shifts are too inst
   const dur = t1 - t0
   check(P.autoShiftTime > 0 && t0 !== null && t1 !== null && Math.abs(dur - P.autoShiftTime) <= 1.5 * DT && maxT === 0,
     `1→2 takes ${dur.toFixed(3)} s (autoShiftTime ${P.autoShiftTime} s), drive torque ${maxT} N·m throughout`)
+}
+
+console.log('\n6. FEAT-388 (DEC-749): lock-up, the WOT kickdown to 1st, and the schedule on the driver\'s demand')
+{
+  const P = { ...RANGER_PARAMS }
+  // Held at a road speed in a gear at a pedal for `s` seconds; demand (optional) is the asked pedal ahead of a trim.
+  const hold = (mph, gear, throttle, s, demand) => {
+    const v = mph * MS_PER_MPH
+    const vs = { throttle, throttleDemand: demand, brake: 0, wheelOmega: [0, 0, 0, 0].fill(v / P.wheelRadius), ignition: makeIgnitionState(RUNNING),
+      drivetrain: { engineRPM: P.engineIdleRPM, gear, shiftTimer: 0 } }
+    let first = null
+    for (let i = 0; i < s / DT; i++) { stepDrivetrain(vs, P, DT, v); const d = vs.drivetrain; if (first === null && d.shifting) first = d.shiftTo }
+    const d = vs.drivetrain, turb = v / P.wheelRadius * P.gearRatios[d.gear - 1] * P.finalDrive * 30 / Math.PI
+    return { d, turb, first }
+  }
+  const cruise = hold(55, 4, 0.2, 3)
+  check(cruise.d.gear === 4 && Math.abs(cruise.d.engineRPM - cruise.turb) < 1, `55 mph in 4th, light foot: locked, engine ${cruise.d.engineRPM.toFixed(0)} = turbine ${cruise.turb.toFixed(0)} rpm`)
+  const off = hold(55, 4, 0.2, 3), offP = { ...P, lockupRPM: 0 }
+  { const v = 55 * MS_PER_MPH, vs = { throttle: 0.2, brake: 0, wheelOmega: [0, 0, 0, 0].fill(v / P.wheelRadius), ignition: makeIgnitionState(RUNNING), drivetrain: { engineRPM: P.engineIdleRPM, gear: 4, shiftTimer: 0 } }
+    for (let i = 0; i < 3 / DT; i++) stepDrivetrain(vs, offP, DT, v)
+    check(Math.abs(vs.drivetrain.engineRPM - off.turb / P.converterCouplingSR) < 1, `lockupRPM 0: unlocked, engine ${vs.drivetrain.engineRPM.toFixed(0)} = turbine / ${P.converterCouplingSR}`) }
+  const first = hold(15, 1, 0.5, 2)
+  check(first.d.lock === 0 && first.d.engineRPM > first.turb, `1st never locks (engine ${first.d.engineRPM.toFixed(0)} over turbine ${first.turb.toFixed(0)})`)
+  // 2nd, accelerating 6 mph/s from 16 mph at a third of the pedal, then floored: 1st lands in the band. It kicks to 1st; the
+  // projection alone refused that (1st on the WOT point within shiftLookahead at that acceleration; main 2026-12-17: held 2nd).
+  let kick = null
+  { let v = 16 * MS_PER_MPH
+    const vs = { throttle: 0.3, brake: 0, wheelOmega: [0, 0, 0, 0].fill(v / P.wheelRadius), ignition: makeIgnitionState(RUNNING), drivetrain: { engineRPM: P.engineIdleRPM, gear: 2, shiftTimer: 0 } }
+    for (let i = 0; i < 3.2 / DT; i++) {
+      v += 6 * MS_PER_MPH * DT; vs.wheelOmega.fill(v / P.wheelRadius); vs.throttle = i * DT < 2 ? 0.3 : 1
+      stepDrivetrain(vs, P, DT, v); if (kick === null && vs.drivetrain.shifting) kick = vs.drivetrain.shiftTo
+    } }
+  check(kick === 1, `floored in 2nd at ~28 mph, accelerating: kicks down to 1st (${kick ?? 'held'})`)
+  // A launch trimmed to 0.75 by the driver's traction foot, asking for the floor: revs 1st out to the WOT point.
+  const shiftAt = (demand) => {
+    const vs = { throttle: 0.75, throttleDemand: demand, brake: 0, wheelOmega: [0, 0, 0, 0], ignition: makeIgnitionState(RUNNING) }
+    for (let i = 0; i < 30 / DT; i++) {
+      const v = 5 * i * DT * MS_PER_MPH; vs.wheelOmega.fill(v / P.wheelRadius)
+      const before = vs.drivetrain?.coupledRPM ?? 0
+      stepDrivetrain(vs, P, DT, v)
+      if (vs.drivetrain.shifting) return before
+    }
+  }
+  const asked = shiftAt(1), trimmed = shiftAt(undefined)
+  check(Math.abs(asked - P.shiftUpRPM) < 100 && trimmed < P.shiftUpRPM - 600, `pedal 0.75 asking for the floor: 1→2 at ${asked.toFixed(0)} rpm (the pedal alone: ${trimmed.toFixed(0)})`)
 }
 
 console.log(`\nSHIFT-SCHEDULE GATE: ${failures ? `${failures} FAILURE(S)` : 'all checks passed ✓'}`)

@@ -14,7 +14,7 @@ relates_to: BUG-107 (same portal), BUG-54 (rocks sink by their size), the tunnel
 ## What happens
 
 Over the tunnel portal at seed 19 (−1210, 1837), the one BUG-107 fixed, large dark boulders float in the air on main.
-They show in BUG-107's shots: https://claude.ai/artifact/H9Zjf9UVCkuhq7i9mxU64k.
+They show in BUG-107's shots: [link removed].
 
 ## Acceptance
 
@@ -68,7 +68,7 @@ when a chunk is scattered against a different road window (BUG-71's known limit)
 **fingerprint-world** vs main 05794d48: identical in all six windows (it scatters headless on finished ground).
 **cdp-smoke:** 25/25 on the rerun. The first run missed "pad": parking at the giver opened no offer card, the pump
 prompt showed instead; world 1505891932, load ~10.
-**Shots** (seed 19 portal, before/after): https://claude.ai/artifact/CfbJo9qenVmHShkLguGsF6
+**Shots** (seed 19 portal, before/after): [link removed]
 
 Closed on landing.
 

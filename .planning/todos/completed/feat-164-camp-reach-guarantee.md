@@ -54,7 +54,7 @@ at the truck.
 independently. After the fill every node reaches a zone, the worst point is ≤ campReachM, the fill only adds,
 and a second fill adds nothing. Green.
 
-**Before/after shots**: https://claude.ai/artifact/SvWko63QjRmdGWkyUSp3bD (the in-game map of 4194356868,
+**Before/after shots**: [link removed] (the in-game map of 4194356868,
 flipped between before and each cap, with the cost table).
 
 **Found on the way, not FEAT-164's**: `test/lib/spawn-decision.mjs` (the headless spawn replica every

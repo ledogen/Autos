@@ -19,4 +19,4 @@ supersedes:
 
 **Replaces.** Nothing.
 
-**Source.** Owner, in chat, 2026-11-29, answering the canvas https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp.
+**Source.** Owner, in chat, 2026-11-29, answering the canvas [link removed].

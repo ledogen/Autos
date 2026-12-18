@@ -1,6 +1,6 @@
 # HANDOFF 2026-10-19 — starter-sounds merged into engine-audio; the starter-sound plan (FEAT-120)
 
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-engine-audio` · **branch:** `feature/engine-audio` ·
+**Worktree:** `~/CodeShit/CarGame-engine-audio` · **branch:** `feature/engine-audio` ·
 **port:** 3102 (`node node_modules/vite/bin/vite.js --port 3102 --strictPort` from the worktree).
 Work here, never on main. `feature/starter-sounds` (worktree `CarGame-starter-sounds`, port 3429) is
 merged in and can be retired once the owner says so.

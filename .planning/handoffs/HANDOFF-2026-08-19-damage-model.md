@@ -1,6 +1,6 @@
 # HANDOFF 2026-08-19 — SM-3 damage model, slice 1 → slice 2
 
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-damage` · **branch** `feature/damage` · **dev server**
+**Worktree:** `~/CodeShit/CarGame-damage` · **branch** `feature/damage` · **dev server**
 `http://localhost:3686` (`npm run dev -- --port 3686 --strictPort`).
 
 **Do all work in that worktree.** It branched off the *local* main tip `17970b8`, not `origin/main`

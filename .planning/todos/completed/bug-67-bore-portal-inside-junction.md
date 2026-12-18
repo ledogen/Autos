@@ -5,7 +5,7 @@ status: closed
 severity: major
 opened: 2026-09-14
 source: >
-  Owner capture /Users/ledogen/Downloads/autos-capture-1788933513716.json (seed 0, mark
+  Owner capture ~/Downloads/autos-capture-1788933513716.json (seed 0, mark
   (-266.8, -1763.2)), plus a 20-seed headless census taken while triaging it.
 ---
 

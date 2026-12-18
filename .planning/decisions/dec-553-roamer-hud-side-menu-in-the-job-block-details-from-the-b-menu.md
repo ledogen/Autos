@@ -20,4 +20,4 @@ The control itself does not change: hold B, D-pad up and down, release to open; 
 
 **Replaces.** The always-visible icon column on the right edge and its PARK stencil, for Roamer. Which keyboard key opens the details is not chosen.
 
-**Source.** Owner, comment threads on https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp, 2026-11-29 19:39 to 19:40 PST.
+**Source.** Owner, comment threads on [link removed], 2026-11-29 19:39 to 19:40 PST.

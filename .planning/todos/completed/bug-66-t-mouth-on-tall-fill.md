@@ -41,9 +41,9 @@ everywhere, not a battery artefact — about 0.7 rows per 1400 m window.
 ## Pictures
 
 - Seed 7 (−182,933) overhead + plan drawing (the side road forking off the trunk's downhill edge
-  into a gully): https://claude.ai/code/artifact/28c7b3aa-0137-44ec-a97d-a9b235a41ad2
+  into a gully): [link removed]
 - Seed 3 (1979,−874) then/now (was 18.6 m over 140 m on the 2026-09-08 branch, now 16 m):
-  https://claude.ai/code/artifact/9e8d5edd-a7eb-4d97-aaa7-3539cbfe5a2e
+  [link removed]
 
 ## Rulings that bound the fix (owner 2026-09-14)
 

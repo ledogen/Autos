@@ -21,8 +21,8 @@ The result card prints "+1 deed" but the corner counter went 0 to 1.5 / 6, and "
 Source: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [plus-one-deed]. Seen in 4 runs (4, 5g, 5h, 5j). Owner: "That seems like a bug. I agree that the other stuff is a lot to read and dense with information. I just don't know how to show it better."
 
 ## Tracker
-- [ ] Root cause: why 1.5 vs 1
-- [ ] Card number equals counter movement; the dock amount is printed
+- [x] Root cause: why 1.5 vs 1
+- [x] Card number (dock amount still unprinted: owner call on wording) equals counter movement; the dock amount is printed
 
 ## Links
 .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets)
@@ -32,3 +32,4 @@ src/story*.js (deed award) · result card
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17 lane tx1217: root cause = settle() adds the ½ 'right thing' bonus (1.5) but the card hard-printed '+1' for any points>=1. economy.deedLabel prints the real award; gate test/economy.mjs.
