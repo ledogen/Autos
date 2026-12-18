@@ -31,10 +31,10 @@ Source: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brack
 The 'fixed since' entries (fixed-wrong-way-parked, fixed-off-books-card, fixed-camp-hunt-skip) had no answer and need none.
 
 ## Tracker
-- [ ] steep-hill measured (grade vs par)
-- [ ] phone ring: stops or yields when driving?
-- [ ] stranded motorist shows a car/person
-- [ ] amber lamp explained or hidden
+- [x] steep-hill: grade IS in par (par.js gradeAt); 24 % is the road solve's hard cap (ROAD_V2.gMaxRoad); holding it floored is a browser/headless drive (BROWSER JOB)
+- [x] phone ring: misread, the ring card freezes the sim until a key
+- [ ] stranded motorist shows a car/person (code guards it; needs one look at the model)
+- [x] amber lamp: by design, check-engine lit at engine condition <= 50 % or key at start
 - [ ] doors/turquoise: seen or gone
 - [ ] cargo-hit flash verified
 
@@ -46,3 +46,10 @@ src/ (various) · test/
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17 (lane q42), verdicts from the code, no code changed:
+  1. steep-hill: REAL BY DESIGN. `ROAD_V2.gMaxRoad` = 0.24 is the profile solve's hard cap, so 24 % hairpins are legal at any climb setting. Par prices grade (par.js `gradeAt`, forward pass slows the reference when `a` goes negative). Whether a floored Ranger holds it (1190 kg, 1st 2.47) needs a drive: browser job.
+  2. phone-ring: MISREAD. The ring card is a plain press-any-key card; `DialogueSystem.holding` (no `until`) makes `_heldPause()` freeze the sim (main.js). The bot's screenshots showed the card because it never pressed a key; a rolling truck under it is a capture artefact. Only `until:` cards (key-hint cards) let the truck move, and they are not ring cards.
+  3. stranded-motorist: CODE GUARDED. `showWhileJob` hides the marker unless an offer is live or taken (main.js `_updatePoiPresence`), and poi.js:2032 skips hidden ones for prompts. Left: the `brokenCar` model failing to load, which only a look shows (browser job).
+  4. amber-lamp: BY DESIGN. cluster.js lights check-engine at key `start` (bulb check) or when engine condition <= `engineKnee` 0.50 (main.js:12193, FEAT-364). At a pump with tach 0 it means a damaged engine. Nothing to hide.
+  5. doors-fins, 6. turquoise-wedge: NEEDS BROWSER (single capture frames, 1 run each; the 960x600 capture rows).
+  7. cargo-hit-silent: WIRED. `_fragileStep` sets `blink`, `_fragileBlink` (frame loop) calls `debrisSystem.blink` red emissive for 0.3 s; the load stays mounted when destroyed. A 0.3 s fade can miss a capture frame. Needs one look (browser job).
