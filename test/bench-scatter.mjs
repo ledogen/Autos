@@ -50,17 +50,18 @@ const CONFIGS = {
   '+ zone rocks': (P) => { P.scatter.cover.enabled = false },
   '+ cover (wall+backcountry)': (P) => { P.scatter.zoneRocks.attempts = 0 },
   'branch (everything)': () => {},
+  '+ FEAT-418 gravel 2400': (P) => { P.scatter.zoneRocks.gravel = 2400 },
 }
 console.log(`seed ${SEED}, ${(2 * RING + 1) ** 2} chunks (ring ${RING}), no water system (stream passes inert in every row)\n`)
-console.log('config'.padEnd(30) + ' mean ms | max ms | places/chunk | heightAt | normalAt | roadClear | groundAt | roadDist')
+console.log('config'.padEnd(30) + ' mean ms | max ms | places/chunk | small/chunk | heightAt | normalAt | roadClear | groundAt | roadDist')
 for (const [name, cfg] of Object.entries(CONFIGS)) {
   const P = JSON.parse(JSON.stringify(clone)); cfg(P)
   for (const k in counts) { counts[k] = 0; times[k] = 0 }
-  const ms = [], n = []
+  const ms = [], n = [], small = []
   for (let cz = -RING; cz <= RING; cz++) for (let cx = -RING; cx <= RING; cx++) {
-    const t = performance.now(); const out = scatterChunk(cx, cz, SEED, samplers, P); ms.push(performance.now() - t); n.push(out.length)
+    const t = performance.now(); const out = scatterChunk(cx, cz, SEED, samplers, P); ms.push(performance.now() - t); n.push(out.length); small.push(out.filter(o => o.cat === 'smallRock').length)
   }
   const mean = ms.reduce((a, b) => a + b, 0) / ms.length, max = Math.max(...ms), cnt = (k) => Math.round((counts[k] || 0) / ms.length)
-  console.log(name.padEnd(30) + ` ${mean.toFixed(1).padStart(7)} | ${max.toFixed(1).padStart(6)} | ${Math.round(n.reduce((a, b) => a + b, 0) / n.length).toString().padStart(12)} | ${cnt('heightAt').toString().padStart(8)} | ${cnt('normalAt').toString().padStart(8)} | ${cnt('roadClear').toString().padStart(9)} | ${cnt('groundAt').toString().padStart(8)} | ${cnt('roadDist').toString().padStart(8)}`)
+  console.log(name.padEnd(30) + ` ${mean.toFixed(1).padStart(7)} | ${max.toFixed(1).padStart(6)} | ${Math.round(n.reduce((a, b) => a + b, 0) / n.length).toString().padStart(12)} | ${Math.round(small.reduce((a, b) => a + b, 0) / small.length).toString().padStart(11)} | ${cnt('heightAt').toString().padStart(8)} | ${cnt('normalAt').toString().padStart(8)} | ${cnt('roadClear').toString().padStart(9)} | ${cnt('groundAt').toString().padStart(8)} | ${cnt('roadDist').toString().padStart(8)}`)
 }
 console.log('\nsampler ms share, branch config (per chunk): ' + Object.keys(times).map(k => `${k} ${(times[k] / 25).toFixed(1)}`).join(' · '))
