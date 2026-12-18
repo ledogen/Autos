@@ -173,6 +173,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
    (position: relative), so the scrolling body does not clip it; its width is what is left of the screen beside the card. */
 #svc-screen .sv-dypanel { position: absolute; top: 0; right: calc(100% + 12px); width: min(340px, calc(100vw - 100% - 44px)); min-width: 220px;
   box-sizing: border-box; background: var(--card-bg); border: 1px solid var(--line-card); padding: 10px 12px 12px; }
+@media (max-width: 1130px) { #svc-screen .sv-dypanel { position: static; width: auto; min-width: 0; margin-top: 8px; flex: none; } }   /* no room beside the card: under its columns */
 #svc-screen .sv-dyno { display: block; width: 100%; height: auto; margin: 2px 0 4px; }
 #svc-screen .sv-dyno text { fill: var(--text-dim); font: 12px var(--font); }
 #svc-screen .sv-dyno .g { stroke: var(--line); stroke-width: 1; }
