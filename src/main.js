@@ -8076,7 +8076,9 @@ const CAMP_VIEW_BIG = 0.6   // at/above this the outlook is worth mentioning as 
 const CAMP_VIEW_OK  = 0.3   // …and at/above this it is at least open; below, you are walled in
 
 // The truck's disclaimer (owner, 2026-10-19), on its face and its sleep timer.
-const TRUCK_SLEEP_NOTE = '<span class="cp-dim">campsites provide more rest than your truck</span>'
+// FEAT-409: the numbers (h of energy per h asleep: day.js recoveryRate), live from the params so a slider edit shows.
+const _rate = (v) => (+daySystem.recoveryRate(v)).toFixed(2).replace(/\.?0+$/, '')
+const TRUCK_SLEEP_NOTE = () => `<span class="cp-dim">your truck rests ${_rate('truck')} h per hour; campsites ${_rate(0)} to ${_rate(1)}</span>`
 
 /**
  * Render the camp dialogue. day.js/camp.js stay renderer-agnostic (the mission-panel pattern) —
@@ -8162,7 +8164,8 @@ function _renderCampUI () {
       // because a grayed "no view" would read as a promise the site broke rather than a fact.
       const vf = (st.site.viewScore ?? 0) / VIBE_W.view
       const vista = vf >= CAMP_VIEW_BIG ? 'big view' : vf >= CAMP_VIEW_OK ? 'open outlook' : ''
-      body.innerHTML = `<span class="cp-stat">vibe ${(vibe * 100) | 0}%</span>`
+      hintFire('vibe')   // FEAT-409
+      body.innerHTML = `<span class="cp-stat">Camp Vibe ${(vibe * 100) | 0}%</span>`
         + ` &middot; <span class="cp-flat">${ground}</span>`
         + (vista ? ` &middot; <span class="cp-view">${vista}</span>` : '')
         + ` &middot; <span class="cp-trees">${st.site.trees} trees</span>`
@@ -8172,16 +8175,16 @@ function _renderCampUI () {
     } else if (st.mode === 'prep') {
       body.innerHTML = _prepHtml()
     } else if (isSleep) {
-      body.innerHTML = '<span class="cp-dim">how long?</span>' + (st.truck ? `<br>${TRUCK_SLEEP_NOTE}` : '')
+      body.innerHTML = '<span class="cp-dim">how long?</span>' + (st.truck ? `<br>${TRUCK_SLEEP_NOTE()}` : '')
     } else if (st.truck) {
-      body.innerHTML = `should have got a double cab.<br>${TRUCK_SLEEP_NOTE}`   // owner, 2026-10-20
+      body.innerHTML = `should have got a double cab.<br>${TRUCK_SLEEP_NOTE()}`   // owner, 2026-10-20
     } else if (st.exped) {
       body.innerHTML = `${_campLine()}.<br><span class="cp-dim">a cot in the crew tent, an average night&rsquo;s sleep</span>`   // PLACEHOLDER words (the owner's)
     } else if (st.moms) {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
       body.innerHTML = 'camp is made.<br>'
-        + `<span class="cp-dim">vibe ${(vibe * 100) | 0}%</span>`
+        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>`
         + (st.note ? `<br><span class="cp-warn">${st.note}</span>` : '')   // BUG-209: why a cook was refused
     }
   }
