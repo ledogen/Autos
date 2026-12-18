@@ -3723,7 +3723,7 @@ const _ringAlpha = _ringAlphaTex()
 const _ringMats = []
 const RING_GLOW = 0.5   // the curtain's through-light at noon, × its color
 const _ringMat = (color, opacity = 0.28) => {
-  // FEAT-415: patchCurtain leaves the flat look as it was and, with the wind look on (WIND.uWind), draws the wall as strands.
+  // FEAT-415: patchCurtain draws the wall as strands (wind-trail.js).
   const m = patchCurtain(new THREE.MeshLambertMaterial({
     color, emissive: color, transparent: true, opacity, side: THREE.DoubleSide,
     depthWrite: false, alphaMap: _ringAlpha,
@@ -10688,7 +10688,7 @@ window.__cargo = () => ({ board: offerBoard, freight: _freight && { key: _freigh
                           site: _site && _site.targets.map(t => ({ x: t.pos.x, z: t.pos.z, body: t.body, smashed: t.smashed })) })   // FEAT-65
 // dev handle — test/cdp-smoke.mjs fells a demolition site's targets and reads the GPS's pick (FEAT-65 slice 2)
 window.__site = () => _site && { ..._site, gps: gpsSystem._src }
-window.__gpsSys = () => gpsSystem   // FEAT-414: test/feat414-shots.mjs flips the look (setLook) and frames the arrows
+window.__gpsSys = () => gpsSystem   // FEAT-414: test/feat414-shots.mjs frames the arrows
 window.__gps = () => gpsSystem._src   // the GPS's route right now (cdp-smoke: the opening's evening)
 window.__scenario = scenarioSystem   // FEAT-363: test/feat363-shots.mjs sets the next gate to picture its guide
 window.__gpsChevrons = () => { const c = gpsSystem._chev, m = c.instanceMatrix.array; let n = 0; if (c.visible) for (let i = 0; i < c.count; i++) if (m[16 * i + 13] > -1000) n++; return n }   // FEAT-363: read-only, test/feat363-shots.mjs counts the chevrons actually placed

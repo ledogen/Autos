@@ -1,7 +1,6 @@
 // FEAT-414/415 picture driver (rainy-day script, not a gate): node test/feat414-shots.mjs --out=<dir> [--cdp=<port>] [--headed]
 // Serves THIS checkout with its own Vite, boots ?nomenu=1&seed=6 and starts a story run on seed 6 with the tutorial skipped (the test seed: pictures, not "the world"; free roam posts no jobs), and shoots
-// every guidance look (gps.js GUIDE_LOOKS: flat, wind, wind-earthy) at the same framings, so the sheet compares like with
-// like: a pump's zone, a job giver's parking spot, the start circle after accepting (with the flat start arrow), the job's
+// the one guidance look (wind, white; DEC-753) at the framings: a pump's zone, a job giver's parking spot, the start circle after accepting (with the laid start arrow), the job's
 // guidance from the chase cam (chevrons + junction arrow), the junction arrow up close, the camera passing THROUGH it
 // (0 m, 2 m, 4 m: the art pass's cyan flood), the destination, and the guidance at night. 1600x900. Console errors
 // (a shader that fails to compile) are written to <out>/console.txt and fail the run.
@@ -22,7 +21,6 @@ const client = await connect({ port: CDP })
 const js = e => jsOrThrow(client, e)
 const step = s => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`)
 const frames = (n) => sleep(n * 25)   // ~n frames at a headless 40 fps; the scene only has to settle
-const LOOKS = ['flat', 'wind', 'wind-earthy']
 const errors = []
 client.on('Runtime.consoleAPICalled', p => { if (p.type === 'error') errors.push(p.args.map(a => a.value ?? a.description).join(' ')) })
 client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text))
@@ -35,14 +33,11 @@ const seat = async (x, z, h) => {
 // Freecam at (x, y, z) looking at (tx, ty, tz). Freecam forward at yaw ψ is (−sinψ, 0, −cosψ).
 const look = (x, y, z, tx, ty, tz) => js(`window.__view(${x}, ${y}, ${z}, ${Math.atan2(-(tx - x), -(tz - z))}, ${Math.atan2(ty - y, Math.hypot(tx - x, tz - z))})`)
 const ground = (x, z) => js(`window.terrain(${x}, ${z})`)
-// One framing, every look: set the look, let the comets run a moment, shoot.
+// One framing: let the comets run a moment, shoot.
 const sheet = async (name) => {
-  for (const L of LOOKS) {
-    await js(`window.__gpsSys().setLook(${JSON.stringify(L)})`)
-    await frames(20)
-    await screenshot(client, join(out, `${name}-${L}.png`))
-  }
-  step(`wrote ${name}-{${LOOKS.join(',')}}.png`)
+  await frames(20)
+  await screenshot(client, join(out, `${name}.png`))
+  step(`wrote ${name}.png`)
 }
 const hour = (h) => js(`(() => { window.sky._playH = ${h}; window.sky.setTimeOfDay(${h}) })()`)
 
@@ -84,7 +79,7 @@ try {
     await sheet(name)
   }
 
-  // Accept a job at the giver: the green start circle and the flat start arrow behind the truck.
+  // Accept a job at the giver: the green start circle and the laid start arrow behind the truck.
   await js('window.__chase()')
   await seat(giver.sx, giver.sz, giver.h)
   const took = await js(`(() => { const M = window.__mission(), g = (window.__map2d?.()._getPois?.() ?? window.__poi().list()).find(q => q.id === ${JSON.stringify(giver.id)})

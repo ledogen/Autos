@@ -8,20 +8,20 @@
  * runs per FRAGMENT on the interpolated view position, not per object, so a camera inside the junction board sees
  * the part around its lens vanish instead of a screen-filling slab (the art pass's cyan flood, frames 0050-0051).
  *
- * THE SWITCH IS A UNIFORM. `WIND.uWind` (0 = the flat look, 1 = wind) is read by every material patched here, so
- * flipping looks never compiles a program: the program set is fixed from load (FEAT-414 budget). `WIND.uTime` is
- * advanced once a frame by main.js.
+ * `WIND.uTime` is advanced once a frame by main.js. The wind look is the only look (owner, 2026-12-17, DEC-753).
  */
 
 import * as THREE from 'three'
 
-export const WIND = { uWind: { value: 0 }, uTime: { value: 0 } }
+export const WIND = { uTime: { value: 0 } }
 
 export const NEAR_GONE_M = 1.5   // m from the camera: a guidance fragment is fully gone inside this
 export const NEAR_FULL_M = 3.0   // m: fully drawn beyond this (the owner's 3 m)
 const PERIOD_M  = 6.0    // m between comets on a strand
 const SPEED     = 4.0    // m/s the comets run along a strand
-const BASE      = 0.18   // the strand's own faint line between comets, × the material's opacity
+const BASE      = 0.18   // the curtains' faint line between comets
+const STRAND_BASE = 0.55 // the arrows' own line between comets (was 0.18: "a lot more visible", owner 2026-12-17)
+const COMET_GAIN  = 1.8  // arrow comets: a wider, brighter head (the cubic alone peaked at 0.78 and was dim for most of the strand)
 // The zone curtains (FEAT-415): strands rising up the wall, leaning as they go.
 const CURTAIN_SPACING = 1.2    // m between strands round the curtain
 const CURTAIN_TWIST   = 0.35   // strand spacings a strand leans per m of height
@@ -32,7 +32,6 @@ const CURTAIN_GAIN    = 2.6    // lifts the curtain's 0.28 opacity to a visible 
 
 const f = (x) => x.toFixed(4)
 const COMMON = `
-uniform float uWind;
 uniform float uTime;
 float windHash (float n) { return fract(sin(n * 12.9898) * 43758.5453); }
 // One comet per period: a long tail rising to a bright head, then a sharp front. p in [0, 1).
@@ -42,15 +41,13 @@ float windNear (vec3 viewPos) { return smoothstep(${f(NEAR_GONE_M)}, ${f(NEAR_FU
 
 /**
  * Patch a MeshLambertMaterial into a guidance material: near fade always, instance colour (.r) as an alpha fade, and
- * the wind strand when WIND.uWind is 1 (reads the `aTrail` attribute `trailRibbon` writes; a flat-look geometry has
- * none, which reads as zeros and is multiplied away by uWind = 0).
+ * the wind strand (reads the `aTrail` attribute `trailRibbon` writes).
  */
 export function patchGuide (m) {
   m.onBeforeCompile = guideCompile
   return m
 }
 function guideCompile (sh) {
-  sh.uniforms.uWind = WIND.uWind
   sh.uniforms.uTime = WIND.uTime
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec4 aTrail;\nvarying vec4 vTrail;')
@@ -62,28 +59,27 @@ function guideCompile (sh) {
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>${COMMON}varying vec4 vTrail;
 float windStrand (vec4 tr) {   // tr = (m along the strand, 0..1 across, 0..1 along, phase)
-  float core = 1.0 - smoothstep(0.35, 1.0, abs(tr.y * 2.0 - 1.0));
+  float core = 1.0 - smoothstep(0.55, 1.0, abs(tr.y * 2.0 - 1.0));
   float ends = smoothstep(0.0, 0.15, tr.z) * (1.0 - smoothstep(0.8, 1.0, tr.z));
   float p = fract((tr.x - uTime * ${f(SPEED)}) / ${f(PERIOD_M)} + tr.w);
-  return core * ends * (${f(BASE)} + ${f(1 - BASE)} * windComet(p));
+  return core * ends * (${f(STRAND_BASE)} + ${f(1 - STRAND_BASE)} * min(1.0, windComet(p) * ${f(COMET_GAIN)}));
 }`)
     .replace('#include <color_fragment>', `#ifdef USE_COLOR
   diffuseColor.a *= vColor.r;   // the chevrons' distance fade rides the instance colour
   #endif
-  diffuseColor.a *= windNear(vViewPosition) * mix(1.0, windStrand(vTrail), uWind);
-  if (diffuseColor.a < 0.01) discard;   // the flat look writes depth: a faded fragment must not hide what is behind it`)
+  diffuseColor.a *= windNear(vViewPosition) * windStrand(vTrail);
+  if (diffuseColor.a < 0.01) discard;`)
 }
 
 /**
  * FEAT-415: patch a zone curtain material (main.js `_ringMat`: an open unit cylinder or box, alpha-ramped, scaled per
- * mesh). Flat look: untouched. Wind look: the wall becomes strands rising round it, with the near fade.
+ * mesh). The wall becomes strands rising round it, with the near fade; the zone keeps its own colour.
  */
 export function patchCurtain (m) {
   m.onBeforeCompile = curtainCompile
   return m
 }
 function curtainCompile (sh) {
-  sh.uniforms.uWind = WIND.uWind
   sh.uniforms.uTime = WIND.uTime
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec2 vCurtain;')
@@ -102,7 +98,7 @@ float windCurtain (vec2 c) {
   return line * (${f(BASE)} + ${f(1 - BASE)} * windComet(p)) * ${f(CURTAIN_GAIN)};
 }`)
     .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
-  diffuseColor.a *= mix(1.0, windCurtain(vCurtain) * windNear(vViewPosition), uWind);`)
+  diffuseColor.a *= windCurtain(vCurtain) * windNear(vViewPosition);`)
 }
 
 /**
