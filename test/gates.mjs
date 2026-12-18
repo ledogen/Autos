@@ -114,6 +114,8 @@ export const GATES = [
   { file: 'network-worker-parity.mjs', subsystem: 'road', cost: 'heavy',
     extraDeps: [],
     desc: 'PERF-30: network Worker build equals the sync build (same RoadSystem, protocol seam)' },
+  { file: 'menu-bake.mjs', subsystem: 'road', cost: 'heavy', extraDeps: ['data/menu-network.json'],
+    desc: 'PERF-58: the baked menu network (data/menu-network.json) equals a fresh build of the menu seat; regen with --write' },
   { file: 'network-client-world.mjs', subsystem: 'road', cost: 'fast', extraDeps: [],
     desc: 'BUG-152: every build request the network client posts is one world, its road\'s own seed' },
   { file: 'adopt-reconcile.mjs', subsystem: 'road', cost: 'heavy',
