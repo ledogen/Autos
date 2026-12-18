@@ -69,8 +69,8 @@ src/terrain*.js · src/materials*.js · ART-STYLE.md
 ## Log
 - 2026-12-18: lane gl1218: DEC-769; test/feat418-cost.mjs (look 0 vs 3, A-B-A-B, active cycles, High + Low, boot bake);
   test/feat418-spots.mjs + shots rewritten for meadow / field / mountain on two random seeds. BROWSER JOBS from the worktree:
-  `node test/feat418-cost.mjs --out=~/CodeShit/CarGame/wip/feat-418/cost` then
-  `node test/feat418-shots.mjs --out=~/CodeShit/CarGame/wip/feat-418/views`. Unverified: both need the browser.
+  `node test/feat418-cost.mjs --out=$HOME/CodeShit/CarGame/wip/feat-418/cost` then
+  `node test/feat418-shots.mjs --out=$HOME/CodeShit/CarGame/wip/feat-418/views`. Unverified: both need the browser.
 - 2026-12-17: lane f418 built the grass nudge + the five-way ground-look switch (commits 19dffc54..). Fingerprint
   identical to main. Browser job: test/feat418-shots.mjs (the old roadside/rock/grass framing, since replaced). Unverified: the GLSL compiles (no browser on a lane); GPU ms not measured (stats.json has calls/tris).
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
