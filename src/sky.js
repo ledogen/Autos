@@ -10,7 +10,7 @@
  *      for 64 × 32 sky directions: the sky LUT (look-up table: a small texture the shaders read instead of
  *      re-doing the maths per pixel). ~2 ms on the CPU per push;
  *   3. derives every natural light from that same air: the key light is the sun (or moon) through the
- *      air's transmittance, the hemisphere fill is the LUT integrated over the dome, and an eye-adaptation
+ *      air's transmittance, the fill is a light probe fitted to the LUT over the dome (FEAT-402), and an eye-adaptation
  *      curve decides how bright all of it reads on screen.
  *
  * FOG IS THE SKY. The background shader and the fog are the SAME GLSL function (skyHaze) reading the same
@@ -700,11 +700,62 @@ const illuminant = (st) => {
 const _c = new THREE.Color()
 const _v = new THREE.Vector3()
 const _m4 = new THREE.Matrix4()
+// FEAT-402 brick 1 (DEC-770): the sky fill as a light probe. Each LUT texel's L2 spherical-harmonic basis (three's
+// SphericalHarmonics3 order) × its solid angle, at the sky shader's own direction convention (atan2(x, −z) = azimuth),
+// built once. Rows below 2° use the 2° direction, as skyIrradiance does.
+const SH_TEXELS = (() => {
+  const out = [], d = new THREE.Vector3(), basis = new Array(9)
+  for (let j = 0; j < LUT_H; j++) for (let i = 0; i < LUT_W; i++) {
+    const az = 2 * Math.PI * (i + 0.5) / LUT_W, R = ROWS[j], w = ((j + 1) ** 2 - j ** 2) / LUT_H ** 2 * (2 * Math.PI / LUT_W)
+    THREE.SphericalHarmonics3.getBasisAt(d.set(Math.sin(az) * R.ce, R.y, -Math.cos(az) * R.ce), basis)
+    out.push(basis.map(b => b * w))
+  }
+  return out
+})()
+
+/**
+ * Fit the probe `sh` (THREE.SphericalHarmonics3, read by three's shGetIrradianceAt) to the sky radiance `L` + `N`
+ * (LUT_W × LUT_H × 3, sun units). The old hemisphere stays the base: a roof gets exactly `roof` (rgb, its sky colour),
+ * a floor exactly `floor` (its ground colour), and every facing's average round the compass what the hemisphere gave
+ * it. On top goes ONLY the sky's variation round the compass: each row minus its own mean, fitted, then scaled per
+ * colour channel by roof ÷ the LUT's own roof irradiance (sun units → the land's) and by the hemisphere's wall ÷ the
+ * full sky's wall (both averaged round the compass), so a wall facing the sun's side of the sky gets the real sky's
+ * ratio to one facing away (1.2 at noon, 1.5 at sunset), around the hemisphere's level. A row's deviation has no part
+ * that is the same all round, so it adds nothing at the zenith or the nadir. The hemisphere in SH: E(n) = (S + G)/2 +
+ * (S − G)/2 · y is c0 = (S + G)/2 ÷ 0.886227, c1 = (S − G)/2 ÷ 1.023328 (shGetIrradianceAt's own constants).
+ * Not taken: the sky's full shape. Its horizon is brighter than its zenith, so it would also lift every wall's mean
+ * fill about 30 % at noon (test/sky-probe.mjs prints both); that is a look change of its own, not this brick's.
+ */
+export function fitSkyProbe (sh, L, N, roof, floor) {
+  const c = sh.coefficients
+  for (const v of c) v.set(0, 0, 0)
+  let er = 0, eg = 0, eb = 0, wr = 0, wg = 0, wb = 0   // the LUT's own roof, and wall averaged round the compass
+  for (let j = 0; j < LUT_H; j++) {
+    let mr = 0, mg = 0, mb = 0
+    for (let i = 0; i < LUT_W; i++) { const k = (j * LUT_W + i) * 3; mr += L[k] + N[k]; mg += L[k + 1] + N[k + 1]; mb += L[k + 2] + N[k + 2] }
+    const yw = ROWS[j].y * ((j + 1) ** 2 - j ** 2) / LUT_H ** 2 * (2 * Math.PI / LUT_W)
+    er += mr * yw; eg += mg * yw; eb += mb * yw
+    const cw = ROWS[j].ce / Math.PI * ((j + 1) ** 2 - j ** 2) / LUT_H ** 2 * (2 * Math.PI / LUT_W)   // mean of max(0, n·d) round a wall
+    wr += mr * cw; wg += mg * cw; wb += mb * cw
+    mr /= LUT_W; mg /= LUT_W; mb /= LUT_W
+    for (let i = 0; i < LUT_W; i++) {
+      const t = j * LUT_W + i, k = t * 3, B = SH_TEXELS[t]
+      const r = L[k] + N[k] - mr, g = L[k + 1] + N[k + 1] - mg, b = L[k + 2] + N[k + 2] - mb
+      for (let m = 0; m < 9; m++) { const w = B[m]; c[m].x += r * w; c[m].y += g * w; c[m].z += b * w }
+    }
+  }
+  const k = (q, e, w) => e > 0 ? roof[q] / e * (roof[q] + floor[q]) / 2 / Math.max(roof[q] / e * w + floor[q] / 2, 1e-30) : 0
+  const kr = k(0, er, wr), kg = k(1, eg, wg), kb = k(2, eb, wb)
+  for (const v of c) { v.x *= kr; v.y *= kg; v.z *= kb }
+  c[0].x += 0.5641896 * (roof[0] + floor[0]); c[0].y += 0.5641896 * (roof[1] + floor[1]); c[0].z += 0.5641896 * (roof[2] + floor[2])
+  c[1].x += 0.4886025 * (roof[0] - floor[0]); c[1].y += 0.4886025 * (roof[1] - floor[1]); c[1].z += 0.4886025 * (roof[2] - floor[2])
+  return sh
+}
 
 export class SkySystem {
   /**
    * @param {{ scene: THREE.Scene, renderer: THREE.WebGLRenderer, sun: THREE.DirectionalLight,
-   *           sunFar?: THREE.DirectionalLight, farSplit?: number, ambient: THREE.HemisphereLight }} deps
+   *           sunFar?: THREE.DirectionalLight, farSplit?: number, ambient: THREE.LightProbe }} deps
    *   sun (+ the terrain cascade sunFar, which carries `farSplit` of the key) and ambient are the scene's
    *   lights; this drives their color, intensity and the key's direction (sunDirection). scene.fog's
    *   density stays main.js's; its color is only the fallback for scenes without the sky fog.
@@ -718,7 +769,9 @@ export class SkySystem {
     this.sun = sun
     this.sunFar = sunFar ?? null
     this.farSplit = this.sunFar ? farSplit : 0
-    this.ambient = ambient
+    this.ambient = ambient                           // FEAT-402: a LightProbe, refitted to the sky each look change
+    this.fillSky = new THREE.Color()                 // the fill on a roof (the old hemisphere's sky colour), linear
+    this.fillGround = new THREE.Color()              // …and on a floor (its ground colour)
     this.sunDirection = new THREE.Vector3(0, 1, 0)   // KEY-LIGHT direction (sun by day, moon by night); shadows follow it
     this.sunDir = new THREE.Vector3()                // the sun itself, below the horizon too
     this.moonDir = new THREE.Vector3()
@@ -861,13 +914,16 @@ export class SkySystem {
     this.sun.color.setRGB(key[0] / kmax, key[1] / kmax, key[2] / kmax, THREE.LinearSRGBColorSpace)
     this.sun.intensity = kmax * (1 - this.farSplit)
     if (this.sunFar) { this.sunFar.color.copy(this.sun.color); this.sunFar.intensity = kmax * this.farSplit }
-    // The fill: the sky's own irradiance (× ambient), and the ground lit by everything above it.
+    // The fill: the sky's own irradiance (× ambient) on a roof, and the ground lit by everything above it on a floor.
+    // FEAT-402 (DEC-770): carried by a light probe fitted to the sky, so a wall facing the sun's side of the sky gets more
+    // (and warmer) fill than one facing away; a roof and a floor get exactly what the old hemisphere gave them.
     const sky = treat(st.eSky[0] * p.skyGain * SL * tint[0], st.eSky[1] * p.skyGain * SL * tint[1], st.eSky[2] * p.skyGain * SL * tint[2], [0, 0, 0], night, ls, wbL)
     const down = Math.max(0, kd.y)
     const gnd = [0, 1, 2].map(c => GROUND_ALBEDO[c] * p.bounce * (key[c] * down + sky[c]))
-    this.ambient.color.setRGB(sky[0] * p.ambient, sky[1] * p.ambient, sky[2] * p.ambient, THREE.LinearSRGBColorSpace)
-    this.ambient.groundColor.setRGB(gnd[0], gnd[1], gnd[2], THREE.LinearSRGBColorSpace)
-    this.ambient.intensity = 1
+    this.fillSky.setRGB(sky[0] * p.ambient, sky[1] * p.ambient, sky[2] * p.ambient, THREE.LinearSRGBColorSpace)
+    this.fillGround.setRGB(gnd[0], gnd[1], gnd[2], THREE.LinearSRGBColorSpace)
+    fitSkyProbe(this.ambient.sh, st.lut, st.lutN, [this.fillSky.r, this.fillSky.g, this.fillSky.b], gnd)
+    this.ambient.intensity = 1                       // prop-impostor.js reads sh as is
     // The land's camera: the legacy's exposure, 0.5 by day to 0.36 at night, on the lamps' own clock (nightFactor).
     this.renderer.toneMappingExposure = this.landExposure = LAND_EXPOSURE_DAY + (LAND_EXPOSURE_NIGHT - LAND_EXPOSURE_DAY) * this.nightFactor()
     // THE NIGHT SKY'S LEVEL (round 2's night fog cap, owner 11-08: "rebuild nighttime still isnt dark enough … i think
@@ -882,7 +938,7 @@ export class SkySystem {
     // brightness. It is the whole night sky, not a band near the horizon: a hillside rising 20° above the road fogs
     // toward the sky 20° up.
     const keyShare = (this.sun.intensity + (this.sunFar ? this.sunFar.intensity : 0)) * lum(this.sun.color.r, this.sun.color.g, this.sun.color.b) * this.sunDirection.y
-    const flat = 0.4 / Math.PI * (keyShare + lum(this.ambient.color.r, this.ambient.color.g, this.ambient.color.b))
+    const flat = 0.4 / Math.PI * (keyShare + lum(this.fillSky.r, this.fillSky.g, this.fillSky.b))
     let nh = 0
     for (let i = 0; i < LUT_W; i++) nh += lum(st.lutN[i * 3], st.lutN[i * 3 + 1], st.lutN[i * 3 + 2])
     const zn = p.nightFog * acesGrey(flat * this.renderer.toneMappingExposure / 0.6) / Math.max(nh / LUT_W * p.skyGain * X, 1e-12)
@@ -1010,10 +1066,10 @@ export class SkySystem {
       const n = newState(), st = simulate(SOLAR_NOON_H, 0, n), S = this._adaptScale(st.eEye, true) * SKY_PARAMS.landGain
       this._particleNorm = 1 / (0.5 * lum(...st.eSun) * S + 0.5 * SKY_PARAMS.skyGain * lum(...st.eSky) * S * SKY_PARAMS.ambient)
     }
-    const k = (this.sun.intensity + (this.sunFar ? this.sunFar.intensity : 0)) * sunVis, a = this.ambient, sc = this.sun.color
+    const k = (this.sun.intensity + (this.sunFar ? this.sunFar.intensity : 0)) * sunVis, a = this.fillSky, sc = this.sun.color
     const nrm = this._particleNorm
-    return out.setRGB(particleLevel(sc.r * k, a.color.r * a.intensity, nrm), particleLevel(sc.g * k, a.color.g * a.intensity, nrm),
-      particleLevel(sc.b * k, a.color.b * a.intensity, nrm), THREE.LinearSRGBColorSpace)
+    return out.setRGB(particleLevel(sc.r * k, a.r, nrm), particleLevel(sc.g * k, a.g, nrm),
+      particleLevel(sc.b * k, a.b, nrm), THREE.LinearSRGBColorSpace)
   }
 
   /** FEAT-243: the light of a particle in the terrain's shadow (key light removed, fill only) against a sunlit one's, per

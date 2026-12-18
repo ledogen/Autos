@@ -359,7 +359,7 @@ export class PropSystem {
    * instanced-quad mesh per billboardable variant. Live chunks re-pool over the next frames
    * via _syncChunkLod.
    * @param {THREE.WebGLRenderer} renderer
-   * @param {{sun: THREE.DirectionalLight, ambient: THREE.HemisphereLight, heads?: THREE.SpotLight[]}} lights — heads: the
+   * @param {{sun: THREE.DirectionalLight, ambient: THREE.LightProbe, heads?: THREE.SpotLight[]}} lights — heads: the
    *        truck's two head spots (BUG-133: billboards in the beam are lit like their 3D twins)
    */
   setImpostors(renderer, lights) {

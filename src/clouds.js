@@ -34,7 +34,7 @@
  *     fadeEnd (CLOUD_PARAMS, set by the quality preset), toward the same fog cube the world fades to (sky.js THE
  *     FOG CUBE: the sky's color in that direction). Fully faded fragments are discarded, so a cloud past the
  *     edge never hides the sun disc or the stars. Cells enter and leave beyond RANGE, where nothing is drawn.
- * LIGHT: MeshLambertMaterial under the scene's own sun / sunFar / hemisphere lights, which sky.js drives, so the
+ * LIGHT: MeshLambertMaterial under the scene's own sun / sunFar / sky light probe, which sky.js drives, so the
  * clouds take the sun's color at dusk and go dark at night like the land. No shadows cast or received.
  *
  * NOT BUILT: cloud shadows on the ground. They would need either the far shadow cascade (sunFar) to cover km and
@@ -129,10 +129,12 @@ function buildShape (rnd) {
 // matte ball, light scatters through it, and plain Lambert left the sun-side flanks of every cloud slate gray.
 const LAMBERT_WRAP = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
   'saturate( dot( geometryNormal, directLight.direction ) )', 'saturate( dot( geometryNormal, directLight.direction ) * 0.5 + 0.5 )')
-// The hemisphere fill reads the SKY color on every face: a cloud's underside sees more sky than ground (the ground
-// color, warm brown bounce, painted the bases mud brown).
+// The sky fill reads the ROOF's fill on every face: a cloud's underside sees more sky than ground (the ground
+// color, warm brown bounce, painted the bases mud brown). FEAT-402: the fill is the sky's light probe, read straight up
+// (view-space up; getLightProbeIrradiance turns it back to world).
 const SKY_FILL = THREE.ShaderChunk.lights_fragment_begin.replace(
-  'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )', 'getHemisphereLightIrradiance( hemisphereLights[ i ], hemisphereLights[ i ].direction )')
+  'getLightProbeIrradiance( lightProbe, geometryNormal )', 'getLightProbeIrradiance( lightProbe, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz )')
+if (SKY_FILL === THREE.ShaderChunk.lights_fragment_begin) console.warn('[clouds] lights_fragment_begin shape changed — sky fill not read straight up')
 
 const VERT_PARS = /* glsl */`
 uniform vec2 cloudDepth;   // the clouds' own perspective depth: clip z = x · view z + y (see the header)

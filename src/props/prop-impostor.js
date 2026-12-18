@@ -12,7 +12,7 @@
  * build — the UNLIT albedo (RGBA16F) and the faceted surface NORMALS (RGBA8, the bake camera's view
  * space = world axes, so x = the tile's right, y = up, z = toward the viewer). The billboard shader
  * rebuilds each fragment's world normal from the quad's own frame and lights it LIVE with the rig's
- * Lambert terms (sun + hemisphere, the same maths the 3D trees get), so a billboard is shaded for
+ * Lambert terms (sun + the sky's light probe, the same maths the 3D trees get), so a billboard is shaded for
  * the real sun from every azimuth and at every hour, and the tile itself never changes with the
  * view. This replaced a Lambert-lit bake relit by a view ratio plus a sun-side U MIRROR, which
  * flipped the tree's silhouette (11–80 % of a tile's texels) across whole hillsides in one frame
@@ -50,7 +50,7 @@ const LIT_GAIN = 1             // sun-term scale (1 = the 3D trees' own Lambert)
 export class PropImpostors {
   /**
    * @param {THREE.WebGLRenderer} renderer
-   * @param {{sun: THREE.DirectionalLight, ambient: THREE.HemisphereLight, sunDir: THREE.Vector3}}
+   * @param {{sun: THREE.DirectionalLight, ambient: THREE.LightProbe, sunDir: THREE.Vector3}}
    *        lights — the LIVE scene lights (color/intensity read at each rebake) plus the sky
    *        system's canonical key-light DIRECTION (sun.position is the shadow-follow's business —
    *        at boot it still holds a placeholder, so it must not be used for the bake direction).
@@ -111,12 +111,14 @@ export class PropImpostors {
 
   /**
    * The live rig's Lambert terms (BUG-96): the shader lights each texel by its baked normal as
-   * three's Lambert does — sun color × intensity × max(n·L, 0) plus the hemisphere mixed by n.y —
+   * three's Lambert does — sun color × intensity × max(n·L, 0) plus the sky probe at n —
    * so a billboard and its 3D original agree at every hour. `litGain` scales the sun term only.
+   * BUG-333 / FEAT-402: the fill is the probe's own 9 coefficients (intensity 1, sky.js), shared by reference so a
+   * refit reaches the billboards with no copy, read through three's own shGetIrradianceAt.
    */
   _updateLightUniforms () {
     const sd = this._lights.sunDir
-    const sun = this._lights.sun, amb = this._lights.ambient
+    const sun = this._lights.sun
     const dir = (sd && sd.lengthSq() > 1e-6) ? _v3.copy(sd).normalize() : _v3.set(0, 1, 0)
     const sunC = _c1.copy(sun.color).multiplyScalar(sun.intensity * this._litGain)
     for (const e of this._entries.values()) {
@@ -124,8 +126,6 @@ export class PropImpostors {
       const u = e.material.uniforms
       u.uSunDir.value.copy(dir)
       u.uSunC.value.set(sunC.r, sunC.g, sunC.b)
-      u.uSkyC.value.set(amb.color.r * amb.intensity, amb.color.g * amb.intensity, amb.color.b * amb.intensity)
-      u.uGndC.value.set(amb.groundColor.r * amb.intensity, amb.groundColor.g * amb.intensity, amb.groundColor.b * amb.intensity)
     }
   }
 
@@ -284,8 +284,6 @@ export class PropImpostors {
         // The live rig's Lambert terms (_updateLightUniforms):
         uSunDir: { value: new THREE.Vector3(0, 1, 0) },
         uSunC: { value: new THREE.Vector3(0, 0, 0) },    // sun color × intensity × litGain
-        uSkyC: { value: new THREE.Vector3(1, 1, 1) },    // hemisphere sky color × intensity
-        uGndC: { value: new THREE.Vector3(0, 0, 0) },    // hemisphere ground color × intensity
       }]),
       vertexShader: /* glsl */`
         attribute vec3 aPos;          // anchor: trunk base / prop origin (world)
@@ -340,8 +338,8 @@ export class PropImpostors {
         uniform sampler2D uNrm;
         uniform vec3 uSunDir;
         uniform vec3 uSunC;
-        uniform vec3 uSkyC;
-        uniform vec3 uGndC;
+        uniform vec3 uSH[9];
+        ${SH_IRRADIANCE}
         varying vec2 vUv;
         varying vec3 vTint;
         varying vec3 vRight;
@@ -363,11 +361,11 @@ export class PropImpostors {
           // (fg·a, a) — dividing recovers the true foliage colour with no clear-colour fringe.
           vec3 rgb = texel.rgb / max(texel.a, 1e-3);
           // BUG-96: the baked normal (same un-premultiply), into world space through the quad's frame,
-          // lit as three's Lambert lights the 3D trees: (sun·max(n·L, 0) + hemisphere(n.y)) / π.
+          // lit as three's Lambert lights the 3D trees: (sun·max(n·L, 0) + probe(n)) / π.
           vec4 nt = texture2D(uNrm, vUv);
           vec3 nb = nt.rgb / max(nt.a, 1e-3) * 2.0 - 1.0;
           vec3 n = normalize(vRight * nb.x + vUp * nb.y + vBack * nb.z);
-          vec3 irr = uSunC * max(dot(n, uSunDir), 0.0) + mix(uGndC, uSkyC, 0.5 * n.y + 0.5);
+          vec3 irr = uSunC * max(dot(n, uSunDir), 0.0) + shGetIrradianceAt(n, uSH);
           // BUG-133: the truck's head spots, as three lights the 3D trees (lights_pars_begin + lights_fragment_begin):
           // smoothstep cone, the physical distance falloff with its cutoff window, the beam cookie through the spot's
           // own projection, Lambert against the rebuilt normal.
@@ -401,6 +399,7 @@ export class PropImpostors {
       side: THREE.DoubleSide,        // quad must read from both sides while it swings to face the camera
     })
     Object.assign(material.uniforms, this._headU)   // BUG-133: shared, not merged (merge() would clone them per material)
+    material.uniforms.uSH = { value: this._lights.ambient.sh.coefficients }   // BUG-333: the sky probe's 9 colours, shared
     return material
   }
 
@@ -416,5 +415,7 @@ export class PropImpostors {
 }
 
 const _v3 = new THREE.Vector3()
+// three's own SH irradiance (lights_pars_begin), the function the 3D trees' probe term runs: copied out, not re-typed.
+const SH_IRRADIANCE = THREE.ShaderChunk.lights_pars_begin.match(/vec3 shGetIrradianceAt\([\s\S]*?\n}/)[0]
 
 const _c1 = new THREE.Color()
