@@ -1455,7 +1455,7 @@ function _pumpToasts () {
   const open = _winOpen(), now = performance.now()
   document.body.classList.toggle('win-open', open)
   if (open) {
-    for (const id of ['spawn-toast', 'ignition-hint']) {
+    for (const id of ['spawn-toast', 'say-toast', 'ignition-hint']) {
       const el = document.getElementById(id)
       if (el?._tmr) { clearTimeout(el._tmr); el._tmr = null; el.style.transition = 'none'; el.style.opacity = '0'
         _toastQ.push({ el, holdMs: Math.max(0, el._end - now), at: now }) }
@@ -1518,9 +1518,10 @@ function _machineWords () {
   pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
 // FEAT-410 (DEC-767): plain System lines on the alert strip, each its own alert that closes after ALERT_WORD_S like a word.
-let _sayN = 0, _rotAt = 0
+let _rotAt = 0
 const _rotWarned = new Set()
-function _say (text) { const id = 'say' + _sayN++; _alerts.open(id, text); _wordExpiry.set(id, performance.now() + ALERT_WORD_S * 1000) }
+// FEAT-410: a passing message rides the HUD's transient toast (#say-toast: 4 s, a second line replaces the first, queued while a window is open) and NEVER the alert strip, which a critical alert owns.
+function _say (text) { const el = document.getElementById('say-toast'); if (el) { el.textContent = text; _flash(el, ALERT_WORD_S * 1000) } }
 /** Per frame: the morning line after a sleep, the afternoon line after a long skip, the rot warning (once a second). */
 function _feedbackLines () {
   const k = daySystem.takeSkip()

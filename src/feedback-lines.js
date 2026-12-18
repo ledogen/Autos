@@ -44,3 +44,4 @@ export function rotLines (rows, warned) {
   for (const id of warned) if (!near.has(id)) warned.delete(id)
   return out
 }
+
