@@ -31,6 +31,12 @@ export function exhaustKernel (spec, fs) {
   const G = spec.open * (Math.pow(10, SHELF_DB / 20) - 1), p = Math.exp(-2 * Math.PI * SHELF_HZ / fs)
   h[0] += G
   for (let i = 0, e = G * (1 - p); i < h.length; i++, e *= p) h[i] -= e
+  // FEAT-397 bass (DEC-762, the sport exhaust "a little bassier"): a low shelf, + bassDb below bassHz, built like the high
+  // shelf above as Gb·(a one-pole low-pass at bassHz) added to δ, Gb = 10^(bassDb/20) − 1. Exhausts without bassDb skip it.
+  if (spec.bassDb) {
+    const Gb = Math.pow(10, spec.bassDb / 20) - 1, pb = Math.exp(-2 * Math.PI * spec.bassHz / fs)
+    for (let i = 0, e = Gb * (1 - pb); i < h.length; i++, e *= pb) h[i] += e
+  }
   const r = spec.boreMm / 2000, Leff = spec.pipeM + 0.6 * r, Q = Q_PER_25MM * r / 0.025
   for (let k = 1; ; k += 2) {
     const f = k * C_GAS / (4 * Leff)
