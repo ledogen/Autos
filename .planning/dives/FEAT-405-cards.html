@@ -7,24 +7,24 @@
 
 <h2>1. Result card shows the rank (DEC-768)</h2>
 <p>Before: "2:13.4" and the money. After: the rank cell (the scroller's own colour and letter) then the time. A requisition card has no rank, so no cell.</p>
-<figure><img src="result-rank.png" alt="result card with an A cell before the time"><figcaption>result-rank.png</figcaption></figure>
+<figure><img src="FEAT-405-result-rank.jpg" alt="result card with an A cell before the time"><figcaption>FEAT-405-result-rank.jpg</figcaption></figure>
 <dive-q id="rank" options="good as built | cell smaller | letter only, no colour block | change it (say how)"></dive-q>
 
 <h2>2. Failure cards say the key, the cost and the outcome</h2>
 <p>Before: "OUT OF TIME &middot; park and sign the job off", "CARGO DESTROYED &middot; park and clean up", and the card after said "Abandoned" even when the cargo was destroyed.</p>
 <p>After: "OUT OF TIME &middot; park, press J to sign off (no pay)"; "CARGO DESTROYED &middot; park, press J to clean up (1 h, no pay)"; "CARGO LOST &middot; park, press J to abandon (no pay)". The result card of a destroyed fragile load is headed "Cargo destroyed" instead of "Abandoned". Costs are the real ones: the pay is forfeited; the clean-up of a strapped load is 1 game hour. I did not print a real-time duration, since you left the clocks alone.</p>
-<figure><img src="failure-hud.png" alt="top readout, out of time"><figcaption>failure-hud.png</figcaption></figure>
-<figure><img src="failure-destroyed.png" alt="abandoned card headed Cargo destroyed"><figcaption>failure-destroyed.png</figcaption></figure>
+<figure><img src="FEAT-405-failure-hud.jpg" alt="top readout, out of time"><figcaption>FEAT-405-failure-hud.jpg</figcaption></figure>
+<figure><img src="FEAT-405-failure-destroyed.jpg" alt="abandoned card headed Cargo destroyed"><figcaption>FEAT-405-failure-destroyed.jpg</figcaption></figure>
 <dive-q id="failure" options="good as built | drop the (no pay) tail | add a dollar figure for stock bought | change it (say how)"></dive-q>
 
 <h2>3. Sleep card warns when the job expires before you wake</h2>
 <p>Before: the slider reads "8 h &middot; wake 04:00" and nothing connects it to "Due in 1h 37m". After: a red line "your job is due before you wake" under the energy line, shown only while the slider's wake time passes the deadline.</p>
-<figure><img src="sleep-warn.png" alt="sleep card with the red warning"><figcaption>sleep-warn.png</figcaption></figure>
+<p><em>No picture: the screenshot script could not open the camp card. The line is red text under the sleep slider on the truck's sleep face, shown only while the wake time you pick passes your live job's deadline: "your job is due before you wake".</em></p>
 <dive-q id="sleep" options="good as built | also grey out Sleep until the player moves the slider | change it (say how)"></dive-q>
 
 <h2>4. Modifier tags invite the hover</h2>
 <p>Before: GENEROUS, STINGY and the rest wore a "+" box, which reads as "add". After: the same box shows "?" (the dotted tag border stays; the hover and controller rest open the same detail).</p>
-<figure><img src="job-modifier.png" alt="a modifier tag with a ? box"><figcaption>job-modifier.png</figcaption></figure>
+<figure><img src="FEAT-405-job-modifier.jpg" alt="a modifier tag with a ? box"><figcaption>FEAT-405-job-modifier.jpg</figcaption></figure>
 <dive-q id="mods" options="good as built | show the detail always, no hover | underline instead of ? | change it (say how)"></dive-q>
 
 <script src="/dive.js"></script>
