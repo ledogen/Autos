@@ -221,8 +221,8 @@ failed 1 of 3 on the offer step.
   approximation, or does DEC-071 want the real toe?
 
 ## Links
-Card `~/CodeShit/ledorepo/projects/cargame/owed/bug64-walls-pick.json` · sheet
-`/Users/ledogen/CodeShit/CarGame-bug64/wip/bug-64/sheet.jpg` · census logs `wip/bug-64/census-*.jsonl`,
+Card `$TRACKER_DIR/owed/bug64-walls-pick.json` · sheet
+`~/CodeShit/CarGame-bug64/wip/bug-64/sheet.jpg` · census logs `wip/bug-64/census-*.jsonl`,
 `summary-main.txt`, `summary-toe.txt` (git-invisible, in the bug64 worktree).
 
 ## Files

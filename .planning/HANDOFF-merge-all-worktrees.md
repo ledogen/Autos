@@ -115,9 +115,9 @@ Re-run this first:
 
 ```bash
 git worktree list
-git -C /Users/ledogen/CodeShit/CarGame               status --short
-git -C /Users/ledogen/CodeShit/CarGame-story-mode    status --short
-git -C /Users/ledogen/CodeShit/CarGame-stream-hitch  status --short
+git -C ~/CodeShit/CarGame               status --short
+git -C ~/CodeShit/CarGame-story-mode    status --short
+git -C ~/CodeShit/CarGame-stream-hitch  status --short
 git branch -v
 ```
 
@@ -140,7 +140,7 @@ in `routeCacheSig()`, so changing it invalidates the bundled cache, and the re-b
 response; treat those two files as one atomic change." Still true as general guidance, just no
 longer describing an open question.)*
 
-### `feature/story-mode` — `/Users/ledogen/CodeShit/CarGame-story-mode` @ `f3e4be0` (updated 2026-07-27)
+### `feature/story-mode` — `~/CodeShit/CarGame-story-mode` @ `f3e4be0` (updated 2026-07-27)
 **Now clean — ahead 3, behind 3.** The uncommitted work described below (as of the original
 2026-07-26 write-up) has since been committed as a third commit, `f3e4be0`. Three commits total:
 
@@ -165,7 +165,7 @@ Being *behind 3* (it predates `905ef27`, `a66e690`, and `70edaff`) matters: its 
 `route-cache-default.json.gz` was made against **older** road params (`roadWOver: 18500`, pre the
 crunchy-road-pass earthwork changes) than main now has (`roadWOver: 19000`). See §5.
 
-### `feature/stream-hitch` — `/Users/ledogen/CodeShit/CarGame-stream-hitch` @ `af0d620`
+### `feature/stream-hitch` — `~/CodeShit/CarGame-stream-hitch` @ `af0d620`
 **ahead 4, clean.** PERF-26 streaming-hitch work. 4 commits, +253 lines in `src/`:
 
 | file | change |
@@ -241,7 +241,7 @@ stashing it indefinitely — but as of this writing it's done.
 ### 4a. story-mode
 
 ```bash
-cd /Users/ledogen/CodeShit/CarGame-story-mode
+cd ~/CodeShit/CarGame-story-mode
 git status --short                     # commit or discard the WIP FIRST — see below
 git merge main                         # resolve here, in the worktree, not on main
 ```
@@ -255,7 +255,7 @@ resolved in the worktree where the story-mode author's context lives, and `main`
 finished merge. When it is clean:
 
 ```bash
-cd /Users/ledogen/CodeShit/CarGame
+cd ~/CodeShit/CarGame
 git merge --no-ff feature/story-mode
 ```
 
@@ -265,7 +265,7 @@ Expect conflicts in `data/ranger.js` (main changed `roadWOver`; story-mode's bas
 ### 4b. stream-hitch
 
 ```bash
-cd /Users/ledogen/CodeShit/CarGame
+cd ~/CodeShit/CarGame
 git merge --no-ff feature/stream-hitch
 ```
 
@@ -323,7 +323,7 @@ version to get the merge to complete, then once ALL merges are done and `data/ra
 final merged values (`roadWOver: 19000`, from main):
 
 ```bash
-cd /Users/ledogen/CodeShit/CarGame
+cd ~/CodeShit/CarGame
 node test/bake-route-bundle.mjs        # writes the .gz in place; takes a while
 node test/route-bundle-parity.mjs      # the gate that catches exactly this drift
 git add data/route-cache-default.json.gz && git commit -m "chore: re-bake route cache after merges"
@@ -369,7 +369,7 @@ ticket, so that note needs the same correction, or the next session will be conf
 After **each** merge, not just at the end:
 
 ```bash
-cd /Users/ledogen/CodeShit/CarGame
+cd ~/CodeShit/CarGame
 npx vite build --logLevel warn      # catches a bad import resolution immediately
 npm run test:all                    # full suite — the merges touch road, terrain and story gates
 ```
@@ -391,7 +391,7 @@ node test/hitch-report.mjs --scenario=stream --cpu=4 --duration=45   # optional,
 Cleanup once merged and verified:
 
 ```bash
-cd /Users/ledogen/CodeShit/CarGame
+cd ~/CodeShit/CarGame
 bash ~/.claude/skills/worktree/scripts/wt.sh clean stream-hitch
 bash ~/.claude/skills/worktree/scripts/wt.sh clean story-mode
 git worktree list                   # should show only the main tree

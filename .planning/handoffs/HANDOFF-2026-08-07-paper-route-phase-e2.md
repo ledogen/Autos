@@ -22,7 +22,7 @@ state of play and the next moves. The original approved plan is
 
 ## Where the work lives
 
-- **Worktree** `/Users/ledogen/CodeShit/CarGame-paper-route`, branch **`feature/paper-route`**.
+- **Worktree** `~/CodeShit/CarGame-paper-route`, branch **`feature/paper-route`**.
   `node_modules` installed. Dev server: `npm run dev -- --port 3661 --strictPort`.
 - **`feature/paper-route` and `main` are identical** at `37489ef`. The branch was merged to main as
   a fast-forward and then fast-forwarded back, so there is no divergence to reconcile and no merge

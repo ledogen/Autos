@@ -18,4 +18,4 @@ blocks checkout, never adding.
 
 **Replaces.** My Items' old panel layout (a selected row with a boxed panel of actions); the "An empty shelf." rows.
 
-**Source.** ledorepo `owed/feat212-look.answer.json`, 2026-11-14, the owner's note.
+**Source.** tracker `owed/feat212-look.answer.json`, 2026-11-14, the owner's note.

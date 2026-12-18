@@ -21,8 +21,8 @@ The clock reads 6:36 pm at expiry and 7:46 pm on the result card: an hour (70 mi
 Source: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [expiry-clock-jump]. Seen in 1 run (5c). Owner: "Seems like a bug." Possibly the sign-off/park time cost; check before assuming a bug in the clock.
 
 ## Tracker
-- [ ] Found where the 70 min comes from
-- [ ] Card time matches the clock, or says what was spent
+- [x] Found where the 70 min comes from
+- [x] Card time matches the clock, or says what was spent
 
 ## Links
 .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets)
@@ -32,3 +32,4 @@ src/day.js · src/story*.js
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17 lane tx1217: root cause = signing off an expired STRAPPED job advances the clock CLEANUP_H (1 h) with no line (plus ~10 min of drive). Expired card now says 'N h to unstrap the load'; gate test/job-card.mjs.

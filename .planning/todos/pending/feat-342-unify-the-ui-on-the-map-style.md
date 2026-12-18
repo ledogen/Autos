@@ -77,7 +77,7 @@ Orchestrator defaults unless told otherwise: scenarios and the paper scenario ge
 - (answered, DEC-570) Job details key: N.
 
 ## Links
-Design canvas (private to the owner): https://claude.ai/artifact/JpDVyzxcvHzWcJr9esVWhp
+Design canvas (private to the owner): [link removed]
 Reference images: `wip/ui-refs/` in the main checkout (git-invisible).
 
 ## Log

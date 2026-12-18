@@ -81,7 +81,7 @@ needs different machinery. E cannot be seen at all by per-node planning (see §6
 
 ## 3. What ships today
 
-Branch `feature/corridor-router`, worktree `/Users/ledogen/CodeShit/CarGame-corridor-router`,
+Branch `feature/corridor-router`, worktree `~/CodeShit/CarGame-corridor-router`,
 dev server :3343. Merge machinery is in `src/road.js`; prices in `RANGER_PARAMS.roadV2`.
 
 **The rule.** Two runs incident to a shared node CONFLICT while their centres are within

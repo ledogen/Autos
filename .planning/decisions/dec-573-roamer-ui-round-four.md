@@ -21,7 +21,7 @@ supersedes:
 - "there's been an issue forever that when you select the bottom entry in a list, one of the highlight bars gets cut off."
 - "shop lists run together can i get a faint entry denotation line"
 
-**Why.** The owner's review of the build at m4air:3893 and of the screenshot canvas.
+**Why.** The owner's review of the build at localhost:3893 and of the screenshot canvas.
 
 **Replaces.** DEC-570's "all symbols grey in motion except camp" now excepts Job details too. Nothing else is replaced.
 

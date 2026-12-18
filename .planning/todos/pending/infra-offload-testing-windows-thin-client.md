@@ -34,7 +34,7 @@ thin client that only renders a terminal.
 ## Available hardware / target
 
 - **Desktop:** Windows PC, NVIDIA RTX 3070 Ti, left powered on at home. Reachable over Starlink via
-  **Tailscale** (NAT traversal, no port-forwarding).
+  **the private network** (NAT traversal, no port-forwarding).
 - **Client:** M4 MacBook Air, terminal only.
 - **Repo is ~10 MB** — sync cost is negligible; git is a fine bridge, but the authoritative working
   copy Claude edits should live where Claude runs (the desktop) to avoid edit/test drift.
@@ -53,15 +53,15 @@ So "attach to a Chrome running elsewhere" is nearly free; there is no harness re
 ## Plan / what changes
 
 ### A. Thin-client stack (no code changes)
-1. **Tailscale** on the Mac and the Windows PC → PC reachable over Starlink's NAT.
+1. **the private network** on the Mac and the Windows PC → PC reachable over Starlink's NAT.
 2. **WSL2 (Ubuntu)** on the PC hosts the Linux side: node, the repo clone, and Claude Code itself.
    The `.mjs` harness is POSIX-shaped and runs unmodified. Use WSL2 **mirrored networking** so the
-   tailnet address reaches into WSL and WSL↔Windows `localhost` works bidirectionally (needed for
+   private network address reaches into WSL and WSL↔Windows `localhost` works bidirectionally (needed for
    the native-Chrome attach in option C-2).
-3. **sshd inside WSL2**, then **`mosh` + `tmux`** from the Mac:
-   - `mosh` (UDP, local echo) rides out Starlink latency + satellite-handoff dropouts.
+3. **sshd inside WSL2**, then **`a resilient remote shell` + `tmux`** from the Mac:
+   - `a resilient remote shell` (UDP, local echo) rides out Starlink latency + satellite-handoff dropouts.
    - `tmux` keeps a running gate/profiling job alive across a full disconnect — reattach, don't restart.
-4. From the Mac: `mosh <pc-tailnet-name>` → `tmux attach` → `claude`. Compute is on the PC; the Air
+4. From the Mac: `a resilient remote shell <pc-private network-name>` → `tmux attach` → `claude`. Compute is on the PC; the Air
    renders a terminal.
 
 ### B. Tier 1 (gate suite) offload — the main battery + feedback win
@@ -119,7 +119,7 @@ Nothing available is *faster* than the Air; the 3070 Ti is irrelevant to pure-no
 offloading is that the Air stays cool and usable, not speed. Actions cloud is the slowest option and
 stays reserved for the Pages deploy.
 
-**Mechanism — supersedes §A's mosh/tmux thin client.** A **self-hosted GitHub Actions runner on the
+**Mechanism — supersedes §A's a resilient remote shell/tmux thin client.** A **self-hosted GitHub Actions runner on the
 Windows box** (free on every plan; ~15 min one-time setup; WSL2 or native node both fine for the
 gates). Push a branch → the Ryzen runs `test:all` → the result is a check on the commit, with a log.
 Batching, queuing and history come for free instead of being built. The thin-client stack (§A) is no
@@ -136,11 +136,11 @@ GPU — §C-2's `--use-angle=d3d11`). Register it `cost: heavy` behind a `--brow
 **Split:** Air = `npm test` (affected gates, inner loop). Ryzen runner = `test:all` + `cdp-smoke` on
 every push to a feature branch, required before merging to main. Actions cloud = deploy only.
 
-## Update 2026-12-17 — DEC-735: Taildrop bundles + a scheduled task (supersedes the runner)
+## Update 2026-12-17 — DEC-735: file-transfer bundles + a scheduled task (supersedes the runner)
 
-`tools/pc-test.sh [ref]` (Mac) bundles the commits past origin/main and Taildrops them to the PC; `tools/pc-test.sh --get` collects
+`tools/pc-test.sh [ref]` (Mac) bundles the commits past origin/main and file-transfer them to the PC; `tools/pc-test.sh --get` collects
 logs into main's `wip/pc-test/results/`. `tools/pc-test-runner.mjs` (PC, Task Scheduler hourly from 02:05) runs `run-all --all` per
-bundle in its own worktree (`..\autos-pc-test\wt`), only 02:00–18:00, never while a perf run is live, and Taildrops the log back.
+bundle in its own worktree (`..\autos-pc-test\wt`), only 02:00–18:00, never while a perf run is live, and file-transfer the log back.
 Perf runs wait on `..\autos-pc-test\running.lock` (test/AUTOPLAY.md). Nothing is pushed; no test branch.
 
 - [ ] PC set up: this checkout pulled to the commit carrying the runner, `mac-host` written, the scheduled task created
@@ -156,7 +156,7 @@ Perf runs wait on `..\autos-pc-test\running.lock` (test/AUTOPLAY.md). Nothing is
       `wall Xs (pool P) · gate-cpu Ys` line next to the Air's for the record.
 - [ ] `test/cdp-smoke.mjs` registered in `gates.mjs` (`cost: heavy`, `--browser` opt-in), green on the
       runner; the Air's `npm test` never launches Chrome.
-- [ ] Tailscale reaches the PC over Starlink; `mosh <pc>` → `tmux` → `claude` gives an interactive
+- [ ] the private network reaches the PC over Starlink; `a resilient remote shell <pc>` → `tmux` → `claude` gives an interactive
       Claude Code session whose Bash/node/Chrome all execute on the PC (verify: `uname -a` / `nproc`
       report the desktop, not the Air).
 - [ ] Full `npm test` runs green in the WSL2 session and is meaningfully faster than the throttled

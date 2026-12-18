@@ -1,6 +1,6 @@
 # HANDOFF — FEAT-84 surface textures + FEAT-85 roadside cover, owner passes 5–15 — 2026-09-27
 
-**Branch `feature/roadside-cover`** (worktree `/Users/ledogen/CodeShit/CarGame-roadside-cover`,
+**Branch `feature/roadside-cover`** (worktree `~/CodeShit/CarGame-roadside-cover`,
 Vite dev `:3754`; main's own dev server is `:8000`). **18 commits ahead of main, tree clean,
 NOT merged, NOT pushed.** Main was merged INTO the branch at `69f94dc` (main = `d3e72b7`,
 PERF-27 + FEAT-68 close); main has not moved since. Gates: `npm test` 44–52 affected, all green
@@ -13,7 +13,7 @@ the technical record, pass by pass; this file is the map.
 
 ## The artifact (share with a friend)
 
-https://claude.ai/artifact/Nw9S3vUKvWByigaqY9SBmL — "AUTOS Surface A/B", Version 7. Thirty
+[link removed] — "AUTOS Surface A/B", Version 7. Thirty
 before/after pairs (before = main `d3e72b7`, after = branch at `729098a`), wipe slider + side by
 side, a reviewer brief. **Stale on the after side** for the last three commits (biome dither,
 fill-as-dirt, dither 0.5/0.3). Regenerate:

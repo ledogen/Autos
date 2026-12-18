@@ -28,4 +28,4 @@ DEC-304 wanted ("what buttons to press ... the flow of opening the camping cart"
 **Replaces.** DEC-304's "I want the player to drive from the gas station to the camping area themselves" (as built the
 line already led there; the waypoint and the guiding text are new) and mom's camp card. The order stands.
 
-**Source.** DEC-345 (ledorepo `answered/tutorial-test-drives.answer-2026-11-16.json`); DEC-304.
+**Source.** DEC-345 (tracker `answered/tutorial-test-drives.answer-2026-11-16.json`); DEC-304.

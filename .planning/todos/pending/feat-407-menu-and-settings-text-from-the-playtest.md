@@ -18,7 +18,7 @@ Several one-liners the orchestrator can do on main (wip button, break camp label
 Small text and menu fixes from the playtest findings and the art pass, one ticket.
 
 ## Description
-Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) and the art-pass artifact https://claude.ai/artifact/RDEuAjPiZ9g4byjTN8XRRV and owed card artpass-5k.
+Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) and the art-pass artifact [link removed] and owed card artpass-5k.
 
 1. [new-game-page] "POI spacing / terrain relief / road climbs / world code / free tows" before the first second. Owner: "we should rename these to fit casual/sim audience."
 2. [wip-text] + art fix 14. Owner: "kill the button"; "Get rid of spirits, change fish to 'fish (coming soon)'." So: the 'talk to the spirits (wip)' button goes; 'fish (wip)' becomes 'fish (coming soon)'. ONE-LINER.
@@ -33,10 +33,10 @@ Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brac
 
 ## Tracker
 - [ ] New-game page renamed for casual/sim players
-- [ ] "talk to the spirits (wip)" button removed; "fish (coming soon)"
-- [ ] Camp card button reads "break camp"
+- [x] "talk to the spirits (wip)" button removed; "fish (coming soon)"
+- [x] Camp card button reads "break camp"
 - [ ] Shop list: no duplicate place, no stray "Work" row
-- [ ] Night price-rise notice readable
+- [x] Night price-rise notice readable
 - [ ] Energy-bar triangle identified and labelled or removed
 - [ ] Teleport disabled before the alpha cut (DEC-740)
 
@@ -51,3 +51,5 @@ src/menu*.js · src/hud.js · src/shop*.js · src/map2d.js
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-17 orchestrator: on main — spirits button gone, "fish (coming soon)", confirm card's Space reads "break camp" (DEC-747).
+- 2026-12-17 lane tx1217: night notice colour --text-bright (dark ink since the Roamer palette) -> --r-paper. Triangle: not found in code (the only triangles are the scroller arrow --r-ink and a hollow ghost; .energy-bar CSS is dead) — needs a screenshot. New-game renames need the owner's words. Shop-list and teleport rows untouched.

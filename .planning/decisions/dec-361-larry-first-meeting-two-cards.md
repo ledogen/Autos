@@ -15,4 +15,4 @@ supersedes: DEC-322
 
 **Replaces.** DEC-322's four-card LARRY_PACK (the paper-route offer card and the pack hand-over, as four). DEC-155's skip half and DEC-326's call stand.
 
-**Source.** ledorepo `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.
+**Source.** tracker `answered/tutorial-test-drives.answer-2026-11-17.json` (round 3 play-test) and `answered/tut-dialogue-look.answer.json`.

@@ -13,7 +13,7 @@ behaviour, not new scope.
 
 ## Where the work lives
 
-- **Worktree:** `/Users/ledogen/CodeShit/CarGame-mission-start`, branch **`feature/mission-start`**.
+- **Worktree:** `~/CodeShit/CarGame-mission-start`, branch **`feature/mission-start`**.
   `node_modules` installed. Dev server: `npm run dev -- --port 3668 --strictPort`.
 - **Main is clean** — nothing was edited there.
 - Gates: `npm test` (affected: 7) / `npm run test:all` (full). Build: `npm run build` (clean).

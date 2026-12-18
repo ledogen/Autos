@@ -26,4 +26,4 @@ button (its other words still [placeholder]); `tut-katie` opens "So what are you
 **Replaces.** Nothing by supersession. DEC-345's first line at Larry's is now her second card; DEC-347's six cards stay
 six, the first without its opener.
 
-**Source.** DEC-353 (ledorepo `answered/tutorial-test-drives.answer-2026-11-16b.json`).
+**Source.** DEC-353 (tracker `answered/tutorial-test-drives.answer-2026-11-16b.json`).
