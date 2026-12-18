@@ -2,7 +2,7 @@
 id: DEC-760
 status: standing
 decided: 2026-12-17
-area: lighting
+area: world
 governs: FEAT-419, FEAT-402, src/sky.js, cloudNight, porch lights, trailer homes
 supersedes:
 ---
