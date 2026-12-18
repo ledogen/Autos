@@ -12,7 +12,7 @@ lane: A (tutorial lane), Sonnet, UI/text
 # FEAT-404: Tutorial lessons: rank rules, flat tire fix, pump three dollars, first drive, cards on top
 
 ## Next steps
-Take the five rows in order; then the orchestrator re-runs a playtest capture (after FEAT-416 fixes the capture UI scale: several cover-ups may vanish at a sane scale).
+Built through FEAT-403's plan (slices 2, 3, 4, 6, 7 there; owner calls in .planning/dives/FEAT-403-tutorial-rework.html); then the orchestrator re-runs a playtest capture (after FEAT-416 fixes the capture UI scale: several cover-ups may vanish at a sane scale).
 
 ## Summary
 Five tutorial teaching problems from the playtest runs that the owner said to fix and did not tag as tutorial burden (so they are not FEAT-403 rows).
