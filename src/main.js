@@ -2948,6 +2948,7 @@ if (_PROF) {
     speed:  Math.hypot(vehicleState.velocity.x, vehicleState.velocity.y, vehicleState.velocity.z),
     propChunks: propSystem ? propSystem.liveChunkCount() : 0,
     farTrees:   propSystem ? propSystem.farForestStats().trees : 0,   // PERF-59 F: far-forest billboards drawn
+    farRing:    !!terrainSystem?._far.mesh,   // PERF-59: the far ring is up (test/perf59-freecam-pop.mjs counts its drop-outs)
     // PERF-33: chunk keys live around a world XZ (the teleport-fill harness polls these)
     hasProps:   (cx, cz) => !!propSystem && propSystem.hasChunk(cx, cz),
     hasGround:  (cx, cz) => !!terrainSystem && terrainSystem._chunkMap.has(cx + ',' + cz),
