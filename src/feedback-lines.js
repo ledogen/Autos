@@ -44,3 +44,13 @@ export function rotLines (rows, warned) {
   for (const id of warned) if (!near.has(id)) warned.delete(id)
   return out
 }
+
+/** One transient line on the alert strip (FEAT-410): shown for `holdMs`, a second say() replaces it, never part of the critical cycle. */
+export class OneShot {
+  constructor (holdMs = 4000) { this.holdMs = holdMs; this._text = null; this._until = 0 }
+  say (text, nowMs) { this._text = text; this._until = nowMs + this.holdMs }
+  /** A window is open: the line waits, its time does not run. */
+  hold (dtMs) { if (this._text) this._until += dtMs }
+  /** The line to show now, or null once its time is up. */
+  current (nowMs) { if (this._text && nowMs >= this._until) this._text = null; return this._text }
+}

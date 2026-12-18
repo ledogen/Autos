@@ -1,6 +1,6 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { dockedLine, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
+import { dockedLine, towLine, morningLine, skipLine, rotLines, clockText, OneShot } from '../src/feedback-lines.js'
 import { EconomySystem } from '../src/economy.js'
 
 check('docked amount', dockedLine(1.5) === 'docked $1.50 for damage' && dockedLine(0) === 'docked for damage')
@@ -20,5 +20,13 @@ check('skip: short is silent', skipLine(12, 0.5) === null)
   const t = eco.terms(), r = { par: 180, ratio: 0.95, letter: 'C' }
   const whole = eco.settle({ ...r, health: 1 }, { terms: t }), hurt = eco.settle({ ...r, health: 0.5 }, { terms: t })
   check('BUG-334: undamaged docks nothing, half health docks a quarter of base', whole.docked === 0 && hurt.docked > 0 && Math.abs(hurt.docked - whole.base / 4) < 0.02, `${whole.base} ${hurt.docked}`)
+}
+{
+  const o = new OneShot(4000)
+  o.say('Towed', 0); o.say('Slept', 1000)
+  check('one-shot: a second line replaces the first', o.current(2000) === 'Slept')
+  o.hold(5000)
+  check('one-shot: waits while a window is open', o.current(7000) === 'Slept')
+  check('one-shot: gone after its time', o.current(10001) === null && o.current(10002) === null)
 }
 done()
