@@ -396,3 +396,4 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
   Ultra  100 m 4→1 · 300 m 30→9 · far ring 504 m 64→22 · billboard→shell 939 m 98→97 · haze 989 m 100
   No shader program change (uniform values only). Free-cam pop BROWSER job: test/perf59-freecam-pop.mjs (3319197e).
   Gates: affected set of main.js/sky.js/terrain.js --serial, RUN-ALL all 80 green (wip/perf-59/gates-p59g.log).
+- 2026-12-18 (lane p59g): pop job FAILED on 3419f368 at 100 m/s High (absent up to 20.8 s): streaming cannot hold the square at Shift-boost speed (MAX_BUILDS_PER_FRAME 1, a 13-chunk row every 0.64 s), so the k-chunk drop fired and no new square ever completed. 80a20ae4: no distance drop at all (only seed / ring size), the new ring centres on the nearest built square back along the run (follows the build front), pending hole kept built. Gate terrain-far extended (fails on 3419f368). Pop job now runs 20 and 100 m/s and logs square-built % + hole lag.
