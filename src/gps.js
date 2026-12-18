@@ -300,7 +300,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const bez = (a, b, c, d, n = 20) => new THREE.CubicBezierCurve3(a, b, c, d).getPoints(n)
 const UP = V(0, 1, 0), FACE = V(0, 0, 1)
 const radial = (p) => V(p.x, 0, p.z).normalize()
-const TRAIL_W = 0.32   // m: a strand's width at its widest
+const TRAIL_W = 0.5    // m: a strand's width at its widest (0.32 read thin from the chase camera, owner 12-17 "then thicker")
 
 /** The chevron as two swooping arms that cross just past the apex, plus a short centre thread. XZ, apex +Z. */
 function _windChevron () {
