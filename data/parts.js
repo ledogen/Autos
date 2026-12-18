@@ -367,7 +367,7 @@ export const PARTS = {
     exhaustStock:  { name: 'Stock exhaust',        slot: 'exhaust', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory pipes and muffler.' },
     exhaustMod:    { name: 'Exhaust',              slot: 'exhaust', family: 'sport', rarity: 'uncommon', price: 15, massKg: 12,
-                     icon: 'engine', torque: [[0, 0.05]], patch: {}, ir: { pipeM: 2.6, boreMm: 57, open: 0.25, modeGain: 0.005, louderDb: 0 },
+                     icon: 'engine', torque: [[0, 0.05]], patch: {}, ir: { pipeM: 2.6, boreMm: 57, open: 0.25, modeGain: 0.005, louderDb: 3.6, bassHz: 250, bassDb: 9 },
                      desc: 'Wider pipes and a straight-through muffler. More pull everywhere.' },
     // FEAT-189: the rest of the exhaust ladder, one exhaust at a time (stock → sport → open headers → race, owner 2026-11-08),
     // and the ECU socket's second rung. Gains, prices and rank gates are the owner's 11-08 figures; every corner rpm, the
@@ -379,13 +379,17 @@ export const PARTS = {
     // from the pipe — pipeM its length from the valves to the tail [m], boreMm its bore, open how little muffling is left
     // (0 = factory-grade, 1 = none), modeGain how hard its modes ring, louderDb its level over stock (0 = the stock level).
     // Sport: a cat-back 2.25 in system, a straight-through muffler, modes from 48 Hz ("a little deeper than stock"). Open
-    // headers: 0.9 m of tube to the collector and nothing after it, modes from 137 Hz, the brightest tail, +3.5 dB (mean +3.2, worst loop +4.3; DEC-709 lifted the 1.25 x cap), a 2.5 kHz rasp bump + an asymmetric soft clip, k 3.5 up / 6 down, DEC-722, + 6 dB makeup after it: full throttle +0.5 dB over round 2, idle +6, card feat397-listen-3). Race: 3 in straight pipes, 2 m, modes from 62 Hz ringing longest (the widest bore). All [DEFAULT].
+    // headers: 0.9 m of tube to the collector and nothing after it, modes from 137 Hz, the brightest tail, +3.5 dB (mean +3.2, worst loop +4.3; DEC-709 lifted the 1.25 x cap), a 2.5 kHz rasp bump + an asymmetric soft clip, k 3.5 up / 6 down, DEC-722, + 7.4 dB makeup after it (DEC-751's 6, + 1.4 = "10% louder", DEC-762). Race: 3 in straight pipes, 2 m, modes from 62 Hz ringing longest (the widest bore). All [DEFAULT].
+    // DEC-762 volume ladder (owner 12-18: "stock<sport<race<open volume wise", equal steps): at the output, V6, chase cam,
+    // full throttle -19.3 / -17.8 / -16.4 / -15.0 dBFS (test/exhaust-ir.mjs). Sport: louderDb 3.6 + a low shelf, +9 dB
+    // below 250 Hz ("a little bassier": 60-250 Hz over 250-4000 Hz +1.8 dB vs stock). Race: louderDb 3.5 + a symmetric soft
+    // clip k 2.5 (1.7 % distortion at full throttle, open's 9 %) + 4 dB makeup ("balanced, just loud, some distortion").
     // Rarity: 'epic' is not a tier until FEAT-192, so the race rungs read 'rare' [DEFAULT].
     exhaustHeaders:{ name: 'Open headers',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 15, massKg: 8,
-                     icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {}, ir: { pipeM: 0.9, boreMm: 51, open: 1, modeGain: 0.01, louderDb: 3.5, raspHz: 2500, raspGain: 1.2, drive: 3.5, driveNeg: 6, driveDb: 6 },
+                     icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {}, ir: { pipeM: 0.9, boreMm: 51, open: 1, modeGain: 0.01, louderDb: 3.5, raspHz: 2500, raspGain: 1.2, drive: 3.5, driveNeg: 6, driveDb: 7.4 },
                      desc: 'Tube headers dumped open, no muffler. A little softer in the middle, more pull near the top.' },
     exhaustRace:   { name: 'Race exhaust',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 35, massKg: 10,
-                     icon: 'engine', torque: [[1500, 0], [3000, 0.04], [4750, 0.12]], patch: {}, ir: { pipeM: 2.0, boreMm: 76, open: 0.6, modeGain: 0.008, louderDb: 0 },
+                     icon: 'engine', torque: [[1500, 0], [3000, 0.04], [4750, 0.12]], patch: {}, ir: { pipeM: 2.0, boreMm: 76, open: 0.6, modeGain: 0.008, louderDb: 3.5, drive: 2.5, driveDb: 4 },
                      desc: 'Big straight pipes, tuned. A little more pull in the middle, a lot more up high.' },
     flywheelStock: { name: 'Stock flywheel',       slot: 'flywheel', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory flywheel.' },

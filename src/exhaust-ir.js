@@ -14,8 +14,8 @@
 //          c = 500 m/s (exhaust gas near 620 K), L_eff = L + 0.6·r (the open end's end correction). Each mode is a damped
 //          sine with Q = Q_PER_25MM·r/25 mm (wall friction loses less in a wider pipe) and amplitude modeGain/(2n − 1).
 // Level: the result is scaled so its energy (Σ x², what white noise through it would carry) is the stock IR's ×
-// 10^(louderDb/10). A mod changes the character, not the level, unless the part says louder (the open headers, "the
-// loudest"). test/exhaust-ir.mjs measures the RMS through the real engine loops.
+// 10^(louderDb/10). DEC-762 sets each mod's level so the OUTPUT (after the compressor and the clip) climbs stock < sport <
+// race < open in equal steps; test/exhaust-ir.mjs measures it through the real engine loops and the whole chain.
 
 const C_GAS = 500            // m/s — speed of sound in exhaust gas at ~620 K (20.05·√T)
 const Q_PER_25MM = 3         // [-] a mode's Q in a 25 mm-radius (2 in bore) pipe [DEFAULT]
@@ -56,8 +56,7 @@ export function exhaustKernel (spec, fs) {
 /**
  * FEAT-397 distortion: the WaveShaper curve for `spec.drive` kp (positive half) and `spec.driveNeg` kn (negative half, default kp):
  * y = tanh(k·x)/k with k = kp for x > 0 and kn for x < 0 (null when the exhaust has no drive). Gain 1 for small x, |y| <= |x|
- * everywhere: it can only take level away, so it never breaks the loudness cap, and it bites only on the loud peaks (full
- * throttle), not at idle. kn > kp is an asymmetric clip (DEC-722): the rarefaction half-cycle clips harder, which adds even
+ * everywhere before the makeup below, and it bites only on the loud peaks (full throttle), not at idle. kn > kp is an asymmetric clip (DEC-722): the rarefaction half-cycle clips harder, which adds even
  * harmonics, the crackle of an open header. engine-audio.js puts it after the compressor. `spec.driveDb` (default 0) is a
  * makeup gain on the curve's output, y = m·tanh(k·x)/k with m = 10^(driveDb/20): the clip takes level off the loud end, the
  * makeup gives it back (owner, card feat397-listen-3: "more distortion and more volume"). It is after the compressor, so it

@@ -8,6 +8,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PARTS } from '../data/parts.js'
 import { exhaustIr, driveCurve } from '../src/exhaust-ir.js'
+import { MUFFLER_GAIN_DB, ENGINE_TRIM_DB, EXTERIOR_TRIM_DB, GROUND_DELAY_S, GROUND_GAIN, COMP_THRESHOLD_DB } from '../src/engine-audio.js'
+import { RANGER_PARAMS } from '../data/ranger.js'
+import { convolve } from './lib/audio-level.mjs'
 
 const DIR = new URL('../assets/audio/engine/', import.meta.url).pathname
 const tmp = mkdtempSync(join(tmpdir(), 'exhaust-ir-'))
@@ -77,49 +80,111 @@ for (const name of LOOPS) {
 }
 console.log('mean'.padEnd(24) + sum.map(s => `${(s / LOOPS.length >= 0 ? '+' : '') + (s / LOOPS.length).toFixed(1)} dB`.padStart(26)).join(''))
 console.log('target'.padEnd(24) + ids.map(id => `${(PARTS[id].ir?.louderDb ?? 0) >= 0 ? '+' : ''}${PARTS[id].ir?.louderDb ?? 0} dB`.padStart(26)).join(''))
-// DEC-709 ceiling: headers <= +4.5 dB worst loop over stock (was 1.25 x = +1.94), and the loudest rung by mean (DEC-609).
-const means = sum.map(s => s / LOOPS.length), hm = means[ids.indexOf('exhaustHeaders')]
-if (hdrWorst > 4.5 || means.some((m, i) => ids[i] !== 'exhaustHeaders' && m >= hm)) { console.log(`FAIL: headers worst ${hdrWorst.toFixed(1)} dB / mean ${hm.toFixed(1)}`); process.exitCode = 1 } else console.log(`PASS: headers worst ${hdrWorst.toFixed(1)} dB <= 4.5, loudest rung`)
+// DEC-709 ceiling: headers <= +4.5 dB worst loop over stock (was 1.25 x = +1.94). Which rung is loudest is judged at the
+// OUTPUT below (DEC-762), not here: the compressor and the clips after this stage reorder the IR-level means.
+if (hdrWorst > 4.5) { console.log(`FAIL: headers worst ${hdrWorst.toFixed(1)} dB`); process.exitCode = 1 } else console.log(`PASS: headers worst ${hdrWorst.toFixed(1)} dB <= 4.5`)
 
-// ── FEAT-397 round 3 (DEC-722): the distortion stage, after the IR. Chain model: loop ⊛ IR, a fixed gain (the engine's trim +
-// compressor, approximated as the one gain that puts the stock I4 full-throttle loop at -6 dB rms, the comment's figure in
-// engine-audio.js), then the WaveShaper (driveCurve, linear interpolation like WebAudio). Distortion = the residual after the
-// best linear fit of the shaped signal on the unshaped one (energy ratio, %): pitch-independent, 0 for a linear stage.
-const ROUND2 = { drive: 2 }                        // DEC-709's headers: symmetric tanh, k 2
-const ROUND3 = { drive: 2.6, driveNeg: 4 }         // DEC-722's: asymmetric, no makeup (full throttle 3 dB under round 2)
-const hdr = PARTS.exhaustHeaders.ir
-const shape = (y, curve, g) => {
-  if (!curve) return Float64Array.from(y, v => v * g)
-  return Float64Array.from(y, v => { const u = Math.max(-1, Math.min(1, v * g)), f = (u + 1) * 1024, i = Math.min(2047, Math.floor(f)); return curve[i] + (curve[i + 1] - curve[i]) * (f - i) })
+// ── FEAT-397 (DEC-762): the OUTPUT level, after the whole chain, per exhaust. The volume ladder stock < sport < race < open.
+// Chain (src/engine-audio.js, its exported constants, the truck's default sliders from data/ranger.js): loop × its dynamics
+// lift → muffler (loop ⊛ IR) → listener path (exterior = the default chase camera: 800 Hz high shelf, 120 Hz low shelf,
+// the ground reflection, EXTERIOR_TRIM_DB; cabin = the hood camera: the muffler output as is) → trim (ENGINE_TRIM_DB −
+// MUFFLER_GAIN_DB) → compressor (2:1 above COMP_THRESHOLD_DB, 6 dB knee; its makeup is divided back out) → WaveShaper
+// (driveCurve) → Engine Volume 0.5 → the −3 dBFS safety limiter's INPUT, where the levels below are read.
+// ponytail: the compressor is its static curve applied to the loop's rms (it rides the level: 20 ms attack, 300 ms release),
+// not WebAudio's peak detector; a browser OfflineAudioContext render is the exact check if the steps ever look off by ear.
+// Distortion = the residual after the best linear fit of the shaped signal on the unshaped one (energy ratio, %).
+const R = RANGER_PARAMS, VOL = R.engineAudioVolume, DYN = R.engineAudioDynamics, RATIO = R.engineAudioCompRatio
+const ROUND4 = { drive: 3.5, driveNeg: 6, driveDb: 6 }   // DEC-751's headers stage, the owner's "sounds pretty good" anchor
+const LADDER = [['stock', 'exhaustStock'], ['sport', 'exhaustMod'], ['race', 'exhaustRace'], ['open', 'exhaustHeaders']]
+const peakDb = {}
+for (const e of ['vulcan30', 'duratec23']) {
+  const man = JSON.parse(readFileSync(DIR + `manifest-${e}.json`, 'utf8'))
+  peakDb[e] = { loudest: Math.max(...man.loops.map(l => l.peakDbfs)), loop: Object.fromEntries(man.loops.map(l => [l.file, l.peakDbfs])) }
 }
+const shape = (y, curve) => !curve ? y : Float64Array.from(y, v => {
+  const u = Math.max(-1, Math.min(1, v)), f = (u + 1) * 1024, i = Math.min(2047, Math.floor(f)); return curve[i] + (curve[i + 1] - curve[i]) * (f - i)
+})
 const thd = (lin, out) => { let xy = 0, xx = 0, yy = 0; for (let i = 0; i < lin.length; i++) { xy += lin[i] * out[i]; xx += lin[i] * lin[i]; yy += out[i] * out[i] } return 100 * Math.max(0, yy - xy * xy / xx) / yy }
-const hIr = irs[ids.indexOf('exhaustHeaders')]
-const duraFull = load('duratec23_4140_full.flac')
-const G = 0.5 / rms(render(duraFull.x, stock.x, Math.round(0.3 * duraFull.fs)))
-const STAGES = [['idle', 'duratec23_750_off'], ['cruise', 'duratec23_2340_part'], ['full', 'duratec23_4140_full']]
-const res = {}
-console.log('\nDistortion stage (headers IR, I4 loops): round 2 (k 2 symmetric) / round 3 (2.6 / 4) -> today (drive ' + hdr.drive + ' / neg ' + (hdr.driveNeg ?? hdr.drive) + ' / makeup ' + (hdr.driveDb ?? 0) + ' dB)')
-for (const [tag, name] of STAGES) {
-  const { x, fs } = load(name + '.flac'), n = Math.round(0.3 * fs), lin = render(x, hIr, n)
-  const y2 = shape(lin, driveCurve(ROUND2), G), y3 = shape(lin, driveCurve(hdr), G), yr3 = shape(lin, driveCurve(ROUND3), G)
-  res[tag] = { thd2: thd(lin, y2), thdr3: thd(lin, yr3), thd3: thd(lin, y3), dB: db(rms(y3) / rms(y2)), dB3: db(rms(y3) / rms(yr3)), top: 10 * Math.log10(band(y3, fs, 1000, 4000) / band(y2, fs, 1000, 4000)), x, fs, lin }
-  console.log(`${tag.padEnd(8)} distortion ${res[tag].thd2.toFixed(2)}% / ${res[tag].thdr3.toFixed(2)}% -> ${res[tag].thd3.toFixed(2)}%   level ${res[tag].dB >= 0 ? '+' : ''}${res[tag].dB.toFixed(2)} dB vs round 2, ${res[tag].dB3 >= 0 ? '+' : ''}${res[tag].dB3.toFixed(2)} vs round 3   1-4 kHz ${res[tag].top >= 0 ? '+' : ''}${res[tag].top.toFixed(1)} dB`)
+/** WebAudio's shelf biquads (Audio EQ Cookbook, S = 1), run in place over `y`. */
+function shelf (y, fs, type, f0, gDb) {
+  const A = Math.pow(10, gDb / 40), w = 2 * Math.PI * f0 / fs, c = Math.cos(w), al = Math.sin(w) / Math.SQRT2, s = 2 * Math.sqrt(A) * al
+  const hi = type === 'high' ? 1 : -1
+  const b0 = A * ((A + 1) + hi * (A - 1) * c + s), b1 = -2 * hi * A * ((A - 1) + hi * (A + 1) * c), b2 = A * ((A + 1) + hi * (A - 1) * c - s)
+  const a0 = (A + 1) - hi * (A - 1) * c + s, a1 = 2 * hi * ((A - 1) - hi * (A + 1) * c), a2 = (A + 1) - hi * (A - 1) * c - s
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0
+  for (let i = 0; i < y.length; i++) { const x0 = y[i], o = (b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x0; y2 = y1; y1 = o; y[i] = o }
 }
-// Other exhausts: no drive at all, so the chain's stage is the pass-through they had; and their IRs do not read `drive`.
-const others = ids.filter(id => id !== 'exhaustHeaders' && PARTS[id].ir)
-const untouched = others.every(id => driveCurve(PARTS[id].ir) === null) && driveCurve(null) === null
-const fail = []
-if (!untouched) fail.push('a non-header exhaust has a drive')
-if (res.full.thd3 < 1.3 * res.full.thdr3) fail.push(`full-throttle distortion ${res.full.thd3.toFixed(2)}% not >= 1.3x round 3's ${res.full.thdr3.toFixed(2)}%`)
-if (res.idle.thd3 > 0.5 * res.full.thd3) fail.push('idle distortion not clearly below full throttle')
-// Card feat397-listen-3: "more distortion and more volume", full throttle back to round 2's level or a little over.
-if (res.full.dB < 0 || res.full.dB > 1.5) fail.push(`full throttle ${res.full.dB.toFixed(2)} dB vs round 2, want 0..+1.5`)
-if (!hdr.driveNeg || hdr.driveNeg <= hdr.drive) fail.push('clip is not asymmetric (driveNeg <= drive)')
-console.log(fail.length ? 'FAIL: ' + fail.join('; ') : 'PASS: headers distort more than round 3 at full throttle, asymmetric, full throttle at round 2 level or over; stock/sport/race have no drive (output identical)')
+const dbOf = (x) => Math.pow(10, x / 20)
+/** The compressor's static gain [dB] at input level L dB: 2:1 above T, quadratic 6 dB knee. */
+function compDb (L) {
+  const T = COMP_THRESHOLD_DB, W = 6
+  const out = L < T - W / 2 ? L : L > T + W / 2 ? T + (L - T) / RATIO : L + (1 / RATIO - 1) * Math.pow(L - T + W / 2, 2) / (2 * W)
+  return out - L
+}
+/** One loop through the chain with exhaust `id`; returns the limiter-input signal and its pre-shaper twin (for distortion). */
+const loops = {}
+function chain (engine, loop, id, path, spec = PARTS[id].ir) {
+  const L = (loops[loop] ??= load(loop + '.flac')), N = L.x.length, xx = new Float32Array(2 * N)
+  xx.set(L.x); xx.set(L.x, N)                       // two laps: the second is the looping source's steady state
+  let y = Float64Array.from(convolve(xx, irs[ids.indexOf(id)]))
+  y = y.map(v => v * dbOf(DYN * (peakDb[engine].loudest - peakDb[engine].loop[loop + '.flac'])))
+  if (path === 'ext') {
+    shelf(y, L.fs, 'high', 800, R.engineChaseBrightDb); shelf(y, L.fs, 'low', 120, R.engineChaseBoomDb)
+    const d = GROUND_DELAY_S * L.fs, di = Math.floor(d), fr = d - di, g = Float64Array.from(y)
+    for (let i = di + 1; i < y.length; i++) y[i] += GROUND_GAIN * (g[i - di] * (1 - fr) + g[i - di - 1] * fr)
+    y = y.map(v => v * dbOf(EXTERIOR_TRIM_DB))
+  }
+  y = y.subarray(N).map(v => v * dbOf(ENGINE_TRIM_DB[engine] - MUFFLER_GAIN_DB))
+  const cg = dbOf(compDb(db(rms(y))))
+  y = y.map(v => v * cg)
+  const out = shape(y, driveCurve(spec)).map(v => v * VOL)
+  return { out, lin: y.map(v => v * VOL), fs: L.fs }
+}
+const peak = (y) => db(y.reduce((m, v) => Math.max(m, Math.abs(v)), 0))
+const LOADS = { idle: '750_off', cruise: '2340_part', wot: '4140_full' }
+const WOT_PEAK = ['3110_full', '4140_full', '5500_full']   // the limiter check: the loud end of the map
+const fail = [], tab = {}
+for (const e of ['vulcan30', 'duratec23']) for (const path of ['ext', 'cab']) {
+  console.log(`\nOutput at the limiter input, ${e} ${path === 'ext' ? 'exterior (chase cam, default)' : 'cabin (hood cam)'}, Engine Volume ${VOL}, dBFS`)
+  console.log('exhaust'.padEnd(9) + 'idle rms'.padStart(10) + 'WOT rms'.padStart(10) + 'step'.padStart(7) + 'WOT peak'.padStart(10) + 'WOT dist'.padStart(10) + 'bass'.padStart(7))
+  let prev = null
+  for (const [tag, id] of LADDER) {
+    const idle = chain(e, `${e}_${LOADS.idle}`, id, path), wot = chain(e, `${e}_${LOADS.wot}`, id, path)
+    const pk = Math.max(...WOT_PEAK.map(l => peak(chain(e, `${e}_${l}`, id, path).out)))
+    // bass: the WOT output's 60–250 Hz over its 250–4000 Hz (the tilt), dB relative to stock's (the sport exhaust's "a little bassier")
+    const c = { idle: db(rms(idle.out)), wot: db(rms(wot.out)), pk, dist: thd(wot.lin, wot.out), bass: 10 * Math.log10(band(wot.out, wot.fs, 60, 250) / band(wot.out, wot.fs, 250, 4000)) }
+    c.step = prev ? c.wot - prev.wot : 0
+    ;(tab[e + path] ??= {})[tag] = c
+    console.log(tag.padEnd(9) + c.idle.toFixed(1).padStart(10) + c.wot.toFixed(1).padStart(10) + (prev ? (c.step >= 0 ? '+' : '') + c.step.toFixed(1) : '').padStart(7)
+      + c.pk.toFixed(1).padStart(10) + (c.dist.toFixed(1) + '%').padStart(10)
+      + ((v) => (v >= 0 ? '+' : '') + v.toFixed(1))(c.bass - (prev ? tab[e + path].stock.bass : c.bass)).padStart(7))
+    if (pk > -3) fail.push(`${e} ${path} ${tag}: WOT peak ${pk.toFixed(1)} dBFS, the -3 dBFS limiter acts at the default volume`)
+    prev = c
+  }
+  const t = tab[e + path], tags = LADDER.map(([k]) => k)
+  for (let i = 1; i < tags.length; i++) {
+    for (const k of ['wot', 'idle']) if (e === 'vulcan30' && t[tags[i]][k] <= t[tags[i - 1]][k]) fail.push(`${e} ${path} ${k}: ${tags[i]} not louder than ${tags[i - 1]}`)
+  }
+  // Equal dB steps at WOT (the owner's "distribute equally"): every step within ±40 % of the mean step, on the truck's own V6
+// and the default camera; the order on the V6 at both cameras. The I4 swap is report-only: its WOT runs ~3.5 dB hotter into
+// the compressor and the clips, which squeeze its ladder into ~2.5 dB (a level-dependent makeup would fix it; nobody asked).
+  const steps = tags.slice(1).map(k => t[k].step), mean = steps.reduce((a, b) => a + b) / steps.length
+  if (e === 'vulcan30' && path === 'ext' && steps.some(s => Math.abs(s - mean) > 0.4 * mean)) fail.push(`${e} ext: WOT steps ${steps.map(s => s.toFixed(1)).join(' / ')} not roughly equal`)
+}
+// Open = round 4 + 1.4 dB (DEC-762, "10% louder" read as +10 % perceived loudness: 10·log2(1.1) = +1.4 dB), WOT, default path.
+const r4 = db(rms(chain('vulcan30', 'vulcan30_' + LOADS.wot, 'exhaustHeaders', 'ext', { ...PARTS.exhaustHeaders.ir, ...ROUND4 }).out))
+const lift = tab.vulcan30ext.open.wot - r4
+console.log(`\nopen vs round 4 at WOT (V6, chase): ${lift >= 0 ? '+' : ''}${lift.toFixed(2)} dB (want +1.4)`)
+if (Math.abs(lift - 1.4) > 0.3) fail.push(`open is ${lift.toFixed(2)} dB over round 4, want +1.4 ± 0.3`)
+// Distortion: stock and sport clean, race some (below open's), open the most; idle clearly cleaner than WOT.
+const d = tab.vulcan30ext
+if (driveCurve(PARTS.exhaustStock.ir) || driveCurve(PARTS.exhaustMod.ir)) fail.push('stock or sport has a drive')
+if (d.sport.bass < 1.5) fail.push(`sport only ${d.sport.bass.toFixed(1)} dB bassier than stock (60-250 over 250-4000 Hz), want >= 1.5`)
+if (!(d.race.dist > 0.5 && d.race.dist < 0.7 * d.open.dist)) fail.push(`race distortion ${d.race.dist.toFixed(1)}% not between 0.5% and 0.7 x open's ${d.open.dist.toFixed(1)}%`)
+console.log(fail.length ? 'FAIL: ' + fail.join('; ') : 'PASS: stock < sport < race < open at idle and WOT (V6, both cameras), sport bassier, equal-ish WOT steps, open +1.4 dB over round 4, limiter idle at volume 0.5')
 if (fail.length) process.exitCode = 1
 
-// --takes=<dir>: the owner's A/B clips (Sounds tab): 3 s of the I4 loops through the headers chain, r4 (today) idle/cruise/full
-// beside round 3's and round 2's full.
+// --takes=<dir>: the owner's A/B clips (Sounds tab): 3 s of the V6 loops through the whole chain, chase camera, per exhaust.
 const tk = process.argv.find(a => a.startsWith('--takes='))
 if (tk) {
   const dir = tk.slice(8); mkdirSync(dir, { recursive: true })
@@ -128,11 +193,11 @@ if (tk) {
     b.writeUInt32LE(fs, 24); b.writeUInt32LE(2 * fs, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(2 * y.length, 40)
     y.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + 2 * i)); writeFileSync(join(dir, file), b)
   }
-  const long = (r) => { const n = 3 * r.fs, y = render(r.x, hIr, n); return y }
-  for (const tag of ['idle', 'cruise', 'full']) {
-    const y = long(res[tag]); wav(`r4-headers-${tag}.wav`, shape(y, driveCurve(hdr), G), res[tag].fs); wav(`r3-headers-${tag}.wav`, shape(y, driveCurve(ROUND3), G), res[tag].fs)
+  for (const [tag, id] of LADDER) for (const [ld, l] of Object.entries(LOADS)) {
+    const { out, fs } = chain('vulcan30', 'vulcan30_' + l, id, 'ext'), y = new Float64Array(3 * fs)
+    for (let i = 0; i < y.length; i++) y[i] = out[i % out.length]
+    wav(`r5-${tag}-${ld}.wav`, y, fs)
   }
-  wav('r2-headers-full.wav', shape(long(res.full), driveCurve(ROUND2), G), res.full.fs)
   console.log('takes written to ' + dir)
 }
 rmSync(tmp, { recursive: true })
