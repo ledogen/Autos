@@ -342,6 +342,8 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 ## Decisions
 - DEC-726: A, then C, then B, then D. Far land does NOT count as built for DEC-135: POIs, trees and road tiles end
   at the built edge and dissolve there. DEC-057 holds: the ring is rebuilt cold from `height()`, never stored.
+- DEC-732/733/734: the far forest (F) to the haze, canopy shell past it; then B → C → D.
+- DEC-759: fog thin near the player, ramping up fast from where the far ring starts.
 
 ## Open questions
 - Which option, and in what order (card `perf59-far-pick`).
