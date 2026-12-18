@@ -153,11 +153,12 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-cond.sv-ccol { width: 104px; flex: none; justify-content: flex-end; gap: 8px; }
 #svc-screen .sv-each { width: 56px; flex: none; text-align: right; }
 #svc-screen .sv-left { width: 88px; flex: none; text-align: right; white-space: nowrap; }
-#svc-screen .sv-line[data-slot] .sv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#svc-screen .sv-line[data-slot] .sv-name { display: flex; align-items: center; min-width: 0; }   /* the icon, then the clipped name box */
+#svc-screen .sv-clipbox { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* FEAT-411: hovered, an overflowing name slides (Web Animations in update(): 40 px/s, 0.5 s hold, snap back); the ellipsis is off while it does.
    Specificity matches the rule above on purpose, it must win. */
-#svc-screen .sv-line[data-slot] .sv-name.sv-scroll { text-overflow: clip; }
-#svc-screen .sv-name.sv-scroll > .sv-slide { display: inline-block; }
+#svc-screen .sv-clipbox.sv-scroll { text-overflow: clip; }
+#svc-screen .sv-clipbox.sv-scroll > .sv-slide { display: inline-block; }
 #svc-screen .sv-sub { display: block; white-space: normal; }
 #svc-screen .sv-name .sv-chip { display: inline-block; vertical-align: middle; margin-right: 4px; }
 #svc-screen .sv-cond { display: flex; align-items: center; gap: 4px; }
@@ -360,10 +361,10 @@ export class ServiceScreen {
     // FEAT-411: a shelf name wider than its row slides while hovered / pad-highlighted (CSS .sv-scroll; distance measured here)
     const rowEl = (this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null)?.closest('.sv-line[data-slot]')
     if (rowEl !== this._slideRow) {
-      const was = this._slideRow?.querySelector('.sv-name')
+      const was = this._slideRow?.querySelector('.sv-clipbox')
       if (was) { was.classList.remove('sv-scroll'); was.querySelector('.sv-slide')?.getAnimations().forEach(x => x.cancel()) }
       this._slideRow = rowEl
-      const nm = rowEl?.querySelector('.sv-name'), over = nm ? nm.scrollWidth - nm.clientWidth : 0
+      const nm = rowEl?.querySelector('.sv-clipbox'), over = nm ? nm.scrollWidth - nm.clientWidth : 0
       if (over > 0) {
         const move = over / 40, total = move + 0.5   // seconds
         nm.classList.add('sv-scroll')
@@ -732,7 +733,7 @@ export class ServiceScreen {
     const nxt = s.nextStock?.()
     // "Just a list of parts" (owner, 2026-11-13): an empty slot is no row; the head says when the next item lands.
     const rows = s.stock().flatMap((e, i) => !e ? []
-      : [Object.assign(node(String(i), '<span class="sv-slide">' + chip(e.id) + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}</span>` : '') + '</span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
+      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}</span>` : '') + '</span></span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
     return `<div class="sv-slot"><div class="sv-slothead">For sale${nxt ? ` <span class="sv-desc">· new stock in ${nxt}</span>` : ''}</div>`
       + this._level(rows, 0) + `</div>` + (this.store ? '' : this._myItems())
   }
