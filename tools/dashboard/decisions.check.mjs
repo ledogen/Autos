@@ -42,7 +42,7 @@ for (const name of existsSync(DIR) ? readdirSync(DIR).filter((n) => /^dec-.*\.md
       `.planning/decisions/${name}`).trim().split('\n').pop();
   } catch { /* no main here */ }
   if (!base) continue;                       // not landed as standing yet: still editable on its branch
-  // INFRA-23 / DEC-753: the owner ordered host / path / tracker-name / link wording scrubbed from standing records too. That one
+  // INFRA-23 / DEC-754: the owner ordered host / path / tracker-name / link wording scrubbed from standing records too. That one
   // commit (subject starts `scrub(INFRA-23)`) is the new freeze base for the files it touched.
   base = git('log', '-1', '--grep=^scrub(INFRA-23)', '--format=%H', '--', `.planning/decisions/${name}`).trim() || base;
   const changed = git('diff', base, '--', `.planning/decisions/${name}`).split('\n')

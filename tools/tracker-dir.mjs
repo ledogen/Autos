@@ -1,4 +1,4 @@
-// The ONE place that knows where the private tracker folder lives (INFRA-23, DEC-753).
+// The ONE place that knows where the private tracker folder lives (INFRA-23, DEC-754).
 // Order: $TRACKER_DIR, else `trackerDir` in the git-ignored `.planning/local.json` of the MAIN checkout
 // (found through the git common dir, so every lane worktree reads the same file). `node tools/tracker-dir.mjs`
 // prints it, for shell scripts: D=${TRACKER_DIR:-$(node tools/tracker-dir.mjs)}.

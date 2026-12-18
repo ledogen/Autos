@@ -1,4 +1,4 @@
-// INFRA-23 / DEC-753: the public repo must not carry the owner's host name, home path, private tracker repo or
+// INFRA-23 / DEC-754: the public repo must not carry the owner's host name, home path, private tracker repo or
 // claude.ai page links. Greps the content of every tracked text file; fails with file:line.
 // Private values belong in the git-ignored .planning/local.json / .planning/local-links.md (tools/tracker-dir.mjs).
 import { execFileSync } from 'node:child_process';
@@ -10,7 +10,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PATTERNS = [/m4air/, /\.ts\.net/, /\/Users\/ledogen/, /ledorepo/, /github\.com[:/]ledogen/, /claude\.ai\/(artifact|code)/];
 // Files that must name the patterns to describe them.
 const ALLOW = new Set(['test/privacy-scrub.mjs', '.planning/todos/pending/infra-23-privacy-scrub-main.md']);
-const ALLOW_PREFIX = ['.planning/decisions/dec-753-'];
+const ALLOW_PREFIX = ['.planning/decisions/dec-754-'];
 
 const files = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0').filter(Boolean);
 const bad = [];

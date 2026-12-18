@@ -33,4 +33,4 @@ recall forks or caches).
 
 ## Log
 - 2026-12-17: minted from the owner's chat answer to the audit.
-- 2026-12-17: lane pv1217 built it: sweep of ~200 files, tools/tracker-dir.mjs, gate `privacy-scrub`, DEC-753. Binary .glb files still hold a Blender path (not text; untouched). Vite `allowedHosts` now reads VITE_ALLOWED_HOSTS (env) instead of a named host.
+- 2026-12-17: lane pv1217 built it: sweep of ~200 files, tools/tracker-dir.mjs, gate `privacy-scrub`, DEC-754. Binary .glb files still hold a Blender path (not text; untouched). Vite `allowedHosts` now reads VITE_ALLOWED_HOSTS (env) instead of a named host.

@@ -182,7 +182,7 @@ world" or what players get. World-gen calls for the owner sample random seeds. E
 not pick is random too (owner, 2026-11-06): free roam, the world built behind the menu, `?nomenu=1`. Only
 `?seed=` pins one, and the harnesses in `test/` pass `?seed=6` when they want the test seed.
 
-### Private paths and links (INFRA-23, DEC-753)
+### Private paths and links (INFRA-23, DEC-754)
 
 The repo is public: no host names, no home path (`~` in docs, `os.homedir()` in code), no claude.ai links. The private tracker folder
 is read from `$TRACKER_DIR`, else `trackerDir` in the git-ignored `.planning/local.json` (`tools/tracker-dir.mjs`); private page links

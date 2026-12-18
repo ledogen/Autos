@@ -10,7 +10,7 @@
 // bundles as their own chunks in dev and build: the terrain worker (src/terrain-worker.js), the
 // network worker (src/road-network-worker.js) and its nested route pool (src/road-route-worker.js).
 import { defineConfig } from 'vite'
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
 // Runtime assets fetched by URL (NOT ES imports), so the bundler never sees them — they must be
@@ -76,11 +76,17 @@ function copyRuntimeAssets () {
   }
 }
 
+const LOCAL_HOSTS = (() => {   // INFRA-23 (DEC-754)
+  if (process.env.VITE_ALLOWED_HOSTS) return process.env.VITE_ALLOWED_HOSTS.split(',').filter(Boolean)
+  try { return JSON.parse(readFileSync(new URL('./.planning/local.json', import.meta.url), 'utf8')).allowedHosts ?? [] } catch { return [] }
+})()
+
 export default defineConfig({
   define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC') },   // src/version.js (MAIN-05)
   base: './',                       // GitHub Pages subpath-safe (relative asset URLs)
-  // allowedHosts: Vite refuses a Host header it does not know; VITE_ALLOWED_HOSTS=a,b (env) names the extra machines allowed.
-  server: { port: 8000, allowedHosts: (process.env.VITE_ALLOWED_HOSTS || '').split(',').filter(Boolean) },  // keep harness --port default + query-string passthrough
+  // allowedHosts: Vite refuses a Host header it does not know. The extra machines allowed come from VITE_ALLOWED_HOSTS=a,b
+  // or `allowedHosts` in the git-ignored .planning/local.json (INFRA-23: host names never enter the public repo).
+  server: { port: 8000, allowedHosts: LOCAL_HOSTS },  // keep harness --port default + query-string passthrough
   // The dependency pre-bundle cache lives in THIS checkout, not node_modules/.vite. Every lane worktree's
   // node_modules is a symlink to main's, so the default put all of them on one cache: a server in another
   // worktree (a different root, so a different config hash) re-bundled it under the running ones, which

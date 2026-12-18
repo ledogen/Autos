@@ -1,5 +1,5 @@
 ---
-id: DEC-753
+id: DEC-754
 status: standing
 decided: 2026-12-17
 area: repo
@@ -7,7 +7,7 @@ governs: INFRA-23, .planning/local.json, tools/tracker-dir.mjs, test/privacy-scr
 supersedes:
 ---
 
-# DEC-753: The public repo carries no host name, home path, private tracker name or page links
+# DEC-754: The public repo carries no host name, home path, private tracker name or page links
 
 **Ruling.** Owner, 2026-12-17, on the privacy audit: "based on the security audit id like to fix 2-6. track it on a card". Items 2-6: the Mac's host name (m4air, any *.ts.net) becomes localhost; the home path /Users/<name> becomes ~ in docs and os.homedir() / $HOME / repo-relative paths in code; the private tracker repo's name, remote and folder layout become "the private tracker folder", read by code from `$TRACKER_DIR` or the git-ignored `.planning/local.json` (`trackerDir`); remote-access specifics are worded generically; claude.ai artifact and session links leave tracked files (the ones agents still need live in the git-ignored `.planning/local-links.md`, referenced by key). History stays as is: no rewrite, no force-push. Commit trailers are commit metadata and stay.
 
