@@ -55,7 +55,7 @@ import { formatGameDuration, formatDue } from './offer-board.js'
 import { shelfName } from './shop-stock.js'
 import { BACK_BUTTON } from './park-badge.js'
 import { runParts } from './parts.js'
-import { isPowerMod, dynoHtml } from './dyno.js'
+import { isPowerMod, dynoHtml, hpFigure, peakHp } from './dyno.js'
 
 // UI-STYLE.md: a Story card (the shop talking) — tokens only, square panel, story buttons. The screen
 // itself lets the pointer through, so a drag on the world still orbits the camera round the truck.
@@ -167,22 +167,28 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-kids { margin-left: 6px; padding-left: 6px; border-left: 2px solid var(--accent-story); }   /* FEAT-212: one level in */
 #svc-screen .sv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 4px 0; font-size: 14px; }
 #svc-screen .sv-empty { font-size: 14px; color: var(--text-faint); padding: 4px 0; }
-/* FEAT-189 (DEC-595): a power mod's dyno sheet (src/dyno.js) — power bright, torque story-blue, stock thin, the limiter dashed red */
-#svc-screen .sv-dyno { display: block; width: 100%; height: auto; margin: 2px 0 0; }
+/* FEAT-189 (DEC-595), FEAT-411: a power item's dyno sheet (src/dyno.js) in its own panel LEFT of the card ("a dyno graph that sits
+   to the left of the shopping menu but only on power items", owner 2026-12-17) — now in ink (the token nearest black), with the
+   part in olive (the dark green, "good"); power solid, torque dashed, each limiter a thin red rule. A direct child of the card
+   (position: relative), so the scrolling body does not clip it; its width is what is left of the screen beside the card. */
+#svc-screen .sv-dypanel { position: absolute; top: 0; right: calc(100% + 12px); width: min(340px, calc(100vw - 100% - 44px)); min-width: 220px;
+  box-sizing: border-box; background: var(--card-bg); border: 1px solid var(--line-card); padding: 10px 12px 12px; }
+#svc-screen .sv-dyno { display: block; width: 100%; height: auto; margin: 2px 0 4px; }
 #svc-screen .sv-dyno text { fill: var(--text-dim); font: 12px var(--font); }
 #svc-screen .sv-dyno .g { stroke: var(--line); stroke-width: 1; }
 #svc-screen .sv-dyno .axis { stroke: var(--line-control); stroke-width: 1; }
 #svc-screen .sv-dyno polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
-#svc-screen .sv-dyno .stock { stroke-width: 1; }
-#svc-screen .sv-dyno .hp { stroke: var(--text-bright); }
-#svc-screen .sv-dyno .tq { stroke: var(--accent-story); }
-#svc-screen .sv-dyno .red { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 4 3; }
-#svc-screen .sv-dyno .red.stock { stroke-width: 1; opacity: 0.6; }
-#svc-screen .sv-dyleg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: 12px; color: var(--text-dim); }
-#svc-screen .sv-dyleg i { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: middle; }
-#svc-screen .sv-dyleg i.hp { background: var(--text-bright); }
-#svc-screen .sv-dyleg i.tq { background: var(--accent-story); }
-#svc-screen .sv-dyleg i.red { background: var(--bad); }
+#svc-screen .sv-dyno .tq { stroke-dasharray: 7 4; }
+#svc-screen .sv-dyno .cur { stroke: var(--text-bright); }
+#svc-screen .sv-dyno .mod { stroke: var(--accept); }
+#svc-screen .sv-dyno .red { stroke: var(--bad); stroke-width: 1; }
+#svc-screen .sv-dyno .red.cur { opacity: 0.5; }
+#svc-screen .sv-dyleg { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12px; color: var(--text-dim); }
+#svc-screen .sv-dyleg i { display: inline-block; width: 14px; height: 0; border-top: 3px solid var(--text-dim); margin-right: 6px; vertical-align: middle; }
+#svc-screen .sv-dyleg i.cur { border-top-color: var(--text-bright); }
+#svc-screen .sv-dyleg i.mod { border-top-color: var(--accept); }
+#svc-screen .sv-dyleg i.tq { border-top-style: dashed; }
+#svc-screen .sv-dyleg i.red { border-top: 1px solid var(--bad); }
 `
 
 /** Condition, colored by the damage screen's bands (the palette's one owner, UI-STYLE.md §3). */
@@ -510,8 +516,19 @@ export class ServiceScreen {
       + `</div>`
       + BACK_BUTTON   // the card's way out (owner, 2026-10-21: replaces the corner ×)
       + `</div><div class="sv-side"><div class="sv-cartlines">${lines}</div>${foot}</div></div>`
+      + this._dynoPanel()
     this.card.querySelector('.sv-cartlines').scrollTop = cartTop
     this.card.querySelector('.sv-body').scrollTop = top   // a click re-renders the body: it stays where it was scrolled
+  }
+
+  /** FEAT-411: the truck's fitted set as the dyno reads it (an empty engine socket is the stock engine). */
+  _fittedNow () { return { ...runParts.fitted, engine: runParts.fitted.engine ?? stockPart('engine') } }
+
+  /** FEAT-411: the dyno panel left of the card, while the Shop tab's open shelf row is a power item; else nothing. */
+  _dynoPanel () {
+    if (this.tab !== 'shop' || this.path[0] == null) return ''
+    const id = this.service.stock()[+this.path[0]]?.id
+    return isPowerMod(id) ? `<div class="sv-dypanel">${dynoHtml(id, this._fittedNow())}</div>` : ''
   }
 
   // ── The cart (FEAT-212) ────────────────────────────────────────────────────────────────────────
@@ -562,7 +579,8 @@ export class ServiceScreen {
           info: pctIn('filter', d.get('airFilter')) + pctIn('oil', d.get('oil')),
           pre: [this._act('Oil change', oil, btn('oil', 'change', d.get('oil') < 1, '', ' ok'))] }),
         // FEAT-325: the power mods, every socket data/parts.js marks `mod` (the Bolt-ons pattern).
-        node('mods', 'Power mods', Object.keys(SLOTS).filter(k => SLOTS[k].mod).map(k => this._part(k, SLOTS[k].name, { socket: k, acts: sw }))),
+        node('mods', 'Power mods', Object.keys(SLOTS).filter(k => SLOTS[k].mod).map(k => this._part(k, SLOTS[k].name, { socket: k, acts: sw })),
+          `<span class="sv-desc">${Math.round(peakHp(this._fittedNow()))} hp</span>`),   // FEAT-411: the truck's peak power as it stands
       ]),
       node('drive', 'Drivetrain', [
         // The outline lists no action under the transmission; its rebuild stays, or synchro wear could never be fixed.
@@ -685,7 +703,7 @@ export class ServiceScreen {
     const nxt = s.nextStock?.()
     // "Just a list of parts" (owner, 2026-11-13): an empty slot is no row; the head says when the next item lands.
     const rows = s.stock().flatMap((e, i) => !e ? []
-      : [Object.assign(node(String(i), chip(e.id) + shelfName(e), [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
+      : [Object.assign(node(String(i), chip(e.id) + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}</span>` : ''), [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
     return `<div class="sv-slot"><div class="sv-slothead">For sale${nxt ? ` <span class="sv-desc">· new stock in ${nxt}</span>` : ''}</div>`
       + this._level(rows, 0) + `</div>` + (this.store ? '' : this._myItems())
   }
@@ -706,7 +724,6 @@ export class ServiceScreen {
     const fitQ = sockets.length && s.buyQuote(i, sockets[0]), carry = s.buyQuote(i)
     const why = s.locked?.(e) ?? null, ok = !why   // DEC-356: a row the shop will not sell now (main.js says why), its buttons off
     return `<div data-slot="${i}" data-item="${e.id}"><div class="sv-row"><span class="sv-name sv-desc sv-clamp">${PARTS[e.id]?.desc ?? ITEMS[e.id].desc}</span></div>`   // the row's padding: as My items' first line
-      + (isPowerMod(e.id) ? dynoHtml(e.id, runParts.fitted.engine ?? stockPart('engine')) : '')   // FEAT-189: the dyno sheet
       + (why ? `<div class="sv-row"><span class="sv-name sv-desc">${why}</span></div>` : '')
       + (sockets.length ? this._act('Fit on the truck', fitQ, sockets.length > 1   // a tire or wheel names its corner
         ? sockets.map(sk => btn('buy', where(sk), ok, `data-slot="${i}" data-socket="${sk}"`)).join(' ')
