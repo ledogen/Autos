@@ -51,6 +51,7 @@ window.__chase = exitFreecam   // FEAT-414: test/feat414-shots.mjs hands the cam
 // harness toggles prop shadow casting and reads renderer.info through these.
 window.__props = () => propSystem
 window.__renderer = () => renderer
+window.__scene = () => scene   // BUG-337: test/bug337-shop.mjs hides one scene child at a time and shoots the shop
 import { makeBoomProbe } from './camera-boom.js'
 window.__cam = () => camera   // INFRA-07: test/cdp-smoke.mjs reads the chase heading after a freecam exit (R-11)
 import { createFilmCam } from './film-cam.js'   // FEAT-399: the filming rigs (dev tool, debug panel -> Filming)
