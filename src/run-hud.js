@@ -181,7 +181,7 @@ let _spill = { key: null, aboard: -1, lost: 0, until: 0 }
 export function _jobBeat (m) {
   const j = m.mission
   if (!j) return null
-  if (j.failed) return j.fragile ? 'CARGO DESTROYED · park and clean up' : 'CARGO LOST · park and abandon the job'
+  if (j.failed) return j.fragile ? 'CARGO DESTROYED · park, press J to clean up (1 h, no pay)' : 'CARGO LOST · park, press J to abandon (no pay)'
   if (j.cargoOut) return 'TIRE OUT OF THE BED · go back for it'   // FEAT-144
   if (j.bundles && getHaul()?.mission === j) {
     const aboard = _haulAboard(), now = performance.now() / 1000
@@ -197,13 +197,16 @@ export function _jobBeat (m) {
 // R-30 (owner, 2026-10-24): "due in" moved UP into the top readout beside the distance ("1.24 km to go ·
 // due in 2h 05m") so the overlay under it is one box (#job-promise). This keeps the string current.
 export let _jobDueText = ''
+/** The live job's deadline on the day clock (hours), or null: no job, or it is past due. One read for the due text and the sleep card (FEAT-405). */
+export function _liveDueH () {
+  if (!storySystem.isActive() || storySystem.isEntering()) return null
+  const m = getMission(), p = paperRouteSystem
+  if (m?.isOnJob() && !m.mission?.expired) return m.mission?.dueH ?? null
+  if (p?.isCarrying() && !p.run?.expired) return p.run?.dueH ?? null
+  return null
+}
 export function _updateJobDue () {
-  let h = null
-  if (storySystem.isActive() && !storySystem.isEntering()) {
-    const m = getMission(), p = paperRouteSystem
-    if (m?.isOnJob() && !m.mission?.expired) h = m.mission?.dueH
-    else if (p?.isCarrying() && !p.run?.expired) h = p.run?.dueH
-  }
+  const h = _liveDueH()
   _jobDueText = Number.isFinite(h) ? formatGameDuration(Math.max(0, h - daySystem.clockH())) : ''   // FEAT-395: a noFail job past due reads 0, not below
 }
 export function _updateRankTimer () {

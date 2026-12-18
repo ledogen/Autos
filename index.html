@@ -1382,6 +1382,7 @@
     .jc-l { color: var(--r-dim); }
     .jc-lead .jc-v { font-size: 22px; }
     .jc-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
+    #mp-body .mp-rank { display: inline-block; min-width: 28px; padding: 0 6px; text-align: center; font-weight: 700; color: var(--r-white); }   /* FEAT-405: the scroller's cell, on the result card */
     .jc-mod-name { padding: 1px 8px; border: 2px dotted var(--r-ink); letter-spacing: 1px; }
     #mp-body .mp-verdict { margin-top: 10px; padding: 5px 8px; border: 2px solid var(--r-red); color: var(--r-red); font-size: 14px; font-weight: 700; }
     /* An expandable item: dotted underline + a small + box; the detail opens on hover, or on the controller cursor's rest (menu-nav.js .nav-rest). */
@@ -2203,6 +2204,7 @@
         <div class="ezero" id="cp-energy-zero"></div>
       </div>
       <div class="cp-dim" id="cp-energy-text">energy</div>
+      <div id="cp-job-warn" style="display:none;color:var(--bad-text)">your job is due before you wake</div>
       <div id="cp-row">
         <input id="cp-hours" type="range" min="1" max="14" step="1" value="8">
         <span id="cp-hours-text">8 h</span>

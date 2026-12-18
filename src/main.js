@@ -121,7 +121,7 @@ import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPri
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
-import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
+import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
@@ -135,7 +135,7 @@ import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
-import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
+import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
@@ -8057,6 +8057,9 @@ function _syncSleepRow () {
   if (go) go.disabled = _firingDay() && h !== Math.round(_eveningSleepH())
   const t = document.getElementById('cp-hours-text')
   if (t) t.textContent = `${h} h  ·  wake ${String(Math.floor(wh)).padStart(2, '0')}:${String(Math.floor((wh % 1) * 60)).padStart(2, '0')}`
+  // FEAT-405 (row 6): the job's deadline falls inside the night — the slider alone would let it expire silently.
+  const warn = document.getElementById('cp-job-warn'), dueH = _liveDueH()
+  if (warn) warn.style.display = dueH != null && daySystem.clockH() + h > dueH ? 'block' : 'none'
   const e = document.getElementById('cp-energy-text')
   if (e) {
     // Static strings + toFixed numbers only — nothing player-controlled reaches this innerHTML.
@@ -8393,7 +8396,7 @@ function _renderMissionUI () {
     case 'expired':
       show(panel, false); show(hud, true)
       hud.classList.add('mh-bad')
-      hudText.textContent = 'OUT OF TIME · park and sign the job off'
+      hudText.textContent = 'OUT OF TIME · park, press J to sign off (no pay)'
       break
     case 'generating':
       show(panel, true); show(hud, false)
@@ -8535,7 +8538,7 @@ function _renderMissionUI () {
       // NO letter on any result card (owner, 2026-10-22 §2b / 2026-10-23 for haul, freight, fragile; Q-3
       // 2026-10-24 for courier too): the letter decides the item and the deeds and lives only on the live
       // rank bar, so every type's card reads the time, then the money, then the deed.
-      body.innerHTML = `<span class="mp-big">${formatTime(r.elapsed)}</span>`
+      body.innerHTML = (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
         + (r.line ? _lineRows(r)
           : paid
           ? _payRows({ base: r.base, tip: r.tip, points: r.points, bonus: m.mission?.bonus, award: r.award,
@@ -8647,7 +8650,7 @@ function _renderPaperUI () {
     case 'expired':
       show(panel, false); show(hud, true); show(acts, false, 'flex')
       hud.classList.add('mh-bad')   // R-23: the same red beat as a job's bad news
-      hudText.textContent = 'OUT OF TIME · park and sign the route off'
+      hudText.textContent = 'OUT OF TIME · park, press J to sign off (no pay)'
       break
     case 'planning':
       // NOTHING (owner, 2026-08-15). This card was cover for a pause the player never experiences:

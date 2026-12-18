@@ -32,14 +32,17 @@ Source: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brack
 The +1.5 vs +1 deed number is BUG-334; the shock-meter flash (cargo-hit-silent) is in QUAL-42.
 
 ## Tracker
-- [ ] Result card: rank letter, target times and gap shown
-- [ ] Game-time and real-time clocks labelled, scale stated once
-- [ ] Choice cards show the value of the part, no cost reading
-- [ ] Modifier tags visibly hoverable
-- [ ] Failure cards name the key, time and cost; destroyed is not "Abandoned"
-- [ ] Sleep card warns when the job expires before waking
+- [x] Result card: rank cell shown like the scroller (DEC-768; target times and gap NOT built: owner found it cluttered)
+- [x] Two clocks: LEFT AS IS (owner 2026-12-18: no two-clock labels; a 1 real s = 1 game min idea is his, not built)
+- [x] Choice cards: LEFT AS IS (owner 2026-12-18: "leave it")
+- [x] Modifier tags wear "?" (proposal; dive FEAT-405-cards, q mods)
+- [x] Failure cards name the key and cost; destroyed fragile is headed "Cargo destroyed" (proposal; dive q failure)
+- [x] Sleep card red line "your job is due before you wake" (proposal; dive q sleep)
 - [x] Fragile jobs: no "based on speed" text, or a clock shown (pay line is the bare range)
 - [x] "Fragile type Fragile" fixed (label is now 'Type')
+
+## Decisions
+DEC-768 (rank on the result card, supersedes DEC-118). Rows 2 and 6 left as is, owner 2026-12-18.
 
 ## Links
 .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets)
@@ -48,5 +51,6 @@ The +1.5 vs +1 deed number is BUG-334; the shock-meter flash (cargo-hit-silent) 
 src/hud.js · src/result-card*.js · src/sleep*.js · data/modifiers.js
 
 ## Log
+- 2026-12-18: lane rc1218 built rows 1,3,4,5 as proposals + DEC-768; dive .planning/dives/FEAT-405-cards.html; shots via test/feat405-shots.mjs (browser job pending).
 - 2026-12-17: lane uc1217 built rows 7 and 8 only; the rest needs owner words or conflicts DEC-118 (no letter on a result card). Questions in the lane report.
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
