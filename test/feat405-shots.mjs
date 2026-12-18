@@ -29,9 +29,29 @@ try {
   await shot('failure-destroyed', panel("j._abandonedCard({ elapsed: 154, payout: 0, cargo: { kind: 'fragile', health: 0 } })"))
   await shot('failure-hud', `(() => { const p = document.getElementById('mission-panel'); p.style.display = 'none'; const h = document.getElementById('mission-hud'); h.style.display = 'block'; h.classList.add('mh-bad'); document.querySelector('#mission-hud .hud-text').textContent = 'OUT OF TIME · park, press J to sign off (no pay)' })()`)
   await shot('job-modifier', panel("'<div class=\"jc-mods\">' + j._expand('<b class=\"jc-mod-name\">GENEROUS</b>', 'Generous: tips run higher on this job.', '?') + '</div>'"))
-  // The real camp card's sleep face (cp-truck -> cp-sleep, as cdp-smoke does), shown directly; the warning line is forced on, its condition is _syncSleepRow's.
-  await shot('sleep-warn', `(() => { document.getElementById('mission-panel').style.display = 'none'; document.getElementById('camp-panel').style.display = 'block'
-    document.getElementById('cp-truck')?.click(); document.getElementById('cp-sleep')?.click(); document.getElementById('cp-job-warn').style.display = 'block' })()`)
+  // The real camp card's sleep face, opened the game's way (cdp-smoke's camp step): off the ribbon, Z for the card, the brake to park,
+  // cp-truck -> cp-sleep. Only then is the warning line forced on (its condition is _syncSleepRow's).
+  try {
+    const q = await js(`(() => { const m = window.__map2d()._getPois().find(q => q.type === 'momsHouse')
+      for (const e of window.__roadSys()._network.values()) for (let i = 0; i + 1 < e.points.length; i++) {
+        const q = e.points[i], n = e.points[i + 1]
+        if (Math.hypot(q.x - m.x, q.z - m.z) < 300) continue
+        const tx = n.x - q.x, tz = n.z - q.z, l = Math.hypot(tx, tz) || 1
+        return { x: q.x + tz / l * 9, z: q.z - tx / l * 9 } }
+      return null })()`)
+    await js(`document.getElementById('mission-panel').style.display = ''`)   // undo the card shots' inline display
+    await js(`window.__seated = false; window.__teleport(${q.x}, ${q.z}, 0).then(() => { window.__seated = true })`)
+    await until(() => js('window.__seated'), 30000); await sleep(1500)
+    await ctl.tap('z'); await sleep(800)
+    if (await js('window.__vs.parked')) { await ctl.tap(' '); await sleep(400) }
+    await ctl.tap(' ')
+    const open = await until(() => js('getComputedStyle(document.getElementById("camp-panel")).display !== "none"'), 3000)
+    if (!open) throw new Error('no camp panel')
+    if (await js('document.getElementById("cp-title").textContent') === 'camp') await js('document.getElementById("cp-truck").click()')
+    await js('document.getElementById("cp-sleep").click()'); await sleep(400)
+    await js(`document.getElementById('cp-job-warn').style.display = 'block'`)
+    await screenshot(client, `${OUT}/sleep-warn.png`)
+  } catch (e) { bad++; console.log(`sleep-warn: ${e.message}`) }
   console.log(`FEAT-405 shots in ${OUT}${bad ? ` · ${bad} step(s) failed` : ''}`)
   if (bad) process.exitCode = 1
 } finally { cleanup(); try { v.proc.kill() } catch {} }
