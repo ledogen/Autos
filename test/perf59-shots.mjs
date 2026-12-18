@@ -4,8 +4,9 @@
 // Per seed × tier (Normal, Ultra) × view it saves <seed>-<tier>-<view>-before.png / -after.png and writes
 // index.html, the pairs side by side. Views start from the truck's spawn pose: 'road' at chase height looking
 // level down the nose (the horizon), 'vista' 45 m up looking slightly down.
-//   node test/perf59-shots.mjs [--b=/Users/ledogen/CodeShit/CarGame] [--seeds=a,b,c (default: 3 random)]
-//        [--tiers=Normal,Ultra] [--out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/shots]
+//   node test/perf59-shots.mjs [--b=~/CodeShit/CarGame] [--seeds=a,b,c (default: 3 random)]
+//        [--tiers=Normal,Ultra] [--out=~/CodeShit/CarGame/wip/perf-59/shots]
+import { homedir } from 'node:os'
 import { launchChrome, connect, sleep, freePort, startVite, until } from './lib/cdp.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -14,10 +15,10 @@ import { randomInt } from 'node:crypto'
 
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-const B = arg('b', '/Users/ledogen/CodeShit/CarGame')
+const B = arg('b', homedir() + '/CodeShit/CarGame')
 const SEEDS = arg('seeds', '') ? arg('seeds').split(',') : [0, 1, 2].map(() => String(randomInt(1, 2 ** 32 - 1)))
 const TIERS = arg('tiers', 'Normal,Ultra').split(',')
-const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/perf-59/shots')
+const OUT = arg('out', homedir() + '/CodeShit/CarGame/wip/perf-59/shots')
 const VIEWS = [['road', 7, 2.6, -0.04], ['vista', 30, 45, -0.22]]   // [name, m back along the nose, m up, pitch]
 mkdirSync(OUT, { recursive: true })
 console.log(`seeds ${SEEDS.join(', ')} · tiers ${TIERS.join(', ')} · before = ${B}`)

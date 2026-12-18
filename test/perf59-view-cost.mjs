@@ -5,8 +5,9 @@
 //   A  = this checkout (the far ring); B = --b=<other checkout> (main: today's world edge), alternated A B per
 //   config and rep to cancel heat drift. Without --b only A is read.
 // Configs: the four tiers (Ultra at native resolution: resolution confounds it across tiers, never across builds).
-//   node test/perf59-view-cost.mjs [--b=/Users/ledogen/CodeShit/CarGame] [--seeds=2654449719,1172941705] [--reps=2]
-//        [--tiers=Low,Normal,High,Ultra] [--out=/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost]
+//   node test/perf59-view-cost.mjs [--b=~/CodeShit/CarGame] [--seeds=2654449719,1172941705] [--reps=2]
+//        [--tiers=Low,Normal,High,Ultra] [--out=~/CodeShit/CarGame/wip/perf-59/view-cost]
+import { homedir } from 'node:os'
 import { launchChrome, connect, sleep, freePort, startVite, until } from './lib/cdp.mjs'
 import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -14,7 +15,7 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const SEEDS = arg('seeds', '2654449719,1172941705').split(','), REPS = +arg('reps', 2), HOLD = +arg('hold', 8)
-const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/perf-59/view-cost')
+const OUT = arg('out', homedir() + '/CodeShit/CarGame/wip/perf-59/view-cost')
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const B = arg('b', '')
 // <Tier>@<m> (e.g. Normal@0, High@550) sets the far billboards' reach (PERF-59 F) on top: 0 = canopy shell only. Its cost
