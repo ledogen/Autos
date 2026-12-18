@@ -71,8 +71,8 @@ export const FLORA_PARAMS = {
       onRock:     1.0,          // keep weight where the ground is rock
       onDirt:     0.35,         //   … dirt (owner: "more … but not as much as the rocky terrain")
       onGrass:    0.06,         //   … grass
-      mix:        [0.58, 0.224, 0.07],
-      gravel:     0,            // FEAT-418: extra SMALL-rock-only candidates per chunk on their own stream (non-collidable, visual only); the 'Fade near + gravel' ground look sets it  // share small / medium / large of the attempts (need not sum to 1 — the rest are skipped); med+large × 0.7, owner 2026-09-24
+      mix:        [0.58, 0.224, 0.07],  // share small / medium / large of the attempts (need not sum to 1 — the rest are skipped); med+large × 0.7, owner 2026-09-24
+      gravel:     0,            // FEAT-418: extra SMALL-rock-only candidates per chunk on their own stream (non-collidable, visual only); the 'Fade near + gravel' ground look sets it
     },
 
     // ── FEAT-85: roadside cover — where grass tufts and brush stand ───────────────────────
