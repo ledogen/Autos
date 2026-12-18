@@ -7,6 +7,12 @@
 // mission or the player is delivering there. The 19:00 / 23:00 are CLOCK times, not dusk-following
 // (the open question on the ticket — one number each, easy to change).
 //
+// FEAT-419 (owner 12-17, DEC-748: "small nightlights to POIs (houses, though, not fruit stands or the firewood
+// vendor) ... largely keep it dark"): a house whose model names a `porchLamp` (data/prop-models.js, model frame) gets
+// a small lit fixture by its door, on from dusk to dawn like the shops. One shared box and one shared material for
+// every house: an emissive, not a light, and a MeshStandardMaterial like the models' own, so no new program and no
+// recompile when it comes on (FEAT-402: the light count stays fixed from load). Unlit by day it is the dark fixture.
+//
 // Materials are matched by substring like model-service's palette (names must stay stable).
 // SHARED materials (shops, pumps) flip once for every instance. A RESIDENCE gets its own clone of
 // its lamp material per POI, because two houses of the same model can differ (one offering, one not).
@@ -33,6 +39,18 @@ export function lampsOn (kind, hour, keep = false) {
   if (hour >= P.dayOpenHour && hour < P.onHour) return false
   if (kind === 'shop') return true
   return keep || (hour >= P.onHour && hour < P.homeOffHour)
+}
+
+const PORCH_GEO = new THREE.BoxGeometry(0.14, 0.2, 0.08)
+export const PORCH_MAT = new THREE.MeshStandardMaterial({ color: 0x2a2826, emissive: NIGHT_PARAMS.warm, emissiveIntensity: 0 })   // no flatShading: the GLB materials' flags, so their program
+PORCH_MAT.name = 'PorchLamp'
+
+/** FEAT-419: the porch lamp on a spawned house, at `at` = [x, y, z] in the model's frame. Drive PORCH_MAT on the shops' clock. */
+export function addPorchLamp (root, at) {
+  const m = new THREE.Mesh(PORCH_GEO, PORCH_MAT)
+  m.position.fromArray(at)
+  m.name = 'porchLamp'
+  root.add(m)
 }
 
 const _lampOf = (table, mat) => table.find(([s]) => mat.name?.includes(s))

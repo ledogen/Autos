@@ -551,6 +551,9 @@ export const PROP_MODELS = {
     // so the path from the door to the road stays clear. Front wall at z -1.93 incl. the eaves;
     // the pad's road-side edge is at model z -5.7.
     seat: 1.7,
+    // FEAT-419: the porch lamp, right of the door (door x 0.6..1.5, its trim to x 1.57), its back on the siding's
+    // ridges (z −1.75), measured off the GLB. src/poi-night.js addPorchLamp.
+    porchLamp: [1.85, 2.2, -1.79],
     yard: [
       { x: -3.325, z: -3.875, halfX: 3.575, halfZ: 1.825 },
       { x:  4.375, z: -3.875, halfX: 2.525, halfZ: 1.825 },
