@@ -55,7 +55,7 @@ import { formatGameDuration, formatDue } from './offer-board.js'
 import { shelfName } from './shop-stock.js'
 import { BACK_BUTTON } from './park-badge.js'
 import { runParts } from './parts.js'
-import { isPowerMod, dynoHtml, hpFigure, peakHp } from './dyno.js'
+import { isPowerMod, dynoHtml, hpFigure, peakHp, DYNO_BOX } from './dyno.js'
 
 // UI-STYLE.md: a Story card (the shop talking) — tokens only, square panel, story buttons. The screen
 // itself lets the pointer through, so a drag on the world still orbits the camera round the truck.
@@ -153,7 +153,13 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-cond.sv-ccol { width: 104px; flex: none; justify-content: flex-end; gap: 8px; }
 #svc-screen .sv-each { width: 56px; flex: none; text-align: right; }
 #svc-screen .sv-left { width: 88px; flex: none; text-align: right; white-space: nowrap; }
-#svc-screen .sv-line[data-slot] .sv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#svc-screen .sv-line[data-slot] .sv-name { display: flex; align-items: center; min-width: 0; }   /* the icon, then the clipped name box */
+#svc-screen .sv-clipbox { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* FEAT-411: hovered, an overflowing name slides (Web Animations in update(): 40 px/s, 0.5 s hold, snap back); the ellipsis is off while it does.
+   Specificity matches the rule above on purpose, it must win. */
+#svc-screen .sv-clipbox.sv-scroll { text-overflow: clip; }
+#svc-screen .sv-clipbox.sv-scroll > .sv-slide { display: inline-block; }
+#svc-screen .sv-sub { display: block; white-space: normal; }
 #svc-screen .sv-name .sv-chip { display: inline-block; vertical-align: middle; margin-right: 4px; }
 #svc-screen .sv-cond { display: flex; align-items: center; gap: 4px; }
 #svc-screen .sv-chip { width: 28px; height: 28px; border-radius: 3px; flex: none; background-size: contain;
@@ -177,7 +183,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
   box-sizing: border-box; background: var(--card-bg); border: 1px solid var(--line-card); padding: 10px 12px 12px; }
 #svc-screen.dy-under .sv-dypanel { position: static; width: auto; margin-top: 8px; flex: none; }   /* no room beside the card: under its columns */
 #svc-screen .sv-dyno { display: block; width: 100%; height: auto; margin: 2px 0 4px; }
-#svc-screen .sv-dyno text { fill: var(--text-dim); font: 12px var(--font); }
+#svc-screen .sv-dyno text { fill: var(--text-dim); font-family: var(--font); }   /* size: the svg's own font-size, set in update() so a tick reads 12 px as drawn (UI-STYLE floor) whatever the panel's width */
 #svc-screen .sv-dyno .g { stroke: var(--line); stroke-width: 1; }
 #svc-screen .sv-dyno .axis { stroke: var(--line-control); stroke-width: 1; }
 #svc-screen .sv-dyno polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
@@ -348,7 +354,24 @@ export class ServiceScreen {
     // FEAT-411: the room left of the card, for the dyno panel (CSS above). Rects are viewport px; / the zoom (rect over layout
     // width) gives the card's own px. On change only: no style write per frame.
     const r = this.card.getBoundingClientRect(), free = Math.round(r.left / (r.width / (this.card.offsetWidth || r.width || 1)))
-    if (free !== this._free) { this._free = free; this.screen.style.setProperty('--svc-free', `${free}px`); this.screen.classList.toggle('dy-under', free - 28 < 220) }
+    if (free !== this._free) { this._free = free; this.screen.style.setProperty('--svc-free', `${free}px`); this.screen.classList.toggle('dy-under', free - 28 < 280) }
+    // FEAT-411: the dyno's viewBox is scaled to the panel, so its ticks are sized in viewBox units to land at 12 px as drawn
+    const dy = this.card.querySelector('.sv-dyno'), dyW = dy?.clientWidth
+    if (dyW) { const fs = `${(Math.ceil(1200 * DYNO_BOX.W / dyW) / 100)}px`; if (dy.style.fontSize !== fs) dy.style.fontSize = fs }
+    // FEAT-411: a shelf name wider than its row slides while hovered / pad-highlighted (CSS .sv-scroll; distance measured here)
+    const rowEl = (this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null)?.closest('.sv-line[data-slot]')
+    if (rowEl !== this._slideRow) {
+      const was = this._slideRow?.querySelector('.sv-clipbox')
+      if (was) { was.classList.remove('sv-scroll'); was.querySelector('.sv-slide')?.getAnimations().forEach(x => x.cancel()) }
+      this._slideRow = rowEl
+      const nm = rowEl?.querySelector('.sv-clipbox'), over = nm ? nm.scrollWidth - nm.clientWidth : 0
+      if (over > 0) {
+        const move = over / 40, total = move + 0.5   // seconds
+        nm.classList.add('sv-scroll')
+        nm.querySelector('.sv-slide').animate([{ transform: 'translateX(0)', offset: 0 }, { transform: `translateX(-${over}px)`, offset: move / total }, { transform: `translateX(-${over}px)`, offset: 1 }],
+          { duration: total * 1000, iterations: Infinity, easing: 'linear' })
+      }
+    }
     // FEAT-362: any shelf row under the pointer / highlight, food or not (the callback shows nothing for a non-food)
     const el = this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null
     const eatId = el?.closest('[data-item]')?.dataset.item ?? null
@@ -583,7 +606,7 @@ export class ServiceScreen {
         this._part('filter', 'Air filter', { socket: 'airFilter', track: 'airFilter', acts: sw }),
         this._part('radiator', 'Radiator', { socket: 'radiator', track: 'radiator', acts: rs }),
         this._part('engine', 'Engine', { socket: 'engine', track: 'engine', acts: rs, c: Math.min(d.get('engine'), d.get('oil')),   // old oil bands its section
-          info: pctIn('filter', d.get('airFilter')) + pctIn('oil', d.get('oil')),
+          sub: pctIn('air filter life', d.get('airFilter')) + ' · ' + pctIn('oil life', d.get('oil')),   // own line under the title; the row's bar is the engine's condition
           pre: [this._act('Oil change', oil, btn('oil', 'change', d.get('oil') < 1, '', ' ok'))] }),
         // FEAT-325: the power mods, every socket data/parts.js marks `mod` (the Bolt-ons pattern).
         node('mods', 'Power mods', Object.keys(SLOTS).filter(k => SLOTS[k].mod).map(k => this._part(k, SLOTS[k].name, { socket: k, acts: sw })),
@@ -631,11 +654,11 @@ export class ServiceScreen {
 
   /** A part on the truck: its bar when it wears (a flat reads as nothing left), the fitted part's name when
    *  it isn't factory, then `pre` rows and its `acts` in order ('swap' with inventory, 'repair'). */
-  _part (id, label, { socket = null, track = null, acts = [], pre = [], info = '', c = null }) {
+  _part (id, label, { socket = null, track = null, acts = [], pre = [], info = '', sub = '', c = null }) {
     const d = this.service.damage, flat = !!track && isFlat(d, track), part = socket && this.service.parts.fitted(socket)
     const name = part && (!PARTS[part].stock || !track) ? ` <span class="sv-desc">${PARTS[part].name}</span>` : ''   // no bar: the name is the state
     const kids = [...pre, ...acts.map(a => a === 'swap' ? this._swapNode(socket) : this._repairNode(track)).filter(Boolean)]
-    return node(id, label + name, kids, (flat ? '<span class="sv-flat">flat</span>' : '') + info + (track ? bar(d.get(track), flat) : ''), c ?? (track ? (flat ? 0 : d.get(track)) : null))
+    return node(id, label + name + (sub ? `<span class="sv-sub">${sub}</span>` : ''), kids, (flat ? '<span class="sv-flat">flat</span>' : '') + info + (track ? bar(d.get(track), flat) : ''), c ?? (track ? (flat ? 0 : d.get(track)) : null))
   }
 
   /** Repair, for a repairable class; none for a replace-only one or a collapsed (scrap) wheel. */
@@ -710,7 +733,7 @@ export class ServiceScreen {
     const nxt = s.nextStock?.()
     // "Just a list of parts" (owner, 2026-11-13): an empty slot is no row; the head says when the next item lands.
     const rows = s.stock().flatMap((e, i) => !e ? []
-      : [Object.assign(node(String(i), chip(e.id) + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}</span>` : ''), [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
+      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}</span>` : '') + '</span></span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
     return `<div class="sv-slot"><div class="sv-slothead">For sale${nxt ? ` <span class="sv-desc">· new stock in ${nxt}</span>` : ''}</div>`
       + this._level(rows, 0) + `</div>` + (this.store ? '' : this._myItems())
   }

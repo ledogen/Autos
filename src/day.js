@@ -346,6 +346,9 @@ export class DaySystem {
         this._energyH = Math.max(-DAY_PARAMS.sleepDebtMaxH, this._energyH - dH - this._hungerCost(h0, h0 + dH))
     }
 
+    /** FEAT-410: the last clock jump ({ sleep, fromH, hours }), once: null after it is taken. The caller says the line. */
+    takeSkip () { const s = this._skip ?? null; this._skip = null; return s }
+
     /**
      * Advance the clock by `m` in-game MINUTES with no blinks — the make-camp chore (30 min).
      * Energy drains through exactly the same 1:1 path update() uses: time passed, and being awake
@@ -354,6 +357,7 @@ export class DaySystem {
     advanceMinutes (m) {
         const dH = Math.max(0, m) / 60, h0 = this.clockH()
         runLog.on && runLog.event('timeSkip', { min: m, energyH0: this._energyH })
+        this._skip = { sleep: false, fromH: h0, hours: dH }   // FEAT-410: read once by takeSkip()
         this._advanceHours(dH)
         this._drainAwake(h0, dH)
         this._crash()
@@ -378,6 +382,7 @@ export class DaySystem {
      */
     sleep (hours, vibe, rest = 0) {
         const h = Math.max(0, hours), e0 = this._energyH, debt0 = this._coffeeDebt
+        this._skip = { sleep: true, fromH: this.clockH(), hours: h }   // FEAT-410: read once by takeSkip()
         this._fedUntilH += h   // FEAT-173: the hold does not run asleep — a hungry bedtime wakes exactly as hungry
         this._advanceHours(h)
         this._crashes = []   // slept off (DAY_PARAMS energyDrink*)

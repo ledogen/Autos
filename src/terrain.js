@@ -38,13 +38,11 @@ import { perfAdd, perfEvent } from './perf.js'  // ?hitch / ?prof timing buckets
 import { streamScore } from './stream-priority.js'   // PERF-33: near-then-ahead queue ordering
 import { smooth01 as _smooth01 } from './seed.js'
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore (the bore floor)
+import { vegBlendOf, farLook, farSpacing } from './terrain-far.js'   // PERF-59: the far ring's builder runs in the Worker; terrain.js swaps its mesh in
 
-// FEAT-05/FEAT-85: the vegetation share of a ground sample — flat enough (below grassSlopeMax,
-// feathered from half of it) AND below the treeline (feathered lo→hi). One definition, two
-// readers: _writeChunkVertexColors paints green by it, groundAt()/groundClassify() hand it to the scatter.
-export function vegBlendOf(slope, worldH, grassSlopeMax, treeLo, treeHi) {
-    return (1 - _smooth01(grassSlopeMax * 0.5, grassSlopeMax, slope)) * (1 - _smooth01(treeLo, treeHi, worldH))
-}
+// FEAT-05/FEAT-85: vegBlendOf (the vegetation share of a ground sample) lives in terrain-far.js, which the
+// terrain Worker imports for the far ring's colours; re-exported here for its other readers.
+export { vegBlendOf }
 
 // ── Module constants ───────────────────────────────────────────────────────
 
@@ -562,6 +560,39 @@ export class TerrainSystem {
             shader.uniforms.uDriveEdge = this.driveEdge
         }
         this.driveMaterial.customProgramCacheKey = this._material.customProgramCacheKey
+        // PERF-59: the chunks are LAND to the fog (sky.js fog_fragment): they never take the content dissolve at
+        // the built edge. Set after the two clones above, which are surfaces on the land, not the land.
+        this._material.defines = { ...(this._material.defines ?? {}), FOG_LAND: '' }
+
+        // PERF-59 (DEC-726, option A): the FAR RING — coarse land from the built square's edge to where the fog
+        // closes, built in the Worker pool from the same height() (src/terrain-far.js), swapped in whole.
+        // Vertex colour, flat-shaded (ART-STYLE: faceted), no shadows, no physics, LAND to the fog. The polygon
+        // offset pushes it behind the near chunks where both draw (a new row built before the ring re-centres).
+        this._far = { R: 0, mesh: null, hx: 0, hz: 0, key: '', epoch: -1, look: 0, wantKey: '', wantLook: 0, pending: false, seq: 0, ms: 0 }
+        this._chunksHidden = false   // setChunksVisible(false) (the lab) — wins over the far ring's visibility rule
+        this._farTreeCb = new Map()  // PERF-59 F: requestFarTrees seq → callback
+        this._farTreeSeq = 0
+        this._farMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true,
+            polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
+        this._farMaterial.defines = { FOG_LAND: '' }
+        // PERF-59 F (DEC-733): THE CANOPY SHELL (terrain-far.js CANOPY_H). aCanopy = [rise m, forest share] per vertex; the
+        // rise and the canopy colour come in over uShell (setFarShell: where the far billboards dissolve out), by horizontal
+        // distance from the camera, so the shell grows in as the trees go and nothing pops. Flat shading re-facets it for free.
+        // uNoShell: the built square around the CURRENT stream chunk (_updateFar). Inside it the shell stays down: the new row is
+        // built before the ring re-centres, and the far ring overlapping it must stay under it (the polygon offset), not 10 m over it.
+        this._farShellU = { uShell: { value: new THREE.Vector2(1e8, 1e9) }, uCanopyC: { value: new THREE.Vector3(0, 0, 0) },
+            uNoShell: { value: new THREE.Vector4(0, 0, 0, 0) } }
+        this._farMaterial.onBeforeCompile = (sh) => {
+            Object.assign(sh.uniforms, this._farShellU)
+            sh.vertexShader = sh.vertexShader
+                .replace('#include <common>', '#include <common>\nattribute vec2 aCanopy;\nuniform vec2 uShell;\nuniform vec3 uCanopyC;\nuniform vec4 uNoShell;')
+                .replace('#include <begin_vertex>', `#include <begin_vertex>
+                vec2 shellW = (modelMatrix * vec4(transformed, 1.0)).xz;
+                float shellRise = smoothstep(uShell.x, uShell.y, length(shellW - cameraPosition.xz));
+                if (all(greaterThan(shellW, uNoShell.xy)) && all(lessThan(shellW, uNoShell.zw))) shellRise = 0.0;
+                transformed.y += aCanopy.x * shellRise;
+                vColor.rgb = mix(vColor.rgb, uCanopyC, aCanopy.y * shellRise);`)
+        }
 
         // PERF-19.2: spawn a small POOL of identical workers (was a single worker). The
         // ready→ring-complete fill is bound by the SERIAL per-chunk `generate` cadence, not the
@@ -586,6 +617,13 @@ export class TerrainSystem {
         // already released, and after a regen its heights belong to the OLD seed (the Worker answers its
         // FIFO of pre-init generates before it reaches the new init).
         const onMsg = (e) => {
+            if (e.data.type === 'far') { this._onFarReply(e.data); return }   // PERF-59: not a generate (not in _inFlight)
+            if (e.data.type === 'farTrees') {   // PERF-59 F: the far forest's records, back to PropSystem
+                const cb = this._farTreeCb.get(e.data.seq)
+                this._farTreeCb.delete(e.data.seq)
+                cb?.(e.data.chunks, e.data.offs, e.data.data)
+                return
+            }
             const { key, cx, cz, heights, epoch } = e.data
             this._inFlight = Math.max(0, this._inFlight - 1)
             if (epoch !== this._epoch) return
@@ -674,9 +712,144 @@ export class TerrainSystem {
      * @param {boolean} flag - true = visible (default); false = hidden.
      */
     setChunksVisible(flag) {
-        for (const [, chunk] of this._chunkMap) {
-            chunk.mesh.visible = flag
+        this._chunksHidden = !flag
+        this._syncChunkVisibility()
+        if (this._far.mesh) this._far.mesh.visible = flag
+    }
+
+    /**
+     * PERF-59: the far ring reaches R m (where the fog closes: main.js _syncFogEdge); 0 = no far ring.
+     * The ring is drawn only when R passes the built square's edge.
+     */
+    setFarRadius(R) {
+        this._far.R = R > 0 && isFinite(R) ? R : 0
+    }
+
+    /**
+     * PERF-59: request, swap and retire the far ring. Its HOLE is a fully built square of chunks, so the hole never
+     * opens over missing ground. THE RULE (owner, 2026-12-17: the whole far ring vanished on a fast free-cam run):
+     * a far ring that could be drawn is never absent. The old ring stays up until a new one lands, however far the
+     * stream has run on (its hole then sits off-centre; built chunks draw over the ring there, polygon offset), and
+     * _updateChunkRing keeps its hole's chunks (and a pending request's) built meanwhile. Only another seed (epoch)
+     * or ring size drops it. The new ring centres on the stream chunk once its square is built; while streaming lags
+     * behind (sustained speed), on the built square nearest it along the line back to the old hole, so the ring
+     * follows the build front instead of waiting for a square that never completes.
+     * Main-thread cost: a few hundred map lookups per candidate (≤ 2k + 1 of them) while waiting, and one buffer
+     * upload per swap (every 64 m).
+     * @private
+     */
+    _updateFar(ccx, ccz) {
+        const f = this._far
+        const k = this._ringRadius + this._warmMargin
+        const E = f.R + CHUNK_SIZE   // past the fog's close: the camera sits up to ~a chunk off the hole centre
+        const want = f.R > (k + 0.5) * CHUNK_SIZE && this._workers.length > 0
+        this._farShellU.uNoShell.value.set((ccx - k) * CHUNK_SIZE, (ccz - k) * CHUNK_SIZE, (ccx + k + 1) * CHUNK_SIZE, (ccz + k + 1) * CHUNK_SIZE)
+        f.wantKey = want ? `${k}|${E}` : ''
+        if (f.mesh && (f.key !== f.wantKey || f.epoch !== this._epoch)) this._setFar(null)
+        if (!want || f.pending) return
+        if (f.mesh && f.hx === ccx && f.hz === ccz && f.look === f.wantLook) return
+        // The centre: the stream chunk, else the first built square stepping back toward the live ring's hole.
+        const n = f.mesh ? Math.min(2 * k + 1, Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz))) : 0
+        let hx = ccx, hz = ccz, i = 0
+        for (; i <= n; i++) {
+            const t = n ? i / Math.max(Math.abs(f.hx - ccx), Math.abs(f.hz - ccz)) : 0
+            hx = Math.round(ccx + (f.hx - ccx) * t); hz = Math.round(ccz + (f.hz - ccz) * t)
+            if (f.mesh && hx === f.hx && hz === f.hz && f.look === f.wantLook) return   // nothing nearer is built
+            if (this._squareBuilt(hx, hz, k)) break
         }
+        if (i > n) return
+        f.pending = true
+        f.reqHx = hx; f.reqHz = hz
+        f.reqLook = f.wantLook
+        const w = this._workers[this._rrCursor]
+        this._rrCursor = (this._rrCursor + 1) % this._workers.length
+        w.postMessage({ type: 'far', seq: ++f.seq, epoch: this._epoch, key: f.wantKey, look: farLook(this._params),
+            hx, hz, k, E, s: farSpacing(k) })
+    }
+
+    /** PERF-59: is every chunk of the (2k+1)² square around (cx, cz) built? @private */
+    _squareBuilt(cx, cz, k) {
+        for (let dx = -k; dx <= k; dx++) for (let dz = -k; dz <= k; dz++) {
+            if (!this._chunkMap.has(this._chunkKey(cx + dx, cz + dz))) return false
+        }
+        return true
+    }
+
+    /** PERF-59 F (DEC-733): the canopy shell rises in over [a, b] m from the camera (the far billboards' dissolve band). */
+    setFarShell(a, b) {
+        this._farShellU.uShell.value.set(a, b > a ? b : a + 1)
+    }
+
+    /**
+     * PERF-59 F (DEC-732): the far forest's trees for chunks [cx0, cz0, cx1, cz1, …], built in the Worker pool
+     * (terrain-far.js farTreesOfChunk, based on the far ring's grid at this tier's spacing). cb(chunks, offs, data)
+     * runs on the reply. No Worker (headless): never called back, so no far forest.
+     */
+    requestFarTrees(chunks, params, cb) {
+        if (!this._workers.length) return
+        const seq = ++this._farTreeSeq
+        this._farTreeCb.set(seq, cb)
+        const w = this._workers[this._rrCursor]
+        this._rrCursor = (this._rrCursor + 1) % this._workers.length
+        w.postMessage({ type: 'farTrees', seq, chunks, params, s: farSpacing(this._ringRadius + this._warmMargin) }, [chunks.buffer])
+    }
+
+    /** PERF-59: a far ring from the Worker — swap it in if it still fits where the stream is. @private */
+    _onFarReply(d) {
+        const f = this._far
+        if (d.seq !== f.seq) return
+        f.pending = false
+        f.ms = d.ms
+        if (d.epoch !== this._epoch || d.key !== f.wantKey || this._enabled === false) return
+        // The stream ran on while the Worker built it: swap it in if its hole is still whole (_updateChunkRing keeps it).
+        if (!this._squareBuilt(d.hx, d.hz, d.k)) return
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3))
+        g.setAttribute('color', new THREE.BufferAttribute(d.col, 3))
+        g.setAttribute('aCanopy', new THREE.BufferAttribute(d.can, 2))
+        this._farShellU.uCanopyC.value.fromArray(farLook(this._params).canopy)
+        g.setIndex(new THREE.BufferAttribute(d.idx, 1))
+        g.computeBoundingSphere()
+        this._setFar(g, d)
+        f.look = f.reqLook
+    }
+
+    /** PERF-59: replace the far mesh (null = none), then re-apply the chunks' visibility. @private */
+    _setFar(geom, d) {
+        const f = this._far
+        if (f.mesh) {
+            this._scene.remove(f.mesh)
+            f.mesh.geometry.dispose()   // a fresh geometry each swap: dispose frees its GPU buffers (BUG-72)
+            f.mesh = null
+        }
+        if (geom) {
+            const m = new THREE.Mesh(geom, this._farMaterial)
+            m.position.set(d.ox, 0, d.oz)
+            m.visible = !this._chunksHidden
+            this._scene.add(m)
+            f.mesh = m
+            f.hx = d.hx; f.hz = d.hz; f.key = d.key; f.epoch = d.epoch
+        }
+        this._syncChunkVisibility()
+    }
+
+    /**
+     * PERF-59: with a far ring up, a chunk draws when it lies in the ring's hole or in the square around the
+     * current stream chunk (the new row, built before the ring re-centres). The kept band behind (RING_KEEP_MARGIN)
+     * is hidden: the far ring covers it, so the two never overlap there. Without a ring every chunk draws.
+     * @private
+     */
+    _syncChunkVisibility() {
+        for (const ch of this._chunkMap.values()) ch.mesh.visible = this._chunkShown(ch.cx, ch.cz)
+    }
+
+    /** PERF-59: the visibility rule above, for one chunk. @private */
+    _chunkShown(cx, cz) {
+        const f = this._far, k = this._ringRadius + this._warmMargin
+        if (this._chunksHidden) return false
+        if (!f.mesh) return true
+        const sx = this._lastCcx ?? f.hx, sz = this._lastCcz ?? f.hz
+        return Math.max(Math.abs(cx - f.hx), Math.abs(cz - f.hz)) <= k || Math.max(Math.abs(cx - sx), Math.abs(cz - sz)) <= k
     }
 
     /**
@@ -792,6 +965,7 @@ export class TerrainSystem {
         _pt = performance.now()
         this._flushPendingQueue(ccx, ccz)
         perfAdd('terrain.flushPendingQueue', performance.now() - _pt) // mesh build (geometry+carve+normals+colors)
+        this._updateFar(ccx, ccz)   // PERF-59
         // PERF-13: initial-fill burst ends once every chunk of the VISIBLE ring is built — from then
         // on the strict per-frame budgets own the frame (hitches only matter once the player can see).
         // The warm margin is left out: it exists to be built before it is seen, not to hold the burst.
@@ -1207,8 +1381,12 @@ export class TerrainSystem {
         // (Chebyshev distance), not the instant it leaves the build ring. Without the margin, idling
         // on a chunk boundary dispose↔rebuilds the edge row every frame (a stutter that feels random).
         const keepRadius = buildRadius + RING_KEEP_MARGIN
+        // PERF-59: the live far ring's hole, and a pending one's, stay built (_updateFar): ≤ 2 extra squares of chunks.
+        const far = this._far, live = !!far.mesh, req = far.pending && far.reqHx !== undefined
         for (const [key, chunk] of this._chunkMap) {
-            if (Math.max(Math.abs(chunk.cx - ccx), Math.abs(chunk.cz - ccz)) > keepRadius) {
+            if (Math.max(Math.abs(chunk.cx - ccx), Math.abs(chunk.cz - ccz)) > keepRadius
+                && !(live && Math.max(Math.abs(chunk.cx - far.hx), Math.abs(chunk.cz - far.hz)) <= buildRadius)
+                && !(req && Math.max(Math.abs(chunk.cx - far.reqHx), Math.abs(chunk.cz - far.reqHz)) <= buildRadius)) {
                 this._scene.remove(chunk.mesh)
                 this._releaseChunkGeometry(chunk.mesh.geometry)  // PERF-05: recycle (was T-06-03 dispose)
                 this._chunkMap.delete(key)
@@ -1375,6 +1553,7 @@ export class TerrainSystem {
      */
     rebuildAllChunks() {
         this._syncSurfacePalette()
+        this._far.wantLook++   // PERF-59: the far ring re-colours too (re-requested; the old one stays until it lands)
         for (const chunk of this._chunkMap.values()) {
             chunk.localMean = this._localMeanGrid(chunk.cx, chunk.cz)
             this._writeChunkVertexColors(chunk.mesh.geometry, chunk.carveData, chunk.heights, chunk.localMean)
@@ -2212,6 +2391,7 @@ export class TerrainSystem {
             const mesh = new THREE.Mesh(geom, this._material)
             // Center the chunk mesh at the chunk's world-space origin + half-size offset
             mesh.position.set(cx * S + S / 2, 0, cz * S + S / 2)
+            mesh.visible = this._chunkShown(cx, cz)   // PERF-59: a late reply landing in the kept band stays under the far ring
             mesh.receiveShadow = true
             // Terrain CASTS as well as receives: main.js's `sunFar` cascade renders a ±256 m shadow
             // box specifically so ridges shade valleys at low sun. Into that far map ONLY: the near

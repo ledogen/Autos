@@ -33,3 +33,4 @@ src/story*.js (deed award) · result card
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
 - 2026-12-17 lane tx1217: root cause = settle() adds the ½ 'right thing' bonus (1.5) but the card hard-printed '+1' for any points>=1. economy.deedLabel prints the real award; gate test/economy.mjs.
+- 2026-12-18 lane us1218: DEC-765: the card prints "docked $x.xx for damage" (settle() returns docked; dockedLine). Gate test/feedback-lines.mjs. Ready to close.

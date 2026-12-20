@@ -4,7 +4,7 @@
 // of the seed's identity, so the knobs ride in the world code (SM-INV-12):
 //   6/K              Classic — today's world, bit-exact
 //   6/C              Casual
-//   6/T80P120R290    anything else, spelled out: terrain relief %, POI spacing %, road wGrade
+//   6/T80P120R290    anything else, spelled out: terrain relief %, POI spacing % (no longer on the setup page, FEAT-407; old codes still parse), road wGrade
 // A code carries the VALUES, never a hash of them: a hash is one-way, and a code has to rebuild its world.
 //
 // The knobs (a world is `{ t, p, r }`):
