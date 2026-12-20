@@ -173,13 +173,12 @@ round 2 + Fog sliders (DEC-807), FEAT-405 card answers (DEC-790..793), FEAT-403 
 **In flight:**
 - FEAT-418 nature LANDED 6a3ce86d (rock map 512, DEC-809; Bands finer / coarser options). The bands DEFAULT waits on card
   feat418-bands-wide-look.
-- Playtest: PC offline since ~01:00, so it runs on the Mac from a spare worktree DETACHED at main (never the main checkout:
-  a landing reloads Vite and kills the reader). Four starts on 12-20, none reviewable: (1) the Vite reload, (2) stalled at round 2's
-  gas pump, fixed c097bce0, (3) the camp-snack inventory toggle loop, fixed 86607627, (4) Katie's map/waypoint card. Lane pt1220
-  (CarGame-land-pt1220, land/feat-400-round2-walk) is tracing the whole round-2 tutorial against the harness and adding a
-  loop guard. Run its 12-min check, then the 60-min run; review only if the tutorial ends on its own (DEC-728).
+- Playtest: the harness now walks round 2 (lane pt1220; landed c097bce0, 86607627, e332b26a, 3c36aa84). The Mac's 20-min
+  check ran clean to Katie's talk. The PC (back online ~11:00 its time) runs the 60-min capture on bundle main@3c36aa84 and
+  Taildrops the zip back: `tailscale file get` into a fresh dir, unzip, then run the playtest-review skill if the tutorial ended
+  on its own (DEC-728). Long browser jobs on the Mac run from a spare worktree detached at main, never the main checkout.
 - FEAT-403 slice 8 (lane t403s8, CarGame-land-t403s8, land/feat-403-s8-cards @ 07b4235c): card-vs-subject shots script built;
-  its 40-min run rides the playtest walk, so it waits for lane pt1220's harness fixes (merge main into it first; log wip/batch-1217/cardshots-s8.log). Send the results back to a lane that fixes
+  its 40-min run is going on the fixed harness (log wip/batch-1217/cardshots-s8.log). Known overlap from the harness lane: Katie's shop card covers shelf rows 5-7. Send the results back to a lane that fixes
   the real overlaps at the root (dialogue.js / CSS).
 
 **Built, waiting on an owner card (do not land before the answer):**
