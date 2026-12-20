@@ -238,7 +238,7 @@ export const TUT = {
     'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: [], text: `It's pitch dark out there. `
         + `<span class="kc-kb"><span class="dlg-key">L</span> turns</span><span class="kc-pad">the <span class="dlg-key">left stick</span> click turns</span> `
         + `the headlights on. Follow the line home.` },
-        { speaker: 'Mom', text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325
+        { speaker: 'Mom', live: true, text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325; FEAT-403 (DEC-804): read on the move
     'tut-park': [{ speaker: 'Mom', until: 'park', allow: [], hi: ['#poi-prompt'], text: `Pull over and park out front, in the marked spot. Come to a full stop, then `
         + `<span class="kc-kb">tap <span class="dlg-key">Space</span></span><span class="kc-pad">tap <span class="dlg-key" data-pad="brake">RB</span></span> to set the handbrake.` }],
     // At hers that night, when her sleep card opens: glad you're home safe (DEC-325), then hunger and energy (DEC-315: the
@@ -299,9 +299,10 @@ export const TUT = {
         { speaker: KATIE, phone: true, holds: true, until: 'campmenu', allow: ['camp'], hi: ['#hud-b-hint', '#camp-icon'], text: `<span class="kc-kb">Press <span class="dlg-key">Z</span></span><span class="kc-pad">Hold <span class="dlg-key" data-pad="menu">B</span> and select the camping menu</span> `
             + `to look for a campsite. Then drive slowly down the road and look for the best site. Anything flat enough will do!` },
     ],
+    // FEAT-403 (DEC-804): read during the hunt, on the move — live cards.
     'tut-vibe': [
-        { speaker: KATIE, phone: true, answered: true, text: `See that bar? That's the vibe. The yellow is how flat it is &mdash; that counts the most, you don't want to roll out of the tent.` },
-        { speaker: KATIE, phone: true, text: `Purple is the view, green is shade from the trees, and blue is water close by. `
+        { speaker: KATIE, phone: true, answered: true, live: true, text: `See that bar? That's the vibe. The yellow is how flat it is &mdash; that counts the most, you don't want to roll out of the tent.` },
+        { speaker: KATIE, phone: true, live: true, text: `Purple is the view, green is shade from the trees, and blue is water close by. `
             + `Fill the bar as far as you can, then park and make camp.` },
     ],
     // DEC-355: at camp the side menu is not there (B is the card's back), so she names the camp card's own button.

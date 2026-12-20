@@ -4899,7 +4899,8 @@ pad.canThrow = () => {
   return Math.hypot(v.x, v.z) > PAD_THROW_MIN_SPEED || paperRouteSystem.owedWithin(p.x, p.z, PAD_THROW_NEAR_M)
 }
 pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
-pad.cardHolds = () => dialogueSystem.holding   // FEAT-288: B turns a press-any-key card (gamepad.js)
+pad.cardHolds = () => dialogueSystem.holding || pad.cardLive()   // FEAT-288: B turns a press-any-key card (gamepad.js)
+pad.cardLive = () => !!dialogueSystem.current()?.live             // FEAT-403 (DEC-804): …and a live one, early, as Enter
 let _padReticle = false   // the pad's aim put the reticle up
 // FEAT-389: F2 hides the UI (a screenshot view); F2 again brings it back.
 document.addEventListener('keydown', e => {
@@ -4958,6 +4959,14 @@ document.addEventListener('keyup', e => {
 // driven through, paused out of, or logged over. Cards only appear while parked, but "only" is not
 // a guarantee worth relying on.
 document.addEventListener('keydown', e => {
+  // FEAT-403 (DEC-804): a live card (read while driving) needs no press; Enter (the pad's B) turns it early, every other
+  // key drives on under it.
+  if (dialogueSystem.current()?.live) {
+    if (e.key !== 'Enter' || e.repeat) return
+    e.preventDefault(); e.stopPropagation()
+    if (!_dlgFill()) { dialogueSystem.advance(); _renderDialogue() }
+    return
+  }
   if (!dialogueSystem.holding) return   // DEC-359: a card that waits for an action lets every key through
   if ((e.key === 'm' || e.key === 'M') && _tutDrive()) return   // FEAT-170: M is the skip's hold (below)
   if (e.repeat) return                                          // held key ≠ several presses
@@ -6739,7 +6748,7 @@ function _pumpPrice (q) {
 /** The pump island whose zone the truck is in (story mode, no dialogue up), or null. */
 /** DEC-323 → DEC-801: on a played firing day every pump is shut and its halo hidden but while the early fill-up is the
  *  stop (DEC-776) — the tank is done by the snack, whose peanuts are bought from a shopping spot. */
-function _pumpsShut () { return _firingDay() && dialogueSystem.has(DLG.played) && _dayStop() !== 'pump' }
+function _pumpsShut () { return _firingDay() && dialogueSystem.has(DLG.played) && (_dayStop() !== 'pump' || !_gasCallPaid()) }   // DEC-804: a short leg — the pump waits for her $3
 function _pumpInReach () {
   if (!storySystem.isActive() || storySystem.isEntering()) return null
   if (_campUi || _campBusy || _pumpsShut()) return null

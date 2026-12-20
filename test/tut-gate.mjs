@@ -143,7 +143,7 @@ for (const [name, c] of cards) if (c.until) ok(untils.has(c.until), `${name}: un
 ok(/if \(stop === 'mom' && _evePump && !_evePump\.done && dialogueSystem\.has\(DLG\.momCall\)\) _tut\('tut-gas'\)/.test(mainSrc), "DEC-776: mom's gas call follows her first call, on the way")
 ok(DLG.TUT['tut-gas'].every(c => c.live && c.phone) && DLG.TUT['tut-gas'].filter(c => c.pays === 'gas').length === 1 && !DLG.TUT['tut-gas'].at(-1).holds, 'DEC-777: the gas call is live, one card pays, it hangs up')
 ok(/: _evePump && !_evePump\.done && dialogueSystem\.has\('tut-gas'\) \? 'pump'[^\n]*\n  : !dialogueSystem\.has\('tut-handover'\) \? 'mom'/.test(mainSrc), 'DEC-776: the pump is the stop before her door')
-ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && _dayStop\(\) !== 'pump' \}/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
+ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
 ok(!('tut-snackcamp' in DLG.TUT) && !/pump: 10/.test(mainSrc), 'the old send-off card and the pump stamp are gone')
 ok(/onWaypoint: \(p\) => [^\n]*_tutWaypointOk\(p\) && _setWaypoint\(p\)/.test(mainSrc), 'main.js: every waypoint drop passes _tutWaypointOk')
 
@@ -242,7 +242,13 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(!/'tut-drive'/.test(main) && !('tut-drive' in DLG.TUT), "the pedals card ('tut-drive') is retired")
   ok(!/dialogueSystem\.play\(DLG\.momCall/.test(main) && /_tut\(DLG\.momCall, MOM_CALL\)/.test(main), 'no card on "play": mom\'s call is queued by _firstDrive once rolling')
   ok(/if \(dialogueSystem\.tickLive\(_playedS\)\) _renderDialogue\(\)/.test(main), 'live cards turn on _playedS (stops when paused)')
-  ok(idExists('drive-hint') && /'ignition-hint', 'drive-hint'/.test(main), 'the pedals prompt exists and hides under a window like the key\'s') }
+  ok(idExists('drive-hint') && /'ignition-hint', 'drive-hint'/.test(main), 'the pedals prompt exists and hides under a window like the key\'s')
+  // DEC-804: the cards read on the move are live; Enter (the pad's B) turns one early and no other key does; the pump waits for her $3
+  ok(DLG.TUT['tut-vibe'].every(c => c.live) && DLG.TUT['tut-lights'][1].live, 'DEC-804: the hunt\'s vibe cards and the night drive\'s advice are live')
+  ok(/if \(dialogueSystem\.current\(\)\?\.live\) \{\n    if \(e\.key !== 'Enter' \|\| e\.repeat\) return/.test(main), 'DEC-804: Enter turns a live card early, every other key drives on')
+  const gp = readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')
+  ok(/const k = pad\.cardLive\(\) \? 'Enter' : 'Escape'/.test(gp) && /pad\.cardLive = \(\) => !!dialogueSystem\.current\(\)\?\.live/.test(main), "DEC-804: the pad's B turns a live card as Enter")
+  ok(/_dayStop\(\) !== 'pump' \|\| !_gasCallPaid\(\)\)/.test(main), 'DEC-804: the early pump stays shut until her $3 card') }
 
 console.log(fails ? `tut-gate: ${fails} FAIL` : `tut-gate: PASS (${steps} steps)`)
 process.exit(fails ? 1 : 0)

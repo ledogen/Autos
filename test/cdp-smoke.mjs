@@ -2877,7 +2877,11 @@ const STEPS = [
       for (let i = 0; i < 40; i++) {
         if (!await speaker()) { await sleep(beatMs); if (!await speaker()) return n }
         if (stopAt && await speaker() === stopAt) return n
-        if (await js('window.__tutorial().live')) { check(await until(() => js('!window.__tutorial().live'), 40000), 'a live card never turned'); continue }   // FEAT-403: it turns by itself
+        if (await js('window.__tutorial().live')) {   // FEAT-403 (DEC-804): it turns by itself — recorded as each passes, no press
+          for (let k = 0; k < 160 && await js('window.__tutorial().live'); k++) {
+            const w = `${await speaker()}: ${await js('document.getElementById("dlg-text")?.textContent ?? ""')}`; if (w !== said[said.length - 1]) said.push(w)
+            await sleep(250) }
+          check(!await js('window.__tutorial().live'), 'a live card never turned'); continue }
         if (await js('window.__tutorial().until')) { await sleep(1500)   // typed out, then recorded once
           const w = `${await speaker()}: ${await js('document.getElementById("dlg-text")?.textContent ?? ""')}`; if (w !== said[said.length - 1]) said.push(w)
           return n }   // DEC-359: a card that waits for an action stays up (the game runs under it); the caller does the action, which clears it
