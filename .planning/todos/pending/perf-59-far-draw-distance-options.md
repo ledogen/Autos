@@ -12,7 +12,7 @@ lane: unplaced
 # PERF-59: render much further at no added cost (options for the owner)
 
 ## Next steps
-- Orchestrator: BROWSER JOBS (Log 2026-12-17, p59g): fog before/after shots → owner look on the new fog (DEC-759); the free-cam-backwards pop check on High. Then bench with PERF-40 and land. Then C → B → D (DEC-732/734).
+- Orchestrator: BROWSER JOBS (Log 2026-12-20, fog2, branch land/perf-59-fog-2): fog before/after shots at 13:00 / golden hour / dusk / night, cdp-smoke, pad-e2e → owner look on the thinner far-ring fog and the Fog folder sliders (DEC-807); the free-cam-backwards pop check on High. Then bench with PERF-40 and land. Then C → B → D (DEC-732/734).
 
 ## Summary
 Today the world ends at 184 m on Normal: a fog edge closes there, because that is where the built terrain ends.
@@ -337,6 +337,8 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
 - [x] the far-ring pop on a fast run fixed (old ring + hole kept until the new square is built), gate `terrain-far`
 - [x] fog thin near the player, ramping from the far ring (DEC-759), `fogNear` per tier
 - [ ] BROWSER JOBS: fog shots + owner look; free-cam-backwards pop check on High
+- [x] far-ring fog thinned + Fog folder sliders: near / far density, linearity, max opacity (≤ 0.95), tint (DEC-807)
+- [ ] BROWSER JOBS for DEC-807: fog shots (13:00, golden hour, dusk, night), cdp-smoke, pad-e2e; owner look
 - [ ] benched (PERF-40) and landed
 
 ## Decisions
@@ -344,6 +346,7 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
   at the built edge and dissolve there. DEC-057 holds: the ring is rebuilt cold from `height()`, never stored.
 - DEC-732/733/734: the far forest (F) to the haze, canopy shell past it; then B → C → D.
 - DEC-759: fog thin near the player, ramping up fast from where the far ring starts.
+- DEC-807: thin the far-ring fog too; Fog sliders (near/far density, linearity, max opacity, tint). Replaces DEC-759's far half.
 
 ## Open questions
 - Which option, and in what order (card `perf59-far-pick`).
@@ -397,3 +400,8 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
   No shader program change (uniform values only). Free-cam pop BROWSER job: test/perf59-freecam-pop.mjs (3319197e).
   Gates: affected set of main.js/sky.js/terrain.js --serial, RUN-ALL all 80 green (wip/perf-59/gates-p59g.log).
 - 2026-12-18 (lane p59g): pop job FAILED on 3419f368 at 100 m/s High (absent up to 20.8 s): streaming cannot hold the square at Shift-boost speed (MAX_BUILDS_PER_FRAME 1, a 13-chunk row every 0.64 s), so the k-chunk drop fired and no new square ever completed. 80a20ae4: no distance drop at all (only seed / ring size), the new ring centres on the nearest built square back along the run (follows the build front), pending hole kept built. Gate terrain-far extended (fails on 3419f368). Pop job now runs 20 and 100 m/s and logs square-built % + hole lag.
+- 2026-12-20 (lane fog2, DEC-807): sky.js THE CURVE replaces the exp² haze + far edge ramp: τ = d·(near + (far − near)·u^p/(p+1)), u = d / reach, opacity max·(1 − e^−τ), + a rim closing the reach's last 10 %. FOG_PARAMS defaults near 0, far 2 (τ per reach), p 1, max 0.85, tint white; tiers scale τ by (fogNear/0.5)² (Low ×1.96). Tint baked into the fog cube (re-bake on change); uniforms only. Fog %, before → after:
+  Low    100 m 27→23 · far ring inner 120 m 36→31 · mid 184 m 65→56 · 0.9 R 223 m 90→68 · reach 247 m 100
+  Normal 100 m 4→3 · inner 184 m 13→11 · mid 339 m 62→32 · 0.9 R 445 m 100→47 · reach 494 m 100
+  High   100 m 2→2 · inner 376 m 23→20 · mid 554 m 57→37 · 0.9 R 659 m 96→47 · reach 733 m 100
+  Ultra  100 m 1→1 · inner 504 m 22→19 · mid 746 m 50→37 · 0.9 R 890 m 89→47 · reach 989 m 100
