@@ -1458,6 +1458,9 @@
     #run-hud .rh-money { grid-column: 2; grid-row: 1; justify-self: end; }
     #run-hud .rh-clock { grid-column: 1 / -1; grid-row: 2; }
     #run-hud .rh-deeds:nth-of-type(3) { grid-column: 1 / -1; grid-row: 3; }   /* the requisition line, when there is one */
+    /* FEAT-403 slice 12 (DEC-805): the optional goals, four quiet lines at the block's foot while the deed beat is the goal; a done one is struck */
+    #run-hud .rh-goals { grid-column: 1 / -1; color: var(--r-dim); padding-top: 2px; }
+    #run-hud .rh-goals > * { display: block; }
     #energy-meter { align-content: center; border-top-width: 1px; }   /* main.js sets display block/none inline */
     /* The scroller's window reads as a track (tape ends are blank paper at the start of a state ladder, not a gap). */
     .sc-v { background: color-mix(in srgb, var(--r-ink) 9%, transparent); }

@@ -4561,6 +4561,7 @@ const serviceCenter = new ServiceCenter({
   // FEAT-184 (DEC-151): on the evening, one tire is on mom — a mounted one or a bare one (the shelf's old tire is always
   // there), the part once and its fitting once.
   locked: (e) => _snackLock(e),   // DEC-356: the tutorial's snack stop sells the peanuts alone
+  goal: (k) => { if (!_tutDrive()) runEconomy.goals[k] = true },   // FEAT-403 (DEC-805): the tutorial's own buys (peanuts, mom's tire) tick nothing
   onMom: (id, k) => _firingDay() && _momOwes[k] && (k === 'patch' ? id === 'patch' : id === 'spareTire' || PARTS[id]?.slot === 'tire'), useMom: (id, k) => { _momOwes[k] = false },
   onChange: () => serviceScreen.render(),
 })
@@ -9139,8 +9140,8 @@ function _renderRunHud () {
   // time — "Day 3, 2:15 am" — so this is where the player looks to read a deadline (owner,
   // 2026-10-15). Whole minutes, which also keeps the snapshot key from re-writing the DOM at 10 Hz.
   const clock = formatDue(Math.floor(daySystem.clockH() * 60) / 60)
-  const goal = _goalLine(s.halfPoints)
-  const key = `${s.money}|${s.halfPoints}|${clock}|${reqText}|${goal}`
+  const goal = _goalLine(s.halfPoints), goals = _goalsHtml(goal)
+  const key = `${s.money}|${s.halfPoints}|${clock}|${reqText}|${goal}|${goals}`
   if (key === _runHudKey && el.style.display === 'block') return
   _runHudKey = key
   const deeds = formatDeeds(s.halfPoints)
@@ -9148,7 +9149,7 @@ function _renderRunHud () {
     // R-02: the tally reads against the camp's gate, so the carrot is on the HUD from minute one.
     + `<span class="rh-deeds">${goal ?? `${deeds} / ${ECONOMY_PARAMS.campDeeds} good deeds`}</span><br>`
     + (reqText ? `<span class="rh-deeds">${reqText}</span><br>` : '')
-    + `<span class="rh-clock">${clock}</span>`
+    + `<span class="rh-clock">${clock}</span>` + goals
   el.style.display = 'block'
 }
 
@@ -9165,6 +9166,15 @@ function _goalLine (halfPoints) {
   if (!o || o === 'deeds') return `get ${n} good deeds \u00b7 ${formatDeeds(halfPoints)} / ${n}`
   const camp = poiSystem.list().find(q => q.type === 'expeditionCamp')
   return camp && _inPoiSpot(camp) ? 'join the expedition party' : 'visit the expedition camp'
+}
+/** FEAT-403 slice 12 (DEC-805, owner: "Buy something to eat" "Get better camping gear" "Get better tires" And "Upgrade the
+ *  truck" under "get 6 good deeds", each ticked off when done, never a popup): four quiet lines while the deed beat is the goal
+ *  and the tutorial is over (Larry's call names them). The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
+const GOALS = [['eat', 'buy something to eat'], ['camp', 'get better camping gear'], ['tires', 'get better tires'], ['truck', 'upgrade the truck']]
+function _goalsHtml (goal) {
+  const o = _campOffer()
+  if (!goal || (o && o !== 'deeds') || _tutDrive()) return ''
+  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}</span>`).join('')}</span>`
 }
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode

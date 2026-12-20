@@ -55,6 +55,17 @@ const READS = {
     combine: { inv: [0, 1] }, exchange: { inv: [0] }, fitFromInventory: { inv: [0] }, swapPair: { inv: [0] },
     buyAndFit: { shelf: [0] }, buyToInventory: { shelf: [0] }, buyAndEat: { shelf: [0] },
 }
+/** FEAT-403 slice 12 (DEC-805): which optional goal a cart line ticks at checkout — 'eat' (a food item, carried or eaten
+ *  here), 'camp' (a camp-kind item), 'tires' (a tire better than stock fitted: bought onto a corner or from the inventory)
+ *  or 'truck' (any other part better than stock fitted) — else null. Better than stock = a family other than 'oem' / 'old',
+ *  so the tutorial's replacement tire and a like-for-like part are not an upgrade. `id` is what the line names (READS). */
+export function goalOf (m, id) {
+    const kind = ITEMS[id]?.kind
+    if (m === 'buyAndEat' || m === 'buyToInventory') return kind === 'food' ? 'eat' : kind === 'camp' ? 'camp' : null
+    const p = PARTS[id]
+    if (!['buyAndFit', 'exchange', 'fitFromInventory', 'swapPair'].includes(m) || !p || p.family === 'oem' || p.family === 'old') return null
+    return p.slot === 'tire' ? 'tires' : 'truck'
+}
 /** An inventory row as what it is, not where it is. */
 const rowKey = (r) => { if (!r) return null; const { index, key, ...rest } = r; return JSON.stringify(rest) }
 
@@ -89,6 +100,7 @@ export class ServiceCenter {
      *   stock() / unstock(i)       this shop's shelf now (src/shop-stock.js shelf / take)
      *   freeRepairs() / useFreeRepair()   repairs owed for nothing (expedition-rewards); optional
      *   onMom(id, k) / useMom(id, k)   on mom (FEAT-184): part `id`'s k = 'part' or 'labour' is free, once; optional
+     *   goal(k)                    FEAT-403 (DEC-805): a paid line ticked optional goal `k` (goalOf); optional
      *   locked(e)                  DEC-356: why shelf entry `e` is not for sale now (a short line), or null; optional
      *   onChange()                 something changed; the screen re-renders
      */
@@ -159,7 +171,8 @@ export class ServiceCenter {
     queue (m, args, label) {
         this.unpreview()
         this._snap ??= this._capture()
-        const line = { m, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args) }
+        const r = READS[m] ?? {}, named = r.shelf ? this.stock()[args[r.shelf[0]]]?.id : r.inv ? this.inventory.list()[args[r.inv[0]]]?.id : null
+        const line = { m, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
         this._line = line
         let ok = false
         runLog.hold = line.events   // BUG-288: the job's fit/grant events log at checkout, and not at all if the line is removed
@@ -198,6 +211,7 @@ export class ServiceCenter {
         if (t.hours > 0) d.advanceHours(t.hours)
         for (const l of this.cart) if (l.eat > 0) d.eat?.(l.eat)   // after the table time, so the hold runs from the last bite
         for (const l of this.cart) for (const [type, data] of l.events) runLog.event(type, data)
+        for (const l of this.cart) if (l.goal) d.goal?.(l.goal)   // FEAT-403 slice 12: the optional goals tick on paying
         runLog.on && runLog.event('purchase', { at: 'service', ...t, wallet: d.money(),
             lines: this.cart.map(l => ({ m: l.m, label: l.label, args: l.args, price: l.price, earn: l.earn, hours: l.hours, eat: l.eat, free: l.free, mom: l.mom.length })) })
         this.cart = []; this._snap = null
