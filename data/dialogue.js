@@ -73,11 +73,9 @@ const KATIE = 'Katie'
  *  frames each call. In person (her door, Larry's house, the manager, Katie at the camp): no field, neither card. */
 export const PHONE = { ring: { speaker: 'Phone', text: `Ring ring ring` }, click: `&lt;click&gt;` }
 
-/** The firing: played over the camera's slow move round the burger joint (owner, 2026-11-05), at 07:00 (DEC-299). DEC-320:
- *  Billy arrives late on the phone with Katie, who wishes him luck with the boss; the boss fires him. DEC-307 → DEC-324: not a
- *  word about the paycheck. */
-export const FIRING = [
-    { speaker: KATIE, phone: true, answered: true, text: `Alright, you made it. I'll let you go. Good luck with your boss &mdash; I bet he's real upset with you.` },
+/** The firing: played over the camera's slow move round the burger joint (owner, 2026-11-05), at 07:00 (DEC-299). The boss
+ *  fires him (DEC-320); DEC-800 dropped Katie's wrap-up call before it. DEC-307 → DEC-324: not a word about the paycheck. */
+export const FIRING = [   // FEAT-403 (DEC-800): the manager's line alone — Katie speaks in the tutorial only
     { speaker: 'The manager', text: `Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore.` },
 ]
 

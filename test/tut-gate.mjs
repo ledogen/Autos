@@ -187,7 +187,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
         `P8: ${f[i - 1].speaker} → ${f[i].speaker} (${same ? 'cycle' : 'slide'}): ${JSON.stringify(m[i])}`)
     }
   }
-  ok(changes > 5, `P8: the scripts hold ${changes} changes of speaker (the ring card → the caller counts)`) }
+  ok(changes >= 5, `P8 (FEAT-403: the firing and her first call lost one each): the scripts hold ${changes} changes of speaker (the ring card → the caller counts)`) }
 
 // ── 6. FEAT-305 (tutorial round 5) ──
 { const nav = readFileSync(new URL('../src/menu-nav.js', import.meta.url), 'utf8'), hud = readFileSync(new URL('../src/hud-menu.js', import.meta.url), 'utf8')

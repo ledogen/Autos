@@ -2909,7 +2909,8 @@ const STEPS = [
       const was = await js('document.body.classList.contains("pad-on")')
       await js('document.body.classList.add("pad-on")'); await gateShot(name); if (!was) await js('document.body.classList.remove("pad-on")') }
     // DEC-320: the firing opens on Katie's call, wrapping up as Billy arrives; then the manager.
-    check(await until(async () => await speaker() === 'Katie', 3000), `the run did not open on the firing's call (speaker "${await speaker()}")`)
+    // FEAT-403 (DEC-800): every run opens on the manager's line alone.
+    check(await until(async () => await speaker() === 'The manager', 3000), `the run did not open on the manager's line (speaker "${await speaker()}")`)
     // FEAT-288 P8 (DEC-426 Q2): every card shown from here, with the slide it came with — the copy leaving (.dlg-ghost's
     // 'dlg-out') and the live panel's 'dlg-in', each as the side it moves by (-1 left, +1 right, 0 none) — and a sequence's
     // end as { end, out }. Read off the page's own animations; nothing in src/ records it.
@@ -2959,35 +2960,18 @@ const STEPS = [
       await mouse('mouseReleased', 500, 200); await sleep(500)
       const o6 = await orbitAt()
       check(dAng(o5, o6) < -0.3, `a right drag did not turn the firing's orbit: ${dAng(o5, o6).toFixed(3)} rad`)
-      check(await card() === t0 && await speaker() === 'Katie', `the stick or the right drag turned the firing's card ("${t0}" → "${await card()}")`)
+      check(await card() === t0 && await speaker() === 'The manager', `the stick or the right drag turned the firing's card ("${t0}" → "${await card()}")`)
       check(!await js('window.__gps()'), `BUG-203: the GPS has a line under the firing: ${JSON.stringify(await js('window.__tutorial()'))}`) }
     // DEC-299: about 07:00; FEAT-184 (DEC-159): day −1, so a played tutorial enters free will on day 0
     check(Math.abs(a.h + 17) < 0.1, `the firing is not at 07:00 on day 0 (clockH ${a.h})`)
     // BUG-136: the days before the clock's zero; the HUD read day 0 as "Day 0, -6 am".
     const hudClock = () => js('document.querySelector("#run-hud .rh-clock")?.textContent')
     check(await until(async () => await hudClock() === 'Day 0, 7 am', 3000), `the HUD clock at the firing reads "${await hudClock()}", want "Day 0, 7 am" (BUG-136)`)
-    // FEAT-288 P8: Katie's <click> cycles in place; the manager is a change of speaker. FEAT-305 (owner: "flip this"): every
-    // change runs one way: Katie's card leaves by the right, his comes in from the left, and leaves by the right at the end.
-    // A press mid-slide (here a click, dispatched in the same task as the press that started the slide, so it IS mid-slide
-    // on any load) lands his card whole and is spent: he is still up. Then presses as fast as CDP sends them, keys and
-    // clicks: the cards shown are the framed script's, none lost.
-    await tap('Enter'); await sleep(120)   // Katie's first card (filled under the orbit checks) → her <click>
-    const mid = await js(`(() => { const p = document.getElementById('dialogue-panel'), run = () => p.getAnimations().some(a => a.id === 'dlg-in' && a.playState === 'running')
-      const words = () => [...document.querySelectorAll('#dlg-text span')].filter(w => !w.children.length)
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-      const sp = document.getElementById('dlg-speaker').textContent, sliding = run(), ghost = !!document.querySelector('.dlg-ghost')
-      document.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }))
-      return { sp, sliding, ghost, landed: !run(), filled: words().every(w => w.style.visibility !== 'hidden'), after: document.getElementById('dlg-speaker').textContent } })()`)
-    check(mid.sp === 'The manager' && mid.sliding && mid.ghost, `P8: the change of speaker to the manager did not slide: ${JSON.stringify(mid)}`)
-    check(mid.landed && mid.filled && mid.after === 'The manager', `P8: a click mid-slide did not land the manager's card whole, or turned it: ${JSON.stringify(mid)}`)
-    for (let i = 0; i < 12 && await speaker(); i++) {   // as fast as CDP goes, alternating key and click
-      if (i % 2) await tap('Enter'); else { for (const type of ['mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: 400, y: 200, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }) } }
+    // FEAT-288 P8 / FEAT-305: the manager's card (DEC-800: the firing's only one) turns on a press and leaves by the right.
+    // (The press-mid-slide check rode Katie's card → the manager; with one card there is no change of speaker here.)
+    for (let i = 0; i < 6 && await speaker(); i++) { await tap('Enter'); await sleep(200) }
     { const R = await js('window.__dlgRec'), cards = R.filter(r => !r.end), want = new DialogueSystem(PHONE)._frame(FIRING)
-      check(1 + cards.length === want.length && cards.every((c, i) => c.sp === want[i + 1].speaker),
-        `P8: the firing's cards shown are not its script's (${want.length} framed, the first read before): ${JSON.stringify(R)}`)
-      check(cards[0]?.tx === '<click>', "the firing's call did not hang up (<click>) before the manager (DEC-354)")
-      check(cards[0]?.out === 0 && cards[0]?.in === 0, `P8: Katie's <click> slid — the same speaker must cycle in place: ${JSON.stringify(cards[0])}`)
-      check(cards[1]?.sp === 'The manager' && cards[1].out === 1 && cards[1].in === -1, `FEAT-305: Katie's card did not leave by the right, the manager's come in from the left: ${JSON.stringify(cards[1])}`)
+      check(want.length === 1 && want[0].speaker === 'The manager' && cards.length === 0, `DEC-800: the firing is not the manager's one card: ${JSON.stringify(R)}`)
       check(R.at(-1)?.end && R.at(-1).out === 1, `FEAT-305: the manager's card did not leave by the right: ${JSON.stringify(R.at(-1))}`) }
     // The card: up, the sim held under it; "play" on seed 6 loads the tutorial seed with seed 6 to come back to.
     check(await until(() => js('document.getElementById("tut-card").style.display === "flex"'), 3000), `the firing did not end on the tutorial card: ${JSON.stringify(await tut())}`)
@@ -3854,20 +3838,20 @@ const STEPS = [
       else if (!pays) check(got.money === clean.money && Math.abs(got.gal - clean.gal) < 0.01, `${name}: the skip's wallet and tank differ from a clean skip's: ${JSON.stringify(got)} vs ${JSON.stringify(clean)}`)
     }
     // FEAT-288 P6 / BUG-203: a skip at three moments of the opening — mid-orbit, the stick just let go; on the intro's card;
-    // under mom's ring — leaves the camera on the truck, nothing locked or ringed, and the GPS on its normal path: a
+    // under the key's prompt after "play" (FEAT-403: was mom's ring) — leaves the camera on the truck, nothing locked or ringed, and the GPS on its normal path: a
     // waypoint's line shows, and turned against it "Wrong way" does (no alert left silenced).
     for (const at of ['orbit', 'card', 'call']) {
       await js('document.getElementById("pm-menu").click()')
       await js('document.getElementById("mm-new").click()')
       await js(`document.getElementById("su-seed").value = "${TUTORIAL.seed}"; document.getElementById("su-start").click()`)
       check(await until(() => js(live), 45000, 250), `skip at the ${at}: the tutorial run never went live`)
-      check(await until(async () => await speaker() === 'Katie', 5000), `skip at the ${at}: the run did not open on the firing`)
+      check(await until(async () => await speaker() === 'The manager', 5000), `skip at the ${at}: the run did not open on the firing`)
       if (at === 'orbit') { await padOn(); await js('__fp.axes[2] = 1'); await sleep(400); await js('__fp.axes[2] = 0'); await padOff() }
       else {
         for (let i = 0; i < 12 && !await js('document.getElementById("tut-card").style.display === "flex"'); i++) { await tap('Enter'); await sleep(250) }
         if (at === 'call') {
           await js('document.getElementById("tc-play").click()')
-          check(await until(async () => await speaker() === 'Phone', 5000), `skip at the ${at}: "play" did not ring`)
+          check(await until(() => js('getComputedStyle(document.getElementById("ignition-hint")).opacity === "1"'), 5000), `skip at the ${at}: "play" did not show the key's prompt (FEAT-403)`)
         }
       }
       for (let i = 0; i < 2 && await js('window.__tutorial().phase !== "free"'); i++) { await key('m', true); await sleep(1300); await key('m', false); await sleep(300) }
@@ -4020,7 +4004,7 @@ const STEPS = [
     check(await until(dlg, 3000), 'the pad\'s run did not open on the firing')
     const txt = () => js('document.getElementById("dlg-text").textContent.slice(0, 40)')
     const t0 = await txt(); await btn(0); await btn(0); await sleep(200)
-    check(await txt() !== t0, 'A did not turn the firing\'s card')
+    check(!await dlg() || await txt() !== t0, 'A did not turn the firing\'s card')
     // FEAT-184 (DEC-147): the firing ends on the card; the D-pad to "play", A — a random seed, so the tutorial seed loads
     // (DEC-157).
     for (let i = 0; i < 12 && await js('document.getElementById("tut-card").style.display !== "flex"'); i++) { await btn(0); await sleep(150) }
