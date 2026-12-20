@@ -1,6 +1,6 @@
 ---
 id: DEC-771
-status: standing
+status: superseded
 decided: 2026-12-18
 area: ui
 governs: src/main.js, index.html, src/vehicle-model.js, key strip, side menu, headlights
