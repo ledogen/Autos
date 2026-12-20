@@ -98,6 +98,9 @@ const SCRUB_LP       = 700     // Hz — center of the scrub lowpass
 const SCRUB_Q        = 1.6     // up from 0.9: enough resonance that the moving corner below is
                                // AUDIBLE. A flat lowpass on brown noise sweeps inaudibly — it just
                                // gets duller and brighter, which reads as "noise", not as a surface.
+const SCRUB_HP       = 300     // Hz — FEAT-398 (owner 2026-12-20: "a low frequency noise on the new tire screeches… if it's part
+                               // of the tire screech we should remove it"): brown noise is +6 dB/oct downward, so the lowpass alone
+                               // left a rumble ~23 dB hotter at 50 Hz than at 700 Hz that read as rolling / wind. 2nd-order HP cuts it.
 const SCRUB_MIX      = 0.85    // relative to the screech level. This bed sits UNDER the voice.
 // The scrub cutoff moves on two very slow incommensurate sweeps and nothing else: no random walk, no
 // level AM. Everything is sub-0.3 Hz, so it CANNOT shudder by construction — the band breathes over
@@ -373,7 +376,12 @@ export function ensureTireAudio () {
   scrubLp.frequency.value = SCRUB_LP
   scrubLp.Q.value = SCRUB_Q
   scrubLp.connect(scrubGain)
-  loopNoise(ctx, brown).connect(scrubLp)
+  const scrubHp = ctx.createBiquadFilter()
+  scrubHp.type = 'highpass'
+  scrubHp.frequency.value = SCRUB_HP
+  scrubHp.Q.value = Math.SQRT1_2
+  scrubHp.connect(scrubLp)
+  loopNoise(ctx, brown).connect(scrubHp)
 
   // Two very slow sweeps summed into the cutoff. Deliberately LFOs only — a random walk on a
   // filter cutoff is what reads as twitching, so there is none here.
