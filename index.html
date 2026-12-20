@@ -1555,6 +1555,7 @@
        Close menu no row, the cursor on the top pick, as before DEC-637 made the look paper everywhere. */
     #park-zone { display: contents; }
     #park-zone #inv-dock { order: -1; }
+    #lights-row { order: -2; }   /* DEC-806: Headlights is the topmost row, so no other row gains a press */
     body.story-run #jobdet-row { order: 1; }
     body.story-run #dmg-dock { order: 2; }
     body.story-run #park-zone #inv-dock { order: 3; }
@@ -2026,6 +2027,16 @@
 
     <!-- The icon column. damage-screen.js prepends its own row (the truck, V) above these. -->
     <div id="hud-icons">
+      <!-- DEC-771 / DEC-806 (the TOP row of the list, above Job details): the headlights key (off / low / high), always there. A click or the pad's menu pick sends the L keydown vehicle-model.js listens for. -->
+      <div class="hud-row" id="lights-row" data-name="Headlights">
+        <div class="hud-icon" id="lights-icon" title="headlights: off / low / high (L)">
+          <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <path d="M24,9 C14,9 9,14 9,20 C9,26 14,31 24,31 Z" fill="currentColor"/>
+            <path d="M28,13 H37 M28,20 H37 M28,27 H37" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <span class="keycap">L</span>
+        </div>
+      </div>
       <div class="hud-row" id="hud-b-hint" data-name="Close menu"><div class="hud-icon" id="close-icon" title="hold B: the list; pick this row to close it">hold <span class="kc-pad kc-round">B</span><span class="kc-kb cl-key">B</span></div></div>
       <!-- FEAT-342 (DEC-553): the hold-B menu's first row while a job is in hand; main.js shows it, hud-menu.js walks to it. -->
       <div class="hud-row" id="jobdet-row" data-name="Job details" style="display:none">
@@ -2079,16 +2090,6 @@
             <span><i class="lg-water"></i>water</span>
           </div>
           <div id="camp-prompt-text"></div>
-        </div>
-      </div>
-      <!-- DEC-771: the headlights key (off / low / high), always there. A click or the pad's menu pick sends the L keydown vehicle-model.js listens for. -->
-      <div class="hud-row" id="lights-row" data-name="Headlights">
-        <div class="hud-icon" id="lights-icon" title="headlights: off / low / high (L)">
-          <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-            <path d="M24,9 C14,9 9,14 9,20 C9,26 14,31 24,31 Z" fill="currentColor"/>
-            <path d="M28,13 H37 M28,20 H37 M28,27 H37" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-          </svg>
-          <span class="keycap">L</span>
         </div>
       </div>
     </div>

@@ -1521,7 +1521,7 @@ function _machineWords () {
 let _rotAt = 0
 const _rotWarned = new Set()
 // FEAT-410: a passing message rides the HUD's transient toast (#say-toast: 4 s, a second line replaces the first, queued while a window is open) and NEVER the alert strip, which a critical alert owns.
-function _say (text) { const el = document.getElementById('say-toast'); if (el) { el.textContent = text; _flash(el, ALERT_WORD_S * 1000) } }
+function _say (text, html = false) { const el = document.getElementById('say-toast'); if (el) { el[html ? 'innerHTML' : 'textContent'] = text; _flash(el, ALERT_WORD_S * 1000) } }
 /** Per frame: the morning line after a sleep, the afternoon line after a long skip, the rot warning (once a second). */
 function _feedbackLines () {
   const k = daySystem.takeSkip()
@@ -1533,8 +1533,22 @@ function _feedbackLines () {
   for (const l of rotLines(inventorySystem.list(), _rotWarned)) _say(l)
 }
 /** Per frame: expire old words, mirror the GPS wrong-way flag, and paint the alert the cycle shows. */
+/** DEC-806: "turn on your headlights with [L]" when it is dark and the lamps are off. DARK = nightFactor >= 0.5 (sun 1 deg below the horizon,
+ *  the middle of the sky's 4..-6 deg ramp; a bore's shade counts, as it lights the beams). Fires after 5 s of dark-and-off (no flicker at the
+ *  dusk edge), then once per dusk: re-armed when daylight returns (nightFactor < 0.2), or, if the lamps were turned on, after they are
+ *  turned off again and 60 s of dark-and-off pass. Never with a menu or card up (_menuUp). */
+let _lhNight = 0, _lhT = 0, _lhNeed = 5
+function _lightsToast (dt) {
+  if (_lhNight < 0.2) _lhNeed = 5
+  const wait = _lhNight >= 0.5 && getHeadlightMode() === 0
+  if (getHeadlightMode() > 0 && _lhNight >= 0.5 && _lhNeed === Infinity) _lhNeed = 60
+  if (!wait) { _lhT = 0; return }
+  if (_menuUp()) return
+  if ((_lhT += dt) >= _lhNeed) { _lhNeed = Infinity; _say(`turn on your headlights with ${keycap('L')}`, true) }
+}
 function _paintAlerts (dt) {
   _pumpToasts()
+  _lightsToast(dt)
   _feedbackLines()
   // BUG-297 (DEC-607): a window open freezes the alerts: the cycle does not advance and a word's expiry is pushed out by the
   // time the window was up, so a word fired meanwhile starts its ALERT_WORD_S when the window closes. Critical alerts (DEC-327)
@@ -11727,7 +11741,7 @@ function loop (t) {
   setBakedShade(shadowBake.atlasTexture, ATLAS_N, shadowBake.tilePx, _labActive ? 0 : propShadowStrength() / SHADOW_FAR_SPLIT,
     shadowBake._shear, _renderPos.y - RANGER_PARAMS.cgHeight)
   const _nightF = Math.max(skySystem.nightFactor(), (1 - truckBore) / (1 - BORE_SHADE_DEEP))
-  setNightFactor(_nightF)
+  setNightFactor(_nightF); _lhNight = _nightF
   gpsSystem?.setNight(_nightF)   // FEAT-238
   syncMeshesToState(vehicleState)
   campfire.update(frameTime, skySystem.nightFactor())   // no-op unless a camp is up
