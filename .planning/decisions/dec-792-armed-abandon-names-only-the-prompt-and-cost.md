@@ -9,7 +9,7 @@ supersedes:
 
 # DEC-792: Tapping J shows only the abandon prompt and its cost
 
-**Ruling.** "The J menu is all crammed on one line and doesn't read very nicely. After tapping J it should just say \"J abandon mission one hour\"" Agent wording: the armed button reads the J key, "abandon job", and the clean-up cost as "1 h" (the game's time style) when the load is strapped; no back glyph.
+**Ruling.** "The J menu is all crammed on one line and doesn't read very nicely. After tapping J it should just say "J abandon mission one hour"" Agent wording: the armed button reads the J key, "abandon job", and the clean-up cost as "1 h" (the game's time style) when the load is strapped; no back glyph.
 
 **Why.** Less crammed.
 
