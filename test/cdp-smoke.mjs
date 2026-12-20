@@ -1763,10 +1763,21 @@ const STEPS = [
     const [m1, n1] = [await js('window.__econ.money'), await coffees()]
     check(price > 0 && Math.abs(m0 - m1 - price) < 0.005, `buying a coffee listed at $${price} took $${(m0 - m1).toFixed(2)}`)
     check(n1 === n0 + 1, `buying a coffee left ${n1} coffees (had ${n0})`)
+    // FEAT-403 slice 12 (DEC-805): a camp item paid for at checkout ticks "get better camping gear"
+    const blanket = 'Array.from(document.querySelectorAll("#svc-screen [data-act=node][data-slot]")).find(r => /Blanket/.test(r.textContent))'
+    await js(`${blanket}.click()`); await js('document.querySelector("#svc-screen .sv-kids [data-act=stow]").click()')
+    check(await js('!window.__econ.goals.camp'), 'FEAT-403: a camp item in the cart ticked its goal before checkout')
+    await js('document.querySelector("#svc-screen [data-act=checkout]").click()')
+    check(await js('window.__econ.goals.camp === true'), `FEAT-403: the blanket's checkout did not tick camp: ${await js('JSON.stringify(window.__econ.goals)')}`)
     await sleep(1000)
     check(await js('window.__day().clockH()') === h0, 'the clock ran while the shop was open')
     await tap('Escape')
     check(await until(async () => !await open(), 1000), 'Esc left the shop open')
+    { await sleep(300)   // FEAT-403 slice 12: the run HUD's four goal lines under the deed goal, the camp one struck
+      const g = await js('({ goal: document.querySelector("#run-hud .rh-deeds")?.textContent, lines: [...document.querySelectorAll("#run-hud .rh-goals > *")].map(e => e.tagName + ":" + e.textContent) })')
+      if (!/^get \d+ good deeds/.test(g.goal ?? '')) console.log(`  store: goal line "${g.goal}" is not the deed beat — goals list not checked`)
+      else check(g.lines.length === 4 && g.lines.includes('S:\u2713 get better camping gear'),
+        `FEAT-403: the goals list reads ${JSON.stringify(g.lines)}`) }
     await tap(' ')   // brake off: the next step parks fresh
     await sleep(300)
   }],
