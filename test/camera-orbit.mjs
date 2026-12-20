@@ -16,7 +16,7 @@
 globalThis.document ??= { addEventListener () {}, querySelector: () => null, exitPointerLock () {} }
 const THREE = await import('three')
 const { updateCamera, snapCamera, setCameraBoomProbe } = await import('../src/camera.js')
-const { createOrbit, orbitLook, stepOrbit } = await import('../src/camera-orbit.js')
+const { createOrbit, orbitLook, stepOrbit, lookParked } = await import('../src/camera-orbit.js')
 const { boomFreeFraction, BOOM_CLEARANCE } = await import('../src/camera-boom.js')
 const { pad, PAD_PARAMS } = await import('../src/gamepad.js')
 const { ORBIT_HOLD_NEVER } = await import('../src/settings.js')
@@ -156,6 +156,18 @@ for (const flip of [false, true]) {
   const ratio = (Math.max(...wob) - Math.min(...wob)) / 6
   ok(Math.abs(reach(0.632) - 0.333) < 0.02 && Math.abs(reach(0.95) - 0.733) < 0.02 && Math.abs(ratio - 0.368) < 0.02,
     `heading float: 30° step 63 % in ${reach(0.632).toFixed(3)} s, 95 % in ${reach(0.95).toFixed(3)} s; 2 Hz ±3° wobble at ${ratio.toFixed(3)} (before FEAT-353: 0.333 / 0.733 s, 0.368)`)
+}
+
+// h. FEAT-420 (DEC-796): the look holds while parked, releases on a pedal or > 0.5 m/s.
+ok(lookParked(0, 0, 0, 0) && lookParked(0.3, 0.3, 0.05, 0) && !lookParked(0, 0, 0.06, 0) && !lookParked(0, 0, 0, 0.06) && !lookParked(0.5, 0, 0, 0),
+  'look hold: parked = < 0.5 m/s and throttle/brake <= 0.05; a pedal or 0.5 m/s releases')
+{
+  const o = createOrbit(), tr = { pos: { x: 0, y: 0, z: 0 }, fwd: { x: 0, y: 0, z: -1 }, vel: { x: 0, y: 0, z: 0 }, spinY: 0, upY: 1, snap: true, speed: Math.PI / 2, flip: true }
+  stepOrbit(o, { ...tr, looking: false }, STEP); orbitLook(o, 1, 0.1)
+  for (let k = 0; k < 600; k++) stepOrbit(o, { ...tr, snap: false, looking: lookParked(0, 0, 0, 0) }, STEP)
+  ok(o.yawOff === 1, 'parked 10 s: the dragged yaw offset does not move')
+  for (let k = 0; k < 180; k++) stepOrbit(o, { ...tr, snap: false, looking: lookParked(0, 0, 0.5, 0) }, STEP)
+  ok(Math.abs(o.yawOff) < 0.01, `throttle pressed: swings back straight (${o.yawOff.toFixed(4)} rad left after 3 s)`)
 }
 
 reset()

@@ -32,3 +32,8 @@ FEAT-345 (DEC-571), first second and trims noted:
 - `ambience/campfire.flac`: GDC 2018 Part 6of8, The Sound Keeper - Small Fire, "sm-fire-firewood-small-03-DPAmono" (loop)
 - `ambience/jobsite.flac`: GDC 2020 Part14of14, Wav Junction Sound Effects - Tools, "0005_Hammer_on_Wood"
 - `ambience/stream-far.flac`, `stream-near.flac`: GDC Game Audio Bundle 4of5, Sound Ex Machina - Water Flow, "Rapid small river flow (close perspective) 02", "Calm small river flow (close perspective) 01" (loops)
+
+FEAT-398 round 3 (DEC-723), tyre squeal loops, all GDC 2018 Part 5of8, Pole Position - Skids & Screeches Tarmac (mono 32 kHz, spans joined and loop-crossfaded by `tools/audio-proto/squeal-r3-cut.mjs`):
+- `tire/breakaway.flac`: "Skids_Tarmac_t3_exterior_skidding_wet_tires_CSS5_handheld", 0.9-3.6 s + 6.3-9.0 s + 12.3-14.6 s (three breakaway chirps with their tails)
+- `tire/slide.flac`: "Skids_Tarmac_t4_exterior_skidding_in_circles_MKH8060_stand", 20.5-27 s (steady scrub)
+- `tire/squeal.flac`: same take, 108-114 s (tonal squeal)

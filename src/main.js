@@ -76,7 +76,7 @@ import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its s
 import { MENU_PLACES, MENU_CAM, menuCamLocal, menuLensShiftMm, uiZoom } from '../data/menu-places.js'   // FEAT-365: the menu world's place and shot
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
-import { initHints, hintsNewRun, hintFire, hintUse, hintsTaught, hintsSeen, hintsReset, hintLoadingHtml } from './hints.js'   // FEAT-395: first-time hints + the how-to page
+import { initHints, hintsNewRun, hintFire, hintUse, hintsTaught, hintsSeen, hintsReset, hintLoadingHtml, placeHint } from './hints.js'   // FEAT-395: first-time hints + the how-to page
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
@@ -1391,7 +1391,7 @@ let _cardHold = false
 // FEAT-62: the paper-route scenario's definition while one runs. It is story mode under a guard: the run is built
 // fresh, never written to the player's save slot, never discards it, and leaves for the main menu (_startPaperScenario).
 let _paperScenario = null
-function _heldPause () { return _seatsPending > 0 || _resumeHold || _runEndOpen || _tutCardOpen || (_pauseOpen && scenarioSystem.isActive()) || (_cardHold && dialogueSystem.holding) }
+function _heldPause () { return _seatsPending > 0 || _resumeHold || _runEndOpen || _tutCardOpen || (_pauseOpen && scenarioSystem.isActive()) || (_cardHold && dialogueSystem.holding) || film.replayOn }   // FEAT-391: a playing take holds the sim
 function isTeleportEnabled () { return _gameMode === 'freeroam' || _gameMode === 'story' }
 window.__setGameMode = (m) => { _gameMode = m }
 
@@ -1521,7 +1521,7 @@ function _machineWords () {
 let _rotAt = 0
 const _rotWarned = new Set()
 // FEAT-410: a passing message rides the HUD's transient toast (#say-toast: 4 s, a second line replaces the first, queued while a window is open) and NEVER the alert strip, which a critical alert owns.
-function _say (text) { const el = document.getElementById('say-toast'); if (el) { el.textContent = text; _flash(el, ALERT_WORD_S * 1000) } }
+function _say (text, html = false) { const el = document.getElementById('say-toast'); if (el) { el[html ? 'innerHTML' : 'textContent'] = text; _flash(el, ALERT_WORD_S * 1000) } }
 /** Per frame: the morning line after a sleep, the afternoon line after a long skip, the rot warning (once a second). */
 function _feedbackLines () {
   const k = daySystem.takeSkip()
@@ -1533,8 +1533,22 @@ function _feedbackLines () {
   for (const l of rotLines(inventorySystem.list(), _rotWarned)) _say(l)
 }
 /** Per frame: expire old words, mirror the GPS wrong-way flag, and paint the alert the cycle shows. */
+/** DEC-806: "turn on your headlights with [L]" when it is dark and the lamps are off. DARK = nightFactor >= 0.5 (sun 1 deg below the horizon,
+ *  the middle of the sky's 4..-6 deg ramp; a bore's shade counts, as it lights the beams). Fires after 5 s of dark-and-off (no flicker at the
+ *  dusk edge), then once per dusk: re-armed when daylight returns (nightFactor < 0.2), or, if the lamps were turned on, after they are
+ *  turned off again and 60 s of dark-and-off pass. Never with a menu or card up (_menuUp). */
+let _lhNight = 0, _lhT = 0, _lhNeed = 5
+function _lightsToast (dt) {
+  if (_lhNight < 0.2) _lhNeed = 5
+  const wait = _lhNight >= 0.5 && getHeadlightMode() === 0
+  if (getHeadlightMode() > 0 && _lhNight >= 0.5 && _lhNeed === Infinity) _lhNeed = 60
+  if (!wait) { _lhT = 0; return }
+  if (_menuUp()) return
+  if ((_lhT += dt) >= _lhNeed) { _lhNeed = Infinity; _say(`turn on your headlights with ${keycap('L')}`, true) }
+}
 function _paintAlerts (dt) {
   _pumpToasts()
+  _lightsToast(dt)
   _feedbackLines()
   // BUG-297 (DEC-607): a window open freezes the alerts: the cycle does not advance and a word's expiry is pushed out by the
   // time the window was up, so a word fired meanwhile starts its ALERT_WORD_S when the window closes. Critical alerts (DEC-327)
@@ -1873,6 +1887,7 @@ const SELECTORS = {
 function _applyUiScale (pct) {
   document.documentElement.style.setProperty('--ui-zoom', pct / 100)
   if (pct >= 130) document.documentElement.dataset.uiScale = 'big'; else delete document.documentElement.dataset.uiScale
+  placeHint()
 }
 _applyUiScale(_settings.uiScale)
 window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs sizes the UI
@@ -3039,7 +3054,7 @@ if (_PROF) {
 // Phase 7 (SEED-04 / D-09): rebuildTerrainFull = Path B debounced rebuild (Worker reinit + re-seat);
 //   changeSeed = update worldSeed then fire Path B.
 // FEAT-399: filming rigs. Recording renders the canvas at 1920x1080 (CSS size untouched) and puts it back after.
-const film = createFilmCam({ camera, canvas: renderer.domElement, setRecordSize: on => {
+const film = createFilmCam({ camera, canvas: renderer.domElement, seed: () => _seedString, setRecordSize: on => {
   if (on) { renderer.setPixelRatio(1); renderer.setSize(1920, 1080, false); camera.aspect = 16 / 9 }
   else { applyRenderResolution(); camera.aspect = window.innerWidth / window.innerHeight }
   camera.updateProjectionMatrix()
@@ -8286,6 +8301,7 @@ document.addEventListener('keydown', (e) => {
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
   _toggleCampSeek()
 })
+document.getElementById('lights-icon')?.addEventListener('click', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l' })))   // DEC-771: the key strip's headlights row = the L key (vehicle-model.js)
 document.getElementById('cp-make')?.addEventListener('click', _makeCamp)
 document.getElementById('cp-cancel')?.addEventListener('click', _closeCampUi)
 document.getElementById('cp-break')?.addEventListener('click', _breakCamp)
@@ -8423,8 +8439,15 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
 }
 // Story-mode DOM. Two surfaces: the offer/result panel (over the map) and the in-run HUD.
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
-/** FEAT-406: the objective's two lines — "[distance] - [place]", then the task in its own (dim, lighter) style. */
-const _objectiveHtml = (dist, place, task) => `${_esc(dist)} - ${_esc(place)}<br><span class="mh-task">${_esc(task)}</span>`
+/** FEAT-406 (DEC-785): the objective is ONE line in the lighter .mh-obj type — "[distance] - [place]" while driving there; once
+ *  there (no distance) the action alone ("take the pack"). */
+const _objectiveHtml = (dist, place) => `<span class="mh-obj">${dist == null ? _esc(place) : `${_esc(dist)} - ${_esc(place)}`}</span>`
+/** DEC-785: a demolition site's real target, read off its target kinds ("the drums", "the signs and barricades"). */
+const _siteNouns = (targets) => {
+  const n = new Set(targets.map(t => /^(barrel|drumOpen)$/.test(t.kind) ? 'drums' : t.kind === 'smallCrate' ? 'crates' : t.kind === 'roadBarrier' ? 'barricades' : 'signs'))
+  const a = ['signs', 'crates', 'drums', 'barricades'].filter(x => n.has(x))
+  return 'the ' + (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0])
+}
 function _renderMissionUI () {
   const panel = document.getElementById('mission-panel')
   if (panel) { delete panel.dataset.result; delete panel.dataset.trouble }   // BUG-109: set again below while it shows a result (FEAT-342: and a red-band card)
@@ -8540,7 +8563,7 @@ function _renderMissionUI () {
       // end, in his words — whichever way the truck comes in. Then the running total.
       const toLine = site && _site?.mission === m.mission ? _siteApproachM() : null
       // FEAT-406 (owner 2026-12-17): "drive to the old drums until you're near them, then the quantities" — two lines, like every objective.
-      if (!beat && site) { _hudHtml(hudText, toLine != null ? _objectiveHtml(km(toLine), 'the old drums', 'drive there') : `${site.smashed} / ${site.of} <span class="mh-task">smashed</span>`); break }
+      if (!beat && site) { _hudHtml(hudText, toLine != null ? _objectiveHtml(km(toLine), _siteNouns(_site.targets)) : `${site.smashed} / ${site.of} <span class="mh-task">smashed</span>`); break }
       hudText.textContent = beat ?? toGo()
         + (!m.mission?.legs ? '' : m.mission.fetch ? (m.leg === 0 ? '   · to pickup' : `   · back to ${_fetchHomeLabel(m.mission)}`)
           : ` · stop ${m.leg + 1} of ${m.mission.legs.length}: ${_legLabel(m.mission, m.curLeg())}`)   // FEAT-89; FEAT-291: the stop the GPS leads to
@@ -8647,14 +8670,14 @@ function _renderMissionUI () {
         // DEC-290 (owner, 2026-11-15): "…check your tire with (mapped control)": the damage screen's key, V or the pad's B.
         if (_flatOwed()) hudText.innerHTML = `pull over and check your tire with ${keycap('V')}`
         else if (q) {
-          const left = km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(q.x - vp.x, q.z - vp.z))
+          const leftM = line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(q.x - vp.x, q.z - vp.z), left = km(leftM)
           const place = q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)
-          // FEAT-406 (owner 2026-12-17): [distance] - [place] on line 1, the task in its own style on line 2, always two lines
-          // (supersedes DEC-570's one-line "1.5 mi Drive to Mom's"). The task words are an agent's (the owner edits them here).
-          const task = { joint: 'collect your last paycheck', mom: 'drive there', pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
-            snack: 'buy peanuts', pump: 'pump gas', camp: 'camp for the night', home: 'drive home' }[_dayStop()] ?? 'drive there'
-          _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch', 'drive out')   // DEC-345's guiding place
-            : _objectiveHtml(left, place, task))
+          // FEAT-406 / DEC-785: "[distance] - [place]" while driving there; within ARRIVED_M of a stop that has an action, that
+          // action alone is the line. Mom's, home and the ranch have no action. The task words are an agent's.
+          const task = { joint: 'collect your last paycheck', pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
+            snack: 'buy peanuts', pump: 'pump gas', camp: 'camp for the night' }[_dayStop()]
+          _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch')   // DEC-345's guiding place
+            : task && leftM < 30 ? _objectiveHtml(null, task) : _objectiveHtml(left, place))
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
       } else if (_bossHudText) {   // FEAT-326 (DEC-528): _paintBossReadout owns the line during an attempt
@@ -8663,7 +8686,7 @@ function _renderMissionUI () {
         // BUG-205 (owner 11-17): along the line the GPS shows (its re-plan when the truck strays), DEC-270's rule; it was
         // crow-flies, so on a winding road it read short and grew while the line was driven correctly.
         const vp = vehicleState.position, line = _tutLine(_waypoint.route)
-        _hudHtml(hudText, _objectiveHtml(km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(_waypoint.x - vp.x, _waypoint.z - vp.z)), 'your waypoint', 'drive there'))
+        _hudHtml(hudText, _objectiveHtml(km(line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(_waypoint.x - vp.x, _waypoint.z - vp.z)), 'your waypoint'))
       }
       break
   }
@@ -11711,6 +11734,9 @@ function loop (t) {
   const _renderAlpha = accumulator / PHYSICS_DT
   _renderPos.copy(_prevRenderPos).lerp(vehicleState.position, _renderAlpha)
   _renderQuat.copy(_prevRenderQuat).slerp(vehicleState.quaternion, _renderAlpha)
+  // FEAT-391: a playing take re-poses the drawn truck (the sim is held) and swaps its wheel / lamp fields in; film.swapOut below.
+  const _take = film.playFrame(frameTime, vehicleState)
+  if (_take) { _renderPos.copy(_take.position); _renderQuat.copy(_take.quaternion) }
 
   // Temporarily substitute interpolated pos/quat so meshes and camera both render at subframe time.
   const _physPos  = vehicleState.position
@@ -11727,7 +11753,7 @@ function loop (t) {
   setBakedShade(shadowBake.atlasTexture, ATLAS_N, shadowBake.tilePx, _labActive ? 0 : propShadowStrength() / SHADOW_FAR_SPLIT,
     shadowBake._shear, _renderPos.y - RANGER_PARAMS.cgHeight)
   const _nightF = Math.max(skySystem.nightFactor(), (1 - truckBore) / (1 - BORE_SHADE_DEEP))
-  setNightFactor(_nightF)
+  setNightFactor(_nightF); _lhNight = _nightF
   gpsSystem?.setNight(_nightF)   // FEAT-238
   syncMeshesToState(vehicleState)
   campfire.update(frameTime, skySystem.nightFactor())   // no-op unless a camp is up
@@ -11736,19 +11762,19 @@ function loop (t) {
   // still the render copy here; restored below). Ground sampler = _fxGroundY (mirrors queryContacts).
   // Cheap no-op when no wheel is working.
   _fxGroundY.reset(); looseSurfaceFactor.reset()   // S-64: fresh per-frame wheel-point caches
-  // BUG-283: the run-end card holds the game, so the three particle pools are not stepped at all — what is on screen holds still.
-  if (!_runEndOpen) dustSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  // BUG-283: the run-end card holds the game, so the three particle pools are not stepped at all — what is on screen holds still. FEAT-391: a playing take too (v1 records no particles).
+  if (!_runEndOpen && !_take) dustSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Tire smoke — same render-pose timing and ground sampler as dust above, and BUG-38 gives it the
   // same looseSurfaceFactor too: smoke reads it INVERTED (full on pavement, a thin floor off it)
   // while dust and spray read it forward. No lab special-case here — looseSurfaceFactor answers for
   // the lab itself (its own surface, on the pavement effect class), so all four consumers agree.
   smokeSystem.setFireSmoke(campfire.smokeSource())   // ASSET-90: the dead campfire's wisps ride this pool (DEC-397)
-  if (!_runEndOpen) smokeSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  if (!_runEndOpen && !_take) smokeSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Dirt spray — same render-pose timing and ground sampler; additionally gated by
   // looseSurfaceFactor so clods only fly where there is loose material to throw.
-  if (!_runEndOpen) dirtSpraySystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  if (!_runEndOpen && !_take) dirtSpraySystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Phase 6: update terrain chunk ring each render frame (outside physics accumulator).
   // ground.position.x/z snapping removed — ground mesh removed; terrain chunks replace it.
@@ -12209,7 +12235,7 @@ function loop (t) {
   const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
   updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)))
   _cameraDrawnT = drawnT
-  film.update(vehicleState, frameTime)   // FEAT-399: no-op unless filming; takes the camera over from updateCamera
+  film.update(vehicleState, frameTime, drawnT)   // FEAT-399: no-op unless filming; takes the camera over from updateCamera. FEAT-391: records a take
   flushPadRumble(pad.active && getCameraMode() !== 'freecam')   // FEAT-247: one mixed vibration effect per frame
   debrisSystem.update(_renderAlpha)   // FEAT-36: engine → debris meshes, at the truck's render alpha
   // FEAT-26: the slide director — the odometer's draw, the pick ahead, the release, the fade. Held with the sim;
@@ -12224,6 +12250,7 @@ function loop (t) {
   _paintBossReadout()
 
   // Restore physics position/quaternion — the interpolated copies were render-only.
+  film.swapOut(vehicleState)   // FEAT-391: the take's wheel / lamp fields go back to the live ones
   vehicleState.position  = _physPos
   vehicleState.quaternion = _physQuat
   // FEAT-365: the truck show + fixed camera (over the chase camera) while the menu shows the menu world. AFTER the restore:

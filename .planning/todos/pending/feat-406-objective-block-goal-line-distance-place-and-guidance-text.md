@@ -12,7 +12,8 @@ lane: Spare, Sonnet, UI/text
 # FEAT-406: Objective block: a goal line for every story beat, "[distance] [place] / task", demolition switch, wrong-way, stuck reset
 
 ## Next steps
-Do after FEAT-416 (scale). Sonnet lane builds the goal line + two-line objective together; then the demolition and wrong-way rows.
+Round 2 (DEC-785) built on branch land/feat-406-words-2: one-line objective in lighter type, action on arrival, real demolition target. Owner look: BROWSER JOB `node test/feat406-shots.mjs` (pictures in wip/FEAT-406/). Remaining: row 5 (stuck prompt).
+(Older note follows.) Do after FEAT-416 (scale). Sonnet lane builds the goal line + two-line objective together; then the demolition and wrong-way rows.
 
 ## Summary
 The text that says where to go and why: a top goal line for each story beat, a two-line objective, demolition drive-to-then-count, a trustworthy wrong-way toast, and a robust stuck-reset prompt instead of the off-road countdown.
@@ -28,7 +29,7 @@ Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brac
 
 ## Tracker
 - [x] Goal line chain: get 6 good deeds > visit the expedition camp > join the expedition party > drive past the rock-slides
-- [x] Objective is always two lines: [distance] [place] / task (task in its own style)
+- [x] Objective is one line: [distance] - [place]; the action alone on arrival, lighter type (DEC-785; was two lines, DEC-750)
 - [x] Demolition shows "drive to the old drums" until near, then the counts
 - [x] Wrong-way toast does not fire on the route's own turns (reads the route under the truck, not 8 m ahead); [x] no arrow: the toast is enough (owner 2026-12-18, DEC-287 stands)
 - [ ] Off-road countdown removed; stuck prompt (press key to reset) shows only when stuck
@@ -46,3 +47,4 @@ src/hud.js · src/mission*.js · src/off-road*.js · data/dialogue.js
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
 - 2026-12-17: lane f406 built rows 1-3 (DEC-750) and the wrong-way fix of row 4 (gps.js tangent under the truck). Not done: the arrow (DEC-287 dropped the U-turn arrow on purpose) and row 5 (stuck detector + key; DEC-321/DEC-281 govern the tutorial countdown). Questions in the lane report. Look: BROWSER JOB handed back.
 - 2026-12-18 lane us1218: owner: "No, the toast is enough (DEC-287 stands)"; arrow row closed, no new record.
+- 2026-12-19 lane o406: owner answered feat406-objective-words (DEC-785): second line dropped, action replaces the objective on arrival (<30 m), lighter 15 px/600 type, demolition names its real target (`_siteNouns`), camp split kept. Pictures: BROWSER JOB handed back.
