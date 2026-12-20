@@ -171,8 +171,8 @@ round 2 + Fog sliders (DEC-807), FEAT-405 card answers (DEC-790..793), FEAT-403 
 (DEC-798), FEAT-403 slice 12 goals (c0125493, + anchored-hint fallback fix). Gate fixes: feedback-lines + hints list main.js in extraDeps.
 
 **In flight:**
-- land/feat-418-nature (CarGame-land-nature): rock map at 512 (DEC-809) + Bands finer / coarser options; main merged, gates →
-  smoke → pad queued (log wip/batch-1217/*-f418.log). Land when green; the bands DEFAULT waits on card feat418-bands-wide-look.
+- FEAT-418 nature LANDED 6a3ce86d (rock map 512, DEC-809; Bands finer / coarser options). The bands DEFAULT waits on card
+  feat418-bands-wide-look.
 - Playtest: the PC went offline ~01:00 and its 60-min run never came back, so it runs on the Mac (chrome-slot) after nature's
   browser jobs: log wip/batch-1217/playtest-1220.log, package wip/playtest/<stamp>/. If the tutorial reached its end, run the
   playtest-review skill on the package (DEC-728).
