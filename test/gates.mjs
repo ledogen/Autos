@@ -313,7 +313,7 @@ export const GATES = [
     desc: 'BUG-168: the real truck into a rigid wall and a tree gets the right contact-to-damage result' },
   { file: 'side-tree-wheel.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'BUG-185: a wheel meets a tree trunk as the tire cylinder, not a sphere' },
-  { file: 'hints.mjs', subsystem: 'ui', cost: 'fast', extraDeps: ['data/hints.js'],
+  { file: 'hints.mjs', subsystem: 'ui', cost: 'fast', extraDeps: ['data/hints.js', 'src/main.js'],   // reads main.js as text
     desc: 'FEAT-395: first-time hints show once, one at a time, retire on use, return once after 3 runs, off means off' },
   { file: 'alert-reports.mjs', subsystem: 'ui', cost: 'fast', extraDeps: [],
     desc: 'FEAT-216 / DEC-327: the HUD alert rules in src/alerts.js fire at their thresholds' },
