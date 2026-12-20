@@ -15,6 +15,7 @@
 //    in place, a change of speaker slides the old card out to the right and the new one in from the left (FEAT-305: one
 //    way, every change), the first card enters from the left and the last leaves to the right. (The browser
 //    half — the slide on screen, a press mid-slide, reduced motion — is test/cdp-smoke.mjs's opening step.)
+// 6. FEAT-403 (DEC-775): the first drive — Mom's call as live cards, no card before the first control.
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { BINDINGS } from '../src/gamepad.js'
@@ -199,7 +200,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/if \(!k\.closest\('\.kc-pad'\) && _DLG_PAD_KEYS\.has/.test(dlgView), 'item 4: a pad half\'s dlg-key is not re-read as a keyboard key')
   ok(Object.values(DLG.TUT).flat().every(c => !/>View</.test(c.text)), 'item 6: no card names the pad\'s View')
   // item 11: a press-any card shuts the screens under it; item 12: the lesson's spare fits only the flat corner
-  ok(/if \(card && card !== _dlg\.card && !card\.until\) \{ damageScreen\.close\(\); inventoryScreen\.close\(\) \}/.test(dlgView), 'item 11: a card that owns every key shuts the inventory under it')
+  ok(/if \(card && card !== _dlg\.card && !card\.until && !card\.live\) \{ damageScreen\.close\(\); inventoryScreen\.close\(\) \}/.test(dlgView), 'item 11: a card that owns every key shuts the inventory under it (FEAT-403: a live one owns none)')
   ok(/corner: \(c\) => trap \? damageModel\.flat\[c\] : !e\.flat/.test(main), 'item 12: the trap\'s spare is offered the flat corner alone') }
 
 // FEAT-350 (DEC-578): the inventory opens moving, eating works moving, every other action keeps the parking brake.
@@ -211,6 +212,31 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/el\.matches\('#inv-icon\.ready'\)/.test(hud) && /#hud-icons \.hud-icon:not\(#camp-icon, #close-icon, #jobdet-icon, #inv-icon\.ready\)|\.hud-icon:not\(#camp-icon, #close-icon, #jobdet-icon, #inv-icon\.ready\)/.test(html), 'DEC-578: the side list walks Inventory and inks it moving')
   const day = readFileSync(new URL('../src/day.js', import.meta.url), 'utf8')
   ok(!/eat \(satietyH\) \{[^}]*advance/.test(day), 'DEC-578: eating advances no game time (day.js eat() only sets the satiety counter)') }
+
+// 6. FEAT-403 (DEC-775): the first drive. Mom's call is live cards (read while driving): none holds the sim or the keys,
+//    each turns by itself after liveS on a pausable clock, the framing click is live too, and no card plays before the
+//    first control (the key and the pedals are System prompts, index.html #ignition-hint / #drive-hint).
+{ const { liveS, LIVE_MIN_S } = await import('../src/dialogue.js')
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  ok(DLG.MOM_CALL.every(c => c.live && c.phone && !c.until && !c.allow), 'DEC-775: every MOM_CALL card is live, on the phone, waits for nothing')
+  ok(DLG.MOM_CALL[0].answered && !/how's everything going/.test(DLG.MOM_CALL.map(c => c.text).join(' ')), 'DEC-775: Billy called her (no ring), as if he just told her')
+  const d = new DialogueSystem(DLG.PHONE)
+  d.play('mom-call', DLG.MOM_CALL)
+  const framed = d._queue.length
+  ok(framed === DLG.MOM_CALL.length + 1 && d._queue.every(c => c.live) && d._queue.at(-1).call === 'click', 'DEC-354: the live call ends on a live <click>, no ring')
+  ok(d.active && !d.holding, 'a live card holds neither the sim nor the keys')
+  let t = 100, turns = 0
+  ok(!d.tickLive(t), 'the first tick only starts its clock')
+  const need = liveS(d.current())
+  ok(need >= LIVE_MIN_S && !d.tickLive(t + need - 0.01), `a live card stays up its reading time (${need.toFixed(1)} s)`)
+  ok(d.tickLive(t + need + 1e-6) && d.progress().n === 2, 'a live card turns by itself once its reading time has run')
+  for (let i = 0; i < 20 && d.active; i++) { t += 60; d.tickLive(t); t += 60; if (d.tickLive(t)) turns++ }
+  ok(!d.active && turns === framed - 1, `the whole call plays out on its own (${turns + 1} of ${framed})`)
+  ok(liveS({ text: 'Hi.' }) === LIVE_MIN_S && liveS({ text: Array(30).fill('word').join(' ') }) > 10, 'liveS: a floor, then longer with the words')
+  ok(!/'tut-drive'/.test(main) && !('tut-drive' in DLG.TUT), "the pedals card ('tut-drive') is retired")
+  ok(!/dialogueSystem\.play\(DLG\.momCall/.test(main) && /_tut\(DLG\.momCall, MOM_CALL\)/.test(main), 'no card on "play": mom\'s call is queued by _firstDrive once rolling')
+  ok(/if \(dialogueSystem\.tickLive\(_playedS\)\) _renderDialogue\(\)/.test(main), 'live cards turn on _playedS (stops when paused)')
+  ok(idExists('drive-hint') && /'ignition-hint', 'drive-hint'/.test(main), 'the pedals prompt exists and hides under a window like the key\'s') }
 
 console.log(fails ? `tut-gate: ${fails} FAIL` : `tut-gate: PASS (${steps} steps)`)
 process.exit(fails ? 1 : 0)

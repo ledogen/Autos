@@ -81,16 +81,15 @@ export const FIRING = [
     { speaker: 'The manager', text: `Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore.` },
 ]
 
-/** Mom's call, once the player chose the tutorial at the intro's card (FEAT-184): her reaction to the firing (DEC-321),
- *  then come by the house (DEC-304); FEAT-184's key card last (the truck sits dead after her call), so the call's click
- *  comes after it (DEC-354). */
+/** Mom's call, once the player chose the tutorial at the intro's card (FEAT-184). FEAT-403 (DEC-775): Billy calls her once
+ *  the truck is rolling ("as if you just told her the news and she tells you to come home"), so the call is already going
+ *  (`answered`: no ring) and her greeting (DEC-321's "Hey, how's everything going?") is gone; then her reaction (DEC-321),
+ *  come by the house (DEC-304). Live cards (src/dialogue.js `live`): read while driving, each turning by itself. The key and
+ *  the pedals left her call: the System prompts before it teach them (index.html #ignition-hint, #drive-hint). */
 export const MOM_CALL = [
-    { speaker: 'Mom', phone: true, text: `Hey, how's everything going?` },
-    { speaker: 'Mom', phone: true, text: `He what?&hellip; I can't believe it. Just like that, after all the time you've been there.` },
-    { speaker: 'Mom', phone: true, text: `Come on by the house, honey. I've got something for you.` },
-    { speaker: 'Mom', phone: true, text: `Press <span class="dlg-key">M</span> for the map if you forgot the way.` },
-    { speaker: 'Mom', phone: true, until: 'engine', allow: [], hi: ['#ignition-hint'], text: `And honey &mdash; the truck won't start itself. `
-        + `<span class="kc-kb">Hold <span class="dlg-key">I</span></span><span class="kc-pad">Hold <span class="dlg-key">Y</span></span> to turn the key.` },
+    { speaker: 'Mom', phone: true, answered: true, live: true, text: `He what?&hellip; I can't believe it. Just like that, after all the time you've been there.` },
+    { speaker: 'Mom', phone: true, live: true, text: `Come on by the house, honey. I've got something for you.` },
+    { speaker: 'Mom', phone: true, live: true, text: `Press <span class="dlg-key">M</span> for the map if you forgot the way.` },
 ]
 
 /** DEC-326: Larry's call once the played tutorial's last paycheck is in hand — two cards, how to beat the game. A skip
@@ -144,10 +143,9 @@ export const TUT = {
 
     // FEAT-170 stage 4: the opening's lessons, in mom's voice, in the order they come. PLACEHOLDER words
     // (Lane A's draft, 2026-11-06; the owner writes them — FEAT-148).
-    // FEAT-184 (the worst day, stage 3): the key first — the truck sits dead after her call — then the pedals.
     // FEAT-229 (DEC-304): the order is the firing day's — to hers, Larry's, the station, a camping area, the trouble on the
     // way home, her bed — then the morning's drive to the paycheck.
-    // (The key card is MOM_CALL's last, inside her call: DEC-354.)
+    // (The key and the pedals are System prompts before her call: FEAT-403, DEC-775.)
     // FEAT-229 (DEC-345): parked at Larry's, his pack cards over, Katie calls — the picnic at the old McGill ranch is the
     // reason for the snack and the camp. DEC-355: her call opens "Hey Billy! How you doing? Sorry about yesterday..." (the
     // owner's words: the firing was this same morning, kept as he wrote it) and names the bag of peanuts. The owner's
@@ -243,10 +241,6 @@ export const TUT = {
         + `<span class="kc-kb"><span class="dlg-key">L</span> turns</span><span class="kc-pad">the <span class="dlg-key">left stick</span> click turns</span> `
         + `the headlights on. Follow the line home.` },
         { speaker: 'Mom', text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325
-    // On the drive home: right after her call, halfway there, and near her house (main.js _eveningBeats).
-    'tut-drive': [{ speaker: 'Mom', text: `Drive safe, honey. <span class="dlg-key">W</span> and <span class="dlg-key">S</span> `
-        + `are the gas and the brake; steer with <span class="kc-kb"><span class="dlg-key">A</span> and <span class="dlg-key">D</span></span>`
-        + `<span class="kc-pad">the <span class="dlg-key">left stick</span></span>. Follow the line home.` }],   // FEAT-174: kc-kb / kc-pad, one per input
     'tut-park': [{ speaker: 'Mom', until: 'park', allow: [], hi: ['#poi-prompt'], text: `Pull over and park out front, in the marked spot. Come to a full stop, then `
         + `<span class="kc-kb">tap <span class="dlg-key">Space</span></span><span class="kc-pad">tap <span class="dlg-key" data-pad="brake">RB</span></span> to set the handbrake.` }],
     // At hers that night, when her sleep card opens: glad you're home safe (DEC-325), then hunger and energy (DEC-315: the

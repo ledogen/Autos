@@ -1455,7 +1455,7 @@ function _pumpToasts () {
   const open = _winOpen(), now = performance.now()
   document.body.classList.toggle('win-open', open)
   if (open) {
-    for (const id of ['spawn-toast', 'say-toast', 'ignition-hint']) {
+    for (const id of ['spawn-toast', 'say-toast', 'ignition-hint', 'drive-hint']) {
       const el = document.getElementById(id)
       if (el?._tmr) { clearTimeout(el._tmr); el._tmr = null; el.style.transition = 'none'; el.style.opacity = '0'
         _toastQ.push({ el, holdMs: Math.max(0, el._end - now), at: now }) }
@@ -5246,6 +5246,7 @@ const EVENING_PARK_M = 150   // m from her house: the parking lesson [DEFAULT]
 // day-1 $0.50/gal it buys ~6 gal, so a fill from an eighth stops near half: "will run out of cash half tank"), and the
 // seconds off the road before the tutorial puts the truck back on it ("you drive off the road > reset"). Both [DEFAULT].
 const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
+  callM: 40,       // FEAT-403 (DEC-775) [DEFAULT]: m from the joint's pad, rolling, before Billy's call to mom plays
   offRoadM: 10,    // FEAT-217 (of3s, DEC-219): m beyond the road's paved side before the countdown starts: the shoulder is safe to park on
   safeNearPoiM: 20,
   sleepyH: 3,      // DEC-357 [DEFAULT]: energy h set once the tire is fixed — mid SLEEPY (day.js tiredAtH 2 < it <= sleepyAtH 4)
@@ -5273,6 +5274,7 @@ window.__tutorial = () => ({ phase: _tutCardOpen ? 'card' : _firingDay() ? (dial
   stop: _tutDrive() && dialogueSystem.has(DLG.played) ? _dayStop() : null, pack: (({ x, z } = {}) => x == null ? null : { x, z })(_packOnGround() ?? undefined),
   camp: _firingDay() && _campDoor() ? { x: _campDoor().x, z: _campDoor().z } : null,   // DEC-304
   until: dialogueSystem.current()?.until ?? null,   // DEC-359: the card up waits for this action: the snack's camping area
+  live: !!dialogueSystem.current()?.live,   // FEAT-403: the card up is a live one (it turns by itself; no press does)
   wpt: _waypoint && { x: _waypoint.x, z: _waypoint.z } })   // FEAT-288 P3b: the player's own pin (the map also draws the leg's, P4)
 // dev handle — test/cdp-smoke.mjs walks the worst day's beats
 window.__worstDay = () => ({ pump: _evePump && { id: _evePump.q.id, done: _evePump.done, sale: fuelStop.sale }, pumpsShut: _pumpsShut(), flatR: _eveFlatR, flat: _eveFlat, towed: _eveTowed, held: damageModel.held,
@@ -5660,8 +5662,7 @@ function _showResetCountdown (n) {
   el.style.opacity = n ? '1' : '0'
 }
 function _eveningLessons (q, v, stop) {
-  // FEAT-184 stage 3: the pedals once the key has caught.
-  if (vehicleState.ignition?.state === 'running') _tut('tut-drive')
+  _firstDrive(v)
   // Stage 4: on the drive home from the camping area (DEC-304), FLAT.alongM along its line (FEAT-288 P4: before the
   // tunnel), the front left goes flat — once. Then V shows it.
   if (stop === 'home') {
@@ -5868,9 +5869,7 @@ function _playTutorial () {
   if (pi >= 0) inventorySystem.remove(pi)
   _syncTutCard()
   if (TUT_SEED_RETURNS && !_returnSeed) _returnSeed = _resolveSeed('')
-  _cardHold = true
-  dialogueSystem.play(DLG.momCall, MOM_CALL)   // the firing day; FEAT-184: the key first (her call's last card, DEC-354)
-  _renderDialogue()
+  // FEAT-403 (DEC-775): no card here — the first drive's prompts and mom's call are _firstDrive's
 }
 document.getElementById('tc-play')?.addEventListener('click', () => { if (_tutCardOpen) _playTutorial() })
 document.getElementById('tc-skip')?.addEventListener('click', () => {
@@ -5919,7 +5918,6 @@ function _tut (key, cards = TUT[key], done = null, always = false) {
 /** DEC-359: the action a card with `until` waits for. Each is true once the player has done what the card asked (or it
  *  can no longer matter). A card never clears on a click-through, and never freezes the game while it waits. */
 const _UNTIL = {
-  engine: () => vehicleState.ignition?.state === 'running',
   pickup: () => !_packOnGround(),
   accepted: () => missionSystem.isOnJob(),   // FEAT-395: her job taken
   details: () => _jbDetails || !missionSystem.isOnJob(),   // FEAT-395: the job details reopened (or the job is over)
@@ -5950,6 +5948,18 @@ const _UNTIL = {
 function _untilTick () {
   const u = dialogueSystem.current()?.until
   if (u && _UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() }
+  if (dialogueSystem.tickLive(_playedS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
+}
+/** FEAT-403 (DEC-775): the tutorial's first drive. No card before it: the key's System prompt while the engine is off, the
+ *  pedals' while it runs (each re-flashed here, so it stays up while true and fades once not); once the truck is
+ *  TUT_PARAMS.callM from the joint, Billy is on the phone to mom (MOM_CALL, live cards, read on the move). */
+function _firstDrive (vp) {
+  if (dialogueSystem.has(DLG.momCall)) return
+  const j = _joint()
+  if (!j || Math.hypot(vp.x - j.x, vp.z - j.z) >= TUT_PARAMS.callM) { _tut(DLG.momCall, MOM_CALL); return }
+  if (dialogueSystem.active) return
+  if (vehicleState.ignition?.state !== 'running') showIgnitionHint()
+  else _flash(document.getElementById('drive-hint'), 1500)
 }
 function _pumpTut () {
   if (!_tutQueue.length || dialogueSystem.active || _heldPause() || _pauseOpen || storySystem.isEntering()) return
@@ -6063,8 +6073,8 @@ gpsSystem = new GpsSystem(scene, {
     if (missionSystem?.mission?.approach) return null
     // FEAT-170: the opening's evening has no job, only the way home to mom's (FEAT-184: the morning's, back to the joint).
     // BUG-203: no line (so no "Wrong way", gps.js _updateWrongWay) while the opening owns the screen — the firing, the
-    // intro's card, mom's call — until her pedals card ('tut-drive') says to follow it.
-    if (_tutDrive()) return _firingDay() && !dialogueSystem.has('tut-drive') ? null : _tutLine(_homeGuide())   // BUG-118: re-planned from the truck when it strays
+    // intro's card — until "play" is chosen (FEAT-403, DEC-775: the line is up from the key's prompt on).
+    if (_tutDrive()) return _firingDay() && !dialogueSystem.has(DLG.played) ? null : _tutLine(_homeGuide())   // BUG-118: re-planned from the truck when it strays
     // FEAT-267: a demolition job's GPS is the leg to the next cluster on the remaining tour (_updateSite).
     if (_site?.guide.leg && _site.mission === missionSystem.mission && missionSystem.isOnJob()) return _site.guide.leg
     if (s === 'countdown' || s === 'staging' || s === 'running') return _tutLine(missionSystem.guideRoute())

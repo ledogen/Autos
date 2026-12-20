@@ -223,7 +223,7 @@ const car = () => js('window.__car()')
 // BUG-203: the alerts area (#machine-word) shows "Wrong way. Turn around" right now
 const wrongWayUp = () => js('(e => e.style.opacity === "1" && /Wrong way/.test(e.textContent))(document.getElementById("machine-word"))')
 // …and a 10 Hz page-side count of the polls it showed while a dialogue card or the intro's card was up (window.__wwOver),
-// over the opening: it stops itself when the tutorial's line comes on (mom's pedals card, after the opening's cards)
+// over the opening: it stops itself when the tutorial's line comes on (FEAT-403: with the key's prompt, after the opening's cards)
 const watchWrongWay = () => js(`window.__wwOver = 0; clearInterval(window.__wwWatch); window.__wwWatch = setInterval(() => {
   try { if (window.__gps()) return clearInterval(window.__wwWatch) } catch { return }   // (no GPS yet mid-load)
   const e = document.getElementById('machine-word'), card = getComputedStyle(document.getElementById('dialogue-panel')).display !== 'none'
@@ -2877,6 +2877,7 @@ const STEPS = [
       for (let i = 0; i < 40; i++) {
         if (!await speaker()) { await sleep(beatMs); if (!await speaker()) return n }
         if (stopAt && await speaker() === stopAt) return n
+        if (await js('window.__tutorial().live')) { check(await until(() => js('!window.__tutorial().live'), 40000), 'a live card never turned'); continue }   // FEAT-403: it turns by itself
         if (await js('window.__tutorial().until')) { await sleep(1500)   // typed out, then recorded once
           const w = `${await speaker()}: ${await js('document.getElementById("dlg-text")?.textContent ?? ""')}`; if (w !== said[said.length - 1]) said.push(w)
           return n }   // DEC-359: a card that waits for an action stays up (the game runs under it); the caller does the action, which clears it
@@ -2937,7 +2938,7 @@ const STEPS = [
     check(inStrip, `the truck is not in the burger joint's parking strip (${a.truck.toFixed(1)} m from its pad's centre)`)
     check(Math.abs(b.orbit - FIRING_CAM.radius) < 2, `the camera is ${b.orbit.toFixed(1)} m from the joint's aim point, want ${FIRING_CAM.radius} — not on its orbit`)
     check(b.h === a.h, `the day clock ran under the firing (${a.h} → ${b.h})`)
-    await watchWrongWay()   // BUG-203: counted from here to the pedals card
+    await watchWrongWay()   // BUG-203: counted from here to the line coming on (FEAT-403: the key's prompt)
     // FEAT-288 P6 (FIRING_CAM, data/tutorial.js): the orbit turns on its own (0.05 rad/s); the right stick and a RIGHT drag
     // turn it by hand without turning the card; resumeS (3 s) after the last touch it turns on its own again, from there.
     { const card = () => js('document.getElementById("dlg-text").textContent')
@@ -3000,33 +3001,20 @@ const STEPS = [
     // DEC-160: the tutorial saves as part of the run, the way back in it.
     check(await until(() => js('window.__autosave()'), 3000) && await js('JSON.parse(localStorage.getItem("autos-run/1")).data.returnSeed') === '6',
       'the tutorial did not save with its way back to seed 6')
-    check(await until(async () => await speaker() === 'Phone', 5000), `the tutorial seed did not open on mom's call ringing (speaker "${await speaker()}")`)
-    // BUG-203: the truck turned round under her ring card — no line, so no "Wrong way", whichever way it faces
-    { const h0 = await heading(); await faceTo(h0 + Math.PI); await sleep(1500)
-      check(!await js('window.__gps()') && !await wrongWayUp(), 'BUG-203: a line or "Wrong way" under mom\'s call, the truck turned round')
-      await faceTo(h0) }
-    // FEAT-288 P8: prefers-reduced-motion (the browser's "avoid motion" setting) swaps the card at once: the ring card → mom
-    // is a change of speaker, and nothing slides.
-    await client.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
-    const rec0 = await js('window.__dlgRec.length')
-    await readCards()   // her call, up to the key card (DEC-359: it waits for the key, the game runs under it)
-    await client.cmd('Emulation.setEmulatedMedia', { features: [] })
-    { const R = (await js('window.__dlgRec')).slice(rec0), m = R.find(r => r.sp === 'Mom')
-      check(m && R.every(r => !r.out && !r.in), `P8: under reduced motion a card slid (or mom's call never showed): ${JSON.stringify(R.slice(0, 4))}`) }
-    check(await js('window.__tutorial().until') === 'engine', `mom's call did not stop at the key card: ${JSON.stringify(await js('window.__tutorial()'))}`)
-    await crank(); await readCards()   // the key catches: her <click>, then the driving lesson
-    // DEC-354: a call rings first and hangs up last — the key card (FEAT-184) inside it.
-    { const r = said.findIndex(t => /^Phone: Ring ring ring/.test(t)), k = said.findIndex(t => /^Mom: And honey .* the truck won't start itself/.test(t))
-      check(r === 0 && k > r && said[k + 1] === 'Mom: <click>', `mom's call is not ring, her cards, the key, <click>: ${JSON.stringify(said.slice(0, 7))}`) }
-    // (the call closes on <click>; the pedals' card follows at once, so no 'speaker is gone' check here)
+    // FEAT-403 (DEC-775): no card after "play": the key's System prompt is up at once, and the line is on (the start arrow's
+    // job, DEC-297, is a truck facing the wrong way); the key caught, the pedals' prompt replaces it.
+    const toastUp = (id) => js(`getComputedStyle(document.getElementById('${id}')).opacity === '1'`)
+    await sleep(1500)
+    check(!await speaker(), `a card played before the first control (speaker "${await speaker()}")`)
+    check(await until(() => toastUp('ignition-hint'), 3000), 'DEC-775: no start-the-truck prompt after "play"')
+    check(await until(() => js('!!window.__gps()'), 5000), 'DEC-775: the line to mom\'s is not on with the key\'s prompt')
+    await crank()
+    check(await until(() => toastUp('drive-hint'), 3000), 'DEC-775: no pedals prompt once the key caught')
     check(await until(async () => (await at()).cam < 9, 3000), 'the camera never came back to the truck')
-    // BUG-203: never "Wrong way" while an opening card was up; from the pedals card on the line is there, and it works:
-    // turned against it, the alert shows (either way round: one of the two points against the line)
-    await readCards()   // her <click> (still up when the key card had not cleared yet), then the pedals card
+    // BUG-203: never "Wrong way" while an opening card was up; the line works: turned against it, the alert shows
     check(!await js('window.__wwOver'), `BUG-203: "Wrong way" showed over the opening's cards (${await js('window.__wwOver')} polls)`)
-    check(await until(() => js('!!window.__gps()'), 5000), `BUG-203: the line never came on with the pedals card: ${JSON.stringify(said.slice(-3))}`)
     check(await wrongWayEitherWay(), 'BUG-203: no "Wrong way" with the truck turned against the tutorial\'s line')
-    await readCards(); await crank()   // a re-seat leaves the engine off
+    await crank()   // a re-seat leaves the engine off
     // FEAT-229: the FIRING DAY — no job (free will is after the paycheck), the HUD and the GPS to mom's first.
     const eve = () => js(`(() => ({ s: window.__mission().state, tut: window.__tutorial().phase, gps: !!window.__gps(),
       hud: getComputedStyle(document.getElementById('mission-hud')).display !== 'none' && document.getElementById('mission-hud').textContent.trim() }))()`)
@@ -3037,11 +3025,31 @@ const STEPS = [
       await js('window.__vs.fuel.gal < 0.2 * 16.5') && await js('window.__econ.money') === 0,
       `the day does not open on mom's line, a near-empty tank and an empty wallet ("${e0.hud}", ${await js('window.__vs.fuel.gal.toFixed(2)')} gal, $${await js('window.__econ.money')})`)
     check(await until(async () => (await eve()).gps, 5000), "the GPS has no way to mom's")
-    // BUG-135: the played run's start, the joint's lay-by, drives off too.
-    await readCards()   // FEAT-184 stage 3: the pedals' card (and the gauge's)
+    // BUG-135: the played run's start, the joint's lay-by, drives off too. FEAT-403 (DEC-775): that is the first drive —
+    // TUT_PARAMS.callM (40 m) from the joint Billy is on the phone to mom: live cards, no ring (he called her), the truck
+    // driving on under them, each turning on its own (no press), ending on her <click>. FEAT-288 P8: under reduced motion
+    // (the browser's "avoid motion" setting) nothing slides.
     if (await js('window.__vs.parked')) await tap(' ')
+    await client.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+    const rec0 = await js('window.__dlgRec.length')
     { const c0 = await car(); await hold('w', 5); const c1 = await car(), d = Math.hypot(c1.x - c0.x, c1.z - c0.z)
       check(d > 10, `the truck did not drive off from the burger joint: ${d.toFixed(1)} m in 5 s of throttle`) }
+    const fromJoint = () => js('(() => { const q = window.__poi().list().find(q => q.type === "foodVendor"), v = window.__vs.position; return Math.hypot(v.x - q.x, v.z - q.z) })()')
+    for (let i = 0; i < 8 && !await speaker() && await fromJoint() < 45; i++) await hold('w', 1)
+    check(await until(async () => await speaker() === 'Mom', 5000), `DEC-775: no call to mom once rolling (${(await fromJoint()).toFixed(0)} m from the joint)`)
+    { const p0 = await car(); await hold('w', 1); const p1 = await car()
+      check(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1 && await speaker() === 'Mom', 'DEC-775: mom\'s live card held the truck (or turned under a second)') }
+    const call = []
+    for (let i = 0; i < 160 && await speaker(); i++) {   // ≤ 40 s: three cards and the click turn on their reading time (~19 s)
+      const line = `${await speaker()}: ${await js('document.getElementById("dlg-text").textContent')}`
+      if (line !== call.at(-1)) call.push(line)
+      await sleep(250) }
+    await client.cmd('Emulation.setEmulatedMedia', { features: [] })
+    check(!await speaker(), `DEC-775: mom's call did not play out on its own: ${JSON.stringify(call)}`)
+    check(/^Mom: He what/.test(call[0] ?? '') && call.at(-1) === 'Mom: <click>' && !call.some(t => /^Phone:/.test(t)) && call.length === 4,
+      `DEC-775: mom's call is not "he what", her two cards, <click> (no ring): ${JSON.stringify(call)}`)
+    { const R = (await js('window.__dlgRec')).slice(rec0)
+      check(R.some(r => r.sp === 'Mom') && R.every(r => !r.out && !r.in), `P8: under reduced motion a card slid (or mom's call never showed): ${JSON.stringify(R.slice(0, 4))}`) }
     const evePeek = () => js('JSON.stringify({ tut: window.__tutorial().phase, h: window.__day().clockH(), dlg: getComputedStyle(document.getElementById("dialogue-panel")).display })')
     const evening = () => js('window.__tutorial().phase === "day"')
     check(await evening(), `the evening ended before the map taps: ${await evePeek()}`)
@@ -3713,8 +3721,8 @@ const STEPS = [
     const readCards = async (beatMs = 800) => {
       for (let i = 0; i < 40; i++) {
         if (!await speaker()) { await sleep(beatMs); if (!await speaker()) return }
-        const u = await js('window.__tutorial().until')   // DEC-359: a card that waits for an action: the key is turned, any other is left up (the skip below ends it)
-        if (u === 'engine') { await crank(); await sleep(500); continue }   // the HUD poll clears the card
+        if (await js('window.__tutorial().live')) { check(await until(() => js('!window.__tutorial().live'), 40000), 'a live card never turned'); continue }   // FEAT-403: mom's call turns by itself
+        const u = await js('window.__tutorial().until')   // DEC-359: a card that waits for an action is left up (the skip below ends it)
         if (u) return
         await tap('Enter'); await sleep(200)
       }
@@ -4011,32 +4019,25 @@ const STEPS = [
     const t0 = await txt(); await btn(0); await btn(0); await sleep(200)
     check(await txt() !== t0, 'A did not turn the firing\'s card')
     // FEAT-184 (DEC-147): the firing ends on the card; the D-pad to "play", A — a random seed, so the tutorial seed loads
-    // (DEC-157) and mom's call opens it.
+    // (DEC-157).
     for (let i = 0; i < 12 && await js('document.getElementById("tut-card").style.display !== "flex"'); i++) { await btn(0); await sleep(150) }
     check(await js('document.getElementById("tut-card").style.display === "flex"'), 'the pad never reached the tutorial card')
     check(await navFocus() === 'tc-skip', `FEAT-289: the tutorial card does not open on skip (on "${await navFocus()}")`)
     await padTo('tc-play'); await btn(0)   // deliberately the tutorial: the D-pad steps down from skip
-    check(await until(async () => await js(live) && await js('window.__worldCode().split("/")[0]') === TUTORIAL.seed && await dlg(), 60000, 250),
-      `A on "play" did not load the tutorial seed with mom's call up: ${JSON.stringify(await js('window.__tutorial()'))}`)
-    // Read on to mom's first lesson naming a key (her call's M, the drive's W / S): it reads the pad's button, not the keyboard's.
-    const lessonCap = () => js('(k => k && JSON.stringify({ kb: getComputedStyle(k.querySelector(".kc-kb")).display, pad: getComputedStyle(k.querySelector(".kc-pad")).display, key: k.querySelector(".kc-kb").textContent, text: k.querySelector(".kc-pad").textContent }))(document.querySelector("#dlg-text .dlg-key .keycap"))')
-    for (let i = 0; i < 30 && await dlg() && !await lessonCap(); i++) { await btn(0); await sleep(150) }
-    const cap = JSON.parse(await lessonCap() ?? 'null')
-    check(cap && cap.kb === 'none' && cap.pad !== 'none' && /^(RT|LT|◂ Back|B|RB)$/.test(cap.text), `a lesson's key does not read the pad's button: ${JSON.stringify(cap)}`)
-    // FEAT-174: a line that differs by input says it once, for the device driving, and swaps live. The drive lesson
-    // reads "the left stick" on the pad; one keyboard press (Shift alone: hands the keyboard control, turns no card)
-    // re-reads it as "A and D".
-    // FEAT-184 stage 3: the key's card comes first and the pedals' card only once the engine runs — with no card up and
-    // the engine off, hold Y (the ignition) until it catches.
-    for (let i = 0; i < 16 && !/^Drive safe/.test(await txt()); i++) {
-      if ((!await dlg() || await js('window.__tutorial().until') === 'engine') && await js('window.__vs.ignition?.state !== "running"')) await hold(3, 2000)   // DEC-359: the key card waits for the key
-      else { await btn(0); await sleep(150) }
-    }
-    const steerWords = () => js('[...document.querySelectorAll("#dlg-text > .kc-kb, #dlg-text > .kc-pad")].filter(e => getComputedStyle(e).display !== "none").map(e => e.textContent).join("|")')
-    const onPad = await steerWords()
+    check(await until(async () => await js(live) && await js('window.__worldCode().split("/")[0]') === TUTORIAL.seed, 60000, 250),
+      `A on "play" did not load the tutorial seed: ${JSON.stringify(await js('window.__tutorial()'))}`)
+    // FEAT-403 (DEC-775): no card after "play": the key's System prompt first, and on the pad it reads the pad's button.
+    const capOf = (id) => js(`(el => JSON.stringify([...el.querySelectorAll('.k > span')].filter(s => getComputedStyle(s).display !== 'none').map(s => s.textContent)))(document.getElementById('${id}'))`)
+    const toastUp = (id) => js(`getComputedStyle(document.getElementById('${id}')).opacity === '1'`)
+    check(await until(() => toastUp('ignition-hint'), 3000) && await capOf('ignition-hint') === '["Y"]', `the key's prompt does not read the pad's Y: ${await capOf('ignition-hint')}`)
+    for (let i = 0; i < 4 && await js('window.__vs.ignition?.state !== "running"'); i++) await hold(3, 2000)   // Y, the ignition
+    // FEAT-174: the pedals' prompt names one input's keys, for the device driving, and swaps live: one keyboard press (Shift
+    // alone: hands the keyboard control) re-reads it.
+    check(await until(() => toastUp('drive-hint'), 3000), 'no pedals prompt once the pad turned the key')
+    const onPad = await capOf('drive-hint')
     await key('Shift', true); await frames(3, 80); await key('Shift', false); await frames(3, 80)
-    const onKb = await steerWords()
-    check(onPad === 'the left stick' && onKb === 'A and D', `the drive lesson does not name one input's steering, live: pad "${onPad}", keyboard "${onKb}"`)
+    const onKb = await capOf('drive-hint')
+    check(onPad === '["RT","LT","left stick"]' && onKb === '["W","S","A","D"]', `the pedals prompt does not name one input's keys, live: pad ${onPad}, keyboard ${onKb}`)
     // A chosen tutorial asks once more (DEC-148): View held twice. The skip on the tutorial seed loads the run's own world back.
     await hold(8, 1400); await sleep(300); await hold(8, 1400)
     check(await until(async () => await skipDone() && await js(live), 60000, 250), `holding View did not skip the opening: ${await skipPeek()}`)
