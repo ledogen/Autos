@@ -24,7 +24,7 @@ check('skip: short is silent', skipLine(12, 0.5) === null)
 }
 {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
-  const say = main.match(/function _say \(text\) \{[^\n]*/)?.[0] ?? ''
+  const say = main.match(/function _say \([^)]*\) \{[^\n]*/)?.[0] ?? ''
   check('transient: the lines ride #say-toast (_flash), never the critical alert strip', /say-toast/.test(say) && /_flash/.test(say) && !/_alerts/.test(say), say)
   check('transient: #say-toast is queued while a window is open', /\['spawn-toast', 'say-toast'/.test(main))
 }

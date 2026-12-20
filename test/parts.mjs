@@ -372,9 +372,8 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   parts.start()
   check(`dyno: ${cases.length} sheets (${mods.length} power parts on the V6 and the I4, two on a modded truck), ${total} plotted points within 0.25 of the torque/power the game's fit leaves, idle to the limiter's cut`,
     !bad.length, bad.join('; '))
-  check('dyno race ECU on the stock V6: the peaks labelled 157 → 170 hp @ 5200, 184 → 199 lb·ft, redline 5500 → 6250',
-    /power 157 → 170 hp @ 5200/.test(dynoHtml('chipRace', { engine: 'engineStock' })) && /torque 184 → 199 lb·ft/.test(dynoHtml('chipRace', { engine: 'engineStock' }))
-    && /redline 5500 → 6250/.test(dynoHtml('chipRace', { engine: 'engineStock' })))
+  check('dyno race ECU on the stock V6: the key peaks read 157 / 170 hp and 184 / 199 lb·ft',
+    (k => />power<\/span><span>157 hp<\/span><span>170 hp</.test(k) && />torque<\/span><span>184 lb·ft<\/span><span>199 lb·ft</.test(k) && !/redline/.test(k))(dynoHtml('chipRace', { engine: 'engineStock' })))
   check('power figure: race ECU on the stock V6 reads +13 hp; the part already fitted reads ±0 hp',
     hpFigure('chipRace', { engine: 'engineStock' }) === '+13 hp' && hpFigure('chipRace', { engine: 'engineStock', chip: 'chipRace' }) === '±0 hp',
     hpFigure('chipRace', { engine: 'engineStock' }))

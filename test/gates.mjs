@@ -313,7 +313,7 @@ export const GATES = [
     desc: 'BUG-168: the real truck into a rigid wall and a tree gets the right contact-to-damage result' },
   { file: 'side-tree-wheel.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'BUG-185: a wheel meets a tree trunk as the tire cylinder, not a sphere' },
-  { file: 'hints.mjs', subsystem: 'ui', cost: 'fast', extraDeps: ['data/hints.js'],
+  { file: 'hints.mjs', subsystem: 'ui', cost: 'fast', extraDeps: ['data/hints.js', 'src/main.js'],   // reads main.js as text
     desc: 'FEAT-395: first-time hints show once, one at a time, retire on use, return once after 3 runs, off means off' },
   { file: 'alert-reports.mjs', subsystem: 'ui', cost: 'fast', extraDeps: [],
     desc: 'FEAT-216 / DEC-327: the HUD alert rules in src/alerts.js fire at their thresholds' },
@@ -414,7 +414,7 @@ export const GATES = [
     desc: 'QUAL-41 lifecycle: the tutorial hop keeps the run (state, log series), a run is won once, the exit drops the boss world' },
   { file: 'run-log.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-242 (DEC-481): the run logger is on by default, stops to store, and downloads once per click' },
-  { file: 'feedback-lines.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+  { file: 'feedback-lines.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js'],   // reads main.js as text: the import closure cannot see it
     desc: 'FEAT-410/BUG-334: the docked-pay, tow, morning, time-skip and food-rot System lines (DEC-765, DEC-767)' },
   { file: 'economy.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-53: the economy spine and SM-INV-4 payout line hold' },
