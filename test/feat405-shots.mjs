@@ -46,11 +46,14 @@ try {
     await js(`document.getElementById('mission-panel').style.display = ''`)   // undo the card shots' inline display
     await js(`window.__seated = false; window.__teleport(${q.x}, ${q.z}, 0).then(() => { window.__seated = true })`)
     await until(() => js('window.__seated'), 30000); await sleep(1500)
-    await ctl.tap('z'); await sleep(800)
+    await sleep(1500)   // the 0.5 m drop lands (cdp-smoke's simFor(1))
+    await ctl.tap('z')
+    // cdp-smoke waits for Z's camp prompt before the brake: the park edge is polled, and Z's card is what arms the camp panel.
+    const prompt = await until(() => js('getComputedStyle(document.getElementById("camp-prompt")).display !== "none"'), 3000)
     if (await js('window.__vs.parked')) { await ctl.tap(' '); await sleep(400) }
     await ctl.tap(' ')
     const open = await until(() => js('getComputedStyle(document.getElementById("camp-panel")).display !== "none"'), 3000)
-    if (!open) throw new Error('no camp panel')
+    if (!open) throw new Error('no camp panel · ' + JSON.stringify(await js(`({ prompt: ${!!prompt}, parked: window.__vs.parked, seated: window.__seated, shown: ['mission-panel','dialogue-panel','paper-panel','scenario-panel','recovery-card'].filter(i => document.getElementById(i)?.style.display === 'block') })`)))
     if (await js('document.getElementById("cp-title").textContent') === 'camp') await js('document.getElementById("cp-truck").click()')
     await js('document.getElementById("cp-sleep").click()'); await sleep(400)
     await js(`document.getElementById('cp-job-warn').style.display = 'block'`)
