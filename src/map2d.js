@@ -18,7 +18,7 @@
 // for the fluttering map-prop (ticket "Future") without a rewrite.
 
 import * as THREE from 'three'
-import { formatDistance, FT_PER_M, M_PER_MI } from './units.js'   // FEAT-332 (DEC-519)
+import { formatDistance, isMetric, FT_PER_M, M_PER_MI } from './units.js'   // FEAT-332 (DEC-519)
 import { RoadSystem } from './road.js'
 import { POI_ICONS, POI_ICON_PX, NEWSPAPER, FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-60/67: map glyphs; R-08 family labels
 // R-21 (owner, 2026-10-24, tentative): the POI title and HUD wear the story blue (FEAT-359: the card body no longer does — CARD_INK) — the paper
@@ -3568,11 +3568,13 @@ export class Map2D {
         // A "nice" world length near 120 px wide.
         // FEAT-332: nice in the unit it is labeled in (feet below 0.1 mi, miles above), then back to meters for the bar.
         const rawM = 120 / this._zoom
-        const ft = rawM * FT_PER_M < 0.1 * 5280
-        const raw = ft ? rawM * FT_PER_M : rawM / M_PER_MI
+        // FEAT-408: metric labels it in m below 1 km, km above (the same 'small unit / big unit' split)
+        const met = isMetric()
+        const ft = met ? rawM < 1000 : rawM * FT_PER_M < 0.1 * 5280
+        const raw = met ? (ft ? rawM : rawM / 1000) : ft ? rawM * FT_PER_M : rawM / M_PER_MI
         const pow = Math.pow(10, Math.floor(Math.log10(raw)))
         const niceU = (raw / pow >= 5 ? 5 : raw / pow >= 2 ? 2 : 1) * pow
-        const niceM = ft ? niceU / FT_PER_M : niceU * M_PER_MI
+        const niceM = met ? (ft ? niceU : niceU * 1000) : ft ? niceU / FT_PER_M : niceU * M_PER_MI
         const barPx = niceM * this._zoom
 
         const bx = s.x1 - barPx
@@ -3584,10 +3586,10 @@ export class Map2D {
         ctx.fillStyle = MAP_TEXT
         ctx.font = `11px ${MAP_LABEL_FONT}`
         ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'
-        ctx.fillText(+niceU.toPrecision(1) + (ft ? ' ft' : ' mi'), bx - 8, by + 4)
+        ctx.fillText(+niceU.toPrecision(1) + (met ? (ft ? ' m' : ' km') : ft ? ' ft' : ' mi'), bx - 8, by + 4)
 
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle'
-        ctx.fillText(`Contour interval ${Math.round(CONTOUR_IV * FT_PER_M)} ft`, s.x0, by)
+        ctx.fillText(`Contour interval ${met ? Math.round(CONTOUR_IV) + ' m' : Math.round(CONTOUR_IV * FT_PER_M) + ' ft'}`, s.x0, by)
     }
 
     // FEAT-234 / FEAT-239 (owner, 2026-11-24: "put the controls hint in the legend instead"): the map's controls — pan, zoom,

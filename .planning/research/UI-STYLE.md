@@ -252,7 +252,7 @@ The role tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...; §
 - **Rows** (job block): every row is ONE line and never wraps. A dim 13 px label in sentence case and a bold ink 13 px value, in one
   two-column grid (`7ch` label column) shared by `#jb-rows` (Due in, Pays) and `#job-promise` (Clock "S rank - 02:56", Cargo); a value
   that is too long is clipped. **Objective** (no job, a destination on the readout): the same olive band reading OBJECTIVE, the text
-  only the distance and the place ("1.5 mi to Mom's"), one 2 px rule under it. "leave the green circle to start" is the lighter
+  only the distance and the place ("1.5 mi - Mom's"), one line in the lighter 15 px / 600 `mh-obj` type (DEC-785); on arrival the action alone ("take the pack"); one 2 px rule under it. "leave the green circle to start" is the lighter
   15 px / 500 `mh-sub` line.
 - **Inventory and map** (DEC-566, DEC-567): the inventory screen is a paper card with an olive title band and the double rule; in a story
   run the map's list column is paper with an olive band holding the tabs and the clock, and the legend canvas (map2d.js, tokens read

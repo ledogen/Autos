@@ -42,6 +42,7 @@
  * alignment/runout readouts) and vehicleState.parked, and writes only to the DOM.
  */
 
+import { formatMph } from './units.js'   // FEAT-408
 import { TRACKS, DAMAGE_PARAMS, fatalMph } from './damage.js'
 import { CLASS_INFO, infoHtml } from '../data/component-info.js'
 import { keycap, hintPark, BACK_BUTTON } from './park-badge.js'
@@ -164,7 +165,7 @@ function symptoms (m, id) {
     case 'armor':
       // Fatal speed scales with this panel's condition (fatalMphBare..fatalMphFull). Only worth
       // saying once the panel has left the sound band.
-      if (P.fatalEnabled && c < BANDS[0].min) out.push(`${Math.round(fatalMph(c))} mph impact is fatal`)
+      if (P.fatalEnabled && c < BANDS[0].min) out.push(`${formatMph(fatalMph(c))} impact is fatal`)
       break
   }
   return out
@@ -430,7 +431,7 @@ html[data-ui-scale=big] #dmg-screen .ds-fig .ds-legend { margin-top: 4px; }
 #dmg-screen:not(.picking) .ds-side { height: calc(min(50vh, 380px) / var(--ui-zoom, 1) - 122px); }
 /* The cursor's part on the drawing wears the cursor ring too (the list leads, the drawing shows where). */
 #dmg-screen .ds-part.hot { outline: 2px solid var(--r-ink); outline-offset: 2px; }
-#dmg-screen .ds-swap { order: -1; margin: 0 0 6px; }
+#dmg-screen :is(.ds-swap, .ds-spare) { order: -1; margin: 0 0 6px; }
 #dmg-screen.picking .ds-tabs { display: none; }
 #dmg-screen .ds-tabs { grid-area: tabs; display: flex; gap: 4px; margin-bottom: 2px; }   /* its own grid row: across both columns at Big UI, so the list keeps the drawing's full height */
 #dmg-screen .ds-tab { flex: 1; font: 12px var(--font); text-align: center; color: var(--text-body); border: 1px solid var(--line-control);
@@ -506,6 +507,7 @@ export class DamageScreen {
       + SYSTEMS.map(([n], i) => `<div class="ds-tab" role="tab" data-act="dtab" data-i="${i}">${n}</div>`).join('')   // not a button: not a cursor stop, ◂ ▸ change it
       + `</div><div class="ds-side"><div class="ds-list"></div><div class="ds-pick"></div>`
       + `<button class="ds-pbtn ds-swap" data-act="swap">Swap two wheels</button>`   // FEAT-177: shown while onSwap is set
+      + `<button class="ds-pbtn ds-spare" data-act="spare">Fit the spare</button>`   // FEAT-403 (DEC-781): shown while spare() has one [DEFAULT] words
       + `</div></div>`
       + BACK_BUTTON
       + `</div>`
@@ -527,6 +529,8 @@ export class DamageScreen {
     this._listKey = ''
     this._job = null       // pick mode's job (pick()), else null
     this.onSwap = null     // FEAT-177: main.js's corner swap — the "Swap two wheels" button opens it
+    this.spare = null      // FEAT-403 (DEC-781): main.js — true while a mounted spare is in the inventory
+    this.onSpare = null    // …and its fit (the spare's own tire picker), from right here beside the flat
     this._target = null    // what it has picked: { corner }, { index } (an inventory entry) or { track }
     this.screen.querySelector('.card-back').addEventListener('mousedown', (e) => e.preventDefault())
     this.screen.querySelector('[data-act="close"]').addEventListener('click', () => this.close())
@@ -535,6 +539,7 @@ export class DamageScreen {
       if (e.target === this.screen) this.close()
       else if (this._job) this._onPick(e)
       else if (e.target.closest('[data-act="swap"]')) this.onSwap?.()
+      else if (e.target.closest('[data-act="spare"]')) { if (this.spare?.()) this.onSpare?.() }
       else if (e.target.closest('[data-act="dtab"]')) this._setTab(+e.target.closest('[data-act="dtab"]').dataset.i)
       else if (e.target.closest('svg [data-track]')) this._setTab(tabOf(e.target.closest('[data-track]').dataset.track))   // a click on the drawing opens that part's tab
     })
@@ -800,6 +805,7 @@ export class DamageScreen {
     const [, a, b] = SYSTEMS[t], ids = ORDER.slice(a, b)
     for (const el of this.parts) el.classList.toggle('ds-off', !ids.includes(el.dataset.track))
     this.screen.querySelector('.ds-swap').style.display = this.onSwap && !this._job && t === 0 ? '' : 'none'
+    this.screen.querySelector('.ds-spare').style.display = this.spare?.() && !this._job && t === 0 ? '' : 'none'
     if (render) { this._listKey = ''; this._renderList(); this.listEl.scrollTop = 0; this._cue() }
   }
 
@@ -814,8 +820,8 @@ export class DamageScreen {
       this._setTab(t)
       return this.listEl.querySelector('.ds-row')
     }
-    const swap = this.screen.querySelector('.ds-swap')
-    const stops = [...(swap.style.display !== 'none' ? [swap] : []), ...this.listEl.querySelectorAll('.ds-row')]
+    const tops = [...this.screen.querySelectorAll('.ds-swap, .ds-spare')].filter(b => b.style.display !== 'none')
+    const stops = [...tops, ...this.listEl.querySelectorAll('.ds-row')]
     // From a drawing shape the mouse left the cursor on: step from that part's row (its tab is the open one after a click).
     const i = stops.indexOf(el) >= 0 ? stops.indexOf(el) : stops.findIndex(s => el.dataset?.track && s.dataset.track === el.dataset.track)
     return i < 0 ? stops.find(s => s.hasAttribute('data-primary')) ?? stops[0] : clamp(stops, i + dy)

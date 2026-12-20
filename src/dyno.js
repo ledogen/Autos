@@ -12,7 +12,7 @@
 import { PARTS } from '../data/parts.js'
 import { engineFor } from './parts.js'
 import { engineTorqueAt, revLimiterCut } from './drivetrain.js'
-import { NM_TO_LBFT, KW_TO_HP } from './units.js'
+import { powerOf, torqueOf } from './units.js'   // FEAT-408: hp + lb·ft, or kW + N·m by the units setting
 
 export const DYNO_STEP_RPM = 50
 /** The plot box, in SVG units (the card's body is ~490 CSS px wide, so 1 unit ≈ 1 px and the 12-unit labels read 12 px). */
@@ -32,8 +32,8 @@ export function dynoCurve (fitted, step = DYNO_STEP_RPM) {
   return { redline: e.engineRedlineRPM, pts }
 }
 
-const hp = (p) => p.kW * KW_TO_HP
-const lbft = (p) => p.nm * NM_TO_LBFT
+const hp = (p) => powerOf(p.kW)[0]
+const lbft = (p) => torqueOf(p.nm)[0]
 
 /** The scales a sheet uses: x 0 → the next 1000 rpm past the higher limiter's cut, y 0 → the next 50 past the highest value. */
 export function dynoScale (curves) {
@@ -52,7 +52,7 @@ export const withPart = (fitted, id) => ({ ...fitted, [PARTS[id].slot]: id })
 /** FEAT-411: a power item's figure — the whole-hp change in peak power fitting it makes ("+13 hp", "−4 hp", "±0 hp"). */
 export function hpFigure (id, fitted) {
   const d = Math.round(peakHp(withPart(fitted, id))) - Math.round(peakHp(fitted))
-  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} hp`
+  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} ${powerOf(1)[1]}`
 }
 
 /** The dyno sheet for power mod `id` on the fitted set `fitted` (socket → part id, with an engine): an inline SVG and a
@@ -74,5 +74,5 @@ export function dynoHtml (id, fitted) {
   // FEAT-411 (DEC-798): a dyno-sheet key — before / after columns (colour), power / torque rows (line style), peak figures in the cells; no rpm.
   return `<div class="sv-slothead">Dyno <span class="sv-desc">· ${PARTS[id].name}</span></div>` + svg
     + `<div class="sv-dykey"><span></span><span class="h"><i class="cur"></i>before</span><span class="h"><i class="mod"></i>after</span>`
-    + row('hp', 'power', hp, 'hp') + row('tq', 'torque', lbft, 'lb·ft') + `</div><div class="sv-dyax">x axis: rpm × 1000</div>`
+    + row('hp', 'power', hp, powerOf(1)[1]) + row('tq', 'torque', lbft, torqueOf(1)[1]) + `</div><div class="sv-dyax">x axis: rpm × 1000</div>`   // units: FEAT-408's setting
 }

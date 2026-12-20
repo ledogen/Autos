@@ -34,7 +34,7 @@ const greyed = el => el.id === 'job-cancel' ? el.classList.contains('unparked')
 /** The park hint is truthful only when PARKING is what is missing (body.rolling) for a row that needs it; a camp with no site, or a tow where none is offered, shows nothing. */
 const needsPark = el => document.body.classList.contains('rolling') && (el.id === 'job-cancel' || !!el.closest('#park-zone')) && !el.closest('#camp-row')   // FEAT-350: Inventory opens moving
 
-/** Every row of the list, top to bottom as drawn (DEC-579: Job details, Truck, Inventory, Close menu, Camp, Tow; index.html `order`),
+/** Every row of the list, top to bottom as drawn (DEC-579 + DEC-806: Headlights on top, then Job details, Truck, Inventory, Close menu, Camp, Tow; index.html `order`),
  *  then the abandon button. Grayed rows are walked too (DEC-581), so a row is always the same number of presses away.
  *  Close menu is a row in a story run's list only (body.story-run; the paper look is the base CSS, DEC-637): outside one
  *  the hint shows with a pad and the cursor starts on the top pick. */
@@ -66,7 +66,7 @@ pad.hudMenu = {
     // the pad's A and the keyboard's J / Enter do).
     const ab = abandon()
     ab?.dispatchEvent(new Event('disarm'))
-    mark(list.find(el => el.id === 'close-icon') ?? list.find(el => el !== ab) ?? null)   // DEC-579: the cursor starts on Close menu, mid-list (the top row in the old HUD, which has none)
+    mark(list.find(el => el.id === 'close-icon') ?? list.find(el => el !== ab && el.id !== 'lights-icon') ?? null)   // DEC-579: the cursor starts on Close menu, mid-list (the top row in the old HUD, which has none)
   },
   move (d) {
     const list = usable(), i = list.indexOf(sel)

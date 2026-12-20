@@ -27,6 +27,15 @@ export function cardSlide (prev, next) {
     return { out: prev ? 1 : 0, in: next ? -1 : 0 }
 }
 
+/** FEAT-403 (DEC-775): how long a live card stays up, in seconds — read at the wheel, so slower than a parked read.
+ *  [DEFAULT] 3 words a second plus 1 s, never under 3 s (the dive's "1 s per 12 words" was the word stream's pace, not a
+ *  reading pace). Words are the text's, markup stripped. */
+export const LIVE_WPS = 3, LIVE_MIN_S = 3
+export function liveS (card) {
+    const words = String(card?.text ?? '').replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').split(/\s+/).filter(Boolean).length
+    return Math.max(LIVE_MIN_S, 1 + words / LIVE_WPS)
+}
+
 export class DialogueSystem {
     /** `phone` (DEC-354): `{ ring, click }`, the two framing cards' words (data/dialogue.js PHONE); see _frame. */
     constructor (phone = null) {
@@ -60,7 +69,21 @@ export class DialogueSystem {
      * sim nor the keys: the player plays on under it, and it clears the moment the action is done (main.js
      * _untilTick), never on a click-through. `holding` is "a card is up that freezes the game and eats the press".
      */
-    get holding () { return this.active && !this._queue[this._i].until }
+    get holding () { return this.active && !this._queue[this._i].until && !this._queue[this._i].live }
+
+    /**
+     * FEAT-403 (DEC-775): a `live: true` card is read while driving — it holds neither the sim nor the keys (like `until`)
+     * and turns by itself once its reading time (liveS) has run on `nowS`, a clock that stops when the game pauses
+     * (main.js _playedS). Call on the HUD poll; true when it turned a card. No advance key: whether to add one is open.
+     */
+    tickLive (nowS) {
+        const c = this.current()
+        if (!c?.live) { this._liveQ = null; return false }
+        if (this._liveQ !== this._queue || this._liveI !== this._i) { this._liveQ = this._queue; this._liveI = this._i; this._liveT0 = nowS }
+        if (nowS - this._liveT0 < liveS(c)) return false
+        this.advance()
+        return true
+    }
 
     /** The card to draw, or null. `{ speaker, text }` — text is trusted authored markup. */
     current () { return this.active ? this._queue[this._i] : null }
@@ -98,10 +121,12 @@ export class DialogueSystem {
     _frame (cards) {
         if (!this._phone || !cards.some(c => c.phone)) return cards
         const out = []
+        const same = (a, b) => a?.phone && b?.phone && a.speaker === b.speaker   // FEAT-403 (DEC-805): a new caller is a new call
         cards.forEach((c, i) => {
-            if (c.phone && !cards[i - 1]?.phone && !c.answered) out.push({ ...this._phone.ring, call: 'ring' })
+            const live = c.live ? { live: true } : {}   // FEAT-403: a live call's ring and click are live too
+            if (c.phone && !same(cards[i - 1], c) && !c.answered) out.push({ ...this._phone.ring, call: 'ring', ...live })
             out.push(c)
-            if (c.phone && !cards[i + 1]?.phone && !c.holds) out.push({ speaker: c.speaker, text: this._phone.click, call: 'click' })
+            if (c.phone && !same(c, cards[i + 1]) && !c.holds) out.push({ speaker: c.speaker, text: this._phone.click, call: 'click', ...live })
         })
         return out
     }

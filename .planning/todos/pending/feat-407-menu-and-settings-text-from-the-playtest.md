@@ -32,7 +32,7 @@ Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brac
 10. Art fix 15: the empty portrait box on dialogue cards stays (DEC-745); no change.
 
 ## Tracker
-- [ ] New-game page renamed for casual/sim players
+- [x] New-game page renamed for casual/sim players (DEC-794: hills, road steepness, seed; POI spacing row off the page). Awaits a look: BROWSER JOB picture
 - [x] "talk to the spirits (wip)" button removed; "fish (coming soon)"
 - [x] Camp card button reads "break camp"
 - [ ] Shop list: no duplicate place, no stray "Work" row
@@ -41,6 +41,8 @@ Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brac
 - [ ] Teleport disabled before the alpha cut (DEC-740)
 
 ## Open questions
+- world-size knob (owner idea, NOT built): it would replace POI spacing. Alpha's story region is the fixed 2500 m circle (MILESTONES.md Release cuts), and beta is 3 to 5 regions, so size for a story run would change what the release cut defines; for free roam it is free to vary. Cost: world-gen time grows with area (roads, POIs, props), and the POI roster is tuned to the pad count of one circle, so a small world starves it and a large one dilutes it. Recommendation: do not build for story; if wanted, offer it in free roam only (radius notches 50 to 100 %, never above Classic, per DEC-047), after alpha.
+- road steepness label: honest. r = wGrade, the router's length-vs-grade weight (g* = 1/sqrt(wGrade)); higher wGrade means flatter roads, but the selector shows the options as gentle (290, prefers 5.9 %) / normal (180, 7.5 %), so the value words already say steepness in the right sense. No scale flip needed.
 - prices-no-year: the owner did not get the question; see the lane report for the plain re-ask.
 
 ## Links

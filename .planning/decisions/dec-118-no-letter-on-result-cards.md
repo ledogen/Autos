@@ -1,6 +1,6 @@
 ---
 id: DEC-118
-status: standing
+status: superseded
 decided: 2026-10-24
 area: ui
 governs: SM-INV-3, FEAT-114, FEAT-138, FEAT-139, src/main.js, result card
