@@ -84,5 +84,5 @@ Defaults for the four card questions the owner left blank. Each is "default, own
 ## Log
 - 2026-12-13: plan written (lane f399); owner card drafted, no build.
 - 2026-12-13: minted from the owner's inbox note.
-- 2026-12-19: step 2 built (lane r391, FEAT-391 Log): replay + placed cameras; headless re-film script.
 - 2026-12-14: step 1 built (lane f399a): film-rigs.js + film-cam.js, gate film-rigs.mjs, browser check film-record-cdp.mjs; physics fingerprint identical. Unverified: the browser run, a pad drive.
+- 2026-12-19: step 2 built (lane r391, FEAT-391 Log): replay + placed cameras; headless re-film script.
