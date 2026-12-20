@@ -5714,7 +5714,7 @@ function _stampClock (stop) {
 }
 /** FEAT-403 (DEC-778: "animate the timeskip so its a fast rate not a pure skip ... no need to mention it"): a stamp runs the
  *  clock up to its hour at TUT_PARAMS.skipHPerS game hours a real second, the sky moving with it, instead of jumping.
- *  Per sim step (so a pause or a held card stops it); the hours pass as hours do (DaySystem.update: energy drains). */
+ *  Per rendered frame, on real time (the pause stops it); the hours pass as hours do (DaySystem.update: energy drains). */
 let _stampTo = -Infinity
 function _stampRun (dt) {
   const left = _stampTo - daySystem.clockH()
@@ -11494,6 +11494,9 @@ function loop (t) {
   } else if (storySystem.isActive() && !storySystem.isEntering() && !_pauseOpen && !_runEnded) {
     _playedS += frameTime   // FEAT-146: playtime — a live run, not paused (the clamp drops a hidden tab's gap)
   }
+  // FEAT-403 (DEC-778): a tutorial stamp's run-up goes on real time, not the sim step — a stamp lands while a held card (Katie's
+  // talk at camp) holds the sim, and the old jump landed then too. Only the pause stops it.
+  if (!_pauseOpen && !_runEnded && storySystem.isActive() && !storySystem.isEntering()) _stampRun(frameTime)
   if (_pauseOpen) _syncPauseSave()   // save & exit follows the brake while the menu is up
   damageHUD.update(frameTime)   // SM-3 diagnostic readout — returns on the first line while hidden
   damageScreen.update(frameTime)   // FEAT-90: alert detection + icon tint at 10 Hz
@@ -11576,7 +11579,6 @@ function loop (t) {
     // BUG-241 (DEC-497): the map opened at rest holds the world clock, exactly when it holds the handbrake (_parkLocked); the job's own time runs on as under the latch.
     const _mapHold = map2d.isOpen() && _mapAtRest
     // BUG-278: a held clock skips update(), which freezes a lid caught mid-blink shut; finishBlink steps the envelope alone.
-    _stampRun(PHYSICS_DT)   // FEAT-403 (DEC-778): a tutorial stamp's fast run
     if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive() && !_tutJobOn(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)   // FEAT-395: her job runs on the world clock; DEC-720: parked, the free-roam rule (held, the job spends it below)
     else if (_tutDrive() && !vehicleState.parked && daySystem.stage() === 'sleepy') daySystem.blinkOnly(PHYSICS_DT)   // DEC-357: blinks, never a doze
     else { daySystem.finishBlink(PHYSICS_DT); if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH()) }
