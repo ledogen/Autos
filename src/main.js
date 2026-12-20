@@ -5254,9 +5254,9 @@ const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
 // FEAT-229 (DEC-304, the dive's "held, with stamps" [DEFAULT]): the clock holds while the tutorial drives; each stop, once
 // reached, lifts it to at least its hour on the firing day. home: Katie's talk at the camping area (the one long jump);
 // bed: at her door that night. The tow's own hours (towHours) land between them.
-const TUT_STAMPS = { pack: 8, larry: 8, snack: 9, pump: 10, camp: 10, home: 17, bed: 21.5, joint: 31 }   // joint: 07:00 next morning (FREE_WILL), DEC-357
+const TUT_STAMPS = { pack: 8, larry: 8, snack: 9, camp: 10, home: 17, bed: 21.5, joint: 31 }   // joint: 07:00 next morning (FREE_WILL), DEC-357
 let _waypoint = null  // FEAT-211: { x, z, door, route } while one is set: the road point, its planner stop, the line to it (see _setWaypoint)
-let _evePump = null   // { q, done }: the snack station's pump while its fill-up is due, or null (not saved: a resume skips it)
+let _evePump = null   // { q, done }: the early fill-up's pump (FEAT-403, DEC-776) while it is due, or null (not saved: a resume skips it)
 // FEAT-184 stage 4: the flat on the drive home. _eveFlatR is the crow radius round mom's inside which it goes off, once
 // (data/tutorial.js flatRadius: FLAT.alongM along the drive home's line, FEAT-288 P4). Not saved: a resume carries the flat
 // in the damage model.
@@ -5320,11 +5320,11 @@ const _tutDrive = () => _firingDay() || _morningLeg()
  *  the truck and the ground (the save carries all three), so a resume lands on the same stop — except the pump, not
  *  saved, which a resume skips. */
 const _dayStop = () => _morningLeg() ? 'joint'
+  : _evePump && !_evePump.done && dialogueSystem.has('tut-gas') ? 'pump'   // FEAT-403 (DEC-776): her gas call sends you there first
   : !dialogueSystem.has('tut-handover') ? 'mom'
   : !dialogueSystem.has(DLG.larryPack) ? (!_packOnBoard() ? 'pack' : dialogueSystem.has('tut-abandon') || !_tutJobOk() ? 'larry' : 'offer')
   : dialogueSystem.has('tut-katie') ? 'home'
-  : _snackShop() && !_snackBought() ? 'snack'
-  : _evePump && !_evePump.done ? 'pump' : 'camp'
+  : _snackShop() && !_snackBought() ? 'snack' : 'camp'
 
 /** The tutorial's GPS: from the last stop to this one (_dayStop). Planned once per stop. */
 let _eveGuideTo = null   // the stop _eveningGuide was planned to
@@ -5333,7 +5333,8 @@ function _homeGuide () {
   if (_eveningGuide === undefined || _eveGuideTo !== to) {
     _eveGuideTo = to
     const mom = _mom(), shop = _snackShop()
-    const from = { joint: mom, mom: _joint(), pack: _joint(), offer: _joint(), larry: mom, snack: _larry(), pump: _larry(), camp: shop,
+    const fromMom = _evePump?.done ? _evePump.q : _joint()   // FEAT-403: from the early fill-up when there was one
+    const from = { joint: mom, mom: fromMom, pack: fromMom, offer: fromMom, larry: mom, snack: _larry(), pump: _joint(), camp: shop,
       home: _campDoor() ?? shop ?? _larry() }[_dayStop()]
     _eveningGuide = from && to ? missionSystem.planOffer(from, { rng: offerBoard.routeRng({ poiId: mom.id, slot: 'eve', k: 0 }),
       dest: { kind: 'poi', pois: [to], strict: true, anyLeg: true, nearest: true } }) : null
@@ -5390,6 +5391,7 @@ const _snackShop = () => {
  *  while the snack or the pump is due, the shelf sells one bag of peanuts and nothing else, so mom's gas money is left for
  *  the tank. Null (for sale) everywhere else. */
 const _snackLock = (e) => !_tutDrive() || _servicePoi?.type !== 'gasStation' || !['snack', 'pump'].includes(_dayStop()) ? null
+  : _dayStop() === 'pump' ? 'the $3 is for gas'   // FEAT-403 (DEC-776): the early stop sells only the tank [DEFAULT] words
   : e.id !== TUT_SNACK ? 'Katie asked for the peanuts' : _snackOnBoard() ? 'one bag will do' : null
 /** FEAT-288 P3b: within reach of the snack's station — Katie's waypoint card takes a drop there and nowhere else. */
 const TUT_SNACK_WAYPOINT_M = 150   // m — the station's own road point is well inside; a pad's row-centered drop lands on it
@@ -5401,10 +5403,13 @@ const _fillSnack = (cards) => cards.map(c => c.hi ? { ...c, hi: c.hi.map(q => q.
 function _tutWaypointOk (p) {
   return allows('map: drop / clear the waypoint') && (!p || dialogueSystem.current()?.until !== 'waypoint' || _nearSnack(p))
 }
-/** Mom's money (DEC-306): the bag's shelf price today in whole dollars, plus the gas money she does not mention — the
- *  wallet is topped up to it from her hand-over until the bag is bought, so spending it on something else first cannot
- *  strand the errand. */
-const _momCash = () => Math.ceil(shelfPrice({ id: TUT_SNACK }) * economySystem.tierNow()) + TUT_PARAMS.gasCash
+/** Mom's money at her door (DEC-305, DEC-777): the bag's shelf price today in whole dollars — the wallet is topped up to it
+ *  from her hand-over until the bag is bought, so spending it on something else first cannot strand the errand. Her gas
+ *  money (TUT_PARAMS.gasCash) comes with her gas call instead (_gasCallPaid). */
+const _momCash = () => Math.ceil(shelfPrice({ id: TUT_SNACK }) * economySystem.tierNow())
+/** FEAT-403 (DEC-777: "your wallet can move while shes on the phone"): her gas money is in hand from the card of her gas
+ *  call that names it (`pays: 'gas'`) until the fill-up is done — not before it (her ring, her first card). */
+const _gasCallPaid = () => dialogueSystem.has('tut-gas') && !(dialogueSystem.current()?.call === 'ring' || TUT['tut-gas'].slice(0, TUT['tut-gas'].findIndex(c => c.pays === 'gas')).includes(dialogueSystem.current()))
 /** The camping area's door: the road point the camp zone nearest the station was grown from (its middle, FEAT-299), as
  *  the waypoint's door is (`_setWaypoint`). Looked for until found, then kept for the region (onRegionLive clears it). */
 let _snackCampDoor = null
@@ -5476,9 +5481,14 @@ function _undoWorstDay () {
   if (!_packOnBoard()) inventorySystem.restoreEntry(startingPack())
 }
 
-/** FEAT-184 stage 3: at a played opening's start, the near-empty tank and its fill-up at the snack's station (DEC-306). */
+/** FEAT-184 stage 3: at a played opening's start, the near-empty tank and its fill-up — FEAT-403 (DEC-776): at the station
+ *  nearest the joint, the first stop, once mom's gas call has played. */
+const _gasShop = () => {
+  const j = _joint(), d = q => Math.hypot(q.x - j.x, q.z - j.z)
+  return j ? poiSystem.list().filter(q => q.type === 'gasStation').sort((a, b) => d(a) - d(b))[0] ?? null : null
+}
 function _planEvePump () {
-  const q = _snackShop()
+  const q = _gasShop()
   _evePump = q && { q, done: false }
   if (q) vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * TUT_PARAMS.lowTankFrac
 }
@@ -5625,15 +5635,16 @@ function _eveningBeats () {
     // her map beat had you drop on it is spent here (it was the lesson's: no pin may outlive the tutorial).
     if (stop === 'snack' && serviceScreen.isOpen && _servicePoi?.id === _snackShop()?.id && !dialogueSystem.has('tut-shop')) { _setWaypoint(null); _tut('tut-shop') }
     if (dialogueSystem.has('tut-handover') && !_snackBought() && economySystem.money() < _momCash()) economySystem.addSpot(_momCash() - economySystem.money())
-    // DEC-323: the peanuts bought at the store, mom calls as the shop closes (DEC-422; DEC-345 had it on the brake) and sends
-    // you to a pump.
-    if (stop === 'pump' && !serviceScreen.isOpen) _tut('tut-gas')
+    // FEAT-403 (DEC-776, DEC-777): mom's call over, she calls back about the gas — live, on the way — and her $3 lands in
+    // the wallet on the card that names it; it stays topped up until the fill-up, so no other spend can strand the pump.
+    if (stop === 'mom' && _evePump && !_evePump.done && dialogueSystem.has(DLG.momCall)) _tut('tut-gas')
+    if (stop === 'pump' && _gasCallPaid() && economySystem.money() < TUT_PARAMS.gasCash) economySystem.addSpot(TUT_PARAMS.gasCash - economySystem.money())
     // DEC-346: the camping area, the old McGill ranch — mom's send-off, the line and the map's pin already on it
     // (_tutRanchPin); arrived (its zone, or the waypoint's radius at its door) Katie calls and walks you through the camp:
     // the hunt, the vibe bar once you look, the snack once camp is made. A camp made there with the peanuts eaten (before
     // or in it), Katie's talk in person (DEC-347), which stamps 17:00. No camping area on this world: it comes at once.
     if (stop === 'camp') {
-      _tut('tut-snackcamp')
+      dialogueSystem.restoreSeen(['tut-snackcamp'])   // FEAT-403: no card now (the tank was filled first); the key marks the bag bought for a resume
       const door = _campDoor()
       // DEC-356: camp made anywhere short of the ranch skips her arrival call (the pin and the line go with the camp); the
       // snack's card does not wait on it, so no order of arrival and camp can strand the day.
@@ -6726,9 +6737,9 @@ function _pumpPrice (q) {
 }
 
 /** The pump island whose zone the truck is in (story mode, no dialogue up), or null. */
-/** DEC-323: on the firing day's snack stop the pumps are shut and their halos hidden — the peanuts are bought from a
- *  shopping spot; once they are, mom sends you to a pump as you pull away. */
-function _pumpsShut () { return _firingDay() && dialogueSystem.has(DLG.played) && _dayStop() === 'snack' }
+/** DEC-323 → DEC-801: on a played firing day every pump is shut and its halo hidden but while the early fill-up is the
+ *  stop (DEC-776) — the tank is done by the snack, whose peanuts are bought from a shopping spot. */
+function _pumpsShut () { return _firingDay() && dialogueSystem.has(DLG.played) && _dayStop() !== 'pump' }
 function _pumpInReach () {
   if (!storySystem.isActive() || storySystem.isEntering()) return null
   if (_campUi || _campBusy || _pumpsShut()) return null

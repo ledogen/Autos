@@ -3039,15 +3039,25 @@ const STEPS = [
     check(await until(async () => await speaker() === 'Mom', 5000), `DEC-775: no call to mom once rolling (${(await fromJoint()).toFixed(0)} m from the joint)`)
     { const p0 = await car(); await hold('w', 1); const p1 = await car()
       check(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1 && await speaker() === 'Mom', 'DEC-775: mom\'s live card held the truck (or turned under a second)') }
+    // FEAT-403 (DEC-776, DEC-777): she calls back at once about the gas (live, rings), and her $3 lands in the wallet on the
+    // card that names it, not before.
     const call = []
-    for (let i = 0; i < 160 && await speaker(); i++) {   // ≤ 40 s: three cards and the click turn on their reading time (~19 s)
+    let paidAt = -1
+    for (let i = 0, quiet = 0; i < 320 && quiet < 8; i++) {   // ≤ 80 s: both calls turn on their reading time (~40 s); 2 s of no card ends them
+      if (!await speaker()) { quiet++; await sleep(250); continue }
+      quiet = 0
       const line = `${await speaker()}: ${await js('document.getElementById("dlg-text").textContent')}`
       if (line !== call.at(-1)) call.push(line)
+      if (paidAt < 0 && await js('window.__econ.money') > 0) paidAt = call.length - 1
       await sleep(250) }
     await client.cmd('Emulation.setEmulatedMedia', { features: [] })
-    check(!await speaker(), `DEC-775: mom's call did not play out on its own: ${JSON.stringify(call)}`)
-    check(/^Mom: He what/.test(call[0] ?? '') && call.at(-1) === 'Mom: <click>' && !call.some(t => /^Phone:/.test(t)) && call.length === 4,
-      `DEC-775: mom's call is not "he what", her two cards, <click> (no ring): ${JSON.stringify(call)}`)
+    check(!await speaker(), `DEC-775: mom's calls did not play out on their own: ${JSON.stringify(call)}`)
+    check(/^Mom: He what/.test(call[0] ?? '') && call[3] === 'Mom: <click>' && !/^Phone:/.test(call[1] ?? '') && call.length === 8,
+      `DEC-775: mom's call is not "he what", her two cards, <click> (no ring), then her gas call: ${JSON.stringify(call)}`)
+    check(call[4] === 'Phone: Ring ring ring' && /plumb outta gas/.test(call[5]) && /^Mom: Pull up at a pump/.test(call[6]) && call[7] === 'Mom: <click>',
+      `DEC-776: her gas call is not ring, "plumb outta gas", the pump, <click>: ${JSON.stringify(call.slice(4))}`)
+    check(paidAt === 6 && await js('window.__econ.money') === 3, `DEC-777: her $3 did not land on the card that names it (card ${paidAt}, $${await js('window.__econ.money')})`)
+    check((await tut()).stop === 'pump' && !await js('window.__worstDay().pumpsShut'), `DEC-776: her gas call did not make the station the stop: ${JSON.stringify(await tut())}`)
     { const R = (await js('window.__dlgRec')).slice(rec0)
       check(R.some(r => r.sp === 'Mom') && R.every(r => !r.out && !r.in), `P8: under reduced motion a card slid (or mom's call never showed): ${JSON.stringify(R.slice(0, 4))}`) }
     const evePeek = () => js('JSON.stringify({ tut: window.__tutorial().phase, h: window.__day().clockH(), dlg: getComputedStyle(document.getElementById("dialogue-panel")).display })')
@@ -3132,7 +3142,27 @@ const STEPS = [
     const clock = () => js('window.__day().clockH()')
     const stamped = async (h, what) => check(await until(async () => Math.abs(await clock() - (h - 24)) < 0.6, 2000), `${what}: the clock is not stamped ${h}:00 on day 0 (clockH ${await clock()})`)
     console.log(`  firing day: ${JSON.stringify(await wd())}`)
-    // Mom's door: parked there, her hand-over (the owner's line) and her money — the peanuts' $3 and the unspoken $3 of gas.
+    // FEAT-403 (DEC-776): the first stop is the station nearest the joint, her $3 already in the wallet (her gas call).
+    const pz = await js(`(() => { const q = window.__poi().list().find(q => q.id === window.__worstDay().pump.id); return window.__towSeat(q) })()`)
+    await tp(pz.x, pz.z, pz.heading); await park(true)
+    check(await until(() => js('document.getElementById("pump-display").classList.contains("on")'), 3000), "the station: parking at its pump opened no pump")
+    await readCards()   // the pump's first-use card
+    // FEAT-184 (DEC-151) → DEC-719: mom makes you put her $3 of gas in, the same fuel for every player whatever her job paid —
+    // the brake does not let go before (her card says so), and the pump stops at the $3.
+    const gal0 = await js('window.__vs.fuel.gal'), pm0 = await js('window.__econ.money')
+    const price = Number((await js('document.getElementById("pd-price").textContent')).replace('$', ''))
+    await hold('f', 1); await tap(' '); await readCards()
+    check(await js('document.getElementById("pump-display").classList.contains("on") && !window.__worstDay().pump.done'),
+      `the brake let go at the pump short of her $3: ${JSON.stringify(await wd())}, $${await js('window.__econ.money')}`)
+    await hold('f', 12)   // past the $3 at any flow: the pump stops there itself
+    await sleep(300); await gateShot('17-pump-pay'); await padShot('17-pump-pay-pad')   // FEAT-305 item 7: the handbrake's key
+    await tap(' ')
+    check(await until(async () => (await wd()).pump.done, 3000), `filling up did not end the station's beat: ${JSON.stringify(await wd())}`)
+    { const gal = await js('window.__vs.fuel.gal') - gal0, paid = pm0 - await js('window.__econ.money')
+      check(Math.abs(paid - 3) < 0.01 && Math.abs(gal - 3 / price) < 0.05, `DEC-719: the fill-up did not buy exactly $3 of fuel (${(3 / price).toFixed(2)} gal at $${price}): $${paid.toFixed(2)}, ${gal.toFixed(2)} gal`) }
+    check(await until(async () => (await tut()).stop === 'mom', 3000), `the fill-up did not send the day on to mom's: ${JSON.stringify(await tut())}`)
+    check(await js('window.__worstDay().pumpsShut'), 'DEC-801: the tank filled, the pumps stayed open')
+    // Mom's door: parked there, her hand-over (the owner's line) and her money — the peanuts' price (DEC-777: the gas money came with her call).
     const mom = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'momsHouse')
       return { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } })()`)
     await js(`window.__seated = false; window.__teleport(${mom.x}, ${mom.z}, ${mom.h}).then(() => { window.__seated = true })`)
@@ -3147,7 +3177,7 @@ const STEPS = [
     }
     await readCards()   // the stop can flip to 'pack' a beat before her card shows: then it is read here
     check((heard || saidAny(/^Mom: Your uncle Larry left his pack here/)) && (await tut()).stop === 'pack', `parked at mom's door, no hand-over in the owner's words: ${JSON.stringify(await tut())}`)
-    check(await js('window.__econ.money') === 5, `mom's hand-over did not put $5 in the wallet: $${await js('window.__econ.money')}`)
+    { const m = await js('window.__econ.money'); check(m >= 1 && m <= 3 && m === Math.round(m), `mom's hand-over did not put the peanuts' price in whole dollars in the wallet: $${m}`) }
     check(!await js('getComputedStyle(document.getElementById("camp-panel")).display !== "none"'), "her door offered her bed in the morning (DEC-308)")
     await stamped(8, "mom's hand-over")
     // DEC-305 (DEC-238's errand): the pack lands by her steps; parked beside it, G loads it; parked at Larry's, he gives it you.
@@ -3298,8 +3328,8 @@ const STEPS = [
     await js('document.querySelector("#svc-screen [data-act=discard]").click()')   // the mouse: discard is refused
     check(await js('!!document.querySelector("#svc-screen [data-act=discard]")') && await waits() === 'bought', 'the check out card: discard emptied the cart')
     await js('document.querySelector("#svc-screen [data-act=checkout]").click()')
-    check(await until(async () => (await tut()).stop === 'pump' && await waits() === 'shopshut', 3000), `checking out did not buy the peanuts and turn her card: ${JSON.stringify(await tut())}`)
-    check(!await js('window.__worstDay().pumpsShut'), 'the peanuts bought, the pumps stayed shut (DEC-323)')
+    check(await until(async () => (await tut()).stop === 'camp' && await waits() === 'shopshut', 3000), `checking out did not buy the peanuts and turn her card: ${JSON.stringify(await tut())}`)
+    check(await js('window.__worstDay().pumpsShut'), 'DEC-801: the peanuts bought, the pumps opened')
     check(await snackLock('bagOfPeanuts') === 'one bag will do', `DEC-356: the peanuts bought, the shelf sells a second bag (${await snackLock('bagOfPeanuts')})`)
     // her send-off: leave, and only leave (a second bag: DEC-356's guard, checked below; here the row is locked too). The
     // click is refused at once (tut-gate.js computes it); the marks follow on the gate's 100 ms paint of the re-rendered shelf.
@@ -3315,47 +3345,20 @@ const STEPS = [
     check(await until(async () => !await shopUp(), 2000), 'Escape did not close the gas station shop')
     // her send-off clears on the HUD poll (10 Hz): read on before it has, readCards stops at it as a card that waits
     check(await until(async () => await waits() !== 'shopshut', 2000), "the shop closed, Katie's send-off card stayed up")
-    // DEC-422 (was DEC-345's brake): the shop closed, Katie hangs up and mom calls — the truck still parked at the store.
-    await readCards(800, 'Phone')   // her click; mom's ring is left up to look at
-    check(await until(() => js('/Ring ring ring/.test(document.getElementById("dlg-text")?.textContent ?? "") && window.__vs.parked'), 5000),
-      `the shop closed, no call from mom about the gas while still parked (DEC-422): ${JSON.stringify({ card: `${await speaker()}: ${await js('document.getElementById("dlg-text")?.textContent ?? ""')}`, parked: await js('window.__vs.parked'), said: said.slice(-3), tut: await tut(), shop: await shopUp() })}`)
+    // FEAT-403 (DEC-801): the shop closed, Katie hangs up, and no call follows (the tank was filled first).
     await readCards()
     { const e = said.findIndex(t => /^Katie: You know where to go, I'll see you there!/.test(t))
-      check(e > 0 && said[e + 1] === 'Katie: <click>' && said[e + 2] === 'Phone: Ring ring ring', `Katie's send-off, her click, then mom's ring: ${JSON.stringify(said.slice(e - 1, e + 4))}`) }
-    check(saidAny(/^Mom: .*plumb outta gas/) && saidAny(/^Mom: .*pull up at a pump/), `mom's call did not go on to the gas lesson: ${JSON.stringify(said.slice(-3))}`)
-    { const g = said.findLastIndex(t => /pull up at a pump/.test(t))
-      check(said[g + 1] !== 'Mom: <click>', `mom hung up before the fill-up (DEC-354: she stays on the line): ${JSON.stringify(said.slice(g - 2, g + 2))}`) }
-    // DEC-306: mom tops up the bag's price in WHOLE dollars plus $3 of gas money, so the change from the bag rides on top (FEAT-373 made it $1.44)
-    { const m = await js('window.__econ.money') - tip; check(m >= 3 && m < 4, `the peanuts did not leave mom's $3 of gas money (plus the bag's change) on top of her job's $${tip}: $${m}`) }
-    const pz = await js(`(() => { const q = window.__poi().list().find(q => q.id === window.__worstDay().pump.id); return window.__towSeat(q) })()`)
-    await tp(pz.x, pz.z, pz.heading); await park(true)
-    check(await until(() => js('document.getElementById("pump-display").classList.contains("on")'), 3000), "the station: parking at its pump opened no pump")
-    await readCards()   // the pump's first-use card
-    // FEAT-184 (DEC-151) → DEC-719: mom makes you put her $3 of gas in, the same fuel for every player whatever her job paid —
-    // the brake does not let go before (her card says so), and the pump stops at the $3.
-    const gal0 = await js('window.__vs.fuel.gal'), pm0 = await js('window.__econ.money')
-    const price = Number((await js('document.getElementById("pd-price").textContent')).replace('$', ''))
-    await hold('f', 1); await tap(' '); await readCards()
-    check(await js('document.getElementById("pump-display").classList.contains("on") && !window.__worstDay().pump.done'),
-      `the brake let go at the pump short of her $3: ${JSON.stringify(await wd())}, $${await js('window.__econ.money')}`)
-    await hold('f', 12)   // past the $3 at any flow: the pump stops there itself
-    await sleep(300); await gateShot('17-pump-pay'); await padShot('17-pump-pay-pad')   // FEAT-305 item 7: the handbrake's key
-    await tap(' ')
-    check(await until(async () => (await wd()).pump.done, 3000), `filling up did not end the station's beat: ${JSON.stringify(await wd())}`)
-    { const gal = await js('window.__vs.fuel.gal') - gal0, paid = pm0 - await js('window.__econ.money')
-      check(Math.abs(paid - 3) < 0.01 && Math.abs(gal - 3 / price) < 0.05, `DEC-719: the fill-up did not buy exactly $3 of fuel (${(3 / price).toFixed(2)} gal at $${price}): $${paid.toFixed(2)}, ${gal.toFixed(2)} gal`) }
-    check(await until(async () => (await tut()).stop === 'camp', 3000), `the fill-up did not send the day to the camping area: ${JSON.stringify(await tut())}`)
-    await stamped(10, 'the station')
+      check(e > 0 && said[e + 1] === 'Katie: <click>' && !said.slice(e + 2).some(t => /^Mom: /.test(t)), `Katie's send-off, her click, and no mom after: ${JSON.stringify(said.slice(e - 1, e + 4))}`) }
+    // the bag's change rides on top of her job's pay
+    { const m = await js('window.__econ.money') - tip; check(m >= 0 && m < 1, `the peanuts did not leave just the bag's change on top of her job's $${tip}: $${m}`) }
+    await stamped(10, 'the peanuts')
     // DEC-346: the camping area, the old McGill ranch — mom's send-off, the waypoint already on its door and the HUD's
     // guiding text; at the waypoint Katie calls (DEC-345) and walks you through it: Z looks for a site (the vibe bar's card),
     // a re-park asks, "make camp" makes it (no sleep on offer, DEC-308; the snack's card), the peanuts eaten in camp bring
     // her talk (DEC-347) and the 17:00 stamp; then break camp.
-    await readCards()   // mom's send-off
-    { const f = said.findLastIndex(t => /have fun with Katie/.test(t))
-      check(f >= 0 && said[f + 1] === 'Mom: <click>', `mom's send-off did not hang up her gas call (DEC-354): ${JSON.stringify(said.slice(-3))}`) }
     const ranch = await js('({ w: window.__map2d()._getWaypoint(), d: window.__tutorial().camp })')
     check(ranch.w && ranch.d && Math.hypot(ranch.w.x - ranch.d.x, ranch.w.z - ranch.d.z) < 1 && ranch.w.poly?.length > 1,   // FEAT-288 P4: and its line
-      `the tank filled, no waypoint or no line on the camping area: ${JSON.stringify({ ...ranch, w: ranch.w && { ...ranch.w, poly: ranch.w.poly?.length } })}`)
+      `the peanuts bought, no waypoint or no line on the camping area: ${JSON.stringify({ ...ranch, w: ranch.w && { ...ranch.w, poly: ranch.w.poly?.length } })}`)
     check(/McGill ranch/.test((await eve()).hud) && /drive out/i.test((await eve()).hud),   // FEAT-406: place over task
       `the drive to the camping area does not read "drive out to the old McGill ranch" ("${(await eve()).hud}")`)
     const door = await js(`(() => { const d = window.__tutorial().camp, nr = window.__roadSys().queryNearest(d.x, d.z, 30)

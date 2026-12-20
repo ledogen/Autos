@@ -185,13 +185,13 @@ export const TUT = {
             text: `Now check out. That pays for whatever's in your cart.` },
         { speaker: KATIE, phone: true, until: 'shopshut', allow: [], hi: ['#svc-screen [data-act="close"]'], text: `You know where to go, I'll see you there!` },
     ],
-    // …and the gauge, at the snack's station once the peanuts are bought, as the shop closes (main.js _evePump, DEC-306,
-    // DEC-323; DEC-422 moved it off the brake). DEC-345: mom calls, the owner's words; then the lesson (a PLACEHOLDER). DEC-354: she
-    // stays on the line through the fill-up (`holds`), and her send-off (tut-snackcamp) hangs up.
+    // …and the gauge. FEAT-403 (DEC-776, DEC-777): mom calls back right after Billy's call (main.js _eveningBeats), live on
+    // the drive (DEC-804): the gas, first stop the station nearest the joint, and her $3 lands in the wallet on the card that
+    // names it (`pays`, main.js _gasCallPaid). The owner's words (DEC-345, DEC-719), but "You're right there, honey. Back out
+    // of that spot," is dropped: she now calls on the road, not at the store.
     'tut-gas': [
-        { speaker: 'Mom', phone: true, text: `Hey, is everything alright? I almost forgot, when I looked over the truck last night I noticed it was plumb outta gas.` },
-        // DEC-719: three dollars of gas, the same for every player (the owner's words, but "fill her up" → the $3).
-        { speaker: 'Mom', phone: true, holds: true, text: `You're right there, honey. Back out of that spot, pull up at a pump and put three dollars in her. You can check how much is in the tank on the fuel gauge on the dashboard.` },
+        { speaker: 'Mom', phone: true, live: true, text: `Hey, is everything alright? I almost forgot, when I looked over the truck last night I noticed it was plumb outta gas.` },
+        { speaker: 'Mom', phone: true, live: true, pays: 'gas', text: `Pull up at a pump and put three dollars in her. You can check how much is in the tank on the fuel gauge on the dashboard.` },
     ],
     // FEAT-184 (DEC-151): the handbrake held at the station's pump while money is left. PLACEHOLDER words.
     'tut-fillup': [{ speaker: 'Mom', phone: true, answered: true, holds: true, text: `Not yet, honey &mdash; put the whole three dollars in. You won't get far on fumes.` }],   // DEC-719
@@ -291,9 +291,6 @@ export const TUT = {
     'tut-pickup': [{ speaker: 'Mom', until: 'pickup', allow: [], hi: ['#poi-prompt'], quest: 'pack', text: `<span class="dlg-key">Park</span> next to it and `
         + `<span class="kc-kb">press <span class="dlg-key">G</span></span><span class="kc-pad">press <span class="dlg-key">D-pad ↓</span></span> `
         + `to load anything loose nearby. Then run it over to Larry's.` }],
-    // FEAT-229 (DEC-346): the tank filled, mom sends you on your way (PLACEHOLDER words); the line already runs to the
-    // camping area nearest the station (the old McGill ranch, DEC-345).
-    'tut-snackcamp': [{ speaker: 'Mom', phone: true, answered: true, text: `There, that's better. Go on and have fun with Katie, honey.` }],
     // DEC-345/346: at the waypoint Katie calls (the owner's words), then she walks you through the camp: the camp menu, the
     // vibe bar's four terrain segments (camp.js VIBE_W: flat, view, shade, water), then the snack. Her camp instruction is
     // the owner's (DEC-355; the keyboard's half names its own key, Z, as every line by input does, FEAT-174); she stays on
