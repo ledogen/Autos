@@ -3033,7 +3033,7 @@ const STEPS = [
     const e0 = await eve()
     check(e0.s === 'idle' && e0.tut === 'day', `the firing day is not job-free: ${JSON.stringify(e0)}`)
     // FEAT-184 stage 3 (DEC-306): the tank starts near empty, for the station's pump later; the line goes to mom's.
-    check(/Mom's/.test(e0.hud) &&   // FEAT-406 (DEC-750): '[dist] - Mom's' over the task
+    check(/Mom's/.test(e0.hud) &&   // FEAT-406 (DEC-785): '[dist] - Mom's'
       await js('window.__vs.fuel.gal < 0.2 * 16.5') && await js('window.__econ.money') === 0,
       `the day does not open on mom's line, a near-empty tank and an empty wallet ("${e0.hud}", ${await js('window.__vs.fuel.gal.toFixed(2)')} gal, $${await js('window.__econ.money')})`)
     check(await until(async () => (await eve()).gps, 5000), "the GPS has no way to mom's")
@@ -3348,8 +3348,8 @@ const STEPS = [
     const ranch = await js('({ w: window.__map2d()._getWaypoint(), d: window.__tutorial().camp })')
     check(ranch.w && ranch.d && Math.hypot(ranch.w.x - ranch.d.x, ranch.w.z - ranch.d.z) < 1 && ranch.w.poly?.length > 1,   // FEAT-288 P4: and its line
       `the tank filled, no waypoint or no line on the camping area: ${JSON.stringify({ ...ranch, w: ranch.w && { ...ranch.w, poly: ranch.w.poly?.length } })}`)
-    check(/McGill ranch/.test((await eve()).hud) && /drive out/i.test((await eve()).hud),   // FEAT-406: place over task
-      `the drive to the camping area does not read "drive out to the old McGill ranch" ("${(await eve()).hud}")`)
+    check(/McGill ranch/.test((await eve()).hud),   // FEAT-406 (DEC-785): distance - place, one line
+      `the drive to the camping area does not read "<dist> - the old McGill ranch" ("${(await eve()).hud}")`)
     const door = await js(`(() => { const d = window.__tutorial().camp, nr = window.__roadSys().queryNearest(d.x, d.z, 30)
       return { x: nr.point.x, z: nr.point.z, h: Math.atan2(-nr.tangent.x, -nr.tangent.z) } })()`)
     await js(`window.__seated = false; window.__teleport(${door.x}, ${door.z}, ${door.h}).then(() => { window.__seated = true })`)

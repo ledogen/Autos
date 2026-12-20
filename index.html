@@ -1483,7 +1483,8 @@
     /* DEC-567: the staging line ("leave the green circle to start") is lighter and smaller so it holds one line, with room below. */
     :is(#mission-hud, #paper-hud).mh-sub { font-size: 15px; font-weight: 500; padding-bottom: 12px; }
     :is(#mission-hud, #paper-hud).mh-bad { color: var(--r-red); }
-    :is(#mission-hud, #paper-hud) .mh-task { font-size: 15px; font-weight: 500; color: var(--r-dim); }   /* FEAT-406: the objective's task line */
+    :is(#mission-hud, #paper-hud) .mh-task { font-size: 15px; font-weight: 500; color: var(--r-dim); }   /* FEAT-406 (DEC-785): the smashed-count tag */
+    :is(#mission-hud, #paper-hud) .mh-obj { font-size: 15px; font-weight: 600; }   /* the objective line: lighter and smaller than the job readouts */
     /* One row grammar (DEC-567): every row is ONE line, a dim 13 px label (same case) and a bold ink value, the label column one
        width in #jb-rows and #job-promise so Due in / Pays / Clock / Cargo line up; a value that is too long clips, never wraps. */
     #jb-rows { display: none; grid-template-columns: 7ch minmax(0, 1fr); column-gap: 8px; padding: 5px 12px; border-top: 1px solid var(--r-ink); line-height: 18px; }
