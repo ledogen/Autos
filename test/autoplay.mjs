@@ -763,8 +763,12 @@ const PT_PAGE = () => String.raw`(async () => {
   // 12-20: a control another LAYER covers (a screen, a card, the map) is not clickable (run 5: the camp card's "inventory" under
   // the open inventory, re-clicked for 9 min, shutting it each time); one in its own layer is (a row scrolled out of its list).
   const LAYERS = '#' + [...SCREENS, 'map-window', 'dialogue-panel'].join(', #')
-  const WALKED = '#svc-screen, #inv-screen, #dmg-screen, #camp-panel, #mission-panel, #recovery-card'   // the cards menu-nav.js walks (cardContainer)
   const covered = e => { const b = e.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && !e.contains(h) && !h.contains(e) && h.closest(LAYERS) !== e.closest(LAYERS) }
+  // The card menu-nav.js walks now (its cardContainer, same order): only a control on IT can be reached with the arrows (12-20, the
+  // PC's world 500433158: the camp card's #cp-item, under the open inventory, was walked to in vain and the lunch never eaten).
+  const navCard = () => ['inv-screen', 'dmg-screen', 'svc-screen'].map(byId).find(e => e?.classList.contains('open'))
+    ?? ['camp-panel', 'mission-panel', 'paper-panel', 'scenario-panel', 'recovery-card'].map(byId).find(e => e?.style.display === 'block')
+  const walked = e => e.matches('.ml-row') || (covered(e) && !!navCard()?.contains(e))
   pt.read = () => {
     els = []
     const S = {}, v = window.__vs, ap = window.__ap
@@ -774,6 +778,8 @@ const PT_PAGE = () => String.raw`(async () => {
     S.strings = visibleBlocks(document.body, vis).slice(0, 250)
     S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e) && !covered(e)).slice(0, 150)
       .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? (e.id === 'mp-accept' ? 'accept' : null) }))
+    // …and the covered ones the arrows can still reach: a card's named control under another card (the inventory's "eat" under mom's)
+    S.under = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e) && covered(e) && walked(e)).slice(0, 40).map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60) }))
     S.tutCard = shown('tut-card') ? [...byId('tut-card').querySelectorAll('button')].filter(vis).map(e => ({ i: reg(e), text: tx(e) })) : null
     const dp = byId('dialogue-panel')
     if (vis(dp)) {
@@ -788,9 +794,8 @@ const PT_PAGE = () => String.raw`(async () => {
     // A slot's name is its hidden label. A list row is walked with the arrows, never clicked: covered or not, it counts (run 18-24-39:
     // the covered check hid the station's ringed row, and the waypoint card stalled 10 min). So is a covered control on a card
     // the arrows walk (menu-nav.js): run 19-37-51, the shop's peanuts row sat below the fold, under Katie's card, and was dropped.
-    const walked = e => e.matches('.ml-row') || (covered(e) && !!e.closest(WALKED))
     S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && (walked(e) || !covered(e))).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
-      range: e.matches('input[type=range]'), row: walked(e), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+      range: e.matches('input[type=range]'), row: walked(e), list: e.matches('.ml-row'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
     S.wpt = !!window.__tutorial?.()?.wpt   // the player's own pin (the map draws the leg's when there is none)
     S.listRows = [...document.querySelectorAll('#map-list .ml-row')].filter(vis).slice(0, 60).map(tx)
     S.mapTabs = [...document.querySelectorAll('#map-list-head [data-tab]')].filter(vis).map(e => ({ i: reg(e), text: tx(e), on: e.classList.contains('on') }))
@@ -1118,6 +1123,7 @@ async function ptTutorial (client, ctl, pt, end) {
       const on = () => js(`window.__pt.selOn(${a.i ?? -1}, ${JSON.stringify(a.name ?? '')})`)
       for (let k = 0; k < 40 && !await on(); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
       if (!await on()) { a.why += ' (40 presses never reached it)'; pt.tl.line({ ev: 'diag', what: `the walk never reached "${a.text}"`, map: await js('window.__pt.mapState()') }, S) }
+      else if (a.i != null && a.press) await press('Enter')   // a card's control: walked to, then pressed (menu-nav presses the highlight); a map row's press is the card's key (N)
     } else if (a.do === 'mapclick') {
       pt.tl.line({ ev: 'diag', what: 'N on the picked row dropped no pin', map: await js('window.__pt.mapState()') }, S)
       const at = await js('window.__pt.mapAt()')

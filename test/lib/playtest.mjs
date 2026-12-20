@@ -115,7 +115,7 @@ export function decide (S, tried = new Set()) {
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
     if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
-    else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text, i: r.i })   // a list row under a card, or a screen's control under it (run 19-37-51: the shop's peanuts row, below the fold and under Katie's card): the arrows walk to it, then its keys (Enter) press it
+    else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text, i: r.i, press: !r.list })   // a list row under a card, or a screen's control under it (run 19-37-51: the shop's peanuts row, below the fold and under Katie's card): the arrows walk to it, then its keys (Enter) press it
     else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
@@ -129,6 +129,7 @@ export function decide (S, tried = new Set()) {
     }
     for (const k of keyPlan(text, d.keys ?? [])) {
       if (k.key && /^[↑↓]$/.test(k.label) && (rowRing || !open)) continue   // the arrows walk to the ringed row (the walk above); with no list open they would drive the truck
+      if (k.label === 'Enter' && c.some(x => x.press)) continue   // the walk presses its control itself: a second Enter would shut the shop's row again
       if (k.key && KEY_OPENS[k.label]?.(S) && !/\bclose\b/i.test(text)) continue   // its screen is up: a press would shut it
       if (k.label === 'N' && S.wpt && /waypoint/i.test(text)) continue   // 12-20 (run 19-08-25): N toggles: the pin is down, a second press would lift it
       if (k.key) c.push({ do: k.hold ? 'hold' : 'key', label: k.label })
@@ -140,6 +141,7 @@ export function decide (S, tried = new Set()) {
   }
   const said = (text || S.lastCard || '').toLowerCase()
   for (const b of S.buttons ?? []) if (b.text.length >= 3 && said.includes(b.text.toLowerCase())) c.push({ do: 'click', i: b.i, text: b.text, named: true })
+  for (const b of S.under ?? []) if (b.text.length >= 3 && said.includes(b.text.toLowerCase())) c.push({ do: 'walk', label: '↓', text: b.text, i: b.i, press: true })   // 12-20 (world 500433158): covered, on the card the arrows walk: walk there, Enter
   if (S.screens?.includes('recovery-card')) for (const b of S.buttons ?? []) if (/^tow/.test(b.act ?? '')) c.push({ do: 'click', i: b.i, text: b.text })   // the card's choices: a tow
   for (const b of S.buttons ?? []) if (CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
   const r = pick(c, tried, d ? 'the card asks for this' : 'the ringed or named control')
@@ -233,7 +235,7 @@ export function inWords (a) {
   if (a.do === 'key') return a.label === 'Enter' ? 'pressed Enter' : `pressed ${a.label}`
   if (a.do === 'hold') return `held ${a.label}`
   if (a.do === 'fill') return `held ${a.label} until the pump stopped`
-  if (a.do === 'walk') return `pressed ${a.label} until "${a.text}" was picked`
+  if (a.do === 'walk') return `pressed ${a.label} until "${a.text}" was picked${a.press ? ', then Enter' : ''}`
   if (a.do === 'slide') return `slid "${a.text}"${a.target ? ` until it read "${a.target}"` : ''}`
   if (a.do === 'park') return 'stopped and set the handbrake (Space)'
   if (a.do === 'drive') return 'drove along the GPS line'
@@ -327,8 +329,16 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   { // 12-20 (run 19-37-51): the shop card: the peanuts row walked to by its index (the walk reads the real highlight), then Enter, never a blind ↑ ↓
     const shop = { ...base, screens: ['svc-screen'], dlg: { typed: true, waits: true, text: 'Got it? Pick the peanuts off the shelf: ↑ ↓ to the row, Enter to open it, then add to cart.', keys: ['↑', '↓', 'Enter'] },
       rings: [{ i: 9, text: '▸ Bag of peanuts $1.44 always', row: true }] }
-    const a = decide(shop); ok(a.do === 'walk' && a.i === 9, 'run 19-37-51: the shop row is walked to by its index: ' + JSON.stringify(a))
-    const b = decide(shop, new Set([a.key])); ok(b.do === 'key' && b.label === 'Enter', 'run 19-37-51: then Enter, the arrows skipped: ' + JSON.stringify(b))
+    const a = decide(shop); ok(a.do === 'walk' && a.i === 9 && a.press, 'run 19-37-51: the shop row is walked to by its index, then pressed: ' + JSON.stringify(a))
+    const b = decide(shop, new Set([a.key])); ok(b.do === 'stuck', 'run 19-37-51: no blind ↑ ↓, no second Enter: ' + JSON.stringify(b))
+    // 12-20 (world 500433158): breakfast: the slot under mom's card is walked to and pressed; then the covered "eat" (named: "Eat one") likewise
+    const bf = { ...base, screens: ['inv-screen'], dlg: { typed: true, waits: true, text: 'Morning! I packed you some lunches for the road. Eat one before you go — you\'ll run out of steam early on an empty stomach. Open your inventory, Tab, then a packed lunch.', keys: ['Tab'] },
+      rings: [{ i: 4, text: 'Packed lunch', row: true }] }
+    const s1 = decide(bf); ok(s1.do === 'walk' && s1.i === 4 && s1.press, 'breakfast: the covered slot is walked to, then pressed: ' + JSON.stringify(s1))
+    const s2 = decide({ ...bf, rings: [{ ...bf.rings[0], row: false }], under: [{ i: 6, text: 'eat' }] }, new Set())
+    ok(s2.do === 'click' && s2.i === 4, 'breakfast: an uncovered slot is clicked: ' + JSON.stringify(s2))
+    const s3 = decide({ ...bf, rings: [], under: [{ i: 6, text: 'eat' }] }); ok(s3.do === 'walk' && s3.i === 6 && s3.press, 'breakfast: the covered "eat" is walked to and pressed: ' + JSON.stringify(s3))
+    ok(decide({ ...wp, rings: [{ i: 7, text: 'Gas station', row: true, list: true }] }).press === false, 'a map row is walked, never pressed (N is the card\'s)')
   }
   const sl = decide({ ...base, dlg: { typed: true, waits: true, text: 'Set your alarm for 6 am: pick sleep and slide it until it reads wake 6 am, then sleep.', keys: [] },
     rings: [{ i: 1, text: 'sleep' }, { i: 2, text: '8 h', range: true }], buttons: [{ i: 1, text: 'sleep' }] }, new Set(['click::sleep:']))
