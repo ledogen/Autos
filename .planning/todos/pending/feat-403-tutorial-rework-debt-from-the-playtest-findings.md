@@ -15,7 +15,7 @@ lane: A (tutorial lane), Sonnet text; folds into the FEAT-184/229 restructure
 Re-planned by lane t403 (2026-12-19) to the owner's answers (DEC-775..783), then round 2 (DEC-799..805, 2026-12-20). Order
 is the owner's: get the player driving first, deliver information during play, pause only at objectives and natural stops.
 Everything below is on `land/feat-403-rework` (lane t403) unless marked DONE. **Next: the orchestrator's browser jobs**
-(cdp-smoke full run + pad-e2e; neither has run on this branch), then slice 8 (screenshots) and slice 12 (the goals list).
+(cdp-smoke full run + pad-e2e; neither has run on this branch), then slice 8 (screenshots). Slice 12 (the goals list) is built on `land/feat-403-goals`, smoke pending.
 
 1. **Loading-screen hints** (DEC-746). DONE (ts1, on main).
 2. **The first drive** (DEC-775, DEC-799, DEC-800). BUILT. The firing is the manager's line alone (DEC-800: Katie speaks
@@ -53,11 +53,11 @@ Everything below is on `land/feat-403-rework` (lane t403) unless marked DONE. **
     upgrades for the truck"). Skip and no-opening runs: RUN_INTRO = Katie's short call (camp, deeds) then the same
     LARRY_CALL, after the manager's check — so the firing still opens every run (DEC-800) and Katie is not before it (the
     owner was "not crazy about" that). _frame now rings and hangs up each caller. Gate: tut-gate.
-12. **The optional goals** (DEC-805). NOT BUILT. Design: under the goal line (`_goalLine`, src/main.js) four quiet lines,
-    "buy something to eat", "get better camping gear", "get better tires", "upgrade the truck", each ticked off when done,
-    never a popup; shown while the deed beat ('deeds') is the goal. Ticks are set where the thing happens — the service /
-    shop cart's checkout (src/service.js checkout: a food line, a camp-kind item, a tire buyAndFit/exchange, any other part
-    buyAndFit) — kept in runEconomy (saved with the run). Gate: a headless check on the checkout classifier.
+12. **The optional goals** (DEC-805). BUILT on `land/feat-403-goals` (lane t403c), smoke pending. Under the run readout,
+    while the deed beat is the goal and the tutorial is over, four dim lines (main.js GOALS / _goalsHtml): "buy something to
+    eat", "get better camping gear", "get better tires", "upgrade the truck"; a done one reads ✓ and struck, never a popup.
+    Ticks: service.js goalOf() classifies each cart line at queue, checkout() hands each paid line's goal to the `goal` dep,
+    which sets runEconomy.goals (saved with the run; reset by EconomySystem.start). Gate: service.mjs; smoke: the store step.
 ## Summary
 One home for the findings the owner tagged as tutorial burden, so they are not separate tickets, and the build plan
 that also carries FEAT-404's five rows, FEAT-395's loading-screen hints and FEAT-396's second act. Each slice is one
@@ -93,7 +93,7 @@ Rows:
 - [ ] Time skips run fast, unmentioned (slice 6; built, smoke pending)
 - [ ] FEAT-404's five rows (slices 2, 5, 7, 9 built; 8 needs screenshots)
 - [ ] Every strip page mentioned in the tutorial, no repeated hints (slice 10; built)
-- [ ] FEAT-396 / DEC-805: Katie's and Larry's purposes (slice 11; built) and the optional goals (slice 12)
+- [ ] FEAT-396 / DEC-805: Katie's and Larry's purposes (slice 11; built) and the optional goals (slice 12; built, smoke pending)
 
 ## Decisions
 Round 1: DEC-775 (first drive), DEC-776 (gas stop before Larry's), DEC-777 (her gas money with her call; supersedes
@@ -105,6 +105,16 @@ the manager's line; Katie's dialogue in the tutorial only), DEC-801 (the snack a
 tops up to $10, then the $10 paycheck; supersedes DEC-779), DEC-803 (no hint for what the tutorial teaches, for every
 player), DEC-804 (live cards turn themselves, an optional press turns them early; the slice-2 defaults approved), DEC-805
 (Larry recommends, Katie points at the camp, four optional goals; supersedes DEC-783).
+
+Slice 12's open choices, taken by lane t403c (the simplest that satisfies DEC-805):
+- "Better" = a part whose family is not 'oem' or 'old' (data/parts.js), fitted: bought onto the truck or fitted from the
+  inventory (exchange). A tire ticks "better tires", any other part "upgrade the truck". A part only carried, a repair, or a
+  like-for-like replacement ticks nothing. Food = an item of kind 'food' (carried or eaten at the counter); camping gear = any
+  item of kind 'camp'.
+- The tutorial's own purchases (the peanuts, mom's tire) tick nothing, and the list stays hidden until the tutorial is over
+  (`_tutDrive()`): Larry's call is what names the four.
+- The list sits at the foot of the run readout (after the clock), not between the goal line and the clock, so DEC-629's
+  line order stands.
 
 ## Open questions
 For the owner, from lane t403's round-2 build (none blocks the next slice; each has a built default):
@@ -118,6 +128,9 @@ For the owner, from lane t403's round-2 build (none blocks the next slice; each 
    the card to turn (a few seconds). Acceptable, or should a hold still open the menu?
 4. **tut-details** stays on the running job (see slice 5): the details only fold away once the circle is left, so
    "bring them back" cannot be taught before. Fine as is?
+5. **Slice 12's three readings** (Decisions above): "better" = not stock family; nothing ticks in the tutorial; the list at
+   the readout's foot, under the clock. Recommendation: keep all three; if he wants the list straight under "get 6 good
+   deeds" (above the clock), it is a CSS row move.
 
 ## Links
 - .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets)
@@ -126,7 +139,7 @@ For the owner, from lane t403's round-2 build (none blocks the next slice; each 
 
 ## Files
 data/dialogue.js · data/tutorial.js · data/hints.js · src/main.js (_eveningBeats, TUT_STAMPS, _momCash, pd-hint,
-LOAD_HINT_STORY, _stampRun, _frame) · src/dialogue.js · src/dialogue-view.js · src/hints.js · src/hud-menu.js · src/damage-screen.js · src/gamepad.js · src/run-hud.js · index.html · test/tut-gate.mjs · test/tutorial-seed.mjs · test/cdp-smoke.mjs
+LOAD_HINT_STORY, _stampRun, _frame) · src/dialogue.js · src/dialogue-view.js · src/hints.js · src/hud-menu.js · src/damage-screen.js · src/gamepad.js · src/run-hud.js · src/service.js (goalOf) · src/economy.js (runEconomy.goals) · index.html · test/tut-gate.mjs · test/tutorial-seed.mjs · test/service.mjs · test/cdp-smoke.mjs
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
@@ -134,3 +147,5 @@ LOAD_HINT_STORY, _stampRun, _frame) · src/dialogue.js · src/dialogue-view.js �
 - 2026-12-17 ts1: slice 1 built: LOAD_HINT_STORY deleted; loading screen shows a random non-anchored data/hints.js line (device-aware, never the same twice running); hints.mjs checks it. 16 gates green.
 - 2026-12-19 t403: dive answers recorded (DEC-775..783; DEC-306, DEC-721 superseded); plan re-ordered (11 slices); slice 2 built on land/feat-403-rework (live cards, the first drive); smoke opening + pad steps rewritten, not run (browser job). Proposal A/B in Open questions.
 - 2026-12-20 t403: round-2 answers recorded (DEC-799..805; DEC-779, DEC-783 superseded). Built slices 3, 4, 5, 6, 7, 9, 10, 11 on land/feat-403-rework; slice 8 (screenshots) and slice 12 (the goals list, designed above) remain. cdp-smoke rewritten to the new flow, not run (browser job).
+- 2026-12-20 t403c: slice 12 built on land/feat-403-goals (goalOf + checkout ticks in runEconomy.goals, HUD list); service.mjs
+  covers the classifier and checkout-only ticks; smoke store step checks the camp tick + the four lines (browser job, not run).
