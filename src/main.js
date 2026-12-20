@@ -5630,7 +5630,8 @@ function _eveningBeats () {
     _stampClock(stop)
     // DEC-305: parked at her door, her hand-over — Larry's old pack tossed by her steps, the pick-up lesson — and her
     // money (DEC-306); parked at Larry's with the pack, his gift.
-    if (stop === 'mom' && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
+    // FEAT-403 (DEC-776): not while the early fill-up is still due — her gas call (below) sends you back to the pump first.
+    if (stop === 'mom' && !(_evePump && !_evePump.done) && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
     if (stop === 'pack') { _tossPack(); if (_packOnGround()) _tut('tut-pickup') }
     // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; its cards
     // on accept, the details lesson once the run is under way.

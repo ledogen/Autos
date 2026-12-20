@@ -3730,12 +3730,13 @@ const STEPS = [
     const CASES = {
       clean: null,
       pump: async () => {
-        // The wallet starts empty (DEC-306): mom's hand-over at her door first, so the pump has money to take — and the
-        // skip must take her money back too (a clean skip's wallet below).
+        // The wallet starts empty: out of the lot (the teleport), mom's call and then her live gas call put the $3 in
+        // (FEAT-403, DEC-777) — and the skip must take her money back too (a clean skip's wallet below).
         const ms = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'momsHouse')
           return { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } })()`)
         await tp(ms.x, ms.z, ms.h); await park(true); await readCards()
-        check(await until(async () => await js('window.__econ.money') > 0, 3000), `mom's hand-over put no money in the wallet: ${JSON.stringify(await js('window.__tutorial()'))}`)
+        check(await until(async () => await js('window.__econ.money') > 0, 40000), `mom's gas call put no money in the wallet: ${JSON.stringify(await js('window.__tutorial()'))}`)
+        await readCards()
         const due = await js('window.__worstDay().pump?.id ?? null')   // the snack station's pump, when there is one
         await seatAt(due ? `window.__poi().list().find(q => q.id === ${JSON.stringify(due)})` : nearest('gasStation'))
         check(await until(() => js('document.getElementById("pump-display").classList.contains("on")'), 3000), 'parking at a pump opened no pump')
@@ -3801,7 +3802,8 @@ const STEPS = [
       for (let i = 0; i < 12 && !await js('document.getElementById("tut-card").style.display === "flex"'); i++) { await tap('Enter'); await sleep(250) }
       check(await until(() => js('document.getElementById("tut-card").style.display === "flex"'), 3000), `${name}: the firing did not end on the tutorial card`)
       await js('document.getElementById("tc-play").click()')
-      check(await until(async () => await speaker() === 'Phone', 5000), `${name}: "play" did not open on mom's call (DEC-354: its ring)`)
+      // FEAT-403 (DEC-775): "play" opens on no card — the key's prompt; mom's call is live once the truck is out of the lot
+      check(await until(() => js('getComputedStyle(document.getElementById("ignition-hint")).opacity === "1"'), 5000), `${name}: "play" did not show the key's prompt (FEAT-403)`)
       await readCards()
       const pays = open ? await open() : false
       const before = await opened()
@@ -3916,7 +3918,7 @@ const STEPS = [
         check(await until(() => js(live), 45000, 250), 'played: the run never went live')
         for (let i = 0; i < 12 && !await js('document.getElementById("tut-card").style.display === "flex"'); i++) { await tap('Enter'); await sleep(250) }
         await js('document.getElementById("tc-play").click()')   // the tutorial seed loads (DEC-157)
-        check(await until(async () => await js(live) && await js('document.getElementById("dlg-speaker").textContent') === 'Phone', 45000, 250), 'played: no mom\'s call on the tutorial seed (DEC-354: its ring)')
+        check(await until(async () => await js(live) && await js('getComputedStyle(document.getElementById("ignition-hint")).opacity === "1"'), 45000, 250), 'played: no key\'s prompt on the tutorial seed (FEAT-403, DEC-775)')
         for (let i = 0; i < 40 && await js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"'); i++) { await tap('Enter'); await sleep(250) }
       },
       skipped: async () => { await newGame(7); check(await until(() => js(live), 45000, 250), 'skipped: the run never went live'); await skipAndReadLarry() },
