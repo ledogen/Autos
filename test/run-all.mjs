@@ -159,7 +159,7 @@ const POOL = SERIAL ? 1 : Math.max(2, Math.min(8, availableParallelism() - 2))
 
 const runGate = gate => new Promise(resolve => {
     const t0 = performance.now()
-    const child = spawn('node', [join(HERE, gate.file)], { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(process.execPath, [join(HERE, gate.file)], { stdio: ['ignore', 'pipe', 'pipe'] })
     let out = ''
     child.stdout.on('data', d => out += d)
     child.stderr.on('data', d => out += d)
