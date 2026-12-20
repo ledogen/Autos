@@ -11,6 +11,7 @@
 
 import { PARTS, stockPart } from '../data/parts.js'
 import { engineFor } from './parts.js'
+import { formatVolume } from './units.js'   // FEAT-408
 
 /** DEC-532: the load the truck carries from the take: a data/freight.js key (its massKg, 300, is the owner's number). */
 export const BOSS_LOAD = 'expeditionLoad'
@@ -39,7 +40,7 @@ export const PREP_TEXT = {
   tireCond: { rec: 'tires in good shape', met: 'good', not: 'the worst is at {pct}%' },
   engine: { rec: 'an engine in good shape', met: 'good', not: 'at {pct}%' },
   body: { rec: 'a body in good shape', met: 'good', not: 'at {pct}%' },
-  fuel: { rec: 'at least three-quarters of a tank', met: '{gal} gal aboard', not: '{gal} gal aboard, want {need}' },
+  fuel: { rec: 'at least three-quarters of a tank', met: '{gal} aboard', not: '{gal} aboard, want {need}' },
   food: { rec: 'a full stomach', met: 'fed', not: 'hungry soon' },
   rest: { rec: 'rest for the whole run', met: 'rested', not: 'tired' },
   charges: { rec: 'charges: the crew issues {n} when you take the run' },
@@ -77,7 +78,7 @@ export function prepLines (s, P = PREP, T = PREP_TEXT) {
   rows.push(row('body', body >= P.condMin, T.body.rec, body >= P.condMin ? T.body.met : fill(T.body.not, { pct: pct(body) })))
   const need = P.fuelFrac * s.tankGal
   rows.push(row('fuel', s.fuelGal >= need, T.fuel.rec,
-    fill(s.fuelGal >= need ? T.fuel.met : T.fuel.not, { gal: s.fuelGal.toFixed(1), need: need.toFixed(1) })))
+    fill(s.fuelGal >= need ? T.fuel.met : T.fuel.not, { gal: formatVolume(s.fuelGal), need: formatVolume(need) })))
   const fed = s.fedLeftH >= P.fedMinH
   rows.push(row('food', fed, T.food.rec, fed ? T.food.met : T.food.not))
   // DEC-529: energy is frozen through the wait to the start hour (main.js _bossTake), so the row reads today's energy.

@@ -1,6 +1,6 @@
 ---
 id: DEC-721
-status: standing
+status: superseded
 decided: 2026-12-14
 area: economy
 governs: FEAT-395, economy.js startCash, the tutorial, the skip

@@ -5,12 +5,12 @@
 //             The pad line shows while the pad drives, the kb line otherwise; a row with only a kb line shows it to both.
 //   text      a hint with no button: one plain line for both devices (System voice: the game talks, never a character)
 //   anchor    optional element selector: "this meter" hints show beside that element instead of the bottom-left toast
-//   taught  the tutorial teaches it: starts as seen once the tutorial is played through, live when it was skipped
+// FEAT-403 (DEC-803, DEC-782: "dont double explain things"): no row repeats what the tutorial teaches, for any player —
+//   the vibe bar, the rank, the map, the pedals, hold B and the card advance are the tutorial's alone.
 // The trigger (the game event that calls hintFire(id)) and the use (hintUse(id), which retires it) are hooked in
 // src/main.js at the event itself. DEC-321: no reset is taught, so no hint about resetting.
 export const HINTS = [
   { id: 'offers', kb: '{Q} / {E} to flip between the offers', pad: '{LB} / {RB} to flip between the offers' },
-  { id: 'vibe', text: 'Camp Vibe is how good this spot is for sleep: flat ground, a view, shade and water. A better vibe rests you faster.' },
   { id: 'rate', text: 'Arrows on Energy mean it is draining faster than normal. Hunger does it: eat.', anchor: '#em-rate' },
   { id: 'camp', text: 'Cook, relight the fire or break camp from the camp card.' },
   { id: 'hilift', kb: '{Tab} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock', pad: 'Hold {@menu} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock' },
@@ -20,11 +20,6 @@ export const HINTS = [
   { id: 'mapPan', kb: '{mouse} to pan, recenter with {C}', pad: '{LS} to pan, click to recenter' },
   { id: 'mapShop', kb: '{Q} to change to shopping mode, {Enter} to view stock', pad: '{X} to change to shopping mode, {A} to view stock' },
   { id: 'camera', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
-  { id: 'rank', text: 'This meter shows you your current mission rank. These are the times to beat.', anchor: '#rt-strip' },
   { id: 'due', text: 'Finish the mission before this timer or it expires.', anchor: '#jb-due' },
   { id: 'paperThrow', kb: 'Hold {F} to aim, release to throw', pad: '{LS} to aim, tap {@throw} to throw' },
-  { id: 'padMap', pad: '{◂ Back} to open the map' },
-  { id: 'padDrive', pad: '{RT} to drive, {LT} to brake and reverse' },
-  { id: 'holdB', pad: 'Hold {@menu} for the side menu: inventory, camping, vehicle condition', taught: true },
-  { id: 'advance', kb: '{any key} to move a card on', pad: '{@menu} to move a card on', taught: true },
 ]

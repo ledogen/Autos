@@ -117,7 +117,7 @@ export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB')
 export const pad = { filming: null, active: false, present: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0, scrollY: 0, scrollBox: () => null,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,
-  abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, hudMenu: null,
+  abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, cardLive: () => false, hudMenu: null,
   // DEC-465 (Ventura Highway): atRest — the truck is parked or under PARK_SPEED (the result card's B is back, else the
   // upshift); pumpClose — B closes the pump and pays (set by main.js; a no-op under mom's forced fill-up)..
   atRest: () => true, pumpClose: null }
@@ -403,7 +403,8 @@ function poll () {
 
   // FEAT-288 (DEC-422, owner: "press any key should override holding B for the B menu"): over a press-any-key card B is
   // that key — one press, one card — and the B menu stays shut until B is let go.
-  if (drive && bDown && !bSpent && !bMenu && pad.cardHolds()) { sendKey('keydown', 'Escape'); sendKey('keyup', 'Escape'); bSpent = true }
+  // FEAT-403 (DEC-804): over a live card (read while driving) B is its optional early turn, Enter's (Escape would pause).
+  if (drive && bDown && !bSpent && !bMenu && pad.cardHolds()) { const k = pad.cardLive() ? 'Enter' : 'Escape'; sendKey('keydown', k); sendKey('keyup', k); bSpent = true }
   if (drive && bDown && !bSpent) {
     if (!bMenu) { bMenu = true; pad.active = true; pad.hudMenu?.open() }
     if (dpad & 1 & ~dPrev) pad.hudMenu?.move(-1)

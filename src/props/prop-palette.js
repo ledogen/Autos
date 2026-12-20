@@ -184,8 +184,13 @@ export function buildPalette(worldSeed, params = FLORA_PARAMS) {
   if (params.rye)   variants.ryeLo   = bakeCover(params.rye, makeRyeLo)
   if (params.sage)  variants.sageLo  = bakeCover(params.sage, makeSageLo)
   const material = new THREE.MeshLambertMaterial({ vertexColors: true })
+  // PERF-59 F (DEC-732): the 3D trees (aspen, pine) take the trees' dissolve (sky.js setTreeEdge), like their
+  // billboards: on Low it is the content band (as before), past it the hand-off to the canopy shell. Rocks, boulders,
+  // bushes and logs keep the content dissolve (they end at the prop ring, inside the band).
+  const treeMaterial = new THREE.MeshLambertMaterial({ vertexColors: true })
+  treeMaterial.defines = { TREE_EDGE: '' }
   const { coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms } = buildCoverMaterial(params.scatter?.cover)
-  return { variants, material, coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms, params }
+  return { variants, material, treeMaterial, coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms, params }
 }
 
 /**
@@ -233,6 +238,10 @@ export function buildCoverMaterial(cover = {}) {
   const coverMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   coverMaterial.onBeforeCompile = (shader) => patchCover(shader, fadeGLSL(1.0))
   coverMaterial.customProgramCacheKey = () => 'feat85-cover'
+  // PERF-59 A': skip sky.js's built-edge screen-door `discard` (a discarding shader switches off hidden-surface removal
+  // on Apple GPUs). INVARIANT: the cover's end distance (the tier's coverFade[1], main.js) stays below the dissolve
+  // band's start (built edge - 64 m, sky.js setContentEdge) on every tier; test/roadside-cover.mjs pins it.
+  coverMaterial.defines = { NO_EDGE_DISSOLVE: '' }
   // The sun-shadow depth pass for the near cover pools (customDepthMaterial): the SAME wind, so a
   // blade's shadow sways with the blade and the blade never walks through its own stale shadow.
   // NO distance fade: in the shadow pass `cameraPosition` is the LIGHT's camera (~hundreds of m
@@ -256,5 +265,6 @@ export function buildCoverMaterial(cover = {}) {
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>` + fadeGLSL(0.7))
   }
   groundMaterial.customProgramCacheKey = () => 'feat85-ground'
+  groundMaterial.defines = { NO_EDGE_DISSOLVE: '' }   // ends at 0.7 x the cover's end: same invariant as the cover (above)
   return { coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms }
 }

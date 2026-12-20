@@ -12,11 +12,11 @@
 import { PARTS } from '../data/parts.js'
 import { engineFor } from './parts.js'
 import { engineTorqueAt, revLimiterCut } from './drivetrain.js'
-import { NM_TO_LBFT, KW_TO_HP } from './units.js'
+import { powerOf, torqueOf } from './units.js'   // FEAT-408: hp + lb·ft, or kW + N·m by the units setting
 
 export const DYNO_STEP_RPM = 50
 /** The plot box, in SVG units (the card's body is ~490 CSS px wide, so 1 unit ≈ 1 px and the 12-unit labels read 12 px). */
-export const DYNO_BOX = { W: 340, H: 210, L: 30, R: 6, T: 6, B: 16 }   // FEAT-411: its own panel left of the card, ~340 CSS px wide
+export const DYNO_BOX = { W: 340, H: 210, L: 36, R: 6, T: 6, B: 20 }   // FEAT-411: its own panel left of the card, ~340 CSS px wide
 
 /** A part the dyno is drawn for: it changes the torque curve or the limiter (the light flywheel changes neither). */
 export const isPowerMod = (id) => !!(PARTS[id]?.torque || PARTS[id]?.redlineRpm)
@@ -32,8 +32,8 @@ export function dynoCurve (fitted, step = DYNO_STEP_RPM) {
   return { redline: e.engineRedlineRPM, pts }
 }
 
-const hp = (p) => p.kW * KW_TO_HP
-const lbft = (p) => p.nm * NM_TO_LBFT
+const hp = (p) => powerOf(p.kW)[0]
+const lbft = (p) => torqueOf(p.nm)[0]
 
 /** The scales a sheet uses: x 0 → the next 1000 rpm past the higher limiter's cut, y 0 → the next 50 past the highest value. */
 export function dynoScale (curves) {
@@ -52,32 +52,27 @@ export const withPart = (fitted, id) => ({ ...fitted, [PARTS[id].slot]: id })
 /** FEAT-411: a power item's figure — the whole-hp change in peak power fitting it makes ("+13 hp", "−4 hp", "±0 hp"). */
 export function hpFigure (id, fitted) {
   const d = Math.round(peakHp(withPart(fitted, id))) - Math.round(peakHp(fitted))
-  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} hp`
+  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)} ${powerOf(1)[1]}`
 }
 
 /** The dyno sheet for power mod `id` on the fitted set `fitted` (socket → part id, with an engine): an inline SVG and a
- *  two-line legend. */
+ *  key (before / after columns, power / torque rows). */
 export function dynoHtml (id, fitted) {
   const cur = dynoCurve(fitted), mod = dynoCurve(withPart(fitted, id))
   const { W, H, L, T, B } = DYNO_BOX, { xMax, yMax, x, y } = dynoScale([cur, mod])
   const line = (c, f, cls) => `<polyline class="${cls}" points="${c.pts.map(p => `${x(p.rpm).toFixed(1)},${y(f(p)).toFixed(1)}`).join(' ')}"/>`
   let grid = ''
-  for (let r = 1000; r <= xMax; r += 1000) grid += `<line class="g" x1="${x(r)}" x2="${x(r)}" y1="${T}" y2="${H - B}"/><text x="${x(r)}" y="${H - 3}" text-anchor="middle">${r / 1000}</text>`
+  for (let r = 1000; r <= xMax; r += 1000) grid += `<line class="g" x1="${x(r)}" x2="${x(r)}" y1="${T}" y2="${H - B}"/><text x="${x(r)}" y="${H - 5}" text-anchor="middle">${r / 1000}</text>`
   for (let v = 50; v <= yMax; v += 50) grid += `<line class="g" x1="${L}" x2="${x(xMax)}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`
   const red = (c, cls) => `<line class="red ${cls}" x1="${x(c.redline)}" x2="${x(c.redline)}" y1="${T}" y2="${H - B}"/>`
   const svg = `<svg class="sv-dyno" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dyno curve: ${PARTS[id].name}">${grid}`
     + `<line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}"/><line class="axis" x1="${L}" x2="${x(xMax)}" y1="${H - B}" y2="${H - B}"/>`
     + (cur.redline !== mod.redline ? red(cur, 'cur') : '') + red(mod, 'mod')
     + line(cur, lbft, 'tq cur') + line(cur, hp, 'hp cur') + line(mod, lbft, 'tq mod') + line(mod, hp, 'hp mod') + `</svg>`
-  const pk = (c, f) => c.pts.reduce((a, p) => f(p) > f(a) ? p : a)
-  const peak = (f, unit) => {
-    const a = pk(cur, f), b = pk(mod, f)
-    return `${Math.round(f(a))} → ${Math.round(f(b))} ${unit} @ ${b.rpm}`
-  }
-  const redTxt = cur.redline === mod.redline ? `redline ${mod.redline}` : `redline ${cur.redline} → ${mod.redline}`
+  const peak = (c, f) => Math.round(f(c.pts.reduce((a, p) => f(p) > f(a) ? p : a)))
+  const row = (cls, name, f, unit) => `<span class="k"><i class="${cls}"></i>${name}</span><span>${peak(cur, f)} ${unit}</span><span>${peak(mod, f)} ${unit}</span>`
+  // FEAT-411 (DEC-798): a dyno-sheet key — before / after columns (colour), power / torque rows (line style), peak figures in the cells; no rpm.
   return `<div class="sv-slothead">Dyno <span class="sv-desc">· ${PARTS[id].name}</span></div>` + svg
-    + `<div class="sv-dyleg"><span><i class="cur"></i>now</span><span><i class="mod"></i>with this part</span><span>rpm × 1000</span></div>`
-    + `<div class="sv-dyleg"><span><i class="hp"></i>power ${peak(hp, 'hp')}</span></div>`
-    + `<div class="sv-dyleg"><span><i class="tq"></i>torque ${peak(lbft, 'lb·ft')}</span></div>`
-    + `<div class="sv-dyleg"><span><i class="red"></i>${redTxt}</span></div>`
+    + `<div class="sv-dykey"><span></span><span class="h"><i class="cur"></i>before</span><span class="h"><i class="mod"></i>after</span>`
+    + row('hp', 'power', hp, powerOf(1)[1]) + row('tq', 'torque', lbft, torqueOf(1)[1]) + `</div><div class="sv-dyax">x axis: rpm × 1000</div>`   // units: FEAT-408's setting
 }

@@ -103,10 +103,10 @@ export function _renderDialogue () {
   // FEAT-305 (owner: the inventory stayed open under Katie's talk, and B could not shut it): a card that owns every key
   // shuts the screens under it first — nothing can work them while it is up (Katie's talk, after the peanuts; mom's
   // send-off, after breakfast).
-  if (card && card !== _dlg.card && !card.until) { damageScreen.close(); inventoryScreen.close() }   // this order: a pick's close goes back to the inventory
+  if (card && card !== _dlg.card && !card.until && !card.live) { damageScreen.close(); inventoryScreen.close() }   // this order: a pick's close goes back to the inventory
   if (card !== _dlg.card) _dlgSlide(panel, _dlg.card, card)   // before the paint: the copy that leaves carries the card that was up
   panel.style.display = card ? 'block' : 'none'
-  panel.classList.toggle('dlg-waits', !!card?.until)   // DEC-359: menu-nav.js lets the pad work the card under a waiting one
+  panel.classList.toggle('dlg-waits', !!(card?.until || card?.live))   // DEC-359: menu-nav.js lets the pad work the card under a waiting one (FEAT-403: or a live one)
   if (card?.call !== 'ring') stopRing()   // FEAT-288 P7: any other card, or none (skip, pause, run end), ends the ringer
   if (!card) { setCardHold(false); clearInterval(_dlg.timer); Object.assign(_dlg, { card: null, words: null, timer: 0 }); return }
   const sp = document.getElementById('dlg-speaker')
@@ -129,5 +129,5 @@ export function _renderDialogue () {
   }
   const p = dialogueSystem.progress()
   // The affordance is "press anything", so name no key — the brief's press-any-key-to-continue.
-  if (mo) mo.textContent = p ? `${p.n} / ${p.of}${card.until ? '' : '  —  press any key'}` : ''
+  if (mo) mo.textContent = p ? `${p.n} / ${p.of}${card.until || card.live ? '' : '  —  press any key'}` : ''
 }

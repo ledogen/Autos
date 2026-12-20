@@ -53,7 +53,7 @@ import { rolledCount } from './demolition-count.js'   // FEAT-256: the count a d
 import { STOCK_WEIGHT } from '../data/stock-weights.js'   // the bonus reward pick shares the shelf's weights
 import { basePay, payRange, formatMoney, rankTable, fragileLines } from './economy.js'
 import { DAY_PARAMS } from './day-params.js'
-import { formatDistance } from './units.js'   // FEAT-332 (DEC-519)
+import { formatDistance, formatMass } from './units.js'   // FEAT-332 (DEC-519)
 
 // Fixed names for roster types with no NAME_FORMS row (data/offer-names.js) — Larry, mom, and the
 // gas station, which posts work but is still just "the gas station". A destination needs a name:
@@ -209,7 +209,7 @@ export function deedLine (kind, region = 1, cargoId = 'firewood', km = 0, massKg
     if (kind === 'freight') {
         // R-18: every freight load earns at least 1/2 (its C line is 0 kg); the posted kg decides which.
         const t = rankTable('freight', region)
-        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 upon delivery — under ${t.B} kg`
+        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 upon delivery — under ${formatMass(t.B)}`
     }
     return 'Deed: 1 if B or better · 1/2 at C'
 }
@@ -1100,6 +1100,8 @@ export class OfferBoard {
             : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed` }
             // DEC-403: a demolition base is paid a share per target as each falls; the tip is time alone. PLACEHOLDER words.
             : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}: base per target, tip on time` }
+            // FEAT-405 row 7: a fragile job is scored on the cargo, so its pay line names no clock; the detail below says the tip is speed.
+            : sp.fragile ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}` }
             : { label: 'Pays', value: `${money(range.base)} – ${money(range.max)} based on speed` }
         // FEAT-359 (owner, 2026-12-03): the map card's body is four lines in one order — distance (set larger),
         // the facts (haul: bundles, cost, profit; the rest: what is carried and what it pays), the clocks, the deed.
@@ -1113,7 +1115,7 @@ export class OfferBoard {
         } else {
             // FEAT-65: a demolition job carries nothing; the count rides the sentence (FEAT-256) and this line.
             facts.push([sp.fragile?.tierName,
-                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : `${sp.massKg} kg`,
+                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : formatMass(sp.massKg),
                 payRng ? `pays: ${payRng}` : sp.family === 'papers' ? 'planning the route…' : null].filter(Boolean).join(' · '))
             // R-20: the tip is speed on fragile too; what the condition moves is the BASE (splitFragilePayout)
             if (sp.fragile) facts.push('damage docks the base')
@@ -1131,16 +1133,16 @@ export class OfferBoard {
         const deedText = sp.family === 'papers' ? null : (sp.deeds === 'none' ? 'Deed: none — off the books'
             : deedLine(sp.family, this._region, cargoId, km, sp.massKg) + (sp.deeds === 'extraHalf' ? ' · +1/2 at C or better' : '')).replace(/^Deed: /, '')
         const lead = sp.stock ? { label: 'Stock', value: `${sp.stock} bundles available`, lead: true,
-                detail: `${HAUL_BUNDLE_KG} kg a bundle; you choose how many at the yard and the picker shows the total` }
+                detail: `${formatMass(HAUL_BUNDLE_KG)} a bundle; you choose how many at the yard and the picker shows the total` }
             : sp.targets ? { label: 'Targets', value: `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets`, lead: true,
                 detail: 'a share of the base is paid for each one down; the tip is time alone' }
-            : sp.fragile ? { label: 'Fragile type', value: sp.fragile.tierName, lead: true, detail: 'damage docks the base pay; the tip is still speed' }
-            : sp.load ? { label: 'Weight', value: `${sp.massKg} kg`, lead: true,
+            : sp.fragile ? { label: 'Type', value: sp.fragile.tierName, lead: true, detail: 'damage docks the base pay; the tip is still speed' }
+            : sp.load ? { label: 'Weight', value: formatMass(sp.massKg), lead: true,
                 detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
             : null
         const bonusText = sp.bonus && `${sp.bonus.name} (−${money(itemCost(sp.bonus.rewardId))}) — ${gateLine(sp.bonus.gate, sp.family, this._region, cargoId, km)}`
         const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
-            !lead && sp.family !== 'papers' && { label: 'Load', value: `${sp.massKg} kg` },
+            !lead && sp.family !== 'papers' && { label: 'Load', value: formatMass(sp.massKg) },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
             deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText }].filter(Boolean)
@@ -1212,7 +1214,7 @@ export class OfferBoard {
         const terms = []
         if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)
-        if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles` : `${sp.massKg} kg`)
+        if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles` : formatMass(sp.massKg))
         if (sp.stock) {
             // The source's own haul offer is the stock on hand (owner, 2026-10-30): a player who wants the
             // line in one trip waits for it. offer.poiId is the source at the camp too (_at).

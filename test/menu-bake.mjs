@@ -69,7 +69,34 @@ if (process.argv.includes('--write')) {
   }
   const exact = same(data, decodeMenuBake(fresh).data)
   console.log(`[${exact ? 'PASS' : 'FAIL'}] ${exact ? '✓' : '✗'} menu-bake: the file decodes to the build's export exactly`)
-  const ok = baked === fresh && exact
+  // INFRA-01: Windows x64 vs Apple ARM float math differs by ~1e-13 in the last digits of a few points (measured: worst 4.3e-14 on
+  // a pt, ~1.1e-13 in the cumulative polyCum), so the file is compared structurally: keys, lengths, strings and integers exactly,
+  // floats within 1e-9 (relative to max(1, |v|)). A road point moving 1e-9 m is no change; a regenerated network moves by metres.
+  const TOL = 1e-9
+  let worst = 0, bad = ''
+  const near = (a, b, path) => {
+    if (bad) return
+    if (typeof a === 'number' && typeof b === 'number') {
+      if (Object.is(a, b)) return
+      const d = Math.abs(a - b) / Math.max(1, Math.abs(a))
+      if (!Number.isInteger(a) || !Number.isInteger(b)) { worst = Math.max(worst, d); if (d <= TOL) return }
+      bad = `${path}: ${a} vs ${b}`
+    } else if (ArrayBuffer.isView(a) || ArrayBuffer.isView(b)) {
+      if (!(b instanceof Float64Array) || !(a instanceof Float64Array) || a.length !== b.length) { bad = `${path}: typed array shape`; return }
+      for (let i = 0; i < a.length; i++) near(a[i], b[i], `${path}[${i}]`)
+    } else if (Array.isArray(a) || (a && b && typeof a === 'object' && typeof b === 'object')) {
+      if (!a || !b || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) { bad = `${path}: shape`; return }
+      const ka = Object.keys(a), kb = Object.keys(b)
+      if (ka.length !== kb.length) { bad = `${path}: ${ka.length} vs ${kb.length} keys`; return }
+      for (const k of ka) { if (!(k in b)) { bad = `${path}.${k}: missing`; return } near(a[k], b[k], `${path}.${k}`) }
+    } else if (a !== b) bad = `${path}: ${a} vs ${b}`
+  }
+  let bakedJ = null
+  try { bakedJ = decodeMenuBake(baked) } catch { /* missing/corrupt reads as stale */ }
+  if (bakedJ) near(bakedJ, decodeMenuBake(fresh), '$')
+  const ok = !!bakedJ && !bad && exact
+  if (bakedJ && !bad && baked !== fresh) console.log(`        bake differs from the fresh build in float noise only: worst relative Δ ${worst.toExponential(2)} (tolerance ${TOL})`)
+  if (bad) console.log(`        first mismatch ${bad}`)
   console.log(`[${ok ? 'PASS' : 'FAIL'}] ${ok ? '✓' : '✗'} menu-bake: data/menu-network.json ${ok ? 'equals' : 'differs from'} a fresh build of the menu seat's network` +
     `\n        ${data.runs.length} runs, ${(fresh.length / 1024).toFixed(0)} KB, build ${ms.toFixed(0)} ms` +
     (ok ? '' : '\n        world-gen or a road/water param changed: regenerate with `node test/menu-bake.mjs --write` and commit the file'))

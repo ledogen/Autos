@@ -10,8 +10,9 @@
 // entry builds it (poi.build, then campSystem.build + growAreas, main.js onRegionLive) and walks DEC-304's order with
 // each stop picked as main.js picks it (_joint, _mom, _larry, _snackShop, _campDoor, the flat in _eveningLessons, the
 // tow in _nearestPoi) and each leg planned as _homeGuide plans it (the same planner, the same OfferBoard route stream):
-//   joint → mom's (the hand-over; the pack lands by her steps) → Larry's → the gas station nearest Larry's (a storefront
-//   bay that sells the peanuts, and pumps) → the camping area nearest the station → home, the flat FLAT.alongM along
+//   joint → the gas station nearest the joint (FEAT-403, DEC-776: the fill-up first, its pumps) → mom's (the hand-over;
+//   the pack lands by her steps) → Larry's → the gas station nearest Larry's (a storefront bay that sells the peanuts;
+//   DEC-801: its pumps shut) → the camping area nearest the station → home, the flat FLAT.alongM along
 //   its line, ~200 m before its tunnel, the tow to the auto shop nearest the flat → mom's (the night) → the joint (the morning).
 // Every stop exists, every leg plans to its stop, each leg's length is held to the census's within 10 % (so a re-routed
 // leg shows before a player finds it), and each leg's wheel time at 50 km/h fits inside the stamped hours it spans
@@ -38,10 +39,10 @@ import { TUTORIAL, PACK_TOSS, flatRadius } from '../data/tutorial.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { buildRoadRegion } from './lib/story-region.mjs'
 
-// The census line for 3260616168 (`--seed=3260616168 --free` walked PASS 2026-12-10 at DEC-675's 4 m set-back cap;
+// The census line for 3260616168 (FEAT-403 added jointGas / gasMom 2026-12-20; `--seed=3260616168 --free` walked PASS 2026-12-10 at DEC-675's 4 m set-back cap;
 // at 3 m, BUG-315's search, mom's sat 4 m nearer the road and Larry's 5 m): places (m), road legs (km), crow distances (km).
-const AT = { joint: [1502, 203], mom: [-691, 149], larry: [433, 645], station: [1781, -150], shop: [-132, 412] }
-const KM = { jointMom: 2.99, momLarry: 2.90, larryStation: 1.90, stationCamp: 0.79, campMom: 3.14, campFlat: 0.27, shopMom: 0.86, momJoint: 2.99 }
+const AT = { joint: [1502, 203], mom: [-691, 149], larry: [433, 645], station: [1781, -150], gas: [1781, -150], shop: [-132, 412] }
+const KM = { jointGas: 0.46, gasMom: 3.45, momLarry: 2.90, larryStation: 1.90, stationCamp: 0.79, campMom: 3.14, campFlat: 0.27, shopMom: 0.86, momJoint: 2.99 }
 const CROW = { stationCamp: 0.71, tow: 1.57 }   // from the camp's road door
 const KMH = 50   // the wheel-time speed (§ 7)
 // main.js's own stamps and firing hour, read from its source so the gate can never hold a stale copy.
@@ -89,6 +90,10 @@ at('joint', joint); at('mom', mom); at('larry', larry)
 // _snackShop: the gas station nearest Larry's by crow.
 const station = larry && of('gasStation').sort((a, b) => crow(a, larry) - crow(b, larry))[0]
 at('station', station)
+// FEAT-403 (DEC-776): _gasShop, the station nearest the joint by crow — the early fill-up (pumps needed, not the shelf).
+const gas = joint && of('gasStation').sort((a, b) => crow(a, joint) - crow(b, joint))[0]
+at('gas', gas)
+check('the early station has pumps (DEC-776)', !!gas?.pumpZones?.length)
 startShelves(seed)
 check('the station has a storefront bay that sells the peanuts (DEC-323), and pumps (DEC-306)', !!station?.park && !!station?.pumpZones?.length
     && shelf(station.id, 0, 'gasStation').some(r => r?.id === 'bagOfPeanuts'),   // an always row: any hour
@@ -109,7 +114,7 @@ check(`the pack lands on her road side, ${tossOff.toFixed(1)} m off the road (he
 
 // 3. The legs, in DEC-304's order: each plans to its stop, each within the census's band.
 const legs = {
-    jointMom: [joint, mom], momLarry: [mom, larry], larryStation: [larry, station], stationCamp: [station, campDoor],
+    jointGas: [joint, gas], gasMom: [gas, mom], momLarry: [mom, larry], larryStation: [larry, station], stationCamp: [station, campDoor],
     campMom: [campDoor, mom], momJoint: [mom, joint],
 }
 const plan = Object.fromEntries(Object.entries(legs).map(([k, [a, b]]) => [k, to(a, b)]))
@@ -142,15 +147,15 @@ check(`the shop → mom's plans (${shopMom ? km(shopMom).toFixed(2) + ' km' : '�
 near('shopMom', km(shopMom), KM.shopMom)
 
 // 4. The clock: held while driving, so each stretch's wheel time at 50 km/h must fit the stamped hours it spans
-// (main.js _stampClock: reaching mom's starts 'pack', Larry's 'snack', the peanuts 'pump', Katie's call 'home', her
+// (main.js _stampClock: reaching mom's starts 'pack', Larry's 'snack', the peanuts 'camp', Katie's call 'home', her
 // welcome 'bed'). The night's span also carries the tow's hours. The morning leg is held to the paycheck's 07:00 floor,
 // so only its length is guarded (above).
 const towH = towHours(crow(flatAt, shop), ECONOMY_PARAMS)
 const wheelH = (kmv) => kmv / KMH
 const spans = [
-    ['joint → mom\'s', km(plan.jointMom), S.pack - FIRED_H],
+    ['joint → the gas → mom\'s', km(plan.jointGas) + km(plan.gasMom), S.pack - FIRED_H],
     ['mom\'s → Larry\'s', km(plan.momLarry), S.snack - S.larry],
-    ['Larry\'s → the station', km(plan.larryStation), S.pump - S.snack],
+    ['Larry\'s → the station', km(plan.larryStation), S.camp - S.snack],
     ['the station → the camping area (until Katie)', km(plan.stationCamp), S.home - S.camp],
     ['home: the flat, the tow, the shop → mom\'s', campFlatM / 1000 + km(shopMom), S.bed - S.home - towH],
 ]
@@ -160,7 +165,7 @@ console.log(`  the tow ${towH.toFixed(2)} h lands at ${(S.home + towH).toFixed(2
 
 if (FREE) {   // the search line: grades from the road's top along every driven leg (the flat's drive home, then the shop's)
     let hM = 0, n = 0, up = 0, dn = 0, hard = 0
-    const polys = [...['jointMom', 'momLarry', 'larryStation', 'stationCamp'].map(k => plan[k]?.poly ?? []), poly.slice(0, poly.indexOf(flatAt) + 1), shopMom?.poly ?? []]
+    const polys = [...['jointGas', 'gasMom', 'momLarry', 'larryStation', 'stationCamp'].map(k => plan[k]?.poly ?? []), poly.slice(0, poly.indexOf(flatAt) + 1), shopMom?.poly ?? []]
     for (const pl of polys) {
         const pts = []
         for (let i = 1; i < pl.length; i++) {

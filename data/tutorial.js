@@ -21,8 +21,15 @@ export const PACK_TOSS = { x: 2.2, z: -5.6, y: 1.2 }
 // the wallet up to pay.S (main.js), and a skip starts there (withholdPaycheck), so every run opens on the same money: the
 // last paycheck (economy.js startCash) + pay.S. `spec` is the board offer's fixed content (offer-board.js postTutorial);
 // postTutorial adds destId (Larry's POI). Off the books: no deed, no mission count.
+/** FEAT-403 (DEC-802): mom tops a played run up to this at breakfast; the manager's fixed $10 paycheck (economy.js
+ *  startCash) then brings every run to $20, and a skip starts on the same pocket + paycheck. */
+export const TUT_TOPUP = 10
+
 export const TUT_JOB = {
-    pay: { D: 1, C: 2, B: 3, A: 4, S: 5 },
+    // FEAT-403 (DEC-779 -> DEC-802: "let the mission pay out properly"): $1 base, a $1 (D) to $5 (S) tip on top, so no rank
+    // reads a zero tip; all of it under TUT_TOPUP, so mom's top-up still levels every run.
+    base: 1,
+    pay: { D: 2, C: 3, B: 4, A: 5, S: 6 },
     spec: { family: 'delivery', thingId: 'larrysPack', phrase: "Uncle Larry's old pack", person: { first: 'Mom' }, tut: true,
         bonus: null, bonusPick: null, massKg: 1.5, stock: null, payMult: 1, deadlineSlack: 1, traits: [], tipMult: 1,
         thresholdScale: 1, deeds: 'none', shape: 'courier', from: null, stops: null, multiPhrase: null, destKind: 'poi',

@@ -479,15 +479,15 @@ check((await selVal('gameMode')).includes('free roam'), `mode ▸▸ → free ro
 await press(DOWN); await press(LEFT)
 check((await selVal('worldPreset')).includes('casual'), `difficulty ◂ → casual (${await selVal('worldPreset')})`)
 const codeLine = () => js('document.getElementById("su-code").textContent')
-await press(DOWN); await press(RIGHT)   // terrain relief 80 → 90 %
-check((await selVal('worldPreset')).includes('custom') && await codeLine() === 'world code: random/T90P80R290',
+await press(DOWN); await press(RIGHT)   // hills 80 → 90 %
+check((await selVal('worldPreset')).includes('custom') && await codeLine() === 'seed: random/T90P80R290',
       `one terrain notch off Casual reads custom, code spelled out (${await selVal('worldPreset')} · ${await codeLine()})`)
 await press(LEFT)
-check((await selVal('worldPreset')).includes('casual') && await codeLine() === 'world code: random/C', `back to 80 % is Casual again (${await codeLine()})`)
-await press(DOWN, 3); await press(RIGHT)   // past POI spacing and road climbs to the gearbox
+check((await selVal('worldPreset')).includes('casual') && await codeLine() === 'seed: random/C', `back to 80 % is Casual again (${await codeLine()})`)
+await press(DOWN, 2); await press(RIGHT)   // past road steepness to the gearbox
 check((await selVal('gearbox')).includes('manual'), `gearbox ▸ → manual (${await selVal('gearbox')})`)
-check(await js('document.getElementById("su-code").textContent') === 'world code: random/C', `code line follows (${await js('document.getElementById("su-code").textContent')})`)
-await press(UP, 8)   // back up past the knobs, the mode row and back (up meets one more stop than down)
+check(await js('document.getElementById("su-code").textContent') === 'seed: random/C', `code line follows (${await js('document.getElementById("su-code").textContent')})`)
+await press(UP, 7)   // back up past the knobs, the mode row and back (up meets one more stop than down)
 check(await navText() === 'start', `D-pad up returns to start at the top (${await navText()})`)
 await press(A)
 let live = false

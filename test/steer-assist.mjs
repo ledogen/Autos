@@ -28,10 +28,13 @@ const check = (label, ok, detail = '') => { console.log(`${ok ? '[ ok ]' : '[FAI
 const key = (k, down) => { for (const f of listeners[down ? 'keydown' : 'keyup']) f({ key: k, shiftKey: false, ctrlKey: false, metaKey: false }) }
 
 // ── 1. Both off: the steering trace is today's, bit for bit ─────────────────────────────────────────────────────────
+// The hash is of steerAngle quantised to 1 µrad: Windows x64 vs Apple ARM float math differs by ~1e-13 (INFRA-01), and a 1-ulp
+// input nudge moves the pad/ai traces by only ~1.5e-14 rad (measured), so a 1e-6 grid (flip chance ~1e-4 per run) absorbs it
+// while any real behaviour change (≫ 5e-5°) still moves the hash.
 // Kinematic script (no physics): speed 0 → 35 m/s with a side-slip and a yaw rate, the stick / keys / AI sweeping.
 function trace (mode) {
   const vs = makeVehicleState(RANGER_PARAMS); vs.parked = false
-  const out = new Float64Array(1200)
+  const out = new Int32Array(1200)   // steerAngle in µrad, rounded (INFRA-01: absorbs cross-machine ulp drift)
   for (let i = 0; i < 1200; i++) {
     const t = i / 60, v = 35 * t / 20
     vs.velocity.set(2 * Math.sin(t), 0, -v); vs.angularVelocity.set(0, 0.6 * Math.sin(0.7 * t), 0)
@@ -39,16 +42,16 @@ function trace (mode) {
     if (mode === 'keys') { const p = Math.floor(t / 0.8) % 4; key('a', p === 0); key('d', p === 2) }
     if (mode === 'ai') setAutoDriver({ throttle: 0, brake: 0, steer: 0.6 * Math.sin(1.1 * t), hand: false, key: false, clutch: 0, shift: 0 })
     updateVehicle(vs, RANGER_PARAMS, 1 / 60)
-    out[i] = vs.steerAngle
+    out[i] = Math.round(vs.steerAngle * 1e6)
   }
   pad.active = false; pad.steer = 0; key('a', false); key('d', false); setAutoDriver(null)
   return createHash('sha256').update(Buffer.from(out.buffer)).digest('hex').slice(0, 16)
 }
-const PINNED = { pad: 'a035f7ad8840f660', keys: '2165c1b3c2361019', ai: '30a157510cdb6726' }   // today's (pre-FEAT-338) traces with the steering assist off
+const PINNED = { pad: 'c0251563bee69850', keys: '14c3210a49fd6988', ai: 'd74a9ac50ee08d97' }   // today's (pre-FEAT-338) traces with the steering assist off, µrad-quantised (the old raw-float pins verified identical on the Mac before quantising)
 PAD_PARAMS.steerAssist = false; PAD_PARAMS.oversteerAssist = false
 for (const m of ['pad', 'keys', 'ai']) {
   const h = trace(m)
-  check(`1. both off: ${m} steering trace bit-identical to pre-FEAT-338 (${h})`, h === PINNED[m], `pinned ${PINNED[m]}`)
+  check(`1. both off: ${m} steering trace identical (µrad) to pre-FEAT-338 (${h})`, h === PINNED[m], `pinned ${PINNED[m]}`)
 }
 PAD_PARAMS.steerAssist = true; PAD_PARAMS.oversteerAssist = true
 check(`1. the AI ignores both settings (${trace('ai')})`, trace('ai') === PINNED.ai)

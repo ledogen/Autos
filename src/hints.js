@@ -49,13 +49,22 @@ function _place (sel) {
   return [x / z, y / z]
 }
 
+/** (Re)place the showing hint. Its left/top are viewport px frozen at show time, so a resize or a UI-scale change must redo them
+ *  (cdp-smoke uiscale: a hint shown at 1920 sat at x = 1721 after the window went to 1280). */
+let _cur = null
+export function placeHint () {
+  if (!_cur) return
+  const at = _cur?.anchor && _place(_cur.anchor)
+  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
+}
+
 function _next () {
   const h = _queue.shift()
   if (!h) { _busy = false; return }
   _busy = true
   _el.innerHTML = _html(h)
-  const at = h.anchor && _place(h.anchor)
-  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
+  _cur = h
+  placeHint()
   _el.classList.add('on')
   setTimeout(() => { _el.classList.remove('on'); setTimeout(_next, 600) }, SHOW_MS)
 }
@@ -73,7 +82,7 @@ export function hintLoadingHtml (pad) {
 }
 
 /** Wire the toast element and the settings switch. Call once at boot. */
-export function initHints (el, enabled) { _el = el; _enabled = enabled }
+export function initHints (el, enabled) { _el = el; _enabled = enabled; globalThis.window?.addEventListener('resize', () => _el.classList.contains('on') && placeHint()) }
 
 /** Count a run (called when a story run starts): the clock the "comes back once" rule runs on. */
 export function hintsNewRun () { _st.runs++; _save() }
@@ -96,8 +105,6 @@ export function hintUse (id) {
   _save()
 }
 
-/** The tutorial was played through: what it taught is known. */
-export function hintsTaught () { for (const h of HINTS) if (h.taught) hintUse(h.id) }
 
 /** The how-to page's list: every hint seen, as HTML lines. */
 export const hintsSeen = () => HINTS.filter(h => _st.h[h.id]?.n).map(_html)

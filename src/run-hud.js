@@ -7,6 +7,7 @@
 // (a live binding) and _jobBeat, and hands _previewEat to the inventory wiring.
 
 import { DAY_PARAMS } from './day.js'
+import { formatMass } from './units.js'   // FEAT-408
 import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
@@ -152,7 +153,7 @@ function _promiseRows (m) {
   if (!j || !m.isOnJob() || j.expired || j.failed || !j.fromPoi) return null
   const kind = _missionKind(j)
   if (kind === 'haul') { const n = getHaul()?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }] }
-  if (kind === 'freight') return [{ label: 'Cargo', what: `${j.cargoKg} kg` }]
+  if (kind === 'freight') return [{ label: 'Cargo', what: formatMass(j.cargoKg) }]
   if (kind || _rtShown || !_rtLayout || _rtKey !== j) return null
   const b = _rtLayout.bands.find(b => m.elapsed < b.t1)
   if (!b || !isFinite(b.t1)) return null
@@ -180,7 +181,7 @@ let _spill = { key: null, aboard: -1, lost: 0, until: 0 }
 export function _jobBeat (m) {
   const j = m.mission
   if (!j) return null
-  if (j.failed) return j.fragile ? 'CARGO DESTROYED · park and clean up' : 'CARGO LOST · park and abandon the job'
+  if (j.failed) return j.fragile ? 'CARGO DESTROYED · park, press J to clean up (1 h, no pay)' : 'CARGO LOST · park, press J to abandon (no pay)'
   if (j.cargoOut) return 'TIRE OUT OF THE BED · go back for it'   // FEAT-144
   if (j.bundles && getHaul()?.mission === j) {
     const aboard = _haulAboard(), now = performance.now() / 1000
@@ -196,13 +197,16 @@ export function _jobBeat (m) {
 // R-30 (owner, 2026-10-24): "due in" moved UP into the top readout beside the distance ("1.24 km to go ·
 // due in 2h 05m") so the overlay under it is one box (#job-promise). This keeps the string current.
 export let _jobDueText = ''
+/** The live job's deadline on the day clock (hours), or null: no job, or it is past due. One read for the due text and the sleep card (FEAT-405). */
+export function _liveDueH () {
+  if (!storySystem.isActive() || storySystem.isEntering()) return null
+  const m = getMission(), p = paperRouteSystem
+  if (m?.isOnJob() && !m.mission?.expired) return m.mission?.dueH ?? null
+  if (p?.isCarrying() && !p.run?.expired) return p.run?.dueH ?? null
+  return null
+}
 export function _updateJobDue () {
-  let h = null
-  if (storySystem.isActive() && !storySystem.isEntering()) {
-    const m = getMission(), p = paperRouteSystem
-    if (m?.isOnJob() && !m.mission?.expired) h = m.mission?.dueH
-    else if (p?.isCarrying() && !p.run?.expired) h = p.run?.dueH
-  }
+  const h = _liveDueH()
   _jobDueText = Number.isFinite(h) ? formatGameDuration(Math.max(0, h - daySystem.clockH())) : ''   // FEAT-395: a noFail job past due reads 0, not below
 }
 export function _updateRankTimer () {
@@ -239,7 +243,6 @@ export function _updateRankTimer () {
   _rtPrev = e
   // A paper round shows appearS before the S/A line; a courier job when the goal is near (R-22, `src.near`); then to the end.
   const shown = src.near != null ? src.near : f.shown
-  if (shown && !_rtShown) hintFire('rank')   // FEAT-395: the hint points at the tape, so it waits for the tape
   _rtShown = shown
   E.root.style.display = shown ? 'block' : 'none'
   if (!shown) return

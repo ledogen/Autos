@@ -34,3 +34,4 @@ recall forks or caches).
 ## Log
 - 2026-12-17: minted from the owner's chat answer to the audit.
 - 2026-12-17: lane pv1217 built it: sweep of ~200 files, tools/tracker-dir.mjs, gate `privacy-scrub`, DEC-754. Binary .glb files still hold a Blender path (not text; untouched). Vite `allowedHosts` now reads VITE_ALLOWED_HOSTS (env) instead of a named host.
+- 2026-12-18 (orchestrator): the two .glb leftovers fixed in place (03efcd0a: PNG tEXt "File" chunk blanked, CRC recomputed); the gate now checks binaries for the home path. Root: Blender writes the baked image's path into the PNG on export, so a re-export of gas-pump / produce-stall re-adds it until their build scripts clear it; the gate will catch that.
