@@ -50,12 +50,12 @@ check('new moon beside the sun', Math.abs(nm.el - sn.el) < 5 * D && Math.abs(nm.
 
 // 3. Brightness ladder through the real SkySystem.
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0, 0.003)
-const sun = new THREE.DirectionalLight(), sunFar = new THREE.DirectionalLight(), ambient = new THREE.LightProbe()
+const sun = new THREE.DirectionalLight(), sunFar = new THREE.DirectionalLight(), ambient = new THREE.HemisphereLight()
 const renderer = { toneMapping: 0, toneMappingExposure: 1 }
 const sky = new SkySystem({ scene, renderer, sun, sunFar, farSplit: 0.6, ambient })
 const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
 // What a white horizontal surface reads (render units, /π like three's Lambert): key + fill.
-const white = () => (lum(sun.color) * (sun.intensity + sunFar.intensity) * Math.max(0, sky.sunDirection.y) + lum(sky.fillSky)) / Math.PI
+const white = () => (lum(sun.color) * (sun.intensity + sunFar.intensity) * Math.max(0, sky.sunDirection.y) + lum(ambient.color)) / Math.PI
 const lutOk = () => { const d = sky._skyMat.uniforms.skyLut.value.image.data; for (let i = 0; i < d.length; i++) { const v = THREE.DataUtils.fromHalfFloat(d[i]); if (!(v >= 0 && isFinite(v))) return false } return true }
 const at = (h, cyc) => { sky.setMoonCycle(cyc); sky.setTimeOfDay(h); return white() }
 const noon = at(12.925, 0.25)

@@ -16,7 +16,7 @@ import * as THREE from 'three'
 import { SkySystem, sunAt } from '../src/sky.js'
 
 const scene = new THREE.Scene()
-const sun = new THREE.DirectionalLight(), sunFar = new THREE.DirectionalLight(), ambient = new THREE.LightProbe()
+const sun = new THREE.DirectionalLight(), sunFar = new THREE.DirectionalLight(), ambient = new THREE.HemisphereLight()
 const sky = new SkySystem({ scene, renderer: { toneMapping: 0, toneMappingExposure: 1 }, sun, sunFar, farSplit: 0.6, ambient })
 const W = 64, H = 32, lut = sky._skyMat.uniforms.skyLut.value.image.data
 const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]

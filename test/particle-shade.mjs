@@ -15,7 +15,7 @@ const check = (label, ok, detail = '') => {
 }
 
 const scene = new THREE.Scene()
-const sun = new THREE.DirectionalLight(), sunFar = new THREE.DirectionalLight(), ambient = new THREE.LightProbe()
+const sun = new THREE.DirectionalLight(), sunFar = new THREE.DirectionalLight(), ambient = new THREE.HemisphereLight()
 const sky = new SkySystem({ scene, renderer: { toneMapping: 0, toneMappingExposure: 1 }, sun, sunFar, farSplit: 0.6, ambient })
 const tint = new THREE.Color(), mx = (c) => Math.max(c.r, c.g, c.b), mn = (c) => Math.min(c.r, c.g, c.b)
 let never = true

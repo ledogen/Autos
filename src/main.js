@@ -2200,10 +2200,9 @@ const _fogState = {
 }
 if (_fogState.disabled) scene.fog.density = 0
 
-// The sky fill: a light probe (9 SH colours) the sky refits to its own dome each look change, so a wall facing the
-// bright side of the sky gets more fill than one facing away (FEAT-402, DEC-770; was a HemisphereLight, FEAT-05).
-// Always in the scene, so the program set never changes with the hour.
-const ambient = new THREE.LightProbe()
+// HemisphereLight (cool alpine sky above, warm granite-ground bounce below) reads far more alpine
+// than a flat white ambient for almost no cost (FEAT-05).
+const ambient = new THREE.HemisphereLight(0xaccadc, 0x5b5048, 0.65)
 scene.add(ambient)
 
 const sun = new THREE.DirectionalLight(0xfff2e0, 2.2)  // slightly warm alpine sun (FEAT-05)
