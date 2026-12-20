@@ -1,6 +1,6 @@
 ---
 id: DEC-306
-status: standing
+status: superseded
 decided: 2026-11-16
 area: economy
 governs: FEAT-229, FEAT-184, DEC-150, DEC-151, DEC-293, src/main.js, src/economy.js, TUT_PARAMS, tutorial, snack, pump, mom
