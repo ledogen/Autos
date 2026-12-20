@@ -5473,8 +5473,10 @@ function _flatSpare () {
  *  did — the near-empty tank, the scripted flat, the flat spare (re-inflated, or taken back when it was granted). */
 function _undoWorstDay () {
   // BUG-183: the station's visit too, mid-fill — undone, not paid: the tank and wallet a skip before it would have.
-  if (_evePump && !_evePump.done) {
-    if (fuelStop.isOpen && fuelStop.poiId === _evePump.q.id) { fuelStop.reset(); setPumpFlow(false) }
+  // FEAT-403 (DEC-776): the fill-up is now the day's FIRST stop, so a skip often comes after it — the tank goes back to a
+  // clean skip's either way (the $3 of gas was the tutorial's, like her money below).
+  if (_evePump) {
+    if (!_evePump.done && fuelStop.isOpen && fuelStop.poiId === _evePump.q.id) { fuelStop.reset(); setPumpFlow(false) }
     vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * RANGER_PARAMS.fuelStartFrac
   }
   if (_eveFlat) damageModel.flat[0] = false

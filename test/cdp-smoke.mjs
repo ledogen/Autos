@@ -3720,6 +3720,19 @@ const STEPS = [
     }
     const nearest = type => `window.__poi().list().filter(q => q.type === '${type}').sort((a, b) => { const v = window.__vs.position
       return Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z) })[0]`
+    // FEAT-403 (DEC-776): the day's first stop — out of the lot (the teleport) mom's call and her live gas call put the $3 in,
+    // then a fresh pull at the station's pump opens it and her $3 goes in; the stop moves on to mom's.
+    const fillUp = async () => {
+      const pz = await js(`(() => { const q = window.__poi().list().find(q => q.id === window.__worstDay().pump.id); return window.__towSeat(q) })()`)
+      await tp(pz.x, pz.z, pz.heading)
+      check(await until(async () => (await js('window.__tutorial()')).stop === 'pump' && await js('window.__econ.money') >= 3, 60000, 250),
+        `fill-up: her gas call never paid the $3: ${JSON.stringify(await js('window.__tutorial()'))}`)
+      await readCards(); await park(true)
+      check(await until(() => js('document.getElementById("pump-display").classList.contains("on")'), 3000), 'fill-up: a fresh pull at the station opened no pump')
+      await readCards(); await hold('f', 12); await tap(' ')
+      check(await until(() => js('window.__worstDay().pump.done'), 3000) && await until(async () => (await js('window.__tutorial()')).stop === 'mom', 3000),
+        `fill-up: her $3 in, the day did not move on to mom's: ${JSON.stringify(await js('window.__tutorial()'))}`)
+    }
     const opened = () => js(`JSON.stringify({ list: window.__openMenus?.() ?? [], pump: document.getElementById("pump-display").classList.contains("on"),
       svc: document.getElementById("svc-screen").checkVisibility(), inv: document.getElementById("inv-screen").classList.contains("open"),
       dmg: document.getElementById("dmg-screen").classList.contains("open"), rc: document.getElementById("recovery-card").checkVisibility(),
@@ -3773,6 +3786,7 @@ const STEPS = [
       },
       // FEAT-288 P5: parked at mom's door, the pack tossed and quest-marked; after the skip (below) the mark is gone.
       pack: async () => {
+        await fillUp()   // FEAT-403: her hand-over (and the pack) waits for the fill-up
         const m = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'momsHouse'); return { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } })()`)
         await tp(m.x, m.z, m.h)
         for (let i = 0; i < 30 && !await js('!!window.__tutorial().pack'); i++) {
