@@ -46,8 +46,8 @@ import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a 
  * FEAT-418 (owner 2026-12-17, direction D): the ground-look options behind one debug switch (Terrain Look →
  * Ground look; `?groundLook=N`). 0 is the shipped look. bands = flat colour bands in place of the fine mottle;
  * near = relief + albedo maps fade out close to the camera (the close-up pixelation); sharp = the dirt + rock maps
- * baked at 512 px instead of 256 (the same fix at the source); sharpRock = the rock map only at 512 (look 3 cost
- * ~2 % GPU on High, DEC-769: is the dirt half of it?); gravel = extra small-rock (non-collidable) scatter
+ * baked at 512 px instead of 256 (the same fix at the source); the rock map is ALWAYS 512 (owner 12-20, card feat418-views-look: "sharp rock
+ * for sure"; was the 'Sharp rock' option); gravel = extra small-rock (non-collidable) scatter
  * candidates per chunk (data/flora.js scatter.zoneRocks.gravel) — the "trade the bump for props" option.
  */
 export const GROUND_LOOKS = [
@@ -56,7 +56,10 @@ export const GROUND_LOOKS = [
     { name: 'Fade near', near: true },
     { name: 'Sharp maps', sharp: true },
     { name: 'Fade near + gravel', near: true, gravel: 2400 },
-    { name: 'Sharp rock', sharpRock: true },
+    // Owner 12-20: "I think I like it, we might need to tweak the coarseness of the banding": the bands' noise tap scale
+    // (× uNoiseScale; smaller = bigger bands). Look 1 is 0.35.
+    { name: 'Bands finer', bands: 0.7 },
+    { name: 'Bands coarser', bands: 0.18 },
 ]
 
 export function vegBlendOf(slope, worldH, grassSlopeMax, treeLo, treeHi) {
@@ -260,7 +263,7 @@ export class TerrainSystem {
             // driveMaterial (below) carries a live one, so the terrain and the bore floor never discard by it.
             uDriveEdge:       { value: new THREE.Vector2() },
             // FEAT-418 ground-look options (GROUND_LOOKS, setGroundLook): uniforms only, so the program set never
-            // changes when the debug switch flips. uGroundBands 1 = the fbm mottle posterised into flat bands;
+            // changes when the debug switch flips. uGroundBands > 0 = the fbm mottle posterised into flat bands, from a noise tap at that scale;
             // uGroundNear = (on, lo m, hi m): relief + albedo maps fade to the flat palette nearer than lo..hi.
             uGroundBands:     { value: 0 },
             uGroundNear:      { value: new THREE.Vector3(0, params.terrainNearFadeLo ?? 3, params.terrainNearFadeHi ?? 10) },
@@ -350,7 +353,7 @@ export class TerrainSystem {
                     // FEAT-418 bands: the mottle (only — td_n still feeds the biome dither) from a ~3x coarser tap of the
                     // same noise, cut into 4 flat steps of its 0..0.75 range: flat-colour patches with crisp faceted edges.
                     float td_m = td_n;
-                    if (uGroundBands > 0.0) td_m = (floor(texture2D(uNoiseTex, vWorldPos.xz * (uNoiseScale * 0.35 / 64.0)).r * 5.333) + 0.5) / 5.333;
+                    if (uGroundBands > 0.0) td_m = (floor(texture2D(uNoiseTex, vWorldPos.xz * (uNoiseScale * uGroundBands / 64.0)).r * 5.333) + 0.5) / 5.333;
                     diffuseColor.rgb *= 1.0 + uMottle * uDetailScale * (td_m - 0.5);
                     // FEAT-418 near fade: 0 at uGroundNear.y m from the camera, 1 by .z (the bake's camera is 2 km up: 1).
                     if (uGroundNear.x > 0.0) gNear = smoothstep(uGroundNear.y, uGroundNear.z, distance(vWorldPos, cameraPosition));
@@ -2027,7 +2030,7 @@ export class TerrainSystem {
         // Only the dirt base is baked in; the rock color reaches the shader as uColRock, so a rock
         // color change must not trigger a ~40 ms re-bake that produces identical bytes.
         const L = GROUND_LOOKS[p.terrainGroundLook ?? 0]
-        return `${p.terrainDirtColor}|${L?.sharp ? 1 : 0}|${L?.sharp || L?.sharpRock ? 1 : 0}`
+        return `${p.terrainDirtColor}|${L?.sharp ? 1 : 0}|1`
     }
 
     /**
@@ -2043,13 +2046,13 @@ export class TerrainSystem {
 
     _applyGroundLookUniforms() {
         const L = GROUND_LOOKS[this._params.terrainGroundLook ?? 0] ?? GROUND_LOOKS[0], U = this._terrainUniforms
-        U.uGroundBands.value = L.bands ? 1 : 0
+        U.uGroundBands.value = L.bands === true ? 0.35 : (L.bands || 0)   // the bands' tap scale; 0 = off
         U.uGroundNear.value.x = L.near ? 1 : 0
     }
     _bakeSurfaceTextures() {
         const p = this._params
         const L = GROUND_LOOKS[p.terrainGroundLook ?? 0]
-        const t = makeSurfaceTextures(8401, 256, { dirt: p.terrainDirtColor }, L?.sharp ? 512 : 256, L?.sharp || L?.sharpRock ? 512 : 256)
+        const t = makeSurfaceTextures(8401, 256, { dirt: p.terrainDirtColor }, L?.sharp ? 512 : 256, 512)   // rock always 512 (FEAT-418, owner 12-20)
         t.key = this._surfTexKey()
         return t
     }

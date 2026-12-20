@@ -1,5 +1,5 @@
 // test/feat418-cost.mjs — FEAT-418 BROWSER probe (not a gate; the orchestrator runs it, DEC-630): is ground look 3
-// "Sharp maps" (dirt + rock maps at 512 px, not 256) free at frame time? And look 5 "Sharp rock" (rock only at 512)?
+// "Sharp maps" (dirt + rock maps at 512 px, not 256) free at frame time? (The rock map alone at 512 shipped as look 0, owner 12-20.)
 // 2026-12-18 run, look 3 vs 0: High +2.2 % / +2.0 % (chase / ground, drift ≤ 1.1 %), Low +0.3 % / −0.9 %.
 // Same map taps either way (the terrain shader samples all six surface maps unconditionally); the 4x larger texture can
 // only cost texture-cache misses where its top mip is sampled, i.e. on ground close enough to be magnified. So it
@@ -22,7 +22,7 @@ const ROOT = new URL('..', import.meta.url).pathname
 const SEEDS = arg('seeds', SPOT_SEEDS.join(',')).split(','), TIERS = arg('tiers', 'High,Low').split(',')
 const HOLD = +arg('hold', 6), OUT = arg('out', 'wip/feat-418/cost')
 const VIEWS = [['chase', 7, 2.6, -0.18], ['ground', 3, 1.8, -0.6]]   // [name, m back, m up, pitch]
-const ORDER = arg('order', '0,3,5,0,3,5').split(',').map(Number)   // 5 = Sharp rock (rock map only at 512)
+const ORDER = arg('order', '0,3,0,3').split(',').map(Number)   // the rock map is always 512 now (look 0); 3 adds the dirt map
 mkdirSync(OUT, { recursive: true })
 
 const pw = []; const io = spawn('python3', ['-I', join(ROOT, 'test/lib/ioreport.py'), '0.5'])

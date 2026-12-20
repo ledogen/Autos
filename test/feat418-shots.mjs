@@ -28,7 +28,7 @@ const SEEDS = arg('seeds', SPOT_SEEDS.join(',')).split(',').map(Number)
 // --kinds: meadow-wide (owner 12-20: "a wider open meadow where you can see further into the distance") = a meadow
 // candidate, eye 2.5 m, looking 300 m out to a point 8 m below the eye, so the near ground and the far basin share the frame.
 const KINDS = arg('kinds', 'meadow,field,mountain').split(',')
-const NAMES = ['current', 'bands', 'fade-near', 'sharp-maps', 'fade-near-gravel', 'sharp-rock']
+const NAMES = ['current', 'bands', 'fade-near', 'sharp-maps', 'fade-near-gravel', 'bands-finer', 'bands-coarser']
 const GRASS = { before: 0xbfc219, after: 0x99b217 }
 const HOURS = [[13, '13h00'], [19.25, 'golden']]
 mkdirSync(out, { recursive: true })
