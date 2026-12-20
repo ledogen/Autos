@@ -45,8 +45,8 @@ function _place (sel) {
   const spots = [[x0, box.top - hh - g], [box.right + g, box.top], [x0, box.bottom + g]]
   const ok = ([x, y]) => x >= 0 && y >= 0 && x + w <= innerWidth && y + hh <= innerHeight &&
     !avoid.some(r => _hit({ left: x, right: x + w, top: y, bottom: y + hh }, r))
-  const [x, y] = spots.find(ok) ?? spots[0]
-  return [x / z, y / z]
+  const at = spots.find(ok)
+  return at ? [at[0] / z, at[1] / z] : null   // nowhere clear (Big UI, small window): the plain bottom-left toast
 }
 
 /** (Re)place the showing hint. Its left/top are viewport px frozen at show time, so a resize or a UI-scale change must redo them
@@ -54,7 +54,8 @@ function _place (sel) {
 let _cur = null
 export function placeHint () {
   if (!_cur) return
-  const at = _cur?.anchor && _place(_cur.anchor)
+  _el.style.left = _el.style.top = _el.style.bottom = ''   // measure at the default spot: a box parked at the right edge shrink-wraps narrow and tall
+  const at = _cur.anchor && _place(_cur.anchor)
   if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
 }
 
