@@ -17,7 +17,7 @@
  */
 
 import * as THREE from 'three'
-import { formatDistance } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
+import { formatDistance, formatMass, formatMph, pricePerVolume, setUnits } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
 import { LiveExposure } from './exposure.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry, CHASSIS_PROFILE } from './physics.js'
@@ -122,7 +122,7 @@ import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPri
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
-import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
+import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
@@ -137,7 +137,7 @@ import { dockedLine, towLine, morningLine, skipLine, rotLines } from './feedback
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
-import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
+import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
@@ -1807,6 +1807,7 @@ const _settings = loadSettings()
 const _LIVE = { steerAssist: PAD_PARAMS, oversteerAssist: PAD_PARAMS, steerShape: PAD_PARAMS, clutchAssist: RANGER_PARAMS, abs: RANGER_PARAMS,
   throttleAssist: RANGER_PARAMS, tractionControl: RANGER_PARAMS, stickDeadzone: PAD_PARAMS, orbitHold: PAD_PARAMS, orbitReturnSpeed: PAD_PARAMS, reverseFlip: PAD_PARAMS, vibration: RUMBLE_PARAMS, padLayout: PAD_PARAMS }
 for (const [k, o] of Object.entries(_LIVE)) o[k] = _settings[k]
+setUnits(_settings.units)   // FEAT-408
 setShakeOn(_settings.screenShake)   // FEAT-367: the one setting with no _LIVE object — applied here and on change
 initHints(document.getElementById('hint-toast'), () => _settings.hints)
 window.__hints = { fire: hintFire, seen: hintsSeen,
@@ -1870,6 +1871,7 @@ const SELECTORS = {
                   opts: [...Array.from({ length: 21 }, (_, i) => [i / 4, `${(i / 4).toFixed(2)} s`]), [ORBIT_HOLD_NEVER, 'never']] },
   orbitReturnSpeed: { name: 'orbit re-center speed', slider: true, max: 600, opts: Array.from({ length: 20 }, (_, i) => [(i + 1) * 30, `${(i + 1) * 30} °/s`]) },
   reverseFlip:  { name: 'camera flip when reversing', opts: [[true, 'on'], [false, 'off']] },
+  units:        { name: 'units', opts: [['imperial', 'imperial'], ['metric', 'metric']] },   // FEAT-408 (DEC-743): src/units.js
   hints:        { name: 'first-time hints', opts: [[true, 'on'], [false, 'off']] },   // FEAT-395 (src/hints.js)
   screenShake:  { name: 'screen shake', opts: [[true, 'on'], [false, 'off']] },   // FEAT-367 (src/hit-feedback.js)
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
@@ -1937,6 +1939,7 @@ function _cycleSelector (b, dir) {
   if (key === 'uiScale') _applyUiScale(next)
   if (key === 'padLayout') _syncPadLayout()
   if (key === 'screenShake') setShakeOn(next)
+  if (key === 'units') { setUnits(next); gaugeCluster.repaintUnits() }
   _renderSelectors()
 }
 /** Wire a selector row's clicks (◂ / ▸ / a slider's bar). Rows built later (the scenario list's) call it too. */
@@ -6144,7 +6147,7 @@ const _boardView = {
     if (!sells && !pump) return null
     const now = daySystem.clockH(), next = sells ? _shelfNext(q.id, now, q.type) : null, tier = economySystem.tierNow()
     return {
-      price: pump ? `$${formatMoney(_pumpPrice(q))}/gal` : null,
+      price: pump ? `$${pricePerVolume(_pumpPrice(q))}` : null,
       next: next ? `new stock in ${next}` : null,
       opens: sells,
       items: sells && open ? shelf(q.id, now, q.type).filter(Boolean).map(e => ({
@@ -6291,7 +6294,7 @@ function _fragileLinesOf (j) {
 function _missionDeedNeed (j) {
   if (j.fragile) return `${Math.round(_fragileLinesOf(j).B * 100)}%+ intact`
   if (j.bundles) return `${rankTable('haul', j.terms?.region ?? 1, 'firewood').B}+ bundles`
-  if (j.cargoKg) return `a ${rankTable('freight', j.terms?.region ?? 1).B} kg+ load`
+  if (j.cargoKg) return `a ${formatMass(rankTable('freight', j.terms?.region ?? 1).B)}+ load`
   return 'B or better'
 }
 /** The job's kind for gateLine / deedLine, and the cargo id those read the tables by. */
@@ -8133,6 +8136,9 @@ function _syncSleepRow () {
   if (go) go.disabled = _firingDay() && h !== Math.round(_eveningSleepH())
   const t = document.getElementById('cp-hours-text')
   if (t) t.textContent = `${h} h  ·  wake ${String(Math.floor(wh)).padStart(2, '0')}:${String(Math.floor((wh % 1) * 60)).padStart(2, '0')}`
+  // FEAT-405 (row 6): the job's deadline falls inside the night — the slider alone would let it expire silently.
+  const warn = document.getElementById('cp-job-warn'), dueH = _liveDueH()
+  if (warn) warn.style.display = dueH != null && daySystem.clockH() + h > dueH ? 'block' : 'none'
   const e = document.getElementById('cp-energy-text')
   if (e) {
     // Static strings + toFixed numbers only — nothing player-controlled reaches this innerHTML.
@@ -8477,7 +8483,7 @@ function _renderMissionUI () {
     case 'expired':
       show(panel, false); show(hud, true)
       hud.classList.add('mh-bad')
-      hudText.textContent = 'OUT OF TIME · park and sign the job off'
+      hudText.textContent = 'OUT OF TIME · park, press J to sign off (no pay)'
       break
     case 'generating':
       show(panel, true); show(hud, false)
@@ -8587,10 +8593,10 @@ function _renderMissionUI () {
         break
       }
       if (r.abandoned) {
-        _hudHtml(panel.querySelector('.mp-title'), 'job abandoned')   // DEC-567: an abandoned job's card is no "story mode" card; its one button is continue
+        _hudHtml(panel.querySelector('.mp-title'), r.cargo?.kind === 'fragile' && !(r.cargo.health > 0) ? 'job failed' : 'job abandoned')   // DEC-567: no "story mode" card; its one button is continue; DEC-791: a destroyed load reads "failed"
         const site = m.mission?.targets ? _siteCount(m.mission) : null   // DEC-403: the count its shares paid for
         body.innerHTML = _abandonedCard(r, site ? `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>` : '')
-        btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', !m.mission?.fromPoi)
+        btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', false)   // DEC-791: continue is the card's only button
         btn('mp-regen', false)
         btn('mp-prev', false); btn('mp-next', false)
         unmountExportRow('mission-panel')   // nothing finished, nothing to calibrate against
@@ -8598,6 +8604,7 @@ function _renderMissionUI () {
         if (nb) nb.textContent = 'continue'
         break
       }
+      _hudHtml(panel.querySelector('.mp-title'), 'job done')   // FEAT-405: a delivered job's card is no "story mode" card either (as DEC-567's abandoned one)
       // FEAT-53: the letter wears its ratified rank colour (D·C·B·A·S = red·orange·yellow·white·
       // blue), the final letter (SM-INV-3: display only; the FEAT-87 strip shows it live). A paid
       // job adds its payout + good deeds; Quick Job says plainly that it pays nothing.
@@ -8619,7 +8626,7 @@ function _renderMissionUI () {
       // NO letter on any result card (owner, 2026-10-22 §2b / 2026-10-23 for haul, freight, fragile; Q-3
       // 2026-10-24 for courier too): the letter decides the item and the deeds and lives only on the live
       // rank bar, so every type's card reads the time, then the money, then the deed.
-      body.innerHTML = `<span class="mp-big">${formatTime(r.elapsed)}</span>`
+      body.innerHTML = (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
         + (r.line ? _lineRows(r)
           : paid
           ? _payRows({ base: r.base, tip: r.tip, points: r.points, bonus: m.mission?.bonus, award: r.award,
@@ -8731,7 +8738,7 @@ function _renderPaperUI () {
     case 'expired':
       show(panel, false); show(hud, true); show(acts, false, 'flex')
       hud.classList.add('mh-bad')   // R-23: the same red beat as a job's bad news
-      hudText.textContent = 'OUT OF TIME · park and sign the route off'
+      hudText.textContent = 'OUT OF TIME · park, press J to sign off (no pay)'
       break
     case 'planning':
       // NOTHING (owner, 2026-08-15). This card was cover for a pause the player never experiences:
@@ -10588,10 +10595,9 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   if (!_jobCancelArm) {
     _jobCancelArm = setTimeout(_disarmJobCancel, JOB_CANCEL_ARM_S * 1000)
     b.classList.add('armed'); _syncHudList()
-    // DEC-574: B never confirms. The armed button names its own confirm as the keycap (J on the keyboard, A on the pad)
-    // and its back (Esc / B); FEAT-96: say the clean-up cost.
-    const back = `${keycap('Esc', 'B')}back`
-    b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon · ${CLEANUP_H} h ${back}` : `abandon job? ${back}`)
+    // DEC-574: B never confirms. The armed button names its own confirm as the keycap (J on the keyboard, A on the pad);
+    // FEAT-96: say the clean-up cost. DEC-792: just the prompt and its cost, no back glyph (Esc / B still back out).
+    b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon job · ${CLEANUP_H} h` : 'abandon job')
     return
   }
   _disarmJobCancel()
@@ -10943,8 +10949,8 @@ function _expeditionRows (row, req) {
 function _runEndWhy (kind) {
   const f = damageModel.fatalImpact
   if (kind === 'crash' && f) {
-    return `<div class="re-why">hit at ${Math.round(f.mph)} mph &mdash; ${f.region} &middot; at ${Math.round(f.armor * 100)} % armor `
-      + `the ${f.region} could take ${Math.round(fatalMph(f.armor))} mph; fresh it takes ${Math.round(fatalMph(1))}</div>`
+    return `<div class="re-why">hit at ${formatMph(f.mph)} &mdash; ${f.region} &middot; at ${Math.round(f.armor * 100)} % armor `
+      + `the ${f.region} could take ${formatMph(fatalMph(f.armor))}; fresh it takes ${formatMph(fatalMph(1))}</div>`
   }
   if (kind !== 'broke') return ''
   // What stranded it, and the cheapest of the Recovery card's cures: what the wallet fell short of — or, given up
