@@ -87,7 +87,7 @@ export const FIRING = [   // FEAT-403 (DEC-800): the manager's line alone — Ka
 export const MOM_CALL = [
     { speaker: 'Mom', phone: true, answered: true, live: true, text: `He what?&hellip; I can't believe it. Just like that, after all the time you've been there.` },
     { speaker: 'Mom', phone: true, live: true, text: `Come on by the house, honey. I've got something for you.` },
-    { speaker: 'Mom', phone: true, live: true, text: `Press <span class="dlg-key">M</span> for the map if you forgot the way.` },
+    { speaker: 'Mom', phone: true, live: true, text: `Press <span class="kc-kb"><span class="dlg-key">M</span></span><span class="kc-pad"><span class="dlg-key">◂ Back</span></span> for the map if you forgot the way.` },   // DEC-782: the pad's map button too
 ]
 
 /** DEC-326: Larry's call once the played tutorial's last paycheck is in hand — two cards, how to beat the game. A skip
@@ -263,7 +263,8 @@ export const TUT = {
     // them over here (main.js grants four as you wake at hers), you eat one and leave with three; nothing else in the bag.
     'tut-breakfast': [{ speaker: 'Mom', until: 'lunch', allow: ['inventory', '.inv-slot[data-id="packedLunch"]', '#inv-screen:has(.inv-slot.sel[data-id="packedLunch"]) [data-act="use"]'],
         hi: ['#hud-b-hint', '#inv-icon', '#cp-item', '.inv-slot[data-id="packedLunch"]'], text: `Morning! I packed you some lunches for the road. Eat one before you go &mdash; `
-        + `you'll run out of steam early on an empty stomach. Select <span class="dlg-key">inventory</span>, then a packed lunch.` }],
+        + `you'll run out of steam early on an empty stomach. Open your inventory, `
+        + `<span class="kc-kb"><span class="dlg-key">Tab</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick the inventory</span>, then a packed lunch.` }],   // FEAT-403 (DEC-782) [DEFAULT]: the page's key named
     // FEAT-184 (DEC-153, DEC-326): after breakfast, mom's reminder (DEC-422: it was Katie's) — the last drive on rails, back to the joint for the check.
     'tut-morning': [{ speaker: 'Mom', text: `Now go get that paycheck, honey. Drive safe.` }],
     // FEAT-229 (DEC-305): parked at her door on the firing day, her hand-over — she tosses Larry's old pack out her front

@@ -239,7 +239,6 @@ export function _updateRankTimer () {
   _rtPrev = e
   // A paper round shows appearS before the S/A line; a courier job when the goal is near (R-22, `src.near`); then to the end.
   const shown = src.near != null ? src.near : f.shown
-  if (shown && !_rtShown) hintFire('rank')   // FEAT-395: the hint points at the tape, so it waits for the tape
   _rtShown = shown
   E.root.style.display = shown ? 'block' : 'none'
   if (!shown) return
