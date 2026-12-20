@@ -76,6 +76,35 @@ function paint () {
     for (const el of document.querySelectorAll('.' + cls)) if (!want.has(el)) el.classList.remove(cls)
     for (const el of want) el.classList.add(cls)
   }
+  placeCard(s, hi)
+}
+
+/** FEAT-403 s8: ONE placement rule for the lesson card. It never covers what it teaches: the ringed controls (`hi`) and the
+ *  screen each sits in (the offer panel round Accept, the shop round its rows, the gauge cluster). Tries the default spot,
+ *  then slid sideways to clear, then the top of the screen. Rects are viewport px; a card inside the --ui-zoom layer takes
+ *  its translate in zoomed px, so the shift divides by z = rect width / offsetWidth. */
+const SCREEN = '#mission-panel, #svc-screen, #inv-screen, #dmg-screen, #map-window, #camp-panel, #recovery-card'
+let _shift = [0, 0]   // viewport px the card is now moved by (so the next look measures where it WOULD sit)
+const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+function placeCard (s, hi) {
+  const dp = document.getElementById('dialogue-panel')
+  if (!dp || dp.style.display !== 'block' || dp.getAnimations().length) return
+  const me = dp.getBoundingClientRect()
+  if (!me.width) return
+  const z = me.width / dp.offsetWidth
+  const home = { left: me.left - _shift[0], right: me.right - _shift[0], top: me.top - _shift[1], bottom: me.bottom - _shift[1] }
+  const prot = [...new Set([...(s?.hi ? hi : []), ...[...(s?.hi ? hi : [])].map(e => e.closest(SCREEN))].filter(Boolean))]
+    .filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect())
+  const at = (dx, dy) => ({ left: home.left + dx, right: home.right + dx, top: home.top + dy, bottom: home.bottom + dy })
+  const ok = (dx, dy) => { const r = at(dx, dy); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && !prot.some(p => _hit(r, p)) }
+  let to = [0, 0]
+  if (prot.length && !ok(0, 0)) {
+    const L = Math.min(...prot.map(p => p.left)), R = Math.max(...prot.map(p => p.right)), g = 8
+    to = [[L - g - home.right, 0], [R + g - home.left, 0], [0, g * 2 - home.top]].find(([dx, dy]) => ok(dx, dy)) ?? [0, 0]
+  }
+  if (to[0] === _shift[0] && to[1] === _shift[1]) return
+  _shift = to
+  dp.style.translate = to[0] || to[1] ? `${to[0] / z}px ${to[1] / z}px` : ''
 }
 
 /** Install once. `getStep()` → null (no tutorial: nothing locked) or the step ({ allow?, hi? }). */

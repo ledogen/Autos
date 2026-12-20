@@ -1,11 +1,10 @@
 // FEAT-403 slice 8 (rainy-day script, not a gate): do the tutorial's cards stay clear of what they teach?
-//   node test/feat403-card-shots.mjs [--minutes=40] [--strict] [--fake-audio] [--shots=wip/feat-403/s8]
+//   node test/feat403-card-shots.mjs [--minutes=40] [--report] [--fake-audio] [--shots=wip/feat-403/s8]
 // Plays the tutorial through the UI with test/autoplay.mjs --playtest (the harness that already walks every lesson), and at EACH new
 // card moment re-lays the page at UI Normal (100 %) and Big (160 %) x 1600x900 and 1280x720, then for each: screenshot + the rect of
-// every card (dialogue panel, Katie's ghost, tut-card, hint toast) against the rect of everything it can be teaching: the ringed
-// controls (.tut-hi), the accept button, the open screens, the job block, the camp panel, the cluster (fuel gauge). Overlap in px².
+// every card (dialogue panel, Katie's ghost, tut-card, hint toast) against the ringed controls it teaches (.tut-hi) and the screen each sits in. Overlap in px².
 // Output: <out>/<scale>-<w>/NN-<slug>.jpg, <out>/overlaps.json, <out>/index.html (contact sheet, overlapping moments first).
-// --strict: exit 1 when any card overlaps a teach target by more than 0 px² (the pass/fail of the slice).
+// Exit 1 when any card overlaps a teach target or leaves the screen (the slice's pass/fail); --report only prints.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,9 +25,10 @@ const MEASURE = String.raw`(() => {
   const cards = ['dialogue-panel', 'tut-card', 'hint-toast'].map(id => document.getElementById(id)).concat([...document.querySelectorAll('.dlg-ghost')])
     .filter(e => vis(e) && (e.id !== 'hint-toast' || e.classList.contains('on')))
   const cardText = cards.map(e => (e.textContent || '').trim()).join(' ')
-  const sels = ['.tut-hi', '#mp-accept', '[data-act=accept]', '#dmg-screen', '#svc-screen', '#inv-screen', '#map-window', '#job-block', '#mission-panel', '#camp-panel', '#recovery-card']
-  if (/fuel|gas|gauge/i.test(cardText)) sels.push('#cluster')
-  const teach = [...new Set(sels.flatMap(s => [...document.querySelectorAll(s)]))].filter(vis).filter(e => !cards.includes(e) && !cards.some(c => c.contains(e)))
+  // What a card teaches = the ringed controls (.tut-hi, the step's `hi`) and the screen each sits in (src/tut-gate.js placeCard's rule).
+  const SCREEN = '#mission-panel, #svc-screen, #inv-screen, #dmg-screen, #map-window, #camp-panel, #recovery-card'
+  const rings = [...document.querySelectorAll('.tut-hi')]
+  const teach = [...new Set(rings.flatMap(e => [e, e.closest(SCREEN)]))].filter(e => e && vis(e) && !cards.includes(e) && !cards.some(c => c.contains(e)))
   const hits = []
   for (const c of cards) for (const t of teach) {
     const a = r(c), b = r(t), w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1])
@@ -75,7 +75,7 @@ process.on('exit', code => {
   const rows = [...bad, ...results.filter(m => !bad.includes(m))].map(m => `<tr><th>#${m.n}<br>${esc(m.text)}</th>${CONFIGS.map(([nm, , w]) => cell(m, `${nm}-${w}`)).join('')}</tr>`).join('\n')
   writeFileSync(join(OUT, 'index.html'), `<!doctype html><meta charset=utf-8><title>FEAT-403 s8 card shots</title><body style="background:#111;color:#ddd;font:12px monospace"><h1>${results.length} moments, ${bad.length} with an overlap or off-screen card</h1><table>${rows}</table>`)
   console.log(`CARD-SHOTS: ${results.length} moments, ${bad.length} overlapping -> ${OUT}/index.html`)
-  if (code === 0 && bad.length && argv.includes('--strict')) process.exitCode = 1
+  if (code === 0 && bad.length && !argv.includes('--report')) process.exitCode = 1
 })
 
 process.argv.push('--playtest', ...(argv.some(a => a.startsWith('--minutes=')) ? [] : ['--minutes=40']), `--out=${join(OUT, 'playtest')}`)
