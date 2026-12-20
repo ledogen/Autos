@@ -5254,6 +5254,7 @@ const EVENING_PARK_M = 150   // m from her house: the parking lesson [DEFAULT]
 // day-1 $0.50/gal it buys ~6 gal, so a fill from an eighth stops near half: "will run out of cash half tank"), and the
 // seconds off the road before the tutorial puts the truck back on it ("you drive off the road > reset"). Both [DEFAULT].
 const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
+  skipHPerS: 2,    // FEAT-403 (DEC-778) [DEFAULT]: game hours a real second while a stamp runs the clock up (7 h: 3.5 s)
   callM: 40,       // FEAT-403 (DEC-775) [DEFAULT]: m from the joint's pad, rolling, before Billy's call to mom plays
   offRoadM: 10,    // FEAT-217 (of3s, DEC-219): m beyond the road's paved side before the countdown starts: the shoulder is safe to park on
   safeNearPoiM: 20,
@@ -5709,7 +5710,15 @@ function _eveningLessons (q, v, stop) {
 function _stampClock (stop) {
   const h = stop === 'home' && dialogueSystem.has('tut-home') ? TUT_STAMPS.bed : TUT_STAMPS[stop]
   const at = h == null ? -Infinity : (OPENING_START.day - 1) * 24 + h
-  if (daySystem.clockH() < at) daySystem.advanceMinutes((at - daySystem.clockH()) * 60)
+  if (daySystem.clockH() < at) _stampTo = Math.max(_stampTo, at)
+}
+/** FEAT-403 (DEC-778: "animate the timeskip so its a fast rate not a pure skip ... no need to mention it"): a stamp runs the
+ *  clock up to its hour at TUT_PARAMS.skipHPerS game hours a real second, the sky moving with it, instead of jumping.
+ *  Per sim step (so a pause or a held card stops it); the hours pass as hours do (DaySystem.update: energy drains). */
+let _stampTo = -Infinity
+function _stampRun (dt) {
+  const left = _stampTo - daySystem.clockH()
+  if (left > 0) daySystem.update(Math.min(left, TUT_PARAMS.skipHPerS * dt) * secPerGameH())
 }
 
 /** The evening is over (a sleep, or 07:00 awake): the morning leg, back to the joint for the paycheck (DEC-153). */
@@ -5822,7 +5831,7 @@ function _resetRunLocals () {
   fuelStop.reset(); _pumpReceiptT = 0; _showResetCountdown(0)
   _waypoint = null
   _evePump = null; _eveFlatR = null; _eveFlat = false; _eveTowed = false; _eveSpare = null; _eveOffAt = null
-  _momOwes.part = _momOwes.labour = _momOwes.patch = true; _skipArmedUntil = 0
+  _momOwes.part = _momOwes.labour = _momOwes.patch = true; _skipArmedUntil = 0; _stampTo = -Infinity
   exitFreecam()
 }
 
@@ -11568,6 +11577,7 @@ function loop (t) {
     const _mapHold = map2d.isOpen() && _mapAtRest
     // BUG-278: a held clock skips update(), which freezes a lid caught mid-blink shut; finishBlink steps the envelope alone.
     if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive() && !_tutJobOn(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)   // FEAT-395: her job runs on the world clock; DEC-720: parked, the free-roam rule (held, the job spends it below)
+    _stampRun(PHYSICS_DT)   // FEAT-403 (DEC-778): a tutorial stamp's fast run
     else if (_tutDrive() && !vehicleState.parked && daySystem.stage() === 'sleepy') daySystem.blinkOnly(PHYSICS_DT)   // DEC-357: blinks, never a doze
     else { daySystem.finishBlink(PHYSICS_DT); if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH()) }
     // FEAT-230 slice 2: the fresh clock follows the world clock, sleeps and skips too. DEC-339 (draft): it holds for the
