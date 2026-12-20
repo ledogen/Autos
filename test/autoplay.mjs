@@ -777,7 +777,10 @@ const PT_PAGE = () => String.raw`(async () => {
         any: /press any key/.test(byId('dlg-more')?.textContent ?? ''), keys: [...t.querySelectorAll('.dlg-key')].filter(vis).map(tx).filter(Boolean) }
       if (S.dlg.typed) pt.lastCard = S.dlg.text
     } else S.dlg = null
-    S.rings = [...document.querySelectorAll('.tut-hi')].filter(vis).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.id || '').slice(0, 60),
+    // Run 5 (12-20): a ring another layer covers is not clickable (the camp card's "inventory" under the open inventory, which
+    // the harness re-clicked for 9 min, shutting it each time); a slot's name is its hidden label.
+    const covered = e => { const b = e.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && !e.contains(h) && !h.contains(e) }
+    S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && !covered(e)).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
       range: e.matches('input[type=range]'), row: e.matches('.ml-row'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
     S.screens = SCREENS.filter(shown)
