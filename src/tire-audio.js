@@ -20,10 +20,10 @@
  *     irregularly (~28 Hz AM). Pitch rises with slip and drops slightly under load. A resonant
  *     bandpass gives it a body/formant; a lowpass keeps it from getting shrill.
  *     BUT the tone alone is a SUNG note — it read as an opera "oooohh", because a shallow steady
- *     vibrato on a harmonic stack is exactly a trained voice. So the tone is mixed at half level
- *     against a noise bed that carries most of the energy: a brown-noise SCRUB (rubber dragging over
- *     aggregate) whose cutoff breathes on two very slow sweeps. The vibrato is correspondingly
- *     shallow; the irregular random walk carries the pitch instability now. (A white-noise SIZZLE
+ *     vibrato on a harmonic stack is exactly a trained voice. So the tone is mixed at half level, the
+ *     vibrato is shallow, and the irregular random walk carries the pitch instability. (A brown-noise SCRUB
+ *     bed under the tone, its cutoff on two slow sweeps, was retired 2026-12-20, DEC-797: a slow-swept
+ *     filtered noise is a wind synth, and the owner heard it as wind.) (A white-noise SIZZLE
  *     band sat on top until 2026-10-02; it had been silenced for diagnosis and was never brought
  *     back, so it is gone.)
  *     ROUND 4 (FEAT-398, owner 2026-12-17: keep the sustained squeal, but it "sings a little too much"; what is missing is
@@ -85,31 +85,7 @@ const VIB_HZ         = 5.2     // Hz — pitch-instability LFO (the waver in a r
 const VIB_DEPTH      = 7       // Hz peak deviation on f0 (×2, ×3 on the partials → stays harmonic)
 const WANDER_MAX     = 45      // Hz — slow random-walk pitch drift, ± this
 const WANDER_STEP    = 6.0     // Hz per frame — random-walk increment
-// ── Screech noise bed ─────────────────────────────────────────────────────────────────────
-// The tonal stick-slip note is only PART of a squeal — the rest is the tread scrubbing the road, and
-// with the tone alone the voice read as a sung "oooohh". So the tone is now mixed at SCREECH_TONE_MIX
-// against a noise layer that carries most of the energy:
-//   · SCRUB — brown noise through a resonant lowpass: the gritty body of rubber dragging over
-//     aggregate. Its cutoff breathes on two very slow LFOs — held static at first, which made it read
-//     as undifferentiated "noise"; a surface needs motion to be identifiable. Named SCRUB rather than
-//     "tear" so it is never confused with the dirt-slip tear (DIRT_LP) below.
-const SCREECH_TONE_MIX = 0.5   // tonal core level into the screech bus (was implicitly 1.0)
-const SCRUB_LP       = 700     // Hz — center of the scrub lowpass
-const SCRUB_Q        = 1.6     // up from 0.9: enough resonance that the moving corner below is
-                               // AUDIBLE. A flat lowpass on brown noise sweeps inaudibly — it just
-                               // gets duller and brighter, which reads as "noise", not as a surface.
-const SCRUB_HP       = 300     // Hz — FEAT-398 (owner 2026-12-20: "a low frequency noise on the new tire screeches… if it's part
-                               // of the tire screech we should remove it"): brown noise is +6 dB/oct downward, so the lowpass alone
-                               // left a rumble ~23 dB hotter at 50 Hz than at 700 Hz that read as rolling / wind. 2nd-order HP cuts it.
-const SCRUB_MIX      = 0.85    // relative to the screech level. This bed sits UNDER the voice.
-// The scrub cutoff moves on two very slow incommensurate sweeps and nothing else: no random walk, no
-// level AM. Everything is sub-0.3 Hz, so it CANNOT shudder by construction — the band breathes over
-// seconds, it does not flutter. (Three stacked modulators on one filter read as shudder — that was
-// the retired sizzle band's failure.)
-const SCRUB_SWEEP_A_HZ = 0.23  // Hz \ incommensurate, so the pair never settles into a loop
-const SCRUB_SWEEP_B_HZ = 0.11  // Hz /
-const SCRUB_SWEEP_A    = 180   // Hz — depth of the slow sweep
-const SCRUB_SWEEP_B    = 110   // Hz — depth of the slower one (±290 Hz total ⇒ ~410-990 Hz)
+const SCREECH_TONE_MIX = 0.5   // tonal core level into the screech bus (was implicitly 1.0); the r6-off take the owner picked (DEC-797)
 // ── Screech round 4 (FEAT-398): stick-slip at the threshold (round 5) + rough timbre — see the header ─────────────────────────
 const SCREECH_FLOOR  = 1.0     // m/s — the screech's own floor (dirt keeps SLIP_FLOOR): squeal starts at breakaway
 const SCREECH_FULL   = 6.0     // m/s — screech at full level (smoothstep between); = SKIP_END: the stick-slip ends at full voice
@@ -228,7 +204,6 @@ let shimmerDepth = null                     // GainNode — noise AM depth, set 
 let jitDepth = null                         // [GainNode ×3] — noise FM depth into osc1..3 frequency, set per frame ∝ f
 let ssOsc = null                            // the carcass stick-slip cycle (round 5): one smooth periodic wave
 let ssAm = null, ssFm = null, ssRateJit = null // GainNodes: its AM into the level, FM into osc1..3, rate wander into ssOsc
-let scrubGain = null                        // steady brown grit bed (deliberately off the shimmer bus)
 let _wander = 0                             // Hz — smoothed random-walk pitch drift
 // dirt chains — same brown-noise source, one tap for the slip tear and one for rolling gravel
 let dirtLp = null, dirtGain = null, sprayGain = null
@@ -275,7 +250,7 @@ export function ensureTireAudio () {
   master.gain.value = 1
   master.connect(getWorldBus())
 
-  // ── Screech: tonal core (f0 + 2f0 + 3f0) + the scrub noise bed → gain ──
+  // ── Screech: tonal core (f0 + 2f0 + 3f0) → gain ──
   const white = whiteNoiseBuffer(ctx, NOISE_SECONDS)
   const brown = _brownNoise(ctx)
 
@@ -362,35 +337,6 @@ export function ensureTireAudio () {
   ssOsc.connect(ssAm); ssAm.connect(screechGain.gain)
   ssFm = [osc1, osc2, osc3].map(osc => { const d = ctx.createGain(); d.gain.value = 0; ssOsc.connect(d); d.connect(osc.frequency); return d })
   ssOsc.start()
-
-  // ── Screech noise bed, layer 1: SCRUB — brown grit under the tone. Bypasses the formant/tilt so
-  // it is broad grit rather than another voice of the note, and — importantly — it goes to MASTER
-  // rather than to screechGain. On the screech bus it inherited the judder AM (28 Hz, rate re-rolled
-  // at random), which is life on a tonal squeal but pure shudder on a low brown bed. Its level is
-  // driven directly per frame instead, so this layer is the one steady thing in the voice.
-  scrubGain = ctx.createGain()
-  scrubGain.gain.value = 0
-  scrubGain.connect(master)
-  const scrubLp = ctx.createBiquadFilter()
-  scrubLp.type = 'lowpass'
-  scrubLp.frequency.value = SCRUB_LP
-  scrubLp.Q.value = SCRUB_Q
-  scrubLp.connect(scrubGain)
-  const scrubHp = ctx.createBiquadFilter()
-  scrubHp.type = 'highpass'
-  scrubHp.frequency.value = SCRUB_HP
-  scrubHp.Q.value = -3.01   // Web Audio reads lowpass/highpass Q in dB: −3.01 dB = linear 0.707, a flat Butterworth corner
-  scrubHp.connect(scrubLp)
-  loopNoise(ctx, brown).connect(scrubHp)
-
-  // Two very slow sweeps summed into the cutoff. Deliberately LFOs only — a random walk on a
-  // filter cutoff is what reads as twitching, so there is none here.
-  for (const [hz, depth] of [[SCRUB_SWEEP_A_HZ, SCRUB_SWEEP_A], [SCRUB_SWEEP_B_HZ, SCRUB_SWEEP_B]]) {
-    const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = hz
-    const d = ctx.createGain(); d.gain.value = depth
-    lfo.connect(d); d.connect(scrubLp.frequency)
-    lfo.start()
-  }
 
 
   // ── Dirt: brown noise → lowpass (cutoff tracks slip) → gain; + bandpassed white "spray" ──
@@ -636,8 +582,6 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   for (let k = 0; k < 3; k++) setT(ssFm[k].gain, SS_CHIRP * n * f * (k + 1), now, TC)
   setT(screechGain.gain, scLevel, now, TC)
   setT(shimmerDepth.gain, SHIMMER_DEPTH * shimmerDepth._norm * scLevel * (1 - n), now, TC) // AM depth follows the level
-  // The scrub bed tracks the same level but is NOT on the shimmer bus — see the note in the build.
-  setT(scrubGain.gain, SCRUB_MIX * scLevel, now, TC)
 
 
   // ── Dirt slip: the tear. Low sweep + resonance — see the DIRT_ constants.
@@ -686,7 +630,6 @@ function _muteAll (now) {
   setT(screechGain.gain, 0, now, TC)
   setT(shimmerDepth.gain, 0, now, TC)
   setT(ssAm.gain, 0, now, TC)        // same rule: a live stick-slip AM depth would keep swinging the gain
-  setT(scrubGain.gain, 0, now, TC)   // now its own bus, so it needs its own mute
   setT(dirtGain.gain, 0, now, TC)
   setT(sprayGain.gain, 0, now, TC)
   setT(rollDirtGain.gain, 0, now, TC)

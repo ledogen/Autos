@@ -30,12 +30,6 @@ export async function resolve (s, c, next) {
 const VARIANTS = {
   b: { SCREECH_JIT: 0.06, TEAR_GAIN: 0.42 },                           // round 5: 4b's timbre, shimmer kept at the base 0.3
   r4b: { SCREECH_JIT: 0.06, TEAR_GAIN: 0.42, SHIMMER_DEPTH: 0.6 },     // round 4's b, for re-rendering it from git
-  // owner 12-20: "still getting a wind noise" — the scrub bed (slow-swept filtered brown noise) is a wind synth by construction
-  still: { SCRUB_SWEEP_A: 0, SCRUB_SWEEP_B: 0 },                         // scrub kept, its slow sweeps stopped
-  half:  { SCRUB_MIX: 0.42 },                                            // scrub at half level (−6 dB)
-  off:   { SCRUB_MIX: 0 },                                               // no scrub bed: the tonal stick-slip voice alone
-  offtear: { SCRUB_MIX: 0, TEAR_GAIN: 0 },                               // + no tear band (noise ~1.6–2.3 kHz under the note)
-  offroad: { SCRUB_MIX: 0, ROAD_HUM_GAIN: 0, ROAD_SLAM_GAIN: 0 },        // + no rolling-tire layers (the slide is at 15 m/s)
 }
 
 const args = process.argv.slice(2)
