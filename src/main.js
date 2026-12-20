@@ -1391,7 +1391,7 @@ let _cardHold = false
 // FEAT-62: the paper-route scenario's definition while one runs. It is story mode under a guard: the run is built
 // fresh, never written to the player's save slot, never discards it, and leaves for the main menu (_startPaperScenario).
 let _paperScenario = null
-function _heldPause () { return _seatsPending > 0 || _resumeHold || _runEndOpen || _tutCardOpen || (_pauseOpen && scenarioSystem.isActive()) || (_cardHold && dialogueSystem.holding) }
+function _heldPause () { return _seatsPending > 0 || _resumeHold || _runEndOpen || _tutCardOpen || (_pauseOpen && scenarioSystem.isActive()) || (_cardHold && dialogueSystem.holding) || film.replayOn }   // FEAT-391: a playing take holds the sim
 function isTeleportEnabled () { return _gameMode === 'freeroam' || _gameMode === 'story' }
 window.__setGameMode = (m) => { _gameMode = m }
 
@@ -3038,7 +3038,7 @@ if (_PROF) {
 // Phase 7 (SEED-04 / D-09): rebuildTerrainFull = Path B debounced rebuild (Worker reinit + re-seat);
 //   changeSeed = update worldSeed then fire Path B.
 // FEAT-399: filming rigs. Recording renders the canvas at 1920x1080 (CSS size untouched) and puts it back after.
-const film = createFilmCam({ camera, canvas: renderer.domElement, setRecordSize: on => {
+const film = createFilmCam({ camera, canvas: renderer.domElement, seed: () => _seedString, setRecordSize: on => {
   if (on) { renderer.setPixelRatio(1); renderer.setSize(1920, 1080, false); camera.aspect = 16 / 9 }
   else { applyRenderResolution(); camera.aspect = window.innerWidth / window.innerHeight }
   camera.updateProjectionMatrix()
@@ -11710,6 +11710,9 @@ function loop (t) {
   const _renderAlpha = accumulator / PHYSICS_DT
   _renderPos.copy(_prevRenderPos).lerp(vehicleState.position, _renderAlpha)
   _renderQuat.copy(_prevRenderQuat).slerp(vehicleState.quaternion, _renderAlpha)
+  // FEAT-391: a playing take re-poses the drawn truck (the sim is held) and swaps its wheel / lamp fields in; film.swapOut below.
+  const _take = film.playFrame(frameTime, vehicleState)
+  if (_take) { _renderPos.copy(_take.position); _renderQuat.copy(_take.quaternion) }
 
   // Temporarily substitute interpolated pos/quat so meshes and camera both render at subframe time.
   const _physPos  = vehicleState.position
@@ -11735,19 +11738,19 @@ function loop (t) {
   // still the render copy here; restored below). Ground sampler = _fxGroundY (mirrors queryContacts).
   // Cheap no-op when no wheel is working.
   _fxGroundY.reset(); looseSurfaceFactor.reset()   // S-64: fresh per-frame wheel-point caches
-  // BUG-283: the run-end card holds the game, so the three particle pools are not stepped at all — what is on screen holds still.
-  if (!_runEndOpen) dustSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  // BUG-283: the run-end card holds the game, so the three particle pools are not stepped at all — what is on screen holds still. FEAT-391: a playing take too (v1 records no particles).
+  if (!_runEndOpen && !_take) dustSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Tire smoke — same render-pose timing and ground sampler as dust above, and BUG-38 gives it the
   // same looseSurfaceFactor too: smoke reads it INVERTED (full on pavement, a thin floor off it)
   // while dust and spray read it forward. No lab special-case here — looseSurfaceFactor answers for
   // the lab itself (its own surface, on the pavement effect class), so all four consumers agree.
   smokeSystem.setFireSmoke(campfire.smokeSource())   // ASSET-90: the dead campfire's wisps ride this pool (DEC-397)
-  if (!_runEndOpen) smokeSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  if (!_runEndOpen && !_take) smokeSystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Dirt spray — same render-pose timing and ground sampler; additionally gated by
   // looseSurfaceFactor so clods only fly where there is loose material to throw.
-  if (!_runEndOpen) dirtSpraySystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
+  if (!_runEndOpen && !_take) dirtSpraySystem.update(frameTime, vehicleState, RANGER_PARAMS, _fxGroundY, looseSurfaceFactor)
 
   // Phase 6: update terrain chunk ring each render frame (outside physics accumulator).
   // ground.position.x/z snapping removed — ground mesh removed; terrain chunks replace it.
@@ -12208,7 +12211,7 @@ function loop (t) {
   const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
   updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)))
   _cameraDrawnT = drawnT
-  film.update(vehicleState, frameTime)   // FEAT-399: no-op unless filming; takes the camera over from updateCamera
+  film.update(vehicleState, frameTime, drawnT)   // FEAT-399: no-op unless filming; takes the camera over from updateCamera. FEAT-391: records a take
   flushPadRumble(pad.active && getCameraMode() !== 'freecam')   // FEAT-247: one mixed vibration effect per frame
   debrisSystem.update(_renderAlpha)   // FEAT-36: engine → debris meshes, at the truck's render alpha
   // FEAT-26: the slide director — the odometer's draw, the pick ahead, the release, the fade. Held with the sim;
@@ -12223,6 +12226,7 @@ function loop (t) {
   _paintBossReadout()
 
   // Restore physics position/quaternion — the interpolated copies were render-only.
+  film.swapOut(vehicleState)   // FEAT-391: the take's wheel / lamp fields go back to the live ones
   vehicleState.position  = _physPos
   vehicleState.quaternion = _physQuat
   // FEAT-365: the truck show + fixed camera (over the chase camera) while the menu shows the menu world. AFTER the restore:

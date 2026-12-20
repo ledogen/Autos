@@ -256,7 +256,7 @@ export const GATES = [
   { file: 'camera-boom.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-246: the chase boom stops short of a terrain ridge or wall hit and is clear otherwise' },
   { file: 'film-rigs.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
-    desc: 'FEAT-399: filming rigs maths: tripod aim, orbit, chase goal, damping, fly, slow-mo dt scaling' },
+    desc: 'FEAT-399: filming rigs maths: tripod aim, orbit, chase goal, damping, fly, slow-mo dt scaling. FEAT-391: replay take record + interpolated sampling' },
   { file: 'camera-orbit.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-353: the chase orbit looks at the truck through a look-back and re-centre, keeps the speed trail, never / speed / flip settings, terrain clearance' },
   { file: 'camera-follow-clock.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
