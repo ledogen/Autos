@@ -2701,10 +2701,10 @@ const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el.
 //   the sky fog's edge term is opaque at (ring + warm) chunks (_syncFogEdge).
 // fogDensity: the exp² haze's REACH: the far ring runs to where it would be 98 % opaque (FAR_HAZE_K / fogDensity).
 //   Lighter as the tier sees further.
-// fogNear (PERF-59, DEC-759: thin near the player, ramping up fast from the far ring out): the haze the scene DRAWS is
-//   fogDensity × fogNear, and the edge term (_syncFogEdge) carries the rest from the far ring's inner edge to full
-//   at the far trees' end (the haze reach without them). Old vs new curve, per tier: the PERF-59 ticket Log.
-//   Low keeps more (0.7): its canopy shell starts at the far ring's first metre, 120 m out.
+// fogNear (PERF-59, DEC-759: thin near the player): the world fog is sky.js's CURVE (DEC-807, the Fog folder), scaled
+//   on its optical depth by (fogNear / 0.5)² — the old exp² haze drew fogDensity × fogNear, so Normal's 0.5 is the
+//   reference the curve is tuned at. Low keeps more (0.7 → ×1.96): its canopy shell starts at the far ring's first
+//   metre, 120 m out. scene.fog.density = fogDensity × fogNear is the fallback flat fog and the on/off.
 // detailScale (PERF-05 × FEAT-05): Low is the low-end / GPU-bound path (PERF-05 found the residual
 //   stutter on weak iGPUs is render-bound), so it disables the per-pixel fbm shader entirely (0).
 //   Normal+ keep FEAT-05's tuned look (1.0). The shader gates on uDetailScale > 0.0, so 0 is a kill-switch.
@@ -2839,10 +2839,11 @@ function _syncFogEdge () {
   else if (_farTreeReach) { skySystem.setTreeEdge(_farTreeReach - 50, _farTreeReach); terrainSystem?.setFarShell(_farTreeReach - 50, _farTreeReach) }
   else if (far > built) { skySystem.setTreeEdge(0, 0); terrainSystem?.setFarShell(0, 1) }
   else skySystem.setTreeEdge(Math.max(built * 0.5, built - 64), built)
-  // PERF-59 (DEC-759): with a far ring, the edge term ramps from its inner edge to full where the far trees end
-  // (Normal 450, High 700 m; the haze reach without them), so the billboard → canopy shell hand-off stays fogged.
-  if (far > built && isFinite(far)) skySystem.setWorldRadius(far, built, _farTreeReach || far)
+  // DEC-807 (thins DEC-759's far ramp): the far ring reads through the CURVE to its reach, and the rim closes only its
+  // last 10 % so the cut-off edge never shows. Curve and before → after numbers: the PERF-59 ticket Log.
+  if (far > built && isFinite(far)) skySystem.setWorldRadius(far, far * 0.9)
   else skySystem.setWorldRadius(far)
+  skySystem.setFogCurve(isFinite(far) ? far : FAR_HAZE_K / _fogState.presetDensity, (QUALITY_PRESETS[_qualityName].fogNear / 0.5) ** 2)
   _syncShadowFade()
 }
 
