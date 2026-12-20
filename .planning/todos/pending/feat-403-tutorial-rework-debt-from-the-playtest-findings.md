@@ -106,6 +106,7 @@ Conflicts between standing records and the answers, open for the owner (lane t40
    records the owner's newer word (DEC-124: the newest tutorial note wins); listed so the hints owner sees it.
 
 ## Open questions
+All on the owner's page as deep dive .planning/dives/FEAT-403-round-2.html (conflicts 1-5 in Decisions, A, B, the slice-2 defaults).
 Two of the owner's ideas from the dive, as ONE proposal (lane t403, 2026-12-19), each with a recommendation:
 
 **A. Dialogue while driving** ("consider if we should or should not require a button press to skip dialogue ... a player
@@ -127,6 +128,7 @@ never a popup (so DEC-442's no-tips rule holds). This replaces slice 11; the goa
 ## Links
 - .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets)
 - .planning/dives/FEAT-403-tutorial-rework.html (the owner's calls for this plan)
+- .planning/dives/FEAT-403-round-2.html (round 2: the five conflicts, proposals A and B, the slice-2 defaults)
 
 ## Files
 data/dialogue.js · data/tutorial.js · data/hints.js · src/main.js (_eveningBeats, TUT_STAMPS, _momCash, pd-hint,
