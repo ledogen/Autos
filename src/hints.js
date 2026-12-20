@@ -82,7 +82,7 @@ export function hintLoadingHtml (pad) {
 }
 
 /** Wire the toast element and the settings switch. Call once at boot. */
-export function initHints (el, enabled) { _el = el; _enabled = enabled; window.addEventListener('resize', () => _el.classList.contains('on') && placeHint()) }
+export function initHints (el, enabled) { _el = el; _enabled = enabled; globalThis.window?.addEventListener('resize', () => _el.classList.contains('on') && placeHint()) }
 
 /** Count a run (called when a story run starts): the clock the "comes back once" rule runs on. */
 export function hintsNewRun () { _st.runs++; _save() }
