@@ -763,6 +763,7 @@ const PT_PAGE = () => String.raw`(async () => {
   // 12-20: a control another LAYER covers (a screen, a card, the map) is not clickable (run 5: the camp card's "inventory" under
   // the open inventory, re-clicked for 9 min, shutting it each time); one in its own layer is (a row scrolled out of its list).
   const LAYERS = '#' + [...SCREENS, 'map-window', 'dialogue-panel'].join(', #')
+  const WALKED = '#svc-screen, #inv-screen, #dmg-screen, #camp-panel, #mission-panel, #recovery-card'   // the cards menu-nav.js walks (cardContainer)
   const covered = e => { const b = e.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && !e.contains(h) && !h.contains(e) && h.closest(LAYERS) !== e.closest(LAYERS) }
   pt.read = () => {
     els = []
@@ -785,9 +786,12 @@ const PT_PAGE = () => String.raw`(async () => {
     } else S.dlg = null
     S.quietMs = Date.now() - (pt.cardAt ?? 0)
     // A slot's name is its hidden label. A list row is walked with the arrows, never clicked: covered or not, it counts (run 18-24-39:
-    // the covered check hid the station's ringed row, and the waypoint card stalled 10 min).
-    S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && (e.matches('.ml-row') || !covered(e))).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
-      range: e.matches('input[type=range]'), row: e.matches('.ml-row'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+    // the covered check hid the station's ringed row, and the waypoint card stalled 10 min). So is a covered control on a card
+    // the arrows walk (menu-nav.js): run 19-37-51, the shop's peanuts row sat below the fold, under Katie's card, and was dropped.
+    const walked = e => e.matches('.ml-row') || (covered(e) && !!e.closest(WALKED))
+    S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && (walked(e) || !covered(e))).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
+      range: e.matches('input[type=range]'), row: walked(e), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+    S.wpt = !!window.__tutorial?.()?.wpt   // the player's own pin (the map draws the leg's when there is none)
     S.listRows = [...document.querySelectorAll('#map-list .ml-row')].filter(vis).slice(0, 60).map(tx)
     S.mapTabs = [...document.querySelectorAll('#map-list-head [data-tab]')].filter(vis).map(e => ({ i: reg(e), text: tx(e), on: e.classList.contains('on') }))
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
@@ -830,8 +834,19 @@ const PT_PAGE = () => String.raw`(async () => {
     }
     return ok()
   }
-  pt.ringRowOn = (name) => [...document.querySelectorAll('.ml-row.tut-hi')].some(e => e.classList.contains('on'))
-    || (!!name && [...document.querySelectorAll('.ml-row.on')].some(e => tx(e).toLowerCase().includes(name)))   // 12-20: the row the objective names
+  // 12-20 (run 19-08-25): where a click lands on the picked row's place (the sheet center), and the map's state for the timeline
+  pt.mapAt = () => { const m = window.__map2d?.(), c = m?._canvas, s = m?._sheet?.(); if (!c || !s) return null; const r = c.getBoundingClientRect(); return { x: Math.round(r.left + s.cx), y: Math.round(r.top + s.cy) } }
+  pt.mapState = () => { const m = window.__map2d?.(); return m && { hoverX: m._hoverX ?? null, padCursor: !!m._padCursor, listId: m._listId ?? null, pan: [Math.round(m._panX), Math.round(m._panZ)], tab: m.tab, wpt: window.__tutorial?.()?.wpt ?? null, until: window.__tutorial?.()?.until ?? null } }
+  // The REAL selection, never the harness's belief (run 19-37-51): a map row is picked when map2d's _listId is its key (the DOM's
+  // .on lags it by a list rebuild), a card's control when menu-nav's highlight (.nav-focus) is on it. i: the ring walked to;
+  // none: the map row whose text has name.
+  pt.selOn = (i, name) => {
+    const e = els[i] ?? (name ? [...document.querySelectorAll('#map-list .ml-row')].find(r => r.textContent.toLowerCase().includes(name)) : null)
+    if (!e) return false
+    if (e.matches('.ml-row')) return window.__map2d?.()._listId === e.dataset.key
+    const f = document.querySelector('.nav-focus')
+    return !!f && (e.contains(f) || (!e.isConnected && f.textContent === e.textContent))
+  }
   // The GPS line, driven by the game's Driving AI as a one-edge route (its own route picker has no destination).
   const AD = () => window.__autoDrive
   const install = () => {
@@ -1100,7 +1115,13 @@ async function ptTutorial (client, ctl, pt, end) {
       await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
     }
     else if (a.do === 'walk') {
-      for (let k = 0; k < 40 && !await js(`window.__pt.ringRowOn(${JSON.stringify(a.name ?? '')})`); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
+      const on = () => js(`window.__pt.selOn(${a.i ?? -1}, ${JSON.stringify(a.name ?? '')})`)
+      for (let k = 0; k < 40 && !await on(); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
+      if (!await on()) { a.why += ' (40 presses never reached it)'; pt.tl.line({ ev: 'diag', what: `the walk never reached "${a.text}"`, map: await js('window.__pt.mapState()') }, S) }
+    } else if (a.do === 'mapclick') {
+      pt.tl.line({ ev: 'diag', what: 'N on the picked row dropped no pin', map: await js('window.__pt.mapState()') }, S)
+      const at = await js('window.__pt.mapAt()')
+      if (at) for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 })
     } else if (a.do === 'slide') { if (!await js(`window.__pt.slide(${a.i}, ${JSON.stringify(a.target)})`)) a.why += ' (the target never showed)' }
     else if (a.do === 'fill') {   // hold F until the tank level (a number: the pump's digit wheels are constant text, run 3 fix 2) stops rising for 3 s, or the card turns
       if (!named('F', S)) await pt.hidden('the F key fills the tank', 'held F at the pump; no keycap on screen names it', S)
