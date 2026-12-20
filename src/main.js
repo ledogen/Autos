@@ -6895,7 +6895,7 @@ function _renderPumpDisplay (dt) {
   const pay = !padBByMotion() ? `release the handbrake ${keycap('Space')} to pay`
     : `<span class="kc-kb">release the handbrake ${keycap('Space')} to pay</span><span class="kc-pad">release the handbrake ${keycap('Space')} to pay · ${keycap('Esc', 'B')}back</span>`
   document.getElementById('pd-hint').innerHTML = !fuelStop.isOpen ? 'thank you — drive safe'
-    : _momMakesYouFill() ? `mom says fill it up · hold ${keycap('F')} till the money's gone`   // FEAT-184 PLACEHOLDER words
+    : _momMakesYouFill() ? `mom's $${TUT_PARAMS.gasCash} of gas · hold ${keycap('F')} till the sale reads $${TUT_PARAMS.gasCash.toFixed(2)}`   // FEAT-403 (FEAT-404 row 3): her one rule, [DEFAULT] words
     : full ? `${fuelStop.cans.length ? 'all full' : 'tank full'} · ${pay}`
     : broke ? `that's all you can afford · ${pay}`
     : tankFull ? `tank full · hold ${keycap('F')} to fill the jerry can · ${pay}`
@@ -11200,6 +11200,7 @@ document.addEventListener('keydown', e => {
   // BUG-119: Esc / pad B on the towel's confirm is its back — it fell through to the pause toggle, which showed the
   // menu over the still-open card, and the pad (menu-nav reads the card first) kept driving the card.
   if (document.getElementById('towel-card').style.display === 'flex') { document.getElementById('tc-back').click(); return }
+  if (fuelStop.isOpen && _momMakesYouFill()) return   // FEAT-403 (FEAT-404 row 3): at mom's pump Esc neither leaves nor pauses — hold F
   // FEAT-90: an open damage screen takes Esc too — one press closes it, the next one pauses. FEAT-122 / SM-3: same rule for the
   // inventory and the shop (the map over it goes first). DEC-573: the cards, the Recovery card, the map and the job details are
   // the same walk (_topWindowClose), and B (key or pad) is the same BACK; only with nothing open does Esc pause.
