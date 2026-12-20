@@ -11,7 +11,8 @@ relates: FEAT-391, FEAT-75, src/main.js (freecam, Shift+C)
 # FEAT-399: a camera harness for trailer and social clips
 
 ## Next steps
-- Step 1 BUILT on land/feat-399-rigs (2026-12-14), awaiting the orchestrator's browser run (`node test/film-record-cdp.mjs`, cdp-smoke, pad-e2e) and an owner try-it. Next: step 2, pose-recording replay (FEAT-391).
+- Step 1 on main; the owner tried it (card feat399-try-rigs: works, "a little bit too hard"). Step 2 BUILT on
+  land/feat-391-replay (FEAT-391, DEC-786): replay + placed cameras. Orchestrator: browser run `node test/film-take-cdp.mjs`.
 
 ## Summary
 An in-game camera system for recording trailer and promo footage: varied, repeatable shots of the truck driving.
@@ -61,7 +62,7 @@ Replay is the multiplier: a recorded drive can be re-filmed from every rig, at a
 - [x] plan card answered by the owner (rigs first, then replay, DEC-724; the four questions left blank, defaults in Decisions)
 - [x] step 1: filming mode, HUD off, free fly + tripod + orbit + chase offsets, FOV, smoothing, time scale/pause (browser run pending)
 - [x] step 1: MediaRecorder record button (1920x1080, 60 fps, 40 Mbit/s) (browser run pending)
-- [ ] step 2: pose-recording replay (FEAT-391) feeding the same rigs
+- [x] step 2: pose-recording replay (FEAT-391) feeding the same rigs, plus placed cameras + shoot-all (browser run pending)
 - [ ] step 3: drone follow, wheel/bumper cams, spline dolly with keyframes saved as JSON
 - [ ] step 4: offline frame render; depth of field (if wanted)
 - [ ] a test clip of each rig
@@ -83,4 +84,5 @@ Defaults for the four card questions the owner left blank. Each is "default, own
 ## Log
 - 2026-12-13: plan written (lane f399); owner card drafted, no build.
 - 2026-12-13: minted from the owner's inbox note.
+- 2026-12-19: step 2 built (lane r391, FEAT-391 Log): replay + placed cameras; headless re-film script.
 - 2026-12-14: step 1 built (lane f399a): film-rigs.js + film-cam.js, gate film-rigs.mjs, browser check film-record-cdp.mjs; physics fingerprint identical. Unverified: the browser run, a pad drive.
