@@ -25,6 +25,9 @@ const out = arg('out', 'wip/feat-418/shots')
 const CDP = +arg('cdp', 9418)
 const LOOKS = arg('looks', '0,1,2,3,4,5').split(',').map(Number)
 const SEEDS = arg('seeds', SPOT_SEEDS.join(',')).split(',').map(Number)
+// --kinds: meadow-wide (owner 12-20: "a wider open meadow where you can see further into the distance") = a meadow
+// candidate, eye 2.5 m, looking 300 m out to a point 8 m below the eye, so the near ground and the far basin share the frame.
+const KINDS = arg('kinds', 'meadow,field,mountain').split(',')
 const NAMES = ['current', 'bands', 'fade-near', 'sharp-maps', 'fade-near-gravel', 'sharp-rock']
 const GRASS = { before: 0xbfc219, after: 0x99b217 }
 const HOURS = [[13, '13h00'], [19.25, 'golden']]
@@ -55,11 +58,11 @@ try {
     if (!await until(() => js('window.__rsReady === true && typeof window.__groundLook === "function"'), 240000)) throw new Error('__rsReady never set')
     const spots = findSpots(seed)
     log.views[seed] = { candidates: spots, shot: {} }
-    for (const kind of ['meadow', 'field', 'mountain']) {
+    for (const kind of KINDS) {
       let s = null
-      for (const c of spots[kind]) {
-        const fx = Math.sin(c.heading), fz = Math.cos(c.heading), eye = c.h + (kind === 'field' ? 3 : 1.7)
-        const [d, ty] = kind === 'meadow' ? [30, c.h] : kind === 'field' ? [400, eye - 10] : [c.peakM, eye + c.riseM * 0.55]
+      for (const c of spots[kind === 'meadow-wide' ? 'meadow' : kind]) {
+        const fx = Math.sin(c.heading), fz = Math.cos(c.heading), eye = c.h + (kind === 'field' ? 3 : kind === 'meadow-wide' ? 2.5 : 1.7)
+        const [d, ty] = kind === 'meadow' ? [30, c.h] : kind === 'meadow-wide' ? [300, eye - 8] : kind === 'field' ? [400, eye - 10] : [c.peakM, eye + c.riseM * 0.55]
         const cam = () => look(c.x, eye, c.z, c.x + fx * d, ty, c.z + fz * d)
         await cam(); await settle()
         if (await js(`!!window.__roadSys().queryNearest(${c.x}, ${c.z}, 25)`)) { step(`${seed} ${kind} (${c.x}, ${c.z}): a road, next candidate`); continue }
