@@ -377,6 +377,8 @@ export const runEconomy = {
     // FEAT-184 (DEC-150): a played tutorial holds the last paycheck back until its end and runs on pocket change.
     pocket: 0,           // the pocket change given on top of startCash (so Earned subtracts it too)
     paycheckDue: false,  // the last paycheck is still to be paid (payPaycheck)
+    // FEAT-403 slice 12 (DEC-805): the optional goals ticked so far, { eat, camp, tires, truck } → true (service.js goalOf)
+    goals: {},
 }
 
 /** Round to whole cents. Money is added a paper at a time now, so drift is a real hazard. */
@@ -419,6 +421,7 @@ export class EconomySystem {
         runEconomy.freeRepairs = 0
         runEconomy.pocket = 0
         runEconomy.paycheckDue = false
+        runEconomy.goals = {}
     }
 
     /** FEAT-184 (DEC-150, owner 2026-11-14: "you shouldnt get your last paycheck until the end of the tutorial so you'll

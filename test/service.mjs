@@ -41,7 +41,7 @@ import { DamageModel } from '../src/damage.js'
 import { InventorySystem } from '../src/inventory.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
-import { repairTargets } from '../src/service.js'
+import { repairTargets, goalOf } from '../src/service.js'
 import { worstUnder } from '../src/service-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
@@ -491,6 +491,27 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('dinner meal: a discard eats nothing', (meal.discard(), fed === 0 && w === 100))
     meal.queue('buyAndEat', [0], 'eat')
     check('dinner meal: checkout pays $3.20 (DEC-656), runs 30 min, holds hunger 8 h, stows nothing', meal.checkout() && near(w, 96.8) && fed === 8 && hours - h0 === 0.5 && inventory.slotsUsed() === slots)
+}
+
+// FEAT-403 slice 12 (DEC-805): the optional goals' classifier, and the ticks land at checkout only (never on queue or discard)
+{
+    check('goals: food carried or eaten ticks eat, a camp item ticks camp', goalOf('buyToInventory', 'bagOfPeanuts') === 'eat'
+      && goalOf('buyAndEat', 'dinnerMeal') === 'eat' && goalOf('buyToInventory', 'bedroll') === 'camp')
+    check('goals: a better tire fitted (bought or from the inventory) ticks tires; stock and old tires do not',
+      goalOf('buyAndFit', 'tireSport') === 'tires' && goalOf('exchange', 'tireOffroad') === 'tires'
+      && goalOf('buyAndFit', 'tireStandard') === null && goalOf('buyAndFit', 'tireOld') === null && goalOf('swapPair', 'spareTire') === null)
+    check('goals: any other better part fitted ticks truck; a part carried, a repair, a stock part do not',
+      goalOf('buyAndFit', 'springsHD') === 'truck' && goalOf('fitFromInventory', 'turbo') === 'truck'
+      && goalOf('buyToInventory', 'turbo') === null && goalOf('repair', 'engine') === null && goalOf('buyAndFit', 'dampersOEM') === null)
+    const ticks = []
+    let w = 100
+    const g = new ServiceCenter({ ...svc, money: () => w, spend: ($) => { if ($ > w + 1e-9) return false; w -= $; return true }, goal: (k) => ticks.push(k) })
+    stock(['bagOfPeanuts'], ['tireSport'], ['bedroll'])
+    g.queue('buyToInventory', [0], 'peanuts'); g.queue('buyAndFit', [1, 'tireFL'], 'tire')
+    check('goals: nothing ticks on queue, nor on a discard', ticks.length === 0 && (g.discard(), ticks.length === 0))
+    stock(['bagOfPeanuts'], ['tireSport'], ['bedroll'])
+    g.queue('buyToInventory', [0], 'peanuts'); g.queue('buyAndFit', [1, 'tireFL'], 'tire'); g.queue('buyToInventory', [2], 'bed')
+    check('goals: checkout ticks each paid line\'s goal', g.checkout() && ticks.join() === 'eat,tires,camp', ticks.join())
 }
 
 // FEAT-244: every level of the Maintenance tree wears the worst condition under it — a flat tire (0) reaches its
