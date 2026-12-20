@@ -254,7 +254,8 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/const k = pad\.cardLive\(\) \? 'Enter' : 'Escape'/.test(gp) && /pad\.cardLive = \(\) => !!dialogueSystem\.current\(\)\?\.live/.test(main), "DEC-804: the pad's B turns a live card as Enter")
   ok(/_dayStop\(\) !== 'pump' \|\| !_gasCallPaid\(\)\)/.test(main), 'DEC-804: the early pump stays shut until her $3 card')
   ok(/if \(fuelStop\.isOpen && _momMakesYouFill\(\)\) return/.test(main) && /_momMakesYouFill\(\) \? `mom's \$\$\{TUT_PARAMS\.gasCash\}/.test(main),
-    "FEAT-404 row 3: mom's pump states her $3 and Esc does nothing there") }
+    "FEAT-404 row 3: mom's pump states her $3 and Esc does nothing there")
+  ok(/!\['snack', 'pump', 'camp'\]\.includes\(_dayStop\(\)\) \? null/.test(main), 'DEC-356: the peanuts bought (the stop now camp), the shelf still sells no second bag') }
 
 console.log(fails ? `tut-gate: ${fails} FAIL` : `tut-gate: PASS (${steps} steps)`)
 process.exit(fails ? 1 : 0)

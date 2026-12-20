@@ -5399,7 +5399,8 @@ const _snackShop = () => {
 /** DEC-356 (owner, 2026-11-16: "we need to control the menu so the player doesn't spend all their money"): at a gas station
  *  while the snack or the pump is due, the shelf sells one bag of peanuts and nothing else, so mom's gas money is left for
  *  the tank. Null (for sale) everywhere else. */
-const _snackLock = (e) => !_tutDrive() || _servicePoi?.type !== 'gasStation' || !['snack', 'pump'].includes(_dayStop()) ? null
+// FEAT-403 (DEC-801): the snack is now followed by the camp (no pump after it), so the one-bag rule holds through 'camp' too.
+const _snackLock = (e) => !_tutDrive() || _servicePoi?.type !== 'gasStation' || !['snack', 'pump', 'camp'].includes(_dayStop()) ? null
   : _dayStop() === 'pump' ? 'the $3 is for gas'   // FEAT-403 (DEC-776): the early stop sells only the tank [DEFAULT] words
   : e.id !== TUT_SNACK ? 'Katie asked for the peanuts' : _snackOnBoard() ? 'one bag will do' : null
 /** FEAT-288 P3b: within reach of the snack's station — Katie's waypoint card takes a drop there and nowhere else. */
