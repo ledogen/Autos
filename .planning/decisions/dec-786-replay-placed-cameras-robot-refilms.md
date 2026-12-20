@@ -2,7 +2,7 @@
 id: DEC-786
 status: standing
 decided: 2026-12-19
-area: tools
+area: process
 governs: FEAT-391, FEAT-399, src/film-cam.js, test/film-take-cdp.mjs, replay
 supersedes: 
 ---
