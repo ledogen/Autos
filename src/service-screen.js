@@ -186,18 +186,19 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-dyno text { fill: var(--text-dim); font-family: var(--font); }   /* size: the svg's own font-size, set in update() so a tick reads 12 px as drawn (UI-STYLE floor) whatever the panel's width */
 #svc-screen .sv-dyno .g { stroke: var(--line); stroke-width: 1; }
 #svc-screen .sv-dyno .axis { stroke: var(--line-control); stroke-width: 1; }
-#svc-screen .sv-dyno polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+#svc-screen .sv-dyno polyline { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
 #svc-screen .sv-dyno .tq { stroke-dasharray: 7 4; }
 #svc-screen .sv-dyno .cur { stroke: var(--text-bright); }
 #svc-screen .sv-dyno .mod { stroke: var(--accept); }
 #svc-screen .sv-dyno .red { stroke: var(--bad); stroke-width: 1; }
 #svc-screen .sv-dyno .red.cur { opacity: 0.5; }
-#svc-screen .sv-dyleg { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12px; color: var(--text-dim); }
-#svc-screen .sv-dyleg i { display: inline-block; width: 14px; height: 0; border-top: 3px solid var(--text-dim); margin-right: 6px; vertical-align: middle; }
-#svc-screen .sv-dyleg i.cur { border-top-color: var(--text-bright); }
-#svc-screen .sv-dyleg i.mod { border-top-color: var(--accept); }
-#svc-screen .sv-dyleg i.tq { border-top-style: dashed; }
-#svc-screen .sv-dyleg i.red { border-top: 1px solid var(--bad); }
+#svc-screen .sv-dykey { display: grid; grid-template-columns: auto 1fr 1fr; gap: 2px 14px; font-size: 12px; color: var(--text-dim); }
+#svc-screen .sv-dykey .h { color: var(--text); }
+#svc-screen .sv-dykey i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--text-dim); margin-right: 6px; vertical-align: middle; }
+#svc-screen .sv-dykey i.cur { border-top-color: var(--text-bright); border-top-width: 3px; }
+#svc-screen .sv-dykey i.mod { border-top-color: var(--accept); border-top-width: 3px; }
+#svc-screen .sv-dykey i.tq { border-top-style: dashed; }
+#svc-screen .sv-dyax { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
 `
 
 /** Condition, colored by the damage screen's bands (the palette's one owner, UI-STYLE.md §3). */

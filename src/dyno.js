@@ -56,7 +56,7 @@ export function hpFigure (id, fitted) {
 }
 
 /** The dyno sheet for power mod `id` on the fitted set `fitted` (socket → part id, with an engine): an inline SVG and a
- *  two-line legend. */
+ *  key (before / after columns, power / torque rows). */
 export function dynoHtml (id, fitted) {
   const cur = dynoCurve(fitted), mod = dynoCurve(withPart(fitted, id))
   const { W, H, L, T, B } = DYNO_BOX, { xMax, yMax, x, y } = dynoScale([cur, mod])
@@ -69,15 +69,10 @@ export function dynoHtml (id, fitted) {
     + `<line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - B}"/><line class="axis" x1="${L}" x2="${x(xMax)}" y1="${H - B}" y2="${H - B}"/>`
     + (cur.redline !== mod.redline ? red(cur, 'cur') : '') + red(mod, 'mod')
     + line(cur, lbft, 'tq cur') + line(cur, hp, 'hp cur') + line(mod, lbft, 'tq mod') + line(mod, hp, 'hp mod') + `</svg>`
-  const pk = (c, f) => c.pts.reduce((a, p) => f(p) > f(a) ? p : a)
-  const peak = (f, unit) => {
-    const a = pk(cur, f), b = pk(mod, f)
-    return `${Math.round(f(a))} → ${Math.round(f(b))} ${unit} @ ${b.rpm}`
-  }
-  const redTxt = cur.redline === mod.redline ? `redline ${mod.redline}` : `redline ${cur.redline} → ${mod.redline}`
+  const peak = (c, f) => Math.round(f(c.pts.reduce((a, p) => f(p) > f(a) ? p : a)))
+  const row = (cls, name, f, unit) => `<span class="k"><i class="${cls}"></i>${name}</span><span>${peak(cur, f)} ${unit}</span><span>${peak(mod, f)} ${unit}</span>`
+  // FEAT-411 (DEC-798): a dyno-sheet key — before / after columns (colour), power / torque rows (line style), peak figures in the cells; no rpm.
   return `<div class="sv-slothead">Dyno <span class="sv-desc">· ${PARTS[id].name}</span></div>` + svg
-    + `<div class="sv-dyleg"><span><i class="cur"></i>now</span><span><i class="mod"></i>with this part</span><span>rpm × 1000</span></div>`
-    + `<div class="sv-dyleg"><span><i class="hp"></i>power ${peak(hp, powerOf(1)[1])}</span></div>`
-    + `<div class="sv-dyleg"><span><i class="tq"></i>torque ${peak(lbft, torqueOf(1)[1])}</span></div>`
-    + `<div class="sv-dyleg"><span><i class="red"></i>${redTxt}</span></div>`
+    + `<div class="sv-dykey"><span></span><span class="h"><i class="cur"></i>before</span><span class="h"><i class="mod"></i>after</span>`
+    + row('hp', 'power', hp, powerOf(1)[1]) + row('tq', 'torque', lbft, torqueOf(1)[1]) + `</div><div class="sv-dyax">x axis: rpm × 1000</div>`   // units: FEAT-408's setting
 }
