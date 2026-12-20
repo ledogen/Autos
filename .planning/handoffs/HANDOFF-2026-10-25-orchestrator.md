@@ -173,8 +173,10 @@ round 2 + Fog sliders (DEC-807), FEAT-405 card answers (DEC-790..793), FEAT-403 
 **In flight:**
 - FEAT-418 nature LANDED 6a3ce86d (rock map 512, DEC-809; Bands finer / coarser options). The bands DEFAULT waits on card
   feat418-bands-wide-look.
-- Playtest: the PC went offline ~01:00 and its 60-min run never came back, so it runs on the Mac (chrome-slot) after nature's
-  browser jobs: log wip/batch-1217/playtest-1220.log, package wip/playtest/<stamp>/. If the tutorial reached its end, run the
+- Playtest: the PC went offline ~01:00 and its 60-min run never came back, so it runs on the Mac (chrome-slot) from CarGame-land-t403c
+  detached at main 2219a8e6 (the first try ran in the main checkout and died when a landing reloaded Vite): log
+  wip/batch-1217/playtest-1220b.log, package CarGame-land-t403c/wip/playtest/<stamp>/. After it: run the full affected gates on
+  main (goals + nature were tested apart; never together). If the tutorial reached its end, run the
   playtest-review skill on the package (DEC-728).
 - FEAT-403 slice 8 (lane t403s8, CarGame-land-t403s8, land/feat-403-s8-cards @ 07b4235c): card-vs-subject shots script built;
   its 40-min run is queued after the playtest (log wip/batch-1217/cardshots-s8.log). Send the results back to a lane that fixes
