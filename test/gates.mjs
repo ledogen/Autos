@@ -398,6 +398,8 @@ export const GATES = [
     desc: 'FEAT-243: particles take the terrain\'s shade via the far shadow map' },
   { file: 'day-clock.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-47: day clock obeys the SM-INV-12 flag gate and advances runState as pinned' },
+  { file: 'lights-key.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['index.html', 'src/main.js', 'src/vehicle-model.js'],
+    desc: 'DEC-771: the HUD key strip has the headlights row with the L key; L still cycles the lamps' },
   { file: 'rank-timer.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js', 'index.html'],
     desc: 'FEAT-87: the live rank timer band line-up is contiguous S/A/B/C/D at the frozen thresholds' },
   { file: 'abs-rumble.mjs', subsystem: 'input', cost: 'fast', extraDeps: [],
