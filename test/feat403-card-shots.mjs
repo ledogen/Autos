@@ -1,5 +1,5 @@
 // FEAT-403 slice 8 (rainy-day script, not a gate): do the tutorial's cards stay clear of what they teach?
-//   node test/feat403-card-shots.mjs [--minutes=40] [--strict] [--fake-audio] [--out=wip/feat-403/s8]
+//   node test/feat403-card-shots.mjs [--minutes=40] [--strict] [--fake-audio] [--shots=wip/feat-403/s8]
 // Plays the tutorial through the UI with test/autoplay.mjs --playtest (the harness that already walks every lesson), and at EACH new
 // card moment re-lays the page at UI Normal (100 %) and Big (160 %) x 1600x900 and 1280x720, then for each: screenshot + the rect of
 // every card (dialogue panel, Katie's ghost, tut-card, hint toast) against the rect of everything it can be teaching: the ringed
@@ -14,7 +14,7 @@ import { jsOrThrow } from './lib/cdp.mjs'
 const argv = process.argv.slice(2)
 const arg = (k, d) => { const a = argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-const OUT = resolve(ROOT, arg('out', 'wip/feat-403/s8'))
+const OUT = resolve(ROOT, arg('shots', 'wip/feat-403/s8'))
 const CONFIGS = [['normal', 100, 1600, 900], ['normal', 100, 1280, 720], ['big', 160, 1600, 900], ['big', 160, 1280, 720]]
 mkdirSync(OUT, { recursive: true })
 
