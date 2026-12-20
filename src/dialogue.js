@@ -121,11 +121,12 @@ export class DialogueSystem {
     _frame (cards) {
         if (!this._phone || !cards.some(c => c.phone)) return cards
         const out = []
+        const same = (a, b) => a?.phone && b?.phone && a.speaker === b.speaker   // FEAT-403 (DEC-805): a new caller is a new call
         cards.forEach((c, i) => {
             const live = c.live ? { live: true } : {}   // FEAT-403: a live call's ring and click are live too
-            if (c.phone && !cards[i - 1]?.phone && !c.answered) out.push({ ...this._phone.ring, call: 'ring', ...live })
+            if (c.phone && !same(cards[i - 1], c) && !c.answered) out.push({ ...this._phone.ring, call: 'ring', ...live })
             out.push(c)
-            if (c.phone && !cards[i + 1]?.phone && !c.holds) out.push({ speaker: c.speaker, text: this._phone.click, call: 'click', ...live })
+            if (c.phone && !same(c, cards[i + 1]) && !c.holds) out.push({ speaker: c.speaker, text: this._phone.click, call: 'click', ...live })
         })
         return out
     }

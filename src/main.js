@@ -6017,7 +6017,7 @@ function _checkOpeningEnd () {
   if (_returnSeed) { _returnToRunWorld(); return }
   if (skipped && !dialogueSystem.has(DLG.bossCheck)) { _tut(DLG.bossCheck, BOSS_CHECK, null, true); return }
   _topUpLunches()
-  _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL, null, true)   // Larry's call: DEC-326's two cards, or DEC-236's four on a skip
+  _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL, null, true)   // DEC-805: Larry's call, after Katie's on a skip
   _markPlayed()   // FEAT-184: the tutorial is over
 }
 

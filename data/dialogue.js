@@ -29,35 +29,34 @@ export const PAPER_ROUTE_INTRO = [
 ]
 
 /**
- * FEAT-184 (DEC-236, owner 2026-11-15): Larry's call — the run's opening cards, the owner's words exactly as written (the
- * owner writes dialogue: never correct them; DEC-343 renamed JJ to Billy). DEC-326: played on a skip (after the manager's check) and on a run with no
- * opening — a played tutorial hears LARRY_CALL instead, Katie having told it the camp (TUT 'tut-katie'). Two fills, both from the game, never typed (main.js _fillCamp): {dir} is the
- * expedition camp's true compass direction from the spawn (COMPASS below), {deeds} the camp's gate,
- * ECONOMY_PARAMS.campDeeds. Both are words or digits of our own, so they are safe in this markup.
+ * FEAT-403 (DEC-805: "Larry tells you how to upgrade and buy stuff and Katie tells you how to get to the expedition camp and
+ * beat the game ... redisplay that information briefly for players who skip"): one voice per purpose. A played run hears
+ * the camp from Katie in person (TUT 'tut-katie') and Larry's call (LARRY_CALL) after the paycheck; a skip (after the
+ * manager's check) and a run with no opening hear both as two short calls: Katie's (below), then the same LARRY_CALL.
+ * [DEFAULT] words, condensed from the owner's own (DEC-236's four Larry cards, tut-katie): the owner's to change. Two fills,
+ * both from the game, never typed (main.js _fillCamp): {dir} is the expedition camp's true compass direction from the spawn
+ * (COMPASS below), {deeds} the camp's gate, ECONOMY_PARAMS.campDeeds. Both are words or digits of our own, so they are safe
+ * in this markup.
  */
-export const RUN_INTRO = [
-    {
-        speaker: 'Uncle Larry', phone: true,
-        text: `Heyyo Billy, it's your uncle Larry! Listen, I heard ol' <i>greasebeard</i> let you go. Just remember if you need a little cash `
-            + `you can always sling a few papers on the route for me. If you prove you can deliver fast enough I can even expand the route.`,
-    },
-    {
-        speaker: 'Uncle Larry', phone: true,
-        text: `Speaking of work, I hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
-            + `I heard them say they'd take anyone with {deeds} good deeds to their name. Don't expect it to be easy if you join up with them, `
-            + `but it might be the best way to get connected back up with the outside world.`,
-    },
-    {
-        speaker: 'Uncle Larry', phone: true,
-        text: `Gettin' a good deed is as simple as taking delivery jobs and keeping the pace. Or sometimes getting the cargo there in one piece `
-            + `is all that matters. Listen closely to the client because they'll tell ya exactly what they need.`,
-    },
-    {
-        speaker: 'Uncle Larry', phone: true,
-        text: `The client will also tell you the base pay ahead of time. Usually they tip better if you drive better. Some folks might even `
-            + `throw in an item. Just be careful, you know how sometimes these roads can surprise ya.`,
-    },
+const KATIE = 'Katie'
+const KATIE_CALL = [
+    { speaker: KATIE, phone: true, text: `Billy! I heard what happened. Say, I hear there's an expedition camp up at the old {dir} road. `
+        + `They're looking to make a new supply route, and they'd take anyone with {deeds} good deeds to their name.` },
+    { speaker: KATIE, phone: true, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Or sometimes getting `
+        + `the cargo there in one piece is all that matters.` },
 ]
+
+/** DEC-326 → DEC-805: Larry's call, the money's purpose — once the played tutorial's last paycheck is in hand, and after
+ *  Katie's on a skip (RUN_INTRO). Never the camp: that is Katie's. [DEFAULT] words (see above). */
+export const LARRY_CALL = [
+    { speaker: 'Uncle Larry', phone: true, text: `Heyyo Billy, it's your uncle Larry! Take a look on the map and find yourself some work. `
+        + `And if you need a little cash you can always sling a few papers on the route for me.` },
+    { speaker: 'Uncle Larry', phone: true, text: `Put that money to good use, too: something to eat, better camping gear, better tires, `
+        + `upgrades for the truck. You know how sometimes these roads can surprise ya.` },
+]
+
+/** A skip's (and a no-opening run's) two calls: Katie's, then Larry's — src/dialogue.js _frame rings and hangs up each caller. */
+export const RUN_INTRO = [...KATIE_CALL, ...LARRY_CALL]
 
 // ── FEAT-147: the opening ─────────────────────────────────────────────────────────────────────
 // FEAT-229 (owner's dialogue pass, 2026-11-16, DEC-320..326): the lines below are written from the owner's paraphrases;
@@ -65,7 +64,6 @@ export const RUN_INTRO = [
 
 /** DEC-320 → DEC-348: Billy's best friend, a voice only (no model, no POI): on the phone, and at the camping area in
  *  person, pulled over by your truck (DEC-345) with nothing drawn. One constant, so a rename is one edit. */
-const KATIE = 'Katie'
 
 /** DEC-354 (owner, 2026-11-16): the phone's framing cards — "a card that just says phone and then ring ring ring", and a
  *  call ends on "<click>" in the caller's name. A card said over the phone carries `phone: true` (`answered`: the call
@@ -88,13 +86,6 @@ export const MOM_CALL = [
     { speaker: 'Mom', phone: true, answered: true, live: true, text: `He what?&hellip; I can't believe it. Just like that, after all the time you've been there.` },
     { speaker: 'Mom', phone: true, live: true, text: `Come on by the house, honey. I've got something for you.` },
     { speaker: 'Mom', phone: true, live: true, text: `Press <span class="kc-kb"><span class="dlg-key">M</span></span><span class="kc-pad"><span class="dlg-key">◂ Back</span></span> for the map if you forgot the way.` },   // DEC-782: the pad's map button too
-]
-
-/** DEC-326: Larry's call once the played tutorial's last paycheck is in hand — two cards, how to beat the game. A skip
- *  (which never meets Larry or hears Katie's call) gets RUN_INTRO's four instead. */
-export const LARRY_CALL = [
-    { speaker: 'Uncle Larry', phone: true, text: `Heyyo Billy, it's your uncle Larry! Take a look on the map and find yourself some work.` },
-    { speaker: 'Uncle Larry', phone: true, text: `And collect those good deeds, so you can join up with the expedition camp and start looking for a new supply route.` },
 ]
 
 /** FEAT-184 (DEC-153): the played tutorial's last act — parked at the burger joint the morning after, the last paycheck,

@@ -226,6 +226,10 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   ok(DLG.MOM_CALL.every(c => c.live && c.phone && !c.until && !c.allow), 'DEC-775: every MOM_CALL card is live, on the phone, waits for nothing')
   ok(DLG.MOM_CALL[0].answered && !/how's everything going/.test(DLG.MOM_CALL.map(c => c.text).join(' ')), 'DEC-775: Billy called her (no ring), as if he just told her')
+  { const r = new DialogueSystem(DLG.PHONE); r.play('run-intro', DLG.RUN_INTRO)   // DEC-805: Katie's call, then Larry's — two calls
+    const calls = r._queue.map(c => c.call ? `${c.call}` : c.speaker).join(',')
+    ok(calls === 'ring,Katie,Katie,click,ring,Uncle Larry,Uncle Larry,click', `DEC-805: a skip hears Katie's call, then Larry's: ${calls}`)
+    ok(!/expedition|good deed/i.test(DLG.LARRY_CALL.map(c => c.text).join(' ')), "DEC-805: Larry's call leaves the camp to Katie") }
   const d = new DialogueSystem(DLG.PHONE)
   d.play('mom-call', DLG.MOM_CALL)
   const framed = d._queue.length

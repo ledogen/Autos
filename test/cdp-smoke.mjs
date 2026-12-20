@@ -639,10 +639,11 @@ const STEPS = [
       check(l === 'packedLunch:3', `BUG-289: the run does not open on exactly three fresh packed lunches: ${l}`) }
     await tap('Enter'); await sleep(150)
     check(await shown() === await all(), 'the first press did not fill the card')
-    // FEAT-103: the uncle names the camp's true compass direction — filled in, never the raw token.
-    // DEC-236 (owner's four cards, 2026-11-15): the direction is on card 2 — turn card 1, fill card 2, then read.
+    // FEAT-103: the camp's true compass direction — filled in, never the raw token. FEAT-403 (DEC-805): Katie's call names it
+    // now, then Larry's; read the first two cards (fill, turn, fill).
+    const intro0 = await dlgText()
     await tap('Enter'); await sleep(250); await tap('Enter'); await sleep(150)
-    const intro = await dlgText()
+    const intro = intro0 + ' ' + await dlgText()
     check(/expedition camp up at the old (north|south)?(east|west)? road/.test(intro) && !intro.includes('{dir}') && !intro.includes('[DIRECTION]'),
       `the intro does not name the camp's direction (or the fill turned the card): "${intro.slice(0, 120)}"`)
     for (let i = 0; i < 16 && await dlg(); i++) { await tap('Enter'); await sleep(250) }   // two presses a card: fill, turn
