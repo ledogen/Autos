@@ -4,6 +4,9 @@
 // every chunk on the baked or blend material must find its own pixels in its slot. Run over the Ultra ring
 // (ring 4 + warm 4 + keep 1 → 19 chunks across), then with the stream center walked 7 chunks out and back (a chunk
 // returning to the window must not trust a slot that was overwritten while it was out).
+// PERF-59: the baked and blend materials keep the live one's defines (FOG_LAND: the land never takes the content
+// dissolve at the built edge). Material.clone() drops defines; without them Normal's edge chunks dissolved and
+// bared the far ring's skirt (the owner's "terrain stripe", seed 194162654).
 import * as THREE from 'three'
 import { TerrainBake } from '../src/terrain-bake.js'
 import { CHUNK_SIZE } from '../src/terrain-height.js'
@@ -19,6 +22,7 @@ const renderer = {
 }
 const bake = new TerrainBake(renderer)
 const live = new THREE.MeshStandardMaterial()
+live.defines = { ...live.defines, FOG_LAND: '' }
 const truck = new THREE.Vector3()
 const R = 9                               // Ultra: ring + warm + keep margin
 const tp = bake._tp, N = bake._alb.width / tp
@@ -44,6 +48,7 @@ function settle (ccx, ccz) {
   for (const [k, c] of chunks) {
     if (c.mesh.material === live) continue
     baked++
+    if (c.mesh.material.defines?.FOG_LAND !== '') wrong.push(`${k} lost FOG_LAND`)
     const slot = `${pmod(-c.cx - 1, N) * tp},${pmod(c.cz, N) * tp}`
     if (written.get(slot) !== k) wrong.push(`${k} shows ${written.get(slot)}`)
   }

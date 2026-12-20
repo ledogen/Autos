@@ -101,6 +101,9 @@ export class TerrainBake {
         this._state.clear()
         const variant = (key, patch) => {
             const m = live.clone()
+            // PERF-59: Material.clone() drops `defines`; the live one's FOG_LAND (the land never takes sky.js's content
+            // dissolve) must survive, or the baked chunks in the built edge's last 64 m dissolve and bare the far ring's skirt.
+            m.defines = { ...live.defines }
             m.onBeforeCompile = (shader, r) => { live.onBeforeCompile(shader, r); patch(shader) }
             m.customProgramCacheKey = () => key
             return m
