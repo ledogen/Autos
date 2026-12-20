@@ -3566,7 +3566,11 @@ const STEPS = [
       '.sv-line[data-id=FL].on + .sv-kids > .sv-line[data-id=tire]', '[data-act=patch][data-track=tireFL]']) {
       await sleep(250); path.push((await ringed()).join('+'))
       if (path.length === 4) { await gateShot('18-shop-patch-path'); await padShot('18-shop-patch-path-pad') }   // the ring on the front left, the highlight elsewhere
+      const before = (await ringed()).join('+'), why = async () => JSON.stringify({ path, tab: await js('document.querySelector("#svc-screen .sv-tab.on")?.dataset.tab'), ringed: before, tut: await js('window.__tutorial()') })
+      check(await js(`!!document.querySelector('#svc-screen ${q}')`), `BUG-336: the lesson's next row ${q} is missing: ${await why()}`)
       await js(`document.querySelector('#svc-screen ${q}').click()`)
+      // BUG-336: wait on the real state (the ring moves on), never a sleep; a click that did not take fails HERE, naming the tab and the step
+      check(await until(async () => (await ringed()).join('+') !== before, 3000, 50), `BUG-336: the click on ${q} did not move the ring: ${await why()}`)
     }
     await sleep(250); path.push((await ringed()).join('+'))
     await gateShot('19-shop-patch')
