@@ -201,14 +201,14 @@ export const TUT = {
     // (main.js _TUT_TOW). The pad's halves name hold B (kc-pad, FEAT-174).
     'tut-flat': [{ speaker: 'Mom', until: 'damage', allow: ['damage screen'], hi: ['#hud-b-hint', '#dmg-icon'], text: `Was that a bang? That's a flat, honey. Pull over, come to a full stop, set the handbrake, `
         + `and <span class="kc-kb">press <span class="dlg-key">V</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick vehicle condition</span> to look at it.` }],
+    // FEAT-403 (DEC-781: "swap from the condition screen"): one screen, the fix beside the trouble — its "Fit the spare", then
+    // the flat corner (DEC-422's route out through Esc and the inventory is gone). The first sentence is the old card's; the
+    // second is [DEFAULT] words (the owner's to change).
     'tut-damage': [
-        { speaker: 'Mom', until: 'diagback', allow: ['damage screen', '.ds-row', '.ds-part'],
-            hi: ['#dmg-screen .ds-row[data-track="tireFL"]', '#dmg-screen .ds-part[data-track="tireFL"]', '#dmg-screen [data-act="close"]'],
+        { speaker: 'Mom', until: 'spare', allow: ['damage screen', '.ds-row', '.ds-part', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking'],
+            hi: ['#dmg-screen .ds-row[data-track="tireFL"]', '#dmg-screen .ds-part[data-track="tireFL"]', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking .ds-pbtn[data-track="tireFL"]'],
             text: `That's your truck, part by part, and how worn each one is: green is fine, red is trouble. The front left's flat. `
-            + `Back out with <span class="kc-kb"><span class="dlg-key">Esc</span></span><span class="kc-pad"><span class="dlg-key">B</span></span>.` },
-        { speaker: 'Mom', until: 'spare', allow: ['inventory', '.inv-slot[data-id="spareTire"]', '#inv-screen:has(.inv-slot.sel[data-id="spareTire"]) :is([data-act="use"], [data-act="action"])', '#dmg-screen.picking'],
-            hi: ['#hud-b-hint', '#inv-icon', '.inv-slot[data-id="spareTire"]', '#dmg-screen.picking .ds-pbtn[data-track="tireFL"]'],
-            text: `Now put your spare on: <span class="kc-kb"><span class="dlg-key">Tab</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick the inventory</span>, then the mounted tire.` },
+            + `Put your spare on right here: <span class="dlg-key">Fit the spare</span>, then the front left.` },
     ],
     'tut-spareflat': [{ speaker: 'Mom', until: 'recovery', allow: ['recovery'], hi: ['#hud-b-hint', '#recovery-icon'], text: `The spare's flat too? Of course it is. Call a tow: `
         + `<span class="kc-kb"><span class="dlg-key">X</span> is</span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick</span> the recovery menu.` }],

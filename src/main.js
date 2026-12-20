@@ -5950,7 +5950,6 @@ const _UNTIL = {
   accepted: () => missionSystem.isOnJob(),   // FEAT-395: her job taken
   details: () => _jbDetails || !missionSystem.isOnJob(),   // FEAT-395: the job details reopened (or the job is over)
   damage: () => damageScreen.isOpen,
-  diagback: () => !damageScreen.isOpen,   // FEAT-288 P3a: out of the diagnostics, on to the inventory
   spare: () => dialogueSystem.has('tut-spareflat') || _tutQueue.some(t => t.key === 'tut-spareflat'),   // the swap was tried (the spare is flat, DEC-151)
   recovery: () => _recoveryOpen || dialogueSystem.has('tut-tow') || _tutQueue.some(t => t.key === 'tut-tow'),   // X queues the tow's card behind this one
   lights: () => getHeadlightMode() > 0,
@@ -7009,6 +7008,10 @@ function _pickSpare (e) {
     onClose: _backToInventory,
   })
 }
+
+// FEAT-403 (DEC-781: "swap from the condition screen"): the condition screen's own "Fit the spare", beside the flat.
+damageScreen.spare = () => runInventory.entries.some(e => e.id === 'spareTire')
+damageScreen.onSpare = () => inventorySystem.use('spareTire')   // the item's own use: ITEMS.spareTire → _pickSpare
 
 /** FEAT-177: the damage screen's "Swap two wheels" — pick one corner, then the button for the other. */
 const _CORNER_WORD = ['front left', 'front right', 'rear left', 'rear right']
@@ -11576,8 +11579,8 @@ function loop (t) {
     // BUG-241 (DEC-497): the map opened at rest holds the world clock, exactly when it holds the handbrake (_parkLocked); the job's own time runs on as under the latch.
     const _mapHold = map2d.isOpen() && _mapAtRest
     // BUG-278: a held clock skips update(), which freezes a lid caught mid-blink shut; finishBlink steps the envelope alone.
-    if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive() && !_tutJobOn(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)   // FEAT-395: her job runs on the world clock; DEC-720: parked, the free-roam rule (held, the job spends it below)
     _stampRun(PHYSICS_DT)   // FEAT-403 (DEC-778): a tutorial stamp's fast run
+    if (!clockHeld(!!_campUi && _campUi.mode !== 'confirm', serviceScreen.isOpen, _tutDrive() && !_tutJobOn(), vehicleState.parked, _mapHold)) daySystem.update(PHYSICS_DT)   // FEAT-395: her job runs on the world clock; DEC-720: parked, the free-roam rule (held, the job spends it below)
     else if (_tutDrive() && !vehicleState.parked && daySystem.stage() === 'sleepy') daySystem.blinkOnly(PHYSICS_DT)   // DEC-357: blinks, never a doze
     else { daySystem.finishBlink(PHYSICS_DT); if (vehicleState.parked || _mapHold) _spendParked(PHYSICS_DT / secPerGameH()) }
     // FEAT-230 slice 2: the fresh clock follows the world clock, sleeps and skips too. DEC-339 (draft): it holds for the

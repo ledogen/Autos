@@ -3128,7 +3128,8 @@ const STEPS = [
       await readCards(); await simFor(1)
     }
     const clock = () => js('window.__day().clockH()')
-    const stamped = async (h, what) => check(await until(async () => Math.abs(await clock() - (h - 24)) < 0.6, 15000),   // FEAT-403 (DEC-778): it runs up, 2 h a second `${what}: the clock is not stamped ${h}:00 on day 0 (clockH ${await clock()})`)
+    const stamped = async (h, what) => check(await until(async () => Math.abs(await clock() - (h - 24)) < 0.6, 15000),   // FEAT-403 (DEC-778): it runs up, 2 h a second
+      `${what}: the clock is not stamped ${h}:00 on day 0 (clockH ${await clock()})`)
     console.log(`  firing day: ${JSON.stringify(await wd())}`)
     // FEAT-403 (DEC-776): the first stop is the station nearest the joint, her $3 already in the wallet (her gas call).
     const pz = await js(`(() => { const q = window.__poi().list().find(q => q.id === window.__worstDay().pump.id); return window.__towSeat(q) })()`)
@@ -3479,36 +3480,23 @@ const STEPS = [
       const g = JSON.parse(await gateMarks())
       check(!g.inv, `FEAT-288: at the flat, Tab or a click on the inventory icon opened the inventory (locked): ${JSON.stringify(g)}`)
       check(g.hi.includes('dmg-icon') && g.locked.includes('inv-icon'), `FEAT-288: at the flat the V icon is not ringed on screen, or the inventory icon not dimmed: ${JSON.stringify(g)}`) }
-    await tap('v'); await readCards()   // the damage screen's first card: look, then back out (FEAT-288 P3a)
-    check(await js('window.__tutorial().until') === 'diagback', `the damage card does not wait for the back: ${JSON.stringify(await js('window.__tutorial()'))}`)
+    await tap('v'); await readCards()   // FEAT-403 (DEC-781): the condition screen's one card — fit the spare right there
+    check(await js('window.__tutorial().until') === 'spare', `the damage card does not wait for the spare: ${JSON.stringify(await js('window.__tutorial()'))}`)
     await sleep(300)
-    // FEAT-288 P3a (DEC-422: "force them out of the diagnostics menu and into the inventory"): on the diagnostics a real
-    // click on "Swap two wheels" opens no picker, Tab opens no inventory, and the flat corner's row and the back are ringed.
+    // On the condition screen a real click on "Swap two wheels" opens no picker, Tab opens no inventory, and the flat
+    // corner's row and "Fit the spare" are ringed.
     { const r = await js('(() => { const b = document.querySelector("#dmg-screen .ds-swap").getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } })()')
       for (const type of ['mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
       await tap('Tab'); await sleep(300)
       const g = await js(`({ picking: document.getElementById("dmg-screen").classList.contains("picking"), open: document.getElementById("dmg-screen").classList.contains("open"),
         inv: document.getElementById("inv-screen").classList.contains("open"), swapLocked: document.querySelector("#dmg-screen .ds-swap").classList.contains("tut-locked"),
         hi: [...document.querySelectorAll("#dmg-screen .tut-hi")].map(e => e.dataset.track ?? e.dataset.act) })`)
-      check(!g.picking && g.open && !g.inv && g.swapLocked && g.hi.includes('tireFL') && g.hi.includes('close'),
-        `FEAT-288: the diagnostics are not locked to the lesson (swap refused, Tab refused, the front left and back ringed): ${JSON.stringify(g)}`) }
+      check(!g.picking && g.open && !g.inv && g.swapLocked && g.hi.includes('tireFL') && g.hi.includes('spare'),
+        `FEAT-403: the condition screen is not locked to the lesson (swap refused, Tab refused, the front left and "Fit the spare" ringed): ${JSON.stringify(g)}`) }
     await gateShot('1-diagnostics')
-    await tap('Escape'); await readCards()   // backed out: the spare's card
-    check(await js('window.__tutorial().until') === 'spare', `the damage card does not wait for the spare: ${JSON.stringify(await js('window.__tutorial()'))}`)
-    await sleep(300)
-    { const g = JSON.parse(await gateMarks())   // FEAT-288: the second card's ring is on its own control, the inventory icon
-      check(g.hi.includes('inv-icon') && !g.hi.includes('dmg-icon') && !g.locked.includes('inv-icon') && g.locked.includes('dmg-icon'),
-        `FEAT-288: at the spare's card the inventory icon is not ringed and live, or V not locked: ${JSON.stringify(g)}`) }
-    // …and the inventory, opened by Tab, has the spare's slot live and ringed, the rest locked
-    await tap('Tab')
-    check(await until(() => js('document.getElementById("inv-screen").classList.contains("open")'), 1000), "FEAT-288: Tab opened no inventory under the spare's card")
-    await sleep(300)
-    { const g = await js(`[...document.querySelectorAll("#inv-screen .inv-slot[data-id]")].map(e => e.dataset.id + (e.classList.contains("tut-locked") ? ":locked" : "") + (e.classList.contains("tut-hi") ? ":hi" : ""))`)
-      check(g.length && g.every(a => a.startsWith('spareTire') ? a === 'spareTire:hi' : a.endsWith(':locked')), `FEAT-288: the inventory under the spare's card is not the spare alone: ${JSON.stringify(g)}`) }
-    await gateShot('2-inventory-spare')
-    await tap('Escape')
-    await js('window.__inv.use("spareTire")')
-    check(await until(() => js('document.getElementById("dmg-screen").classList.contains("picking")'), 1000), 'the spare opened no tire picker')
+    { const r = await js('(() => { const b = document.querySelector("#dmg-screen [data-act=spare]").getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } })()')
+      for (const type of ['mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }) }
+    check(await until(() => js('document.getElementById("dmg-screen").classList.contains("picking")'), 1000), '"Fit the spare" opened no tire picker')
     await gateShot('3-spare-picker')
     // FEAT-305 (owner: "allows you to put the spare on the wrong corner"): only the flat corner (the front left) takes it
     { const g = await js(`(() => { const d = document.getElementById("dmg-screen")
@@ -3611,7 +3599,7 @@ const STEPS = [
     check(await until(panel, 3000), "parking at mom's that night opened no sleep card")
     lessons += await readCards()
     check(lessons >= 5, `no welcome, hunger and sleep lessons at hers (${lessons} read, want her welcome, her hunger card and her three sleep cards)`)
-    check(await clock() >= -2.51, `her door that night did not stamp 21:30 (clockH ${await clock()})`)
+    check(await until(async () => await clock() >= -2.51, 15000), `her door that night did not stamp 21:30 (clockH ${await clock()})`)   // DEC-778: it runs up
     check(saidAny(/^Mom: .*Set your alarm clock for 06:30/), `mom's sleep card does not say to set the alarm clock (DEC-357): ${JSON.stringify(said.slice(-3))}`)
     // FEAT-288 P3a (DEC-422/426 Q4): no packed lunch before breakfast; under her sleep card (it waits for the night) "leave" is
     // locked and sleep is ringed.

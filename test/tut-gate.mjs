@@ -4,7 +4,7 @@
 //    selector whose #ids and data-ids exist (index.html / src, data/items.js).
 // 2. The base lock refuses exactly LOCKED — never driving, the brake, the key, lights, the map, pause, back, the reset.
 // 3. Elements: a step with `allow` locks the in-game cards' other elements; back always works; pause / settings never lock.
-// 3b. P3a's lessons (FEAT-288 P3a): the flat → diagnostics → inventory → spare → tow path, break camp under Katie's talk,
+// 3b. P3a's lessons (FEAT-288 P3a; FEAT-403 DEC-781: the spare from the condition screen): the flat → diagnostics → spare → tow path, break camp under Katie's talk,
 //     eating only the lesson's item, the sleep card's slider, and between cards (BETWEEN) the inventory / damage screen
 //     locked while the shop, the camp card, the job card and the tow stay free.
 // 3c. P3b's lessons (FEAT-288 P3b): the map beat (the map, Shopping, a waypoint on the station only, the legend, the map
@@ -84,17 +84,17 @@ ok(!allowsEl(el('camp-icon', ['#hud-icons']), flat) && !allowsEl(el('inv-icon', 
 ok(allowsEl(el('', ['#svc-screen'], ['button']), BASE), 'a step without allow leaves the cards free (the shop)')
 
 // ── 3b. P3a's lessons ──
-const [diag, spare] = DLG.TUT['tut-damage']
-const swap = el('', ['#dmg-screen'], ['button', '.ds-swap'])
-ok(allows('damage screen', diag) && !allows('inventory', diag), 'diagnostics card: V (to close it) only, the inventory locked')
+// FEAT-403 (DEC-781): one card — the condition screen's own "Fit the spare", then the flat corner; no route out.
+const [diag] = DLG.TUT['tut-damage'], spare = diag
+const swap = el('', ['#dmg-screen'], ['button', '.ds-swap']), fit = el('', ['#dmg-screen'], ['button', '#dmg-screen [data-act="spare"]'])
+ok(DLG.TUT['tut-damage'].length === 1 && diag.until === 'spare', 'DEC-781: the damage card waits for the spare, on the condition screen')
+ok(allows('damage screen', diag) && !allows('inventory', diag) && !allows('recovery', diag), 'diagnostics card: V only, the inventory locked')
 ok(allowsEl(el('', ['#dmg-screen'], ['.ds-row']), diag) && allowsEl(el('', ['#dmg-screen'], ['.ds-part']), diag), 'diagnostics card: the rows and the diagram stay live (hover)')
-ok(!allowsEl(swap, diag), 'diagnostics card: "Swap two wheels" is locked')
+ok(!allowsEl(swap, diag) && allowsEl(fit, diag), 'diagnostics card: "Swap two wheels" is locked, "Fit the spare" is live')
 ok(allowsEl(el('', ['#dmg-screen'], ['[data-act="close"]']), diag), 'diagnostics card: back is live')
-ok(diag.until === 'diagback' && spare.until === 'spare', 'the damage cards wait for the back, then the spare')
-ok(allows('inventory', spare) && !allows('damage screen', spare) && !allows('recovery', spare), 'spare card: the inventory only (no V back into the diagnostics)')
-ok(allowsEl(el('', ['#inv-screen'], ['.inv-slot[data-id="spareTire"]']), spare) && !allowsEl(el('', ['#inv-screen'], ['.inv-slot[data-id="packedLunch"]']), spare),
-  'spare card: the spare\'s slot is live, the food is not')
-ok(allowsEl(el('', ['#dmg-screen', '#dmg-screen.picking'], ['button']), spare) && !allowsEl(swap, spare), 'spare card: the tire picker is live, the plain damage screen is not')
+ok(allowsEl(el('', ['#dmg-screen', '#dmg-screen.picking'], ['button']), spare), 'spare card: the tire picker is live')
+ok(/damageScreen\.onSpare = \(\) => inventorySystem\.use\('spareTire'\)/.test(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'))
+  && /data-act="spare">Fit the spare</.test(readFileSync(new URL('../src/damage-screen.js', import.meta.url), 'utf8')), 'DEC-781: the condition screen fits the spare itself')
 const sleep = DLG.TUT['tut-moms'].at(-1)
 ok(sleep.until === 'slept' && /\{alarm\}/.test(sleep.text), "mom's last card waits for the night on the alarm")
 for (const id of ['cp-sleep', 'cp-hours', 'cp-sleep-go']) ok(allowsEl(el(id, ['#camp-panel']), sleep), `sleep card: #${id} is live`)
