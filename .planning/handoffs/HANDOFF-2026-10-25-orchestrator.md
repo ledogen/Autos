@@ -173,10 +173,11 @@ round 2 + Fog sliders (DEC-807), FEAT-405 card answers (DEC-790..793), FEAT-403 
 **In flight:**
 - FEAT-418 nature LANDED 6a3ce86d (rock map 512, DEC-809; Bands finer / coarser options). The bands DEFAULT waits on card
   feat418-bands-wide-look.
-- Playtest: the harness now walks round 2 (lane pt1220; landed c097bce0, 86607627, e332b26a, 3c36aa84). The Mac's 20-min
-  check ran clean to Katie's talk. The PC (back online ~11:00 its time) runs the 60-min capture on bundle main@3c36aa84 and
-  Taildrops the zip back: `tailscale file get` into a fresh dir, unzip, then run the playtest-review skill if the tutorial ended
-  on its own (DEC-728). Long browser jobs on the Mac run from a spare worktree detached at main, never the main checkout.
+- Playtest: the harness walks round 2 to its end (landed through 6d0e95b3). The Mac's 35-min check
+  CarGame-land-pt1220/wip/playtest/2026-12-20T23-16-57 ended the tutorial on its own at 2002 s, and is under blind review
+  (playtest-review skill: two readers, then the synthesis). The PC runs the 60-min capture on bundle 6d0e95b3, but PC → Mac
+  Taildrop gives 502 (owner card pc-playtest-transfer), so its zip waits in the PC's autoplay-out. Long browser jobs run
+  ALONE (export CHROME_SLOTS=1) from a spare worktree, never the main checkout.
 - FEAT-403 slice 8 (lane t403s8, CarGame-land-t403s8, land/feat-403-s8-cards @ 07b4235c): card-vs-subject shots script built;
   its 40-min run is going on the fixed harness (log wip/batch-1217/cardshots-s8.log). Known overlap from the harness lane: Katie's shop card covers shelf rows 5-7. Send the results back to a lane that fixes
   the real overlaps at the root (dialogue.js / CSS).
