@@ -134,7 +134,9 @@ export class PropSystem {
     this._collision = new Map()
     for (const cat of Object.keys(variants)) {
       const entries = variants[cat]
-      const perVariant = Math.max(1, Math.floor((CAPACITY[cat] ?? 1000) / entries.length))
+      // FEAT-418: the gravel option's extra small rocks (≤ ~2200 per litter chunk) get room of their own.
+      const cap = (CAPACITY[cat] ?? 1000) + (cat === 'smallRock' ? 25 * (params.scatter?.zoneRocks?.gravel ?? 0) : 0)
+      const perVariant = Math.max(1, Math.floor(cap / entries.length))
       const isCover = COVER_CATS.has(cat)  // FEAT-85: cover material, no bake
       entries.forEach((entry, v) => {
         const mesh = new THREE.InstancedMesh(entry.geo, isCover ? coverMaterial : FADE_CATS.has(cat) ? groundMaterial

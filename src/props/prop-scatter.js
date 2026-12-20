@@ -547,6 +547,22 @@ function* litterPasses(out, cx, cz, worldSeed, samplers, P, h) {
       }
     }
   }
+  // FEAT-418 gravel (the 'Fade near + gravel' ground look): extra SMALL rocks only — non-collidable, so no engine
+  // body and nothing the Low tier must also carry — weighted by the same ground reading as the zone rocks but with
+  // no patch gate (it stands in for the dirt map's pebbles, which are everywhere). Own stream: 0 = output unchanged.
+  if (Z && Z.gravel > 0 && gs.groundAt && P.smallRock) {
+    const grng = mulberry32(seedFor(worldSeed, 'zoneGravel', cx, cz))
+    for (let i = 0; i < Z.gravel; i++) {
+      const x = ox + grng() * size, z = oz + grng() * size, uKeep = grng()
+      if ((i & 3) === 3) yield
+      const g = gs.groundAt(x, z)
+      const dirt = Math.max(0, 1 - g.green - g.rock)
+      if (uKeep > g.rock * Z.onRock + dirt * Z.onDirt + g.green * Z.onGrass) continue
+      if (inPondWater(x, z)) continue
+      if (!roadClear(x, z, S.roadHalfWidth + 0.5) || padBlocked(x, z, 0.5)) continue
+      placeBlob('smallRock', x, z, P.smallRock.buryFrac, true, grng)
+    }
+  }
 
   // ── FEAT-85: roadside cover — ricegrass, wild rye, sagebrush ─────────────────────────
   // Optional samplers (roadWalk / groundAt / padBlocked) — absent (older fixtures, gates) → no

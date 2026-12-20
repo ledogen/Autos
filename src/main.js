@@ -60,7 +60,7 @@ import { buildPlaceCapture } from './capture.js'
 import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineAudioVolume, setEngineAudioTuning, setAudioPageActive, getAudioContext, startCrankAudio, stopCrankAudio, playCatchAudio, STARTER_TRIM, playKeyOffAudio, playSputterPop, setCabView, setInTunnel, setTunnelReverb, setExhaustIr } from './engine-audio.js'
 import { ensureTireAudio, updateTireAudio, setTireAudioEnabled, setTireAudioVolumes, playTireBlowout } from './tire-audio.js'
 import { ensureWindAudio, updateWindAudio, setWindAudioEnabled, setWindAudioVolume } from './wind-audio.js'
-import { TerrainSystem } from './terrain.js'
+import { TerrainSystem, GROUND_LOOKS } from './terrain.js'
 import { FAR_HAZE_K } from './terrain-far.js'   // PERF-59: where the far ring's fog closes
 import { RoadSystem, CHUNK_SIZE, ROAD_ROUTER_VERSION, BORE_SHADE_DEEP } from './road.js'
 import { perfAdd, perfMark, perfDump, perfReset, perfSnapshot, perfEnableUserTiming, perfFrameDt,
@@ -198,6 +198,11 @@ const _NOAA = _urlParams.get('noaa') === '1'
 // PERF-48 lever 6 (DEC-234): the far-ground terrain bake is on by default; ?terrainBake=0 is the A/B off switch
 // (never constructed → the live shader everywhere, the pre-bake look and cost).
 const _terrainBakeOff = _urlParams.get('terrainBake') === '0'
+// FEAT-418: ?groundLook=N boots on a ground-look option (terrain.js GROUND_LOOKS; the debug switch flips it live).
+if (GROUND_LOOKS[Number(_urlParams.get('groundLook'))]) {
+  RANGER_PARAMS.terrainGroundLook = Number(_urlParams.get('groundLook'))
+  FLORA_PARAMS.scatter.zoneRocks.gravel = GROUND_LOOKS[RANGER_PARAMS.terrainGroundLook].gravel ?? 0
+}
 if (_PROF) perfEnableUserTiming()
 // PERF-26: ?hitch=<ms> turns on per-frame hitch attribution at that frame-period threshold (?hitch=1
 // takes the default 24 ms). Independent of ?prof so it can be left on during ordinary play — the only
@@ -3145,6 +3150,7 @@ const _gui = initDebug(RANGER_PARAMS, {
   // FEAT-05: live-update a procedural-detail shader uniform on both the terrain and road-shoulder
   // materials (shared names like uDetailScale/uNoiseScale update both; material-specific names hit
   // only the one that has them). No rebuild — the change shows on the next frame.
+  setGroundLook: (n) => setGroundLook(n),
   setTerrainUniform: (name, value) => {
     // FEAT-84: 'uSurfScale.x' addresses one component of a vector uniform.
     const dot = name.indexOf('.')
@@ -9460,18 +9466,29 @@ applyPropImpostors()
 skySystem.onLookApplied = () => propSystem.rebakeImpostors()
 
 // FEAT-06: live-tuning GUI (self-contained — attaches to the existing _gui, doesn't touch debug.js).
+function rebuildProps() {
+  propSystem.dispose()
+  propSystem = new PropSystem({ scene, worldSeed, samplers: makePropSamplers() })
+  if (!_labActive) propSystem.setPhysicsHook(propPhysics)   // FEAT-48: re-attach after the GUI full rebuild (exitLab does it in the lab, S-65)
+  else propSystem.setVisible(false)                           // …and in the lab's clean room it stays hidden
+  shadowBake.clear()
+  propSystem.setShadowBake(shadowBake)
+  applyPropShadowMode()
+  applyPropImpostors()   // PERF-21: fresh instance boots impostor-less
+}
+// FEAT-418: flip the ground look live (debug switch; window.__groundLook for the shot script). Terrain uniforms +
+// maps, a re-bake of the far atlas (it holds the old albedo), and a re-scatter only when the gravel count changes.
+function setGroundLook(n) {
+  RANGER_PARAMS.terrainGroundLook = n
+  terrainSystem.setGroundLook(n)
+  terrainBake?.setEnabled(terrainBake.enabled)
+  const Z = FLORA_PARAMS.scatter.zoneRocks, g = GROUND_LOOKS[n]?.gravel ?? 0
+  if (Z.gravel !== g) { Z.gravel = g; rebuildProps() }
+}
+window.__groundLook = setGroundLook
 addPropGui(_gui, {
   params: FLORA_PARAMS,
-  rebuild: () => {
-    propSystem.dispose()
-    propSystem = new PropSystem({ scene, worldSeed, samplers: makePropSamplers() })
-    if (!_labActive) propSystem.setPhysicsHook(propPhysics)   // FEAT-48: re-attach after the GUI full rebuild (exitLab does it in the lab, S-65)
-    else propSystem.setVisible(false)                           // …and in the lab's clean room it stays hidden
-    shadowBake.clear()
-    propSystem.setShadowBake(shadowBake)
-    applyPropShadowMode()
-    applyPropImpostors()   // PERF-21: fresh instance boots impostor-less
-  },
+  rebuild: rebuildProps,
   getPropSystem: () => propSystem,   // PERF-07: live handle for the shadow-cast toggle (survives rebuild)
   onShadowModeChange: applyPropShadowMode,   // PERF-07: mode/strength toggle → sync casting + atlas strength
 })
