@@ -7,7 +7,7 @@
 
 import * as THREE from 'three'
 import { pad, PAD_PARAMS } from './gamepad.js'
-import { createOrbit, orbitLook, stepOrbit, ORBIT_DIST, ORBIT_PHI0, ORBIT_LAG_K } from './camera-orbit.js'
+import { createOrbit, orbitLook, stepOrbit, lookParked, LOOK_HOLD_SPEED, PEDAL_ON, ORBIT_DIST, ORBIT_PHI0, ORBIT_LAG_K } from './camera-orbit.js'
 import { ORBIT_HOLD_NEVER } from './settings.js'
 
 // ── Module-level camera state ──────────────────────────────────────────────────
@@ -62,7 +62,7 @@ let _stickLook   = false   // the right stick is deflected this frame
 // hands the view straight back to the chase cam (which swings round the right way, the reverse view).
 // Moving, orbitHold applies as before. A pedal press that STARTS while moving never recenters, so
 // aiming a paper throw while driving is untouched.
-const LOOK_LINGER_SPEED = 0.5   // m/s — "stopped", for the linger and the pedal recenter
+// FEAT-420 (DEC-796): the same "parked" holds a MOUSE drag too (camera-orbit.js lookParked) until a pedal or > 0.5 m/s.
 let _pedalWas    = false
 
 // ── Hood-cam drag-look state ─────────────────────────────────────────────────────
@@ -351,8 +351,9 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   _snapNext = false
 
   if (snap) padLookT = 0
-  const still = Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) < LOOK_LINGER_SPEED
-  const pedal = vehicleState.throttle > 0.05 || vehicleState.brake > 0.05
+  const still = Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) < LOOK_HOLD_SPEED
+  const pedal = vehicleState.throttle > PEDAL_ON || vehicleState.brake > PEDAL_ON
+  const parked = lookParked(vehicleState.velocity.x, vehicleState.velocity.z, vehicleState.throttle, vehicleState.brake)
   if (pedal && !_pedalWas && still) padLookT = 0
   _pedalWas = pedal
   // FEAT-133: not while the map is open — there the right stick pans the map.
@@ -374,7 +375,7 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   const pose = stepOrbit(_orbit, {
     pos: vehicleState.position, fwd: _fwd, vel: vehicleState.velocity,
     spinY: vehicleState.angularVelocity?.y ?? 0, upY: 1 - 2 * (q.x * q.x + q.z * q.z),   // world-Y of body up
-    looking: view === 'chase' && (isDragging || aimMode || padLook), snap,
+    looking: view === 'chase' && (isDragging || aimMode || padLook || parked), snap,
     speed: PAD_PARAMS.orbitReturnSpeed * Math.PI / 180, flip: PAD_PARAMS.reverseFlip,
   }, followDt)
   const viewWas = _viewWas
