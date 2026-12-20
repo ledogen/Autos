@@ -78,7 +78,7 @@ try {
   for (let i = 0; i < t.cams.length; i++) {
     await js(`window.__shotBlob = undefined; window.__film.shoot(${i}).then(b => { window.__shotBlob = b })`)
     check(await until(() => js('window.__shotBlob !== undefined'), dur * 3000 + 60000, 500), `cam${i + 1}: take shot`)
-    const size = await js('window.__shotBlob ? window.__shotBlob.size : 0'), CH = 4 << 20, parts = []
+    const size = await js('window.__shotBlob ? window.__shotBlob.size : 0'), CH = 512 << 10, parts = []   // small chunks: a multi-MB CDP reply dropped the socket (orchestrator run 12-19)
     for (let off = 0; off < size; off += CH) {
       parts.push(Buffer.from(await jsAwait(`(async () => { const u = new Uint8Array(await window.__shotBlob.slice(${off}, ${off + CH}).arrayBuffer()); let s = ''
         for (let k = 0; k < u.length; k += 32768) s += String.fromCharCode.apply(null, u.subarray(k, k + 32768)); return btoa(s) })()`), 'base64'))
