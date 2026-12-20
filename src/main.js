@@ -1820,9 +1820,8 @@ const SELECTORS = {
   worldPreset:  { name: 'difficulty',      opts: Object.keys(DIFFICULTY_PRESETS).map(id => [id, id]),
                   get: () => _difficultyOf(_world(), _setupRules()) ?? 'custom',
                   set: (id) => { const p = DIFFICULTY_PRESETS[id]; _setWorld(WORLD_PRESETS[p.world]); for (const row in _RULE_KEY) _settings[_RULE_KEY[row]] = p[row] } },
-  worldTerrain: { name: 'terrain relief',  opts: KNOBS.t.map(v => [v, `${v} %`]) },
-  worldPoi:     { name: 'POI spacing',     opts: KNOBS.p.map(v => [v, `${v} %`]) },
-  worldRoads:   { name: 'road climbs',     opts: KNOBS.r },
+  worldTerrain: { name: 'hills', opts: KNOBS.t.map(v => [v, `${v} %`]) },
+  worldRoads:   { name: 'road steepness',    opts: KNOBS.r },
   // FEAT-296 (DEC-433): the rule rows — story only (free roam has no economy to scale), shown under "rules".
   ruleDamage:   _ruleRow('damage', 'damage'),
   ruleHunger:   _ruleRow('hunger', 'hunger'),
@@ -1906,7 +1905,7 @@ function _renderSelectors () {
       + `${label}<i class="sel-next">▸</i></span>${plot}`
   }
   const code = document.getElementById('su-code')
-  if (code) code.textContent = `world code: ${formatWorldCode(parseWorldCode(document.getElementById('su-seed')?.value ?? '').seed || 'random', _world())}`
+  if (code) code.textContent = `seed: ${formatWorldCode(parseWorldCode(document.getElementById('su-seed')?.value ?? '').seed || 'random', _world())}`
 }
 /** Step a selector by `dir` (±1), save, and apply what applies live. */
 function _cycleSelector (b, dir) {
