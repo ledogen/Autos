@@ -1,6 +1,6 @@
 ---
 id: DEC-783
-status: standing
+status: superseded
 decided: 2026-12-19
 area: story
 governs: FEAT-403, FEAT-396, tut-katie, LARRY_CALL, RUN_INTRO, data/dialogue.js

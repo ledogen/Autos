@@ -1,6 +1,6 @@
 ---
 id: DEC-779
-status: standing
+status: superseded
 decided: 2026-12-19
 area: economy
 governs: FEAT-403, FEAT-395, TUT_JOB.pay, economy.js startCash, topUp, the tutorial, the skip
