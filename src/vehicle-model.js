@@ -777,8 +777,11 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
           (front ? (params.suspensionBodyOffsetFront || 0) : (params.suspensionBodyOffsetRear || 0))
         const strutLen = (front ? params.suspensionRestLengthFront : params.suspensionRestLengthRear) - (state.strutComp?.[i] ?? 0)
         wheelMeshes[i].position.set(mx, my - strutLen, mz)
-        // FEAT-402: this tire's contact point, world (hub minus the wheel radius along body-down), for the contact shadow.
-        _contacts[i].set(mx, my - strutLen - params.wheelRadius, mz).applyQuaternion(state.quaternion).add(state.position)
+        // FEAT-402: this tire's contact point, world, for the contact shadow: hub minus the wheel radius along body-down,
+        // plus the tire's deflection (wheelDebug.c, the ground's depth into the wheel; 0 airborne). Without it the point
+        // sat 31–37 mm under the road at rest (51 mm cornering) and the shadow drew under the ground (DEC-808).
+        _contacts[i].set(mx, my - strutLen - params.wheelRadius + (state.wheelDebug?.[i]?.c ?? 0), mz)
+          .applyQuaternion(state.quaternion).add(state.position)
       }
     }
     {
