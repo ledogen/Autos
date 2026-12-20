@@ -1181,8 +1181,8 @@ export function initDebug (params, callbacks = {}, options = {}) {
   if (film) {
     const fc = gui.addFolder('Filming (FEAT-399)')
     fc.add(film, 'on').name('Filming mode (HUD off)').listen().onChange(v => film.setOn(v))
-    fc.add(film, 'rig', ['chase', 'tripod', 'orbit', 'fly']).name('Rig').onChange(r => film.setRig(r))
-    fc.add(film, 'fov', 15, 110, 1).name('FOV')
+    fc.add(film, 'rig', ['chase', 'tripod', 'orbit', 'fly']).name('Rig').listen().onChange(r => film.setRig(r))
+    fc.add(film, 'fov', 15, 110, 1).name('FOV').listen()
     fc.add(film, 'weight', 0, 1, 0.01).name('Camera weight (s, 0 = raw)')
     fc.add(film, 'scale', 0.05, 1, 0.01).name('Time scale')
     fc.add(film, 'paused').name('Pause (camera still flies)')
@@ -1192,6 +1192,20 @@ export function initDebug (params, callbacks = {}, options = {}) {
     fc.add({ place: () => film.placeTripod() }, 'place').name('Tripod: place at camera')
     fc.add({ rec: () => film.toggleRecord() }, 'rec').name('Record / stop (1080p60)')
     fc.add(film, 'status').name('Recorder').disable().listen()
+    // FEAT-391: replay. Record a take while driving, place cameras along the route, then re-film the take from each.
+    const rf = fc.addFolder('Replay (FEAT-391)')
+    rf.add({ t: () => film.toggleTake() }, 't').name('Record take / stop')
+    rf.add(film, 'replayOn').name('Play take (sim held)').listen().onChange(v => film.setReplay(v))
+    rf.add({ r: () => film.restart() }, 'r').name('Restart')
+    rf.add(film, 'scrub', 0, 1, 0.001).name('Scrub').listen()
+    rf.add(film, 'loop').name('Loop')
+    rf.add({ a: () => film.addCam() }, 'a').name('Add camera here')
+    rf.add({ n: () => film.nextCam() }, 'n').name('Next camera')
+    rf.add({ d: () => film.deleteCam() }, 'd').name('Delete this camera')
+    rf.add({ s: () => film.shootAll() }, 's').name('Shoot every camera')
+    rf.add({ dl: () => film.downloadTake() }, 'dl').name('Download take (.json)')
+    rf.add({ ul: () => film.uploadTake() }, 'ul').name('Load take (.json)')
+    rf.add(film, 'takeStatus').name('Take').disable().listen()
     fc.close()
   }
 

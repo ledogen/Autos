@@ -3010,7 +3010,7 @@ const STEPS = [
     const e0 = await eve()
     check(e0.s === 'idle' && e0.tut === 'day', `the firing day is not job-free: ${JSON.stringify(e0)}`)
     // FEAT-184 stage 3 (DEC-306): the tank starts near empty, for the station's pump later; the line goes to mom's.
-    check(/Mom's/.test(e0.hud) &&   // FEAT-406 (DEC-750): '[dist] - Mom's' over the task
+    check(/Mom's/.test(e0.hud) &&   // FEAT-406 (DEC-785): '[dist] - Mom's'
       await js('window.__vs.fuel.gal < 0.2 * 16.5') && await js('window.__econ.money') === 0,
       `the day does not open on mom's line, a near-empty tank and an empty wallet ("${e0.hud}", ${await js('window.__vs.fuel.gal.toFixed(2)')} gal, $${await js('window.__econ.money')})`)
     check(await until(async () => (await eve()).gps, 5000), "the GPS has no way to mom's")
@@ -3349,8 +3349,8 @@ const STEPS = [
     const ranch = await js('({ w: window.__map2d()._getWaypoint(), d: window.__tutorial().camp })')
     check(ranch.w && ranch.d && Math.hypot(ranch.w.x - ranch.d.x, ranch.w.z - ranch.d.z) < 1 && ranch.w.poly?.length > 1,   // FEAT-288 P4: and its line
       `the peanuts bought, no waypoint or no line on the camping area: ${JSON.stringify({ ...ranch, w: ranch.w && { ...ranch.w, poly: ranch.w.poly?.length } })}`)
-    check(/McGill ranch/.test((await eve()).hud) && /drive out/i.test((await eve()).hud),   // FEAT-406: place over task
-      `the drive to the camping area does not read "drive out to the old McGill ranch" ("${(await eve()).hud}")`)
+    check(/McGill ranch/.test((await eve()).hud),   // FEAT-406 (DEC-785): distance - place, one line
+      `the drive to the camping area does not read "<dist> - the old McGill ranch" ("${(await eve()).hud}")`)
     const door = await js(`(() => { const d = window.__tutorial().camp, nr = window.__roadSys().queryNearest(d.x, d.z, 30)
       return { x: nr.point.x, z: nr.point.z, h: Math.atan2(-nr.tangent.x, -nr.tangent.z) } })()`)
     await js(`window.__seated = false; window.__teleport(${door.x}, ${door.z}, ${door.h}).then(() => { window.__seated = true })`)
@@ -3626,7 +3626,7 @@ const STEPS = [
     check(Math.abs(await js('window.__day().clockH()') - 6.5) < 0.02, `the evening's night did not wake at 06:30 sharp on day 1 (clockH ${await js('window.__day().clockH()')})`)
     check(!await js('document.getElementById("midnight-card").classList.contains("on")'), "the tutorial's night dropped the midnight overlay")
     const e1 = await eve()
-    check(e1.tut === 'morning' && /paycheck/i.test(e1.hud), `waking did not end the firing day and send the morning to "work" for the check (DEC-357): ${JSON.stringify(e1)}`)
+    check(e1.tut === 'morning' && /- work/i.test(e1.hud), `waking did not end the firing day and send the morning to "work" for the check (DEC-357): ${JSON.stringify(e1)}`)
     // The morning: breakfast, then mom's reminder (DEC-326, DEC-422), the last drive on rails. FEAT-184 stage 5: breakfast is the
     // player's to eat now (her card asks for a packed lunch). FEAT-229: the day's stamps are lived hours (energy and hunger
     // pay for them), so the driver may wake hungry; the lunch she asks for feeds him.
@@ -4147,10 +4147,10 @@ const STEPS = [
     // hand Down from Close is always Camp, Tow, abandon and Up is Inventory, Truck, Job details, wherever the truck stands.
     { const ord = await js(`[...document.querySelectorAll('#hud-icons .hud-icon, #hud-icons #job-cancel')].filter(e => e.offsetParent !== null || e.id === 'job-cancel')
         .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(e => e.id).join(' ')`)
-      check(ord === 'jobdet-icon dmg-icon inv-icon close-icon camp-icon recovery-icon job-cancel', `the side menu's order is not DEC-579/588's: ${ord}`) }
-    // DEC-574: armed, the row names its controls (A confirms, B backs out); B never confirms.
+      check(ord === 'lights-icon jobdet-icon dmg-icon inv-icon close-icon camp-icon recovery-icon job-cancel', `the side menu's order is not DEC-579/588/806's: ${ord}`) }
+    // DEC-792 (narrows DEC-574): armed, the row prints only its A confirm keycap, no back glyph; B and Esc still never confirm.
     check(/abandon/.test(await js('document.getElementById("job-cancel").textContent')) && await js(`document.getElementById("job-cancel").classList.contains("armed")`), `picking "abandon job" did not arm it: "${await js('document.getElementById("job-cancel").textContent')}" class "${await js('document.getElementById("job-cancel").className')}"`)
-    check(/A/.test(await padCap()) && /B/.test(await padCap()), `armed, the abandon does not print its A confirm and B back glyphs (keycaps "${await padCap()}")`)
+    check(/A/.test(await padCap()) && !/B/.test(await padCap()), `armed, the abandon does not print only its A confirm glyph, DEC-792 (keycaps "${await padCap()}")`)
     await btn(0)
     check(await until(() => js('window.__mission().state === "done"'), 3000), 'A on the armed abandon did not abandon the job')
     await btn(13); await btn(0)

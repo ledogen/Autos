@@ -66,6 +66,14 @@ export function createOrbit () {
   }
 }
 
+/** FEAT-420 (DEC-796): "parked" for the look hold: ground speed < LOOK_HOLD_SPEED and no pedal (throttle/brake > PEDAL_ON).
+ * While parked a dragged view stays where it was left (mouse and stick alike); a pedal press, or rolling past the speed, releases it. */
+export const LOOK_HOLD_SPEED = 0.5   // m/s
+export const PEDAL_ON = 0.05
+export function lookParked (vx, vz, throttle, brake) {
+  return Math.hypot(vx, vz) < LOOK_HOLD_SPEED && !(throttle > PEDAL_ON || brake > PEDAL_ON)
+}
+
 /** The player's look (drag, aim, right stick): turn the orbit by (dYaw, dPitch) rad. */
 export function orbitLook (s, dYaw, dPitch) {
   s.yawOff += dYaw

@@ -21,9 +21,9 @@ Today: speedo in mph with a small km/h ring, distances in miles and feet, loads 
 Source: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets) [mixed-units]. Seen in 5 runs. Owner: "There should just be a menu setting for imperial versus metric." Physics stays SI internally; display only. Pick the default (the game is set in the US: imperial is the likely default; owner to confirm).
 
 ## Tracker
-- [ ] Setting in options, saved
-- [ ] Every number goes through one unit formatter
-- [ ] Gate or grep proves no raw mph/kg/gal string remains in src/
+- [x] Setting in options, saved (settings.units, default imperial; options page row 'units')
+- [x] Every number goes through one unit formatter (src/units.js: distance, speed, mass, volume, power/torque; speedo face + odometer, map scale bar, cards, boss-prep, crash text, dyno). Left alone on purpose: in-world signs/pump face (real objects), item/product names ('20 lb propane', '55-gal drum'), debug panel, run log
+- [~] Unit check added to test/offer-board.mjs (formatters flip); grep proof not done. Gate or grep proves no raw mph/kg/gal string remains in src/
 
 ## Decisions
 - 2026-12-17, owner: A menu setting for imperial versus metric (DEC-743).
@@ -38,4 +38,5 @@ Source: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brack
 src/settings.js · src/hud.js · src/units.js (new)
 
 ## Log
+- 2026-12-17: lane uc1217 built it on land/ui-cards-units: default imperial; the cluster lost its inner km/h ring (no mixing), odometer shows the chosen unit. Browser look owed (BROWSER JOB).
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.

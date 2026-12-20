@@ -44,7 +44,7 @@ import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stock
 import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
-import { formatDistance } from '../src/units.js'
+import { formatDistance, formatMass, formatSpeed, formatVolume, setUnits } from '../src/units.js'
 import { basePay, payRange, formatMoney, rankTable, EconomySystem, runEconomy } from '../src/economy.js'
 import { logBoard } from '../src/save.js'
 import { TUT_JOB } from '../data/tutorial.js'
@@ -464,8 +464,13 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('FEAT-332 (DEC-519): distances read in miles, feet under 0.1 mi',
         formatDistance(2400) === '1.5 mi' && formatDistance(100) === '330 ft' && formatDistance(161) === '0.1 mi' && !/\bkm\b/.test(cp.dist))
     check('gate text: "S only" / "X or better"', gateText('S') === 'S only' && gateText('B') === 'B or better')
+    // FEAT-408 (DEC-743): the one units setting converts every formatter; imperial is the default.
+    check('units: imperial default (lb/mph/gal/mi), metric flips every formatter (kg/km/h/L/km), then back',
+        formatMass(100) === '220 lb' && formatSpeed(20) === '45 mph' && formatVolume(2) === '2.0 gal'
+        && (setUnits('metric'), formatMass(100) === '100 kg' && formatSpeed(20) === '72 km/h' && formatVolume(1) === '3.8 L' && formatDistance(2400) === '2.4 km' && formatDistance(50) === '50 m')
+        && (setUnits('imperial'), formatDistance(2400) === '1.5 mi'))
     check('the card states distance, then weight and pay, then "available for:" and "mission timer:" on their own row (R-10; FEAT-359)',
-        cp.dist === '1.5 mi' && /^[\d.]+ kg · pays: /.test(cp.facts[0]) && cp.times.length === 2
+        cp.dist === '1.5 mi' && /^[\d.]+ lb · pays: /.test(cp.facts[0]) && cp.times.length === 2
         && cp.times[0] === `available for: ${formatGameDuration(plain.o.expiresH - plain.t)}`
         && cp.times[1] === `mission timer: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [cp.dist, ...cp.facts, ...cp.times].join(' | '))
     check('a roadside drop names its rolled place', cp.sentence.some(r => r.t === b.spec(plain.o).placeName))
