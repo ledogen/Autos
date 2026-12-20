@@ -34,6 +34,8 @@ const VARIANTS = {
   still: { SCRUB_SWEEP_A: 0, SCRUB_SWEEP_B: 0 },                         // scrub kept, its slow sweeps stopped
   half:  { SCRUB_MIX: 0.42 },                                            // scrub at half level (−6 dB)
   off:   { SCRUB_MIX: 0 },                                               // no scrub bed: the tonal stick-slip voice alone
+  offtear: { SCRUB_MIX: 0, TEAR_GAIN: 0 },                               // + no tear band (noise ~1.6–2.3 kHz under the note)
+  offroad: { SCRUB_MIX: 0, ROAD_HUM_GAIN: 0, ROAD_SLAM_GAIN: 0 },        // + no rolling-tire layers (the slide is at 15 m/s)
 }
 
 const args = process.argv.slice(2)
