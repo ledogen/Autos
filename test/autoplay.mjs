@@ -784,7 +784,7 @@ const PT_PAGE = () => String.raw`(async () => {
       pt.cardAt = Date.now()
     } else S.dlg = null
     S.quietMs = Date.now() - (pt.cardAt ?? 0)
-    // A slot's name is its hidden label. A list row is walked with the arrows, never clicked: covered or not, it counts (run 6:
+    // A slot's name is its hidden label. A list row is walked with the arrows, never clicked: covered or not, it counts (run 18-24-39:
     // the covered check hid the station's ringed row, and the waypoint card stalled 10 min).
     S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && (e.matches('.ml-row') || !covered(e))).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
       range: e.matches('input[type=range]'), row: e.matches('.ml-row'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
