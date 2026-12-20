@@ -21,9 +21,10 @@
  * second color to drift. The same holds toward the sun: distant land glows with the sun's glare.
  *
  * THE WORLD EDGE. Terrain is drawn to a square ring around the stream center, and past it the coarse far
- * ring (PERF-59, terrain-far.js) to where the haze is 98 % opaque. Fog has two terms: an exp² haze (density
- * owned by main.js's quality tiers, thin near the player) and an edge term that ramps from the far ring's inner edge to
- * 100 % by the far ring's reach (setWorldRadius). Fully fogged land IS the background, so the edge is invisible from every vantage.
+ * ring (PERF-59, terrain-far.js) to the tier's haze reach. Fog has two terms (DEC-807): THE CURVE (FOG_PARAMS, the debug
+ * panel's Fog folder) — Beer–Lambert along the view ray, its extinction rising from `near` at the eye to `far` at the reach
+ * as u^linearity, and never more than `max` opaque, so the far ring always shows through — and the RIM, an edge term that
+ * closes the last 10 % of the reach to 100 % (setWorldRadius), so the ring's cut-off edge is invisible from every vantage.
  * Everything standing on the built chunks ends at the built edge instead: it DISSOLVES there
  * (setContentEdge, skipped by FOG_LAND materials: the land). A later far-ridge layer (FEAT-188) belongs
  * beyond the far ring with the haze term only — see skyFog.x/y.
@@ -518,6 +519,7 @@ vec3 skyHaze (vec3 d) {
 /** A uniform value every material shares by REFERENCE: three clones uniforms when a material compiles
  *  (cloneUniforms → value.clone()), which would freeze each one on its compile-time value. */
 const shared = (v) => { v.clone = () => v; return v }
+const _tint = new THREE.Color()
 const LUT_DATA = new Uint16Array(LUT_W * LUT_H * 4)
 const LUT_TEX = new THREE.DataTexture(LUT_DATA, LUT_W, LUT_H, THREE.RGBAFormat, THREE.HalfFloatType)
 LUT_TEX.wrapS = THREE.RepeatWrapping                     // azimuth wraps; elevation clamps (row 0 = horizon)
@@ -541,6 +543,8 @@ const U = {
   skyTreeEdge: { value: shared(new THREE.Vector2(0, 0)) },      // PERF-59 F: where the trees dissolve (setTreeEdge); y ≤ x = off
   skyAE: { value: shared(new THREE.Vector2(1, 0)) },            // see GRADE_GLSL; a Vector so it stays shared
   skyFogCube: { value: shared(FOG_CUBE.texture) },
+  skyFogCurve: { value: shared(new THREE.Vector4(0, 0, 1, 1e9)) },  // DEC-807 THE CURVE: x, y near / far extinction (1/m), z linearity, w reach (m)
+  skyFogTint: { value: shared(new THREE.Vector4(1, 1, 1, 0)) },     // rgb: × the sky haze in the fog cube (1 = neutral); w: max opacity
 }
 for (const lib of Object.values(THREE.ShaderLib)) if (lib.uniforms.fogDensity) Object.assign(lib.uniforms, U)
 Object.assign(THREE.UniformsLib.fog, U)
@@ -561,10 +565,11 @@ uniform vec4 skyFog;             // x, y: the world-edge fog's start and full ra
 uniform vec2 skyEdge;            // PERF-59: x, y: where content (all but FOG_LAND) starts and ends dissolving (m, horizontal)
 uniform vec2 skyTreeEdge;        // PERF-59 F: the same for the trees (TREE_EDGE materials: 3D trees + billboards)
 uniform samplerCube skyFogCube;  // skyGrade(skyHaze(d)) by world direction d (THE FOG CUBE)
+uniform vec4 skyFogCurve;        // DEC-807 THE CURVE (see the fragment)
+uniform vec4 skyFogTint;         // w: the curve's max opacity
 #endif
 `
-// World scene: haze (exp² on true distance, not view depth, so it does not swing as the camera yaws)
-// joined by the edge term, then mixed toward the graded sky in this fragment's direction (THE FOG CUBE). Other scenes:
+// World scene: THE CURVE (on true distance, not view depth, so it does not swing as the camera yaws) joined by the rim, then mixed toward the graded sky in this fragment's direction (THE FOG CUBE). Other scenes:
 // three's own flat-color fog, unchanged.
 THREE.ShaderChunk.fog_fragment = /* glsl */`#ifdef USE_FOG
 #ifdef FOG_EXP2
@@ -585,7 +590,10 @@ if (skyGlare.w > 0.5) {
   if (skyEdge.y > skyEdge.x && smoothstep(skyEdge.x, skyEdge.y, length(fogW.xz)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   #endif
   #ifdef FOG_EXP2
-  fogFactor = fogDensity > 0.0 ? max(fogFactor, smoothstep(skyFog.x, skyFog.y, length(fogW.xz))) : 0.0;
+  // DEC-807 THE CURVE: extinction σ(u) = near + (far − near)·u^p at u = distance / reach, integrated to the optical depth
+  // τ = d·(near + (far − near)·u^p / (p + 1)); opacity max·(1 − e^−τ). fogDensity is only the on/off (Disable fog).
+  float fogD = length(vFogView), fogTau = fogD * (skyFogCurve.x + (skyFogCurve.y - skyFogCurve.x) * pow(fogD / skyFogCurve.w, skyFogCurve.z) / (skyFogCurve.z + 1.0));
+  fogFactor = fogDensity > 0.0 ? max(skyFogTint.w * (1.0 - exp(-fogTau)), smoothstep(skyFog.x, skyFog.y, length(fogW.xz))) : 0.0;
   #endif
   // Under one 8-bit step of fog (the near field: < ~30 m on Normal, DEC-759) skips the sky lookup — most of the screen.
   if (fogFactor > 0.004) gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(textureCube(skyFogCube, fogW).rgb, 1.0)).rgb, fogFactor);
@@ -600,8 +608,9 @@ if (skyGlare.w > 0.5) {
 // THE FOG CUBE's face shader: what the fog fades to in this direction, graded, not yet encoded.
 const FOG_BAKE_FRAG = /* glsl */`
 ${HAZE_GLSL}${GRADE_GLSL}
+uniform vec4 skyFogTint;   // rgb: the Fog folder's tint (DEC-807), × the sky's haze; white = the fog IS the sky
 varying vec3 vDir;
-void main () { gl_FragColor = vec4(skyGrade(skyHaze(normalize(vDir))), 1.0); }`
+void main () { gl_FragColor = vec4(skyGrade(skyHaze(normalize(vDir))) * skyFogTint.rgb, 1.0); }`
 // The background: a camera-centered box pinned to the far plane, shading only the pixels nothing else covers.
 const SKY_VERT = /* glsl */`
 varying vec3 vDir;
@@ -679,6 +688,17 @@ const eyeCurve = (x, slope, depth, fall) => slope * x - depth * (1 - Math.exp(x 
  *  (`norm`), on a 0.8 curve with a 2 % floor, capped at the authored daylight look. Monotone in `key`. */
 export function particleLevel (key, fill, norm) {
   return Math.min(1, 0.02 + 0.98 * Math.pow(Math.max(0, (0.5 * key + 0.5 * fill) * norm), 0.8))
+}
+
+// DEC-807 (owner, card perf59-fog-look): the fog's shape, the debug panel's Fog folder. Densities are optical depth per
+// reach (τ a ray would collect over the far ring's whole reach R at that density; ÷ R for 1/m, Normal's R = 494 m), so one
+// set holds on every tier. near 0 · far 2 · linearity 1 is the old exp² haze's shape (Normal's τ(R) ≈ 1); max caps it.
+export const FOG_PARAMS = {
+  near: 0,          // extinction at the eye
+  far: 2,           // extinction at the reach
+  linearity: 1,     // p in σ(u) = near + (far − near)·u^p: 1 = linear ramp, > 1 thinner near and steeper far
+  max: 0.85,        // the curve's terminal opacity (< 1: the far land always shows through; the rim still closes the edge)
+  tint: '#ffffff',  // × the sky-derived fog colour (an offset on the sky's haze, not a colour of its own): white = neutral
 }
 
 export const SKY_CYCLE = { playing: false, hour: 12, dayLengthSec: 120 }
@@ -778,6 +798,7 @@ export class SkySystem {
     })))
     this._fogCam = new THREE.CubeCamera(0.1, 10, FOG_CUBE)
     this._fogK = NaN                                 // the live exposure the cube was baked at (NaN: bake next frame)
+    this._syncFog()                                  // FOG_PARAMS → the curve's uniforms (DEC-807); main.js sets the reach
 
     this.moon = new MoonSystem(scene)
     this.setTimeOfDay(SKY_CYCLE.hour)
@@ -808,15 +829,27 @@ export class SkySystem {
   setTreeEdge (a, b) { U.skyTreeEdge.value.set(a, b) }
 
   /**
-   * Horizontal radius r (m) at which the land is fully fogged — where the far ring's fog closes (PERF-59). Infinity: no
-   * edge. The edge term ramps (smoothstep) from `start` to full at `end` (≤ r). Without a far ring it starts at 0.4 r
-   * (round 2, owner: "i might prefer if it fades in a little closer to the player"; 0.6 r read as a sudden wall). With
-   * one, main.js starts it at the far ring's inner edge and thins the haze near the player instead (DEC-759).
+   * THE RIM: horizontal radius r (m) at which the land is fully fogged — where the far ring's fog closes (PERF-59).
+   * Infinity: no edge. It ramps (smoothstep) from `start` to full at r. Without a far ring it starts at 0.4 r (round 2,
+   * owner: "i might prefer if it fades in a little closer to the player"); with one, main.js starts it at 0.9 r (DEC-807:
+   * the far ring reads through THE CURVE, the rim only hides its cut-off edge).
    */
-  setWorldRadius (r, start = r * 0.4, end = r) {
+  setWorldRadius (r, start = r * 0.4) {
     const f = U.skyFog.value
     if (!(r > 0) || !isFinite(r)) { f.x = 1e8; f.y = 1e9; return }
-    f.x = start; f.y = Math.min(end, r)
+    f.x = start; f.y = r
+  }
+
+  /** DEC-807 THE CURVE's reach R (m, finite) and the tier's scale on its optical depth (Low's thicker near haze). */
+  setFogCurve (reach, scale = 1) { this._fogReach = reach; this._fogScale = scale; this._syncFog() }
+
+  /** FOG_PARAMS → the shared uniforms. The tint is baked into the fog cube, so it re-bakes (next update). */
+  _syncFog () {
+    const p = FOG_PARAMS, R = this._fogReach ?? 1e9, s = this._fogScale ?? 1
+    U.skyFogCurve.value.set(p.near * s / R, p.far * s / R, Math.max(0.05, p.linearity), R)
+    const c = _tint.set(p.tint)
+    U.skyFogTint.value.set(c.r, c.g, c.b, Math.min(0.95, p.max))
+    this._fogK = NaN
   }
 
   /** The cycle's single entry point: put the sky, its lights and the moon at clock `hour` (0..24, wraps). */
@@ -1133,6 +1166,14 @@ export class SkySystem {
     l.add(SKY_PARAMS, 'bounce', 0, 1, 0.01).name('ground bounce').onChange(re)
     l.add(SKY_PARAMS, 'nightFog', 0, 1.5, 0.01).name('night fog ÷ land').onChange(re)
     this.moon.addGui(f)
+    // DEC-807: the fog's shape (FOG_PARAMS). Uniforms only: no slider recompiles a shader.
+    const g = gui.addFolder('Fog'); g.close()
+    const fs = () => this._syncFog()
+    g.add(FOG_PARAMS, 'near', 0, 3, 0.01).name('near density (τ per reach)').onChange(fs)
+    g.add(FOG_PARAMS, 'far', 0, 8, 0.01).name('far density (τ per reach)').onChange(fs)
+    g.add(FOG_PARAMS, 'linearity', 0.25, 6, 0.05).name('linearity (near→far exponent)').onChange(fs)
+    g.add(FOG_PARAMS, 'max', 0, 0.95, 0.01).name('max opacity').onChange(fs)
+    g.addColor(FOG_PARAMS, 'tint').name('tint (× sky haze)').onChange(fs)
     return f
   }
 }
