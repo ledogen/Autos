@@ -115,7 +115,7 @@ export function decide (S, tried = new Set()) {
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
     if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
-    else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text })   // a list row under a card: the arrows walk to it (a click is the card's)
+    else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text, i: r.i })   // a list row under a card, or a screen's control under it (run 19-37-51: the shop's peanuts row, below the fold and under Katie's card): the arrows walk to it, then its keys (Enter) press it
     else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
@@ -324,6 +324,12 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   const w2 = decide(wp, new Set([w1.key]))
   ok(w2.do === 'key' && w2.label === 'N', 'then N (the arrows skipped): ' + JSON.stringify(w2))
   ok(decide(wp, new Set([w1.key, w2.key])).do === 'stuck', 'all tried → stuck')
+  { // 12-20 (run 19-37-51): the shop card: the peanuts row walked to by its index (the walk reads the real highlight), then Enter, never a blind ↑ ↓
+    const shop = { ...base, screens: ['svc-screen'], dlg: { typed: true, waits: true, text: 'Got it? Pick the peanuts off the shelf: ↑ ↓ to the row, Enter to open it, then add to cart.', keys: ['↑', '↓', 'Enter'] },
+      rings: [{ i: 9, text: '▸ Bag of peanuts $1.44 always', row: true }] }
+    const a = decide(shop); ok(a.do === 'walk' && a.i === 9, 'run 19-37-51: the shop row is walked to by its index: ' + JSON.stringify(a))
+    const b = decide(shop, new Set([a.key])); ok(b.do === 'key' && b.label === 'Enter', 'run 19-37-51: then Enter, the arrows skipped: ' + JSON.stringify(b))
+  }
   const sl = decide({ ...base, dlg: { typed: true, waits: true, text: 'Set your alarm for 6 am: pick sleep and slide it until it reads wake 6 am, then sleep.', keys: [] },
     rings: [{ i: 1, text: 'sleep' }, { i: 2, text: '8 h', range: true }], buttons: [{ i: 1, text: 'sleep' }] }, new Set(['click::sleep:']))
   ok(sl.do === 'slide' && sl.target === 'wake 6 am', 'the slider: ' + JSON.stringify(sl))
