@@ -788,6 +788,7 @@ const PT_PAGE = () => String.raw`(async () => {
     // the covered check hid the station's ringed row, and the waypoint card stalled 10 min).
     S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && (e.matches('.ml-row') || !covered(e))).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
       range: e.matches('input[type=range]'), row: e.matches('.ml-row'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+    S.wpt = !!window.__tutorial?.()?.wpt   // the player's own pin (the map draws the leg's when there is none)
     S.listRows = [...document.querySelectorAll('#map-list .ml-row')].filter(vis).slice(0, 60).map(tx)
     S.mapTabs = [...document.querySelectorAll('#map-list-head [data-tab]')].filter(vis).map(e => ({ i: reg(e), text: tx(e), on: e.classList.contains('on') }))
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
@@ -830,6 +831,9 @@ const PT_PAGE = () => String.raw`(async () => {
     }
     return ok()
   }
+  // 12-20 (run 19-08-25): where a click lands on the picked row's place (the sheet center), and the map's state for the timeline
+  pt.mapAt = () => { const m = window.__map2d?.(), c = m?._canvas, s = m?._sheet?.(); if (!c || !s) return null; const r = c.getBoundingClientRect(); return { x: Math.round(r.left + s.cx), y: Math.round(r.top + s.cy) } }
+  pt.mapState = () => { const m = window.__map2d?.(); return m && { hoverX: m._hoverX ?? null, padCursor: !!m._padCursor, listId: m._listId ?? null, pan: [Math.round(m._panX), Math.round(m._panZ)], tab: m.tab, wpt: window.__tutorial?.()?.wpt ?? null, until: window.__tutorial?.()?.until ?? null } }
   pt.ringRowOn = (name) => [...document.querySelectorAll('.ml-row.tut-hi')].some(e => e.classList.contains('on'))
     || (!!name && [...document.querySelectorAll('.ml-row.on')].some(e => tx(e).toLowerCase().includes(name)))   // 12-20: the row the objective names
   // The GPS line, driven by the game's Driving AI as a one-edge route (its own route picker has no destination).
@@ -1101,6 +1105,10 @@ async function ptTutorial (client, ctl, pt, end) {
     }
     else if (a.do === 'walk') {
       for (let k = 0; k < 40 && !await js(`window.__pt.ringRowOn(${JSON.stringify(a.name ?? '')})`); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
+    } else if (a.do === 'mapclick') {
+      pt.tl.line({ ev: 'diag', what: 'N on the picked row dropped no pin', map: await js('window.__pt.mapState()') }, S)
+      const at = await js('window.__pt.mapAt()')
+      if (at) for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 })
     } else if (a.do === 'slide') { if (!await js(`window.__pt.slide(${a.i}, ${JSON.stringify(a.target)})`)) a.why += ' (the target never showed)' }
     else if (a.do === 'fill') {   // hold F until the tank level (a number: the pump's digit wheels are constant text, run 3 fix 2) stops rising for 3 s, or the card turns
       if (!named('F', S)) await pt.hidden('the F key fills the tank', 'held F at the pump; no keycap on screen names it', S)
