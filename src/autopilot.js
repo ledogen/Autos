@@ -1016,7 +1016,8 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
 // without leaving it, and drive back; (3) wheels that cannot turn: it must try reversing out, then report 'stuck'; (4) the
 // bench's mode (deadEnd 'jump', recover false) on that street with a second one to jump to: it must stop at the jump and
 // report 'route jump' (BUG-254: it stopped 8 m short, where neither the jump nor the dead-end check could see it, for good).
-if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
+// INFRA-01: Windows argv[1] is C:\x\y.js, the module URL file:///C:/x/y.js
+if (typeof process !== 'undefined' && process.argv[1] && import.meta.url.endsWith(process.argv[1].replaceAll('\\', '/'))) {
   let s = 1; const rng = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32)
   const car = { wheelbase: 2.85, maxSteerAngle: 0.52, speedSteerRef: 15, frictionCoeff: 0.8, pacejkaD: 1, roadHalfWidth: 5 }
   const sim = (edges, from, h0, T, { stuck = false, deadEnd = 'stop', recover = true, prof = {} } = {}) => {

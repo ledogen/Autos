@@ -26,6 +26,10 @@
 // recorded seconds (run-all.mjs, INFRA-19); this list's order only breaks ties among gates never timed.
 
 export const GATES = [
+  { file: 'terrain-far.mjs', subsystem: 'terrain', cost: 'fast', extraDeps: [],
+    desc: 'PERF-59: the far ring is height() at its vertices, closes the seam with a skirt, never reaches into the built square, and re-centres only over built ground' },
+  { file: 'far-forest.mjs', subsystem: 'props', cost: 'fast', extraDeps: [],
+    desc: 'PERF-59 F: far-forest trees are the near scatter\'s trees on the drawn far land, Worker == main, the near/far hand-off never gaps or doubles, thinning past 300 m, road keep-out' },
   { file: 'terrain-bake-slots.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],
     desc: 'BUG-202: every terrain-bake chunk finds its own pixels in its toroidal atlas slot over the Ultra ring' },
   { file: 'frame-cap.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],
@@ -168,7 +172,7 @@ export const GATES = [
     desc: 'FEAT-06: prop geometry is sane, scatter is deterministic and window-invariant, slots account' },
   { file: 'terrain-texture.mjs', subsystem: 'terrain', cost: 'fast', extraDeps: [],
     desc: 'FEAT-84: procedural grass/dirt/rock maps are deterministic and tile without a wrap seam' },
-  { file: 'roadside-cover.mjs', subsystem: 'props', cost: 'fast', extraDeps: [],
+  { file: 'roadside-cover.mjs', subsystem: 'props', cost: 'fast', extraDeps: ['src/main.js'],
     desc: 'FEAT-85: roadside cover clump geometry is sane and the wall stands only in the beat-back band' },
   { file: 'prop-road-clearance.mjs', subsystem: 'props', cost: 'fast', extraDeps: [],
     desc: 'BUG-23: no hard-collidable prop stands on the road footprint' },
@@ -408,6 +412,8 @@ export const GATES = [
     desc: 'QUAL-41 lifecycle: the tutorial hop keeps the run (state, log series), a run is won once, the exit drops the boss world' },
   { file: 'run-log.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-242 (DEC-481): the run logger is on by default, stops to store, and downloads once per click' },
+  { file: 'feedback-lines.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-410/BUG-334: the docked-pay, tow, morning, time-skip and food-rot System lines (DEC-765, DEC-767)' },
   { file: 'economy.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-53: the economy spine and SM-INV-4 payout line hold' },
   { file: 'bolt-ons.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],

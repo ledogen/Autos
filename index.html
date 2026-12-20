@@ -1159,7 +1159,7 @@
        gave out (--bad). Same toast family, a line lower so it never sits on the ignition hint. */
     /* FEAT-172: a stranded truck that can still pay for a tow says so and points at it. Held while stuck,
        a line below the machine's words. */
-    #spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint, #hint-toast {
+    #spawn-toast, #say-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint, #hint-toast {
       position: fixed;
       left: 50%;
       transform: translateX(-50%);
@@ -1175,7 +1175,7 @@
        "Wrong way" under the tile; BUG-297: and under the top-right dock, --dock-b): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
        writes it from a ResizeObserver; unset with no job, so the 8 % / 14 % / 20 % rows stand). px rides FEAT-248's
        zoom with the stack. */
-    :is(#spawn-toast, #ignition-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
+    :is(#spawn-toast, #say-toast, #ignition-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
     #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
     #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px, var(--dock-b, 0px) + 60px); }
     /* FEAT-395 (DEC-694): a first-time hint is a System line (olive bar), at the bottom so it never sits on the job stack; 12 px floor. */
@@ -1185,7 +1185,7 @@
     .h-pad { display: none; } body.pad-on .h-pad { display: inline; } body.pad-on .h-kb { display: none; }   /* DEC-704: a hint's keyboard line and its pad line; the device that last drove shows its own */
     #hint-toast .keycap { color: var(--r-ink); border-color: var(--r-ink); background: none; }
     /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
-    body.win-open :is(#spawn-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { visibility: hidden; }
+    body.win-open :is(#spawn-toast, #say-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { visibility: hidden; }
     /* FEAT-342 (DEC-573): the strip's toasts in the Roamer card family: paper, 2 px ink border, bold ink words, no glow. A warning (--r-mustard) and
        a failure (--r-red) change the border and a 6 px side bar only; the words stay ink. The key is an ink chip, like the hold-B row's. */
     /* (the toasts' paper look is in the shared rule above) */
@@ -2255,6 +2255,7 @@
 
   <!-- Spawn-point-set toast — fades out ~3 s after any spawn change (main.js showSpawnToast). -->
   <div id="spawn-toast">spawn point set</div>
+  <div id="say-toast"></div>
   <div id="machine-word"></div>
   <div id="stranded-hint"></div>
   <div id="hint-toast"></div>

@@ -17,7 +17,8 @@ const bad = [];
 for (const f of files) {
   if (ALLOW.has(f) || ALLOW_PREFIX.some(p => f.startsWith(p))) continue;
   let buf; try { buf = readFileSync(resolve(ROOT, f)); } catch { continue; }
-  if (buf.subarray(0, 8000).includes(0)) continue;   // binary (.glb, images)
+  // Binary (.glb, images): Blender writes the source path into embedded PNG tEXt chunks, so the home path is checked here too.
+  if (buf.subarray(0, 8000).includes(0)) { if (/\/Users\/ledogen/.test(buf.toString('latin1'))) bad.push(`${f}  home path in binary (PNG tEXt?)`); continue; }
   buf.toString('utf8').split('\n').forEach((line, i) => {
     for (const re of PATTERNS) if (re.test(line)) bad.push(`${f}:${i + 1}  ${re}`);
   });

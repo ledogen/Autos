@@ -163,38 +163,30 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `bash ~/.claude/skills/window-title/scripts/title.sh <path>`.
 - Owner rules: n = 1 is not a calibration signal; a visual regression → revert first; fix the root, not the symptom.
 
-## Current state (2026-12-17 ~03:30; REWRITE this block, never append)
+## Current state (2026-12-18 ~05:00; REWRITE this block, never append)
 
-**Budget (owner 12-17 01:00):** 18 % of the week for ~23 h. Spent so far ≈ 1.25M subagent tokens (4 Opus + 3 Sonnet). Spawn only
-when an owner answer opens work; Sonnet for text/UI.
+**Landed overnight 12-17/18 (main green: smoke + pad at 4cd50a82):** BUG-332, FEAT-402 brief, FEAT-407, FEAT-388, BUG-334/335,
+FEAT-406, QUAL-42, INFRA-23 (DEC-754 privacy scrub + gate), PERF-58 step 3 (menu bake: 4.24 s → 2.60 s), FEAT-414/415 arrows,
+FEAT-409, FEAT-411 rows 1–2 (DEC-758 approved), FEAT-403 plan + slice 1, FEAT-419 night clouds (DEC-760), BUG-334 docked amount +
+FEAT-410 lines in #say-toast (DEC-765..767), PERF-59 A+stripe+F + far-ring pop fix + fog curve (DEC-759), the PC runner fixes
+(DEC-761, .gitattributes eol=lf).
 
-**Waiting on the owner (cards):** feat406-objective-words · feat406-uturn-arrow · feat407-new-game-words · bug334-docked-amount · feat414-arrow-look (flat vs wind; sheet PWydT8XrnwbTUwJsGeG3Yj) · perf59-far-forest-look (sheet
-PgNNezGD1aoFJL1LVnUoKc) · feat397-listen-4 · feat398-squeal-listen-4 · feat402-lighting-dive · feat400-prices-period · plus the older
-feat120-clips, feat167-descs, feat379-rock-slide-listen, feat399-try-rigs, givers-lines.
+**Built, waiting on an owner card (do not land before the answer):**
+- land/feat-397-distortion (~/CodeShit/CarGame-b326, served :3899) — exhaust ladder + FEAT-379 rock slide · card feat397-ladder-listen · PC full suite clean.
+- land/feat-398-squeal (CarGame-b329) — round 5 continuous stick-slip · card feat398-squeal-listen-5.
+- land/feat-402-sky-probe (CarGame-land-sky) — brick 1 light probe + BUG-333 + contact shadow (very subtle) · card feat402-brick1-look · PC clean.
+- land/ui-cards-units (CarGame-land-ui-cards) — FEAT-408 units + FEAT-405 (DEC-768) · dive FEAT-405-cards (card feat405-cards-dive) · PC clean except menu-bake (PC-only).
+- land/feat-418-nature (CarGame-land-nature) — ground looks 0–5 · card feat418-views-look · look 5's cost run was INVALID (busy machine): rerun `node test/feat418-cost.mjs` on a quiet machine.
+- land/lights-key (CarGame-land-lights) — headlights row; smoke FAILS the side-menu order (lights first) · card lights-key-abandon.
 
-**Running agents (all systems go, owner 12-17 23:00: "use it all")** — each has a `lanes/<id>.now` line with its agent id:
-f414 (wind-white brighter, losers deleted; CarGame-land-feat-414-arrows) · p58c (PERF-58 step 3 menu bake; CarGame-land-perf-58-bake) ·
-pv1217 (INFRA-23 privacy scrub; CarGame-land-infra-23) · un1217 (FEAT-409/410; CarGame-land-ui-needs) · uc1217 (FEAT-405/408;
-CarGame-land-ui-cards) · f418 (nature options; CarGame-land-nature) · f419 (night look; CarGame-land-night) · f411 (shop dyno;
-CarGame-land-dyno). On each report: run its BROWSER JOB, land (merge --no-ff; one smoke per batch), card for looks.
+**Other open cards:** feat403-tutorial-rework-dive (order 2: opens slices 2, 4–9), perf59-fog-look (landed; card can still change it),
+feat406-objective-words, feat399-try-rigs, feat411-truck-preview-look, feat120-clips, feat407-new-game-words, givers-lines, feat167-descs.
 
-**Ready / in flight**
-- FEAT-388 auto box: land/feat-388-box @ 7c3f4a29 (CarGame-land-feat-388-box), DEC-749. Touge auto 0.681 -> 0.675 of par, 0 trouble.
-  64 affected gates --serial + fingerprint-physics running -> wip/feat-388k/gates-64.log, fp-*.json. Green -> merge --no-ff, then the
-  batch smoke (main also has 18651e25 camp-card labels, main.js).
-- FEAT-414/415 arrows+zones: land/feat-414-arrows @ c8ceca98, 17 gates green; after the pick delete the losing look, re-gate, land.
-- FEAT-397 r4 land/feat-397-distortion @ cf354373 (DEC-751) · FEAT-398 r4 land/feat-398-squeal @ 5d447dbd (DEC-752; DEC-749/750 were
-  renumbered for a clash). Land on the owner's ear.
-- PERF-59 (A + stripe + F) land/perf-59-far-draw: after the look card -> PERF-40 bench (quiet machine) -> land. Then option B.
-- FEAT-416 capture fix 6df9b9a5 on land/feat-390-autoplay (1440x900 viewport, 960 px frames): verify on the next capture.
+**PC overflow (DEC-761):** the orchestrator schedules it (`tools/pc-test.sh <ref>` + SendMessage "Autos /rc setup on Windows"); hourly
+schtasks runner live. The runner runs on the PC's portable Node v25.8.2 (matches the Mac); the three old PC-only failures are fixed (778eae4a), so ANY PC failure is now real.
 
-**Landed today:** 587c00aa FEAT-406 objective block (smoke + pad PASS; smoke checks loosened to place/task) · 83faae8f BUG-334/335 + FEAT-407 contrast (smoke PASS) · f7af5cf4 FEAT-388 box (smoke PASS) · 35feb494 BUG-332 typos (DEC-739) · c3818e28 FEAT-402 dive · 635014ac tickets FEAT-403..419, BUG-334/335, QUAL-42,
-DEC-740..748 · 18651e25 FEAT-407 camp-card labels (unsmoked).
+**Open bugs filed tonight:** BUG-336 (smoke opening step, Maintenance click lost on world 3260616168, not reproduced).
 
-**Free-lane backlog from today's tickets** (Sonnet): FEAT-405 card text, FEAT-409 needs arrows, FEAT-410 camp/sleep/crash feedback.
-PC run 4d297314 reached the tutorial end (FEAT-400 Log); review held: captured at the old 960x600 viewport. Opus: FEAT-418 nature look, FEAT-419 night look, FEAT-411 shop dyno.
+**Also landed 12-18 morning:** FEAT-411 items 3–4 (ec4eece1), BUG-337 shop curtain (cf08961f, closed), BUG-336 hardened smoke step (0da32161; ticket open for a recurrence). main@f854c724 queued on the PC.
 
-**Other unmerged branches:** land/feat-390-autoplay (62) · land/feat-379-rock-slide (1, card) · land/asset-96-rotten-bag (5) ·
-land/feat180-next (18) · perf/57-alloc (1) · land/w1-recovery-grade (1). Open inbox questions: yisu, uran.
-
-**Standing:** no hourly inbox cron, no night-queue runner. The ping watcher stays armed: re-arm after every intake and compaction.
+**Next free work:** FEAT-402 brick 2 after the brick-1 card; FEAT-403 slices after the dive. (INFRA-23 .glb leftovers fixed 03efcd0a; the scrub gate now checks binaries.)

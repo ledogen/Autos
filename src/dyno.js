@@ -16,7 +16,7 @@ import { powerOf, torqueOf } from './units.js'   // FEAT-408: hp + lb·ft, or kW
 
 export const DYNO_STEP_RPM = 50
 /** The plot box, in SVG units (the card's body is ~490 CSS px wide, so 1 unit ≈ 1 px and the 12-unit labels read 12 px). */
-export const DYNO_BOX = { W: 340, H: 210, L: 30, R: 6, T: 6, B: 16 }   // FEAT-411: its own panel left of the card, ~340 CSS px wide
+export const DYNO_BOX = { W: 340, H: 210, L: 36, R: 6, T: 6, B: 20 }   // FEAT-411: its own panel left of the card, ~340 CSS px wide
 
 /** A part the dyno is drawn for: it changes the torque curve or the limiter (the light flywheel changes neither). */
 export const isPowerMod = (id) => !!(PARTS[id]?.torque || PARTS[id]?.redlineRpm)
@@ -62,7 +62,7 @@ export function dynoHtml (id, fitted) {
   const { W, H, L, T, B } = DYNO_BOX, { xMax, yMax, x, y } = dynoScale([cur, mod])
   const line = (c, f, cls) => `<polyline class="${cls}" points="${c.pts.map(p => `${x(p.rpm).toFixed(1)},${y(f(p)).toFixed(1)}`).join(' ')}"/>`
   let grid = ''
-  for (let r = 1000; r <= xMax; r += 1000) grid += `<line class="g" x1="${x(r)}" x2="${x(r)}" y1="${T}" y2="${H - B}"/><text x="${x(r)}" y="${H - 3}" text-anchor="middle">${r / 1000}</text>`
+  for (let r = 1000; r <= xMax; r += 1000) grid += `<line class="g" x1="${x(r)}" x2="${x(r)}" y1="${T}" y2="${H - B}"/><text x="${x(r)}" y="${H - 5}" text-anchor="middle">${r / 1000}</text>`
   for (let v = 50; v <= yMax; v += 50) grid += `<line class="g" x1="${L}" x2="${x(xMax)}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`
   const red = (c, cls) => `<line class="red ${cls}" x1="${x(c.redline)}" x2="${x(c.redline)}" y1="${T}" y2="${H - B}"/>`
   const svg = `<svg class="sv-dyno" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dyno curve: ${PARTS[id].name}">${grid}`

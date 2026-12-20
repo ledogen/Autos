@@ -2,3 +2,7 @@
 # (FEAT-120 engine bake — takes are recorded on the Windows desktop and pushed from there).
 *.flac binary
 *.wav binary
+
+# INFRA-01 (DEC-761): every text file checks out LF on every machine. Git for Windows ships core.autocrlf=true, which
+# wrote CRLF into the PC runner's checkout and broke the gates that read source as text (tut-gate).
+* text=auto eol=lf
