@@ -1,13 +1,14 @@
 // FEAT-405 look: the cards the owner is asked about (.planning/dives/FEAT-405-cards.html). Not a gate. One command from the worktree root:
 //   node test/feat405-shots.mjs [--out=<dir>] [--seed=6] [--fake-audio]
 // Boots the real app, then builds each card's HTML with the REAL builders (job-card.js, the rank chip) into the real panels, so the
-// stylesheet and tokens are the game's. Writes <out>/result-rank.png, job-modifier.png, failure-destroyed.png, failure-hud.png, sleep-warn.png.
+// stylesheet and tokens are the game's. Writes <out>/result-rank.png, failure-j-armed.png, job-modifier.png, failure-destroyed.png, failure-hud.png, sleep-warn.png.
 import { mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { launchChrome, connect, sleep, screenshot, freePort } from './lib/cdp.mjs'
 import { until, startVite, pageCtl, goLive, skipOpening } from './lib/story-boot.mjs'
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d
-const OUT = arg('out', new URL('../wip/FEAT-405', import.meta.url).pathname), SEED = arg('seed', '6')
+const OUT = arg('out', homedir() + '/CodeShit/CarGame/wip/FEAT-405'), SEED = arg('seed', '6')
 mkdirSync(OUT, { recursive: true })
 
 const v = await startVite(process.cwd())
@@ -26,7 +27,10 @@ try {
   const panel = (html, title = 'job done') => `(async () => { const j = await import('/src/job-card.js'); const p = document.getElementById('mission-panel')
     p.style.display = 'block'; p.querySelector('.mp-title').textContent = ${JSON.stringify(title)}; p.querySelector('#mp-body').innerHTML = ${html}; document.getElementById('mission-hud').style.display = 'none' })()`
   await shot('result-rank', panel("j._rankChip('A') + '<span class=\"mp-big\">2:13.4</span><br><span class=\"mp-dim\">Pay</span> <span class=\"mp-pay\">$9.40</span>'"))
-  await shot('failure-destroyed', panel("j._abandonedCard({ elapsed: 154, payout: 0, cargo: { kind: 'fragile', health: 0 } })"))
+  await shot('failure-destroyed', panel("j._abandonedCard({ elapsed: 154, payout: 0, cargo: { kind: 'fragile', health: 0 } })", 'job failed'))   // DEC-791: heading + body; Continue only
+  // DEC-792: the armed J button, as _syncJobCancel/the click handler would write it (strapped: names the 1 h cost)
+  await shot('failure-j-armed', `(async () => { const k = await import('/src/park-badge.js'); const h = document.getElementById('mission-hud'); h.style.display = 'block'; document.getElementById('mission-panel').style.display = 'none'
+    const b = document.getElementById('job-cancel'); h.appendChild(b); b.style.display = ''; b.classList.add('armed'); b.innerHTML = k.keycap('J', 'A') + 'abandon job · 1 h' })()`)
   await shot('failure-hud', `(() => { const p = document.getElementById('mission-panel'); p.style.display = 'none'; const h = document.getElementById('mission-hud'); h.style.display = 'block'; h.classList.add('mh-bad'); document.querySelector('#mission-hud .hud-text').textContent = 'OUT OF TIME · park, press J to sign off (no pay)' })()`)
   await shot('job-modifier', panel("'<div class=\"jc-mods\">' + j._expand('<b class=\"jc-mod-name\">GENEROUS</b>', 'Generous: tips run higher on this job.', '?') + '</div>'"))
   // The real camp card's sleep face, opened the game's way (cdp-smoke's camp step): off the ribbon, Z for the card, the brake to park,

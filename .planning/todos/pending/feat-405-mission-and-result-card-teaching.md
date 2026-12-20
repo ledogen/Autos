@@ -12,6 +12,7 @@ lane: A/Spare, Sonnet, UI/text
 # FEAT-405: Mission, result and choice cards teach the score (text and rows)
 
 ## Next steps
+Dive answers applied (DEC-790..793, 2026-12-20). Owner look: BROWSER JOB `node test/feat405-shots.mjs` (adds failure-j-armed.png). Open: the offer card's arrows are the real previous/next offer buttons (DEC-469), kept; owner decides if they go.
 Sonnet lane: one pass over the result card, the job panel, the choice cards and the failure/sleep cards. Propose, build; owner looks at the result card and the choice card.
 
 ## Summary
@@ -54,3 +55,4 @@ src/hud.js · src/result-card*.js · src/sleep*.js · data/modifiers.js
 - 2026-12-18: lane rc1218 built rows 1,3,4,5 as proposals + DEC-768; dive .planning/dives/FEAT-405-cards.html; shots via test/feat405-shots.mjs (browser job pending).
 - 2026-12-17: lane uc1217 built rows 7 and 8 only; the rest needs owner words or conflicts DEC-118 (no letter on a result card). Questions in the lane report.
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-20 lane c405: applied the FEAT-405-cards answers: pane 700 px nowrap + rank 30 px (DEC-790); destroyed card heading 'job failed', Continue only (DEC-791); armed J reads 'abandon job · 1 h', no back glyph (DEC-792; narrows DEC-574); help mark a circled ?, dark tooltip look, sleep line reworded (DEC-793).

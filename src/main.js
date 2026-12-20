@@ -8570,10 +8570,10 @@ function _renderMissionUI () {
         break
       }
       if (r.abandoned) {
-        _hudHtml(panel.querySelector('.mp-title'), 'job abandoned')   // DEC-567: an abandoned job's card is no "story mode" card; its one button is continue
+        _hudHtml(panel.querySelector('.mp-title'), r.cargo?.kind === 'fragile' && !(r.cargo.health > 0) ? 'job failed' : 'job abandoned')   // DEC-567: no "story mode" card; its one button is continue; DEC-791: a destroyed load reads "failed"
         const site = m.mission?.targets ? _siteCount(m.mission) : null   // DEC-403: the count its shares paid for
         body.innerHTML = _abandonedCard(r, site ? `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>` : '')
-        btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', !m.mission?.fromPoi)
+        btn('mp-accept', true); btn('mp-decline', false); btn('mp-retry', false)   // DEC-791: continue is the card's only button
         btn('mp-regen', false)
         btn('mp-prev', false); btn('mp-next', false)
         unmountExportRow('mission-panel')   // nothing finished, nothing to calibrate against
@@ -10572,10 +10572,9 @@ document.getElementById('job-cancel')?.addEventListener('click', (e) => {
   if (!_jobCancelArm) {
     _jobCancelArm = setTimeout(_disarmJobCancel, JOB_CANCEL_ARM_S * 1000)
     b.classList.add('armed'); _syncHudList()
-    // DEC-574: B never confirms. The armed button names its own confirm as the keycap (J on the keyboard, A on the pad)
-    // and its back (Esc / B); FEAT-96: say the clean-up cost.
-    const back = `${keycap('Esc', 'B')}back`
-    b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon · ${CLEANUP_H} h ${back}` : `abandon job? ${back}`)
+    // DEC-574: B never confirms. The armed button names its own confirm as the keycap (J on the keyboard, A on the pad);
+    // FEAT-96: say the clean-up cost. DEC-792: just the prompt and its cost, no back glyph (Esc / B still back out).
+    b.innerHTML = keycap('J', 'A') + (_strappedJob() ? `abandon job · ${CLEANUP_H} h` : 'abandon job')
     return
   }
   _disarmJobCancel()

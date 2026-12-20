@@ -746,6 +746,7 @@
     body.pad-on .kc-pad { display: inline; }
     /* DEC-469: the offer card's Q / E / LB / RB flip offers only over the open map; at a POI the buttons are the highlight's */
     body:not(.map-open) #mp-prev > span, body:not(.map-open) #mp-next > span { display: none !important; }
+    
     .keycap {
       display: inline-block; min-width: 1.1em; padding: 0 0.35em; margin: 0 0.1em;
       border: 1px solid #8a96a3; border-bottom-width: 2px; border-radius: 3px;
@@ -1358,7 +1359,7 @@
        border, an olive band, a double rule, a table. Sizes are the mock-ups' x 1.23 snapped to the type scale. Result cards,
        Quick Job and the export row take the same chrome and keep their DOM. */
     :is(#mission-panel, #paper-panel) { padding: 0; border: 2px solid var(--r-ink); text-align: left; box-sizing: border-box; max-width: calc(100vw - 32px); }
-    :is(#mission-panel, #paper-panel):not([data-result]) { width: 620px; }
+    :is(#mission-panel, #paper-panel):not([data-result]) { width: 700px; }   /* FEAT-405 (DEC-790): wide enough that every action sits on one line */
     /* BUG-325: a tall card never leaves the screen: cap it to the viewport and scroll it. 100vh is zoomed with the panel (FEAT-248), so
        divide by --ui-zoom; 26 px = the panel's bottom gap, 12 px = the clearance kept above it. */
     :is(#mission-panel, #paper-panel) { max-height: calc((100vh - 12px) / var(--ui-zoom) - 26px); overflow-y: auto; }
@@ -1382,27 +1383,28 @@
     .jc-l { color: var(--r-dim); }
     .jc-lead .jc-v { font-size: 22px; }
     .jc-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
-    #mp-body .mp-rank { display: inline-block; min-width: 28px; padding: 0 6px; text-align: center; font-weight: 700; color: var(--r-white); }   /* FEAT-405: the scroller's cell, on the result card */
+    #mp-body .mp-rank { display: inline-block; min-width: 36px; padding: 0 8px; font-size: 30px; text-align: center; font-weight: 700; color: var(--r-white); }   /* FEAT-405: the scroller's cell, on the result card */
     .jc-mod-name { padding: 1px 8px; border: 2px dotted var(--r-ink); letter-spacing: 1px; }
     #mp-body .mp-verdict { margin-top: 10px; padding: 5px 8px; border: 2px solid var(--r-red); color: var(--r-red); font-size: 14px; font-weight: 700; }
     /* An expandable item: dotted underline + a small + box; the detail opens on hover, or on the controller cursor's rest (menu-nav.js .nav-rest). */
     .jc-x { position: relative; cursor: help; text-decoration: underline dotted; text-underline-offset: 4px; }
     .jc-mod .jc-x { text-decoration: none; }
     .jc-x.nav-focus { outline: 2px solid var(--r-ink); outline-offset: 3px; }
-    .jc-plus { display: inline-block; width: 14px; margin-left: 6px; border: 1px solid var(--r-ink); font: 400 12px/14px var(--font); text-align: center; vertical-align: 2px; }
+    .jc-plus { display: inline-block; width: 16px; height: 16px; margin-left: 6px; border: 1px solid var(--r-ink); border-radius: 50%; font: 400 12px/16px var(--font); font-style: normal; text-align: center; vertical-align: 1px; }   /* DEC-793: a circled mark, no box */
     .jc-detail { display: none; margin-top: 6px; padding: 8px 12px; max-width: 420px;   /* inline under its own row, pushing the rows down */
-      border: 2px dashed var(--r-ink); background: var(--r-paper); font-size: 14px; font-weight: 400; line-height: 1.5; letter-spacing: 0; cursor: default; }
+      border: 1px solid var(--r-ink); background: var(--r-ink); color: var(--r-paper); font-size: 13px;   /* DEC-793: the game's tooltip look (debug.js _showTip): dark, light text, 1 px edge */
+      font-weight: 400; line-height: 1.5; letter-spacing: 0; cursor: default; }
     .jc-x:hover > .jc-detail, .jc-x.nav-rest > .jc-detail { display: inline-block; min-width: 100%; vertical-align: top; }   /* inline-block: the dotted underline is not inherited into it; min-width: it opens on its own line */
     .jc-mod .jc-x > .jc-detail { min-width: 0; }
-    :is(#mp-actions, #pp-actions) { margin-top: 0; padding: 14px 18px 18px; gap: 10px; align-items: center; justify-content: stretch; }
+    :is(#mp-actions, #pp-actions) { margin-top: 0; padding: 14px 18px 18px; gap: 10px; flex-wrap: nowrap; align-items: center; justify-content: stretch; }
     :is(#mission-panel, #paper-panel) button { min-height: 44px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper);
       color: var(--r-ink); font-size: 16px; font-weight: 700; }
     :is(#mission-panel, #paper-panel) button:is(:hover, .nav-focus):not(:disabled) { outline: 3px solid var(--r-ink); outline-offset: 3px; background: var(--r-paper); }
     #mission-panel #mp-accept, #paper-panel #pp-accept { flex: 1 1 0; background: var(--r-olive); color: var(--r-white); }
     #mp-actions > *, #pp-actions > * { order: 6; }
     #mp-actions > #mp-prev { order: 1; } #mp-actions > #mp-pager { order: 2; } #mp-actions > #mp-next { order: 3; }
-    #mp-actions > #mp-accept, #pp-actions > #pp-accept { order: 4; } #mp-actions > #mp-decline, #pp-actions > #pp-decline { order: 5; }
     #mission-panel :is(#mp-prev, #mp-next) { min-height: 0; padding: 0 4px; border: 0; font-weight: 400; background: none; }
+    #mp-actions > #mp-accept, #pp-actions > #pp-accept { order: 4; } #mp-actions > #mp-decline, #pp-actions > #pp-decline { order: 5; }
     :is(#mission-panel, #paper-panel) :is(#mp-map, #pp-map) { order: 5; flex: none; padding: 0 14px; }   /* DEC-573: after Back, same plain button */
     #mp-pager { color: var(--r-dim); font-size: 14px; white-space: nowrap; }
     #mp-pager:empty { display: none; }
@@ -2204,7 +2206,7 @@
         <div class="ezero" id="cp-energy-zero"></div>
       </div>
       <div class="cp-dim" id="cp-energy-text">energy</div>
-      <div id="cp-job-warn" style="display:none;color:var(--bad-text)">your job is due before you wake</div>
+      <div id="cp-job-warn" style="display:none;color:var(--bad-text)">You will sleep through your job&rsquo;s delivery window</div>
       <div id="cp-row">
         <input id="cp-hours" type="range" min="1" max="14" step="1" value="8">
         <span id="cp-hours-text">8 h</span>
