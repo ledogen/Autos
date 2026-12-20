@@ -25,7 +25,7 @@ const MEASURE = String.raw`(() => {
   const cards = ['dialogue-panel', 'tut-card', 'hint-toast'].map(id => document.getElementById(id)).concat([...document.querySelectorAll('.dlg-ghost')])
     .filter(e => vis(e) && (e.id !== 'hint-toast' || e.classList.contains('on')))
   const cardText = cards.map(e => (e.textContent || '').trim()).join(' ')
-  // What a card teaches = the ringed controls (.tut-hi, the step's `hi`) and the screen each sits in (src/tut-gate.js placeCard's rule).
+  // What a card teaches = the ringed controls (.tut-hi, the step hi list) and the screen each sits in (src/tut-gate.js placeCard's rule).
   const SCREEN = '#mission-panel, #svc-screen, #inv-screen, #dmg-screen, #map-window, #camp-panel, #recovery-card'
   const rings = [...document.querySelectorAll('.tut-hi')]
   const teach = [...new Set(rings.flatMap(e => [e, e.closest(SCREEN)]))].filter(e => e && vis(e) && !cards.includes(e) && !cards.some(c => c.contains(e)))
