@@ -76,7 +76,7 @@ import { SkySystem, SKY_CYCLE, nightWeight } from './sky.js'   // the sky, its s
 import { MENU_PLACES, MENU_CAM, menuCamLocal, menuLensShiftMm, uiZoom } from '../data/menu-places.js'   // FEAT-365: the menu world's place and shot
 import { parseWorldSeed, seedFor, rerollSeed } from './seed.js'
 import { applyWorld, activeWorld, worldTag, formatWorldCode, parseWorldCode, presetOf, WORLD_PRESETS, KNOBS } from './world-presets.js'   // FEAT-41: the world knobs — part of the world's identity
-import { initHints, hintsNewRun, hintFire, hintUse, hintsTaught, hintsSeen, hintsReset, hintLoadingHtml, placeHint } from './hints.js'   // FEAT-395: first-time hints + the how-to page
+import { initHints, hintsNewRun, hintFire, hintUse, hintsSeen, hintsReset, hintLoadingHtml, placeHint } from './hints.js'   // FEAT-395: first-time hints + the how-to page
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
@@ -128,7 +128,7 @@ import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
-import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
+import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
@@ -1455,7 +1455,7 @@ function _pumpToasts () {
   const open = _winOpen(), now = performance.now()
   document.body.classList.toggle('win-open', open)
   if (open) {
-    for (const id of ['spawn-toast', 'say-toast', 'ignition-hint']) {
+    for (const id of ['spawn-toast', 'say-toast', 'ignition-hint', 'drive-hint']) {
       const el = document.getElementById(id)
       if (el?._tmr) { clearTimeout(el._tmr); el._tmr = null; el.style.transition = 'none'; el.style.opacity = '0'
         _toastQ.push({ el, holdMs: Math.max(0, el._end - now), at: now }) }
@@ -1811,7 +1811,7 @@ setUnits(_settings.units)   // FEAT-408
 setShakeOn(_settings.screenShake)   // FEAT-367: the one setting with no _LIVE object — applied here and on change
 initHints(document.getElementById('hint-toast'), () => _settings.hints)
 window.__hints = { fire: hintFire, seen: hintsSeen,
-  // dev: show the anchor of 'rank' / 'due' with a fake job (the frame loop hides it again), then fire the hint; forgets what was seen
+  // dev: show the anchor of 'due' with a fake job (the frame loop hides it again), then fire the hint; forgets what was seen
   demo (id) { hintsReset(); document.body.classList.add('story-run'); _mountRoamerHud(true); document.getElementById('job-block').classList.add('has-job'); document.getElementById('jb-due').textContent = '1h 20m'; document.getElementById('rank-timer').style.display = 'block'; hintFire(id) } }   // dev handle — test/cdp-smoke.mjs step hints
 const _STOCK_BOX = RANGER_PARAMS.transmission   // 'auto' = the truck's own automatic
 // `difficulty` is not stored: it names the preset the three knobs AND the four rule rows match ("custom" when none),
@@ -4702,7 +4702,6 @@ _menu('offers', () => (missionSystem?.state === 'offer' && !!missionSystem.missi
 // FEAT-61: the character channel. No deps — it owns a queue and a once-per-run seen set, and this
 // file owns the DOM (the mission-panel pattern).
 const dialogueSystem = new DialogueSystem(PHONE)   // DEC-354: phone calls framed (ring, <click>)
-dialogueSystem.onPlay = () => hintFire('advance')   // FEAT-395
 
 initDialogueView({ dialogueSystem, damageScreen, inventoryScreen, setCardHold: (v) => { _cardHold = v } })   // QUAL-38 step 3: after the screens it shuts exist
 
@@ -4918,7 +4917,8 @@ pad.canThrow = () => {
   return Math.hypot(v.x, v.z) > PAD_THROW_MIN_SPEED || paperRouteSystem.owedWithin(p.x, p.z, PAD_THROW_NEAR_M)
 }
 pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
-pad.cardHolds = () => dialogueSystem.holding   // FEAT-288: B turns a press-any-key card (gamepad.js)
+pad.cardHolds = () => dialogueSystem.holding || pad.cardLive()   // FEAT-288: B turns a press-any-key card (gamepad.js)
+pad.cardLive = () => !!dialogueSystem.current()?.live             // FEAT-403 (DEC-804): …and a live one, early, as Enter
 let _padReticle = false   // the pad's aim put the reticle up
 // FEAT-389: F2 hides the UI (a screenshot view); F2 again brings it back.
 document.addEventListener('keydown', e => {
@@ -4977,6 +4977,14 @@ document.addEventListener('keyup', e => {
 // driven through, paused out of, or logged over. Cards only appear while parked, but "only" is not
 // a guarantee worth relying on.
 document.addEventListener('keydown', e => {
+  // FEAT-403 (DEC-804): a live card (read while driving) needs no press; Enter (the pad's B) turns it early, every other
+  // key drives on under it.
+  if (dialogueSystem.current()?.live) {
+    if (e.key !== 'Enter' || e.repeat) return
+    e.preventDefault(); e.stopPropagation()
+    if (!_dlgFill()) { dialogueSystem.advance(); _renderDialogue() }
+    return
+  }
   if (!dialogueSystem.holding) return   // DEC-359: a card that waits for an action lets every key through
   if ((e.key === 'm' || e.key === 'M') && _tutDrive()) return   // FEAT-170: M is the skip's hold (below)
   if (e.repeat) return                                          // held key ≠ several presses
@@ -5172,7 +5180,7 @@ missionSystem = new MissionSystem({
     if (mission?.tutPay) {
       const payout = economySystem.addSpot(mission.tutPay[result.letter] ?? mission.tutPay.D)
       offerBoard?.complete(mission.offerId, daySystem.clockH())
-      return { payout, base: mission.tutPay.D, tip: payout - mission.tutPay.D, points: 0 }
+      return { payout, base: TUT_JOB.base, tip: payout - TUT_JOB.base, points: 0 }   // FEAT-403: never a zero tip
     }
     // FEAT-103: a requisition line pays nothing and earns no deed. C or better delivers it; a D (late,
     // or too much of the load lost) puts it back on the list unchanged.
@@ -5264,6 +5272,8 @@ const EVENING_PARK_M = 150   // m from her house: the parking lesson [DEFAULT]
 // day-1 $0.50/gal it buys ~6 gal, so a fill from an eighth stops near half: "will run out of cash half tank"), and the
 // seconds off the road before the tutorial puts the truck back on it ("you drive off the road > reset"). Both [DEFAULT].
 const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
+  skipHPerS: 2,    // FEAT-403 (DEC-778) [DEFAULT]: game hours a real second while a stamp runs the clock up (7 h: 3.5 s)
+  callM: 40,       // FEAT-403 (DEC-775) [DEFAULT]: m from the joint's pad, rolling, before Billy's call to mom plays
   offRoadM: 10,    // FEAT-217 (of3s, DEC-219): m beyond the road's paved side before the countdown starts: the shoulder is safe to park on
   safeNearPoiM: 20,
   sleepyH: 3,      // DEC-357 [DEFAULT]: energy h set once the tire is fixed — mid SLEEPY (day.js tiredAtH 2 < it <= sleepyAtH 4)
@@ -5272,9 +5282,9 @@ const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
 // FEAT-229 (DEC-304, the dive's "held, with stamps" [DEFAULT]): the clock holds while the tutorial drives; each stop, once
 // reached, lifts it to at least its hour on the firing day. home: Katie's talk at the camping area (the one long jump);
 // bed: at her door that night. The tow's own hours (towHours) land between them.
-const TUT_STAMPS = { pack: 8, larry: 8, snack: 9, pump: 10, camp: 10, home: 17, bed: 21.5, joint: 31 }   // joint: 07:00 next morning (FREE_WILL), DEC-357
+const TUT_STAMPS = { pack: 8, larry: 8, snack: 9, camp: 10, home: 17, bed: 21.5, joint: 31 }   // joint: 07:00 next morning (FREE_WILL), DEC-357
 let _waypoint = null  // FEAT-211: { x, z, door, route } while one is set: the road point, its planner stop, the line to it (see _setWaypoint)
-let _evePump = null   // { q, done }: the snack station's pump while its fill-up is due, or null (not saved: a resume skips it)
+let _evePump = null   // { q, done }: the early fill-up's pump (FEAT-403, DEC-776) while it is due, or null (not saved: a resume skips it)
 // FEAT-184 stage 4: the flat on the drive home. _eveFlatR is the crow radius round mom's inside which it goes off, once
 // (data/tutorial.js flatRadius: FLAT.alongM along the drive home's line, FEAT-288 P4). Not saved: a resume carries the flat
 // in the damage model.
@@ -5291,6 +5301,7 @@ window.__tutorial = () => ({ phase: _tutCardOpen ? 'card' : _firingDay() ? (dial
   stop: _tutDrive() && dialogueSystem.has(DLG.played) ? _dayStop() : null, pack: (({ x, z } = {}) => x == null ? null : { x, z })(_packOnGround() ?? undefined),
   camp: _firingDay() && _campDoor() ? { x: _campDoor().x, z: _campDoor().z } : null,   // DEC-304
   until: dialogueSystem.current()?.until ?? null,   // DEC-359: the card up waits for this action: the snack's camping area
+  live: !!dialogueSystem.current()?.live,   // FEAT-403: the card up is a live one (it turns by itself; no press does)
   wpt: _waypoint && { x: _waypoint.x, z: _waypoint.z } })   // FEAT-288 P3b: the player's own pin (the map also draws the leg's, P4)
 // dev handle — test/cdp-smoke.mjs walks the worst day's beats
 window.__worstDay = () => ({ pump: _evePump && { id: _evePump.q.id, done: _evePump.done, sale: fuelStop.sale }, pumpsShut: _pumpsShut(), flatR: _eveFlatR, flat: _eveFlat, towed: _eveTowed, held: damageModel.held,
@@ -5337,11 +5348,11 @@ const _tutDrive = () => _firingDay() || _morningLeg()
  *  the truck and the ground (the save carries all three), so a resume lands on the same stop — except the pump, not
  *  saved, which a resume skips. */
 const _dayStop = () => _morningLeg() ? 'joint'
+  : _evePump && !_evePump.done && dialogueSystem.has('tut-gas') ? 'pump'   // FEAT-403 (DEC-776): her gas call sends you there first
   : !dialogueSystem.has('tut-handover') ? 'mom'
   : !dialogueSystem.has(DLG.larryPack) ? (!_packOnBoard() ? 'pack' : dialogueSystem.has('tut-abandon') || !_tutJobOk() ? 'larry' : 'offer')
   : dialogueSystem.has('tut-katie') ? 'home'
-  : _snackShop() && !_snackBought() ? 'snack'
-  : _evePump && !_evePump.done ? 'pump' : 'camp'
+  : _snackShop() && !_snackBought() ? 'snack' : 'camp'
 
 /** The tutorial's GPS: from the last stop to this one (_dayStop). Planned once per stop. */
 let _eveGuideTo = null   // the stop _eveningGuide was planned to
@@ -5350,7 +5361,8 @@ function _homeGuide () {
   if (_eveningGuide === undefined || _eveGuideTo !== to) {
     _eveGuideTo = to
     const mom = _mom(), shop = _snackShop()
-    const from = { joint: mom, mom: _joint(), pack: _joint(), offer: _joint(), larry: mom, snack: _larry(), pump: _larry(), camp: shop,
+    const fromMom = _evePump?.done ? _evePump.q : _joint()   // FEAT-403: from the early fill-up when there was one
+    const from = { joint: mom, mom: fromMom, pack: fromMom, offer: fromMom, larry: mom, snack: _larry(), pump: _joint(), camp: shop,
       home: _campDoor() ?? shop ?? _larry() }[_dayStop()]
     _eveningGuide = from && to ? missionSystem.planOffer(from, { rng: offerBoard.routeRng({ poiId: mom.id, slot: 'eve', k: 0 }),
       dest: { kind: 'poi', pois: [to], strict: true, anyLeg: true, nearest: true } }) : null
@@ -5406,7 +5418,9 @@ const _snackShop = () => {
 /** DEC-356 (owner, 2026-11-16: "we need to control the menu so the player doesn't spend all their money"): at a gas station
  *  while the snack or the pump is due, the shelf sells one bag of peanuts and nothing else, so mom's gas money is left for
  *  the tank. Null (for sale) everywhere else. */
-const _snackLock = (e) => !_tutDrive() || _servicePoi?.type !== 'gasStation' || !['snack', 'pump'].includes(_dayStop()) ? null
+// FEAT-403 (DEC-801): the snack is now followed by the camp (no pump after it), so the one-bag rule holds through 'camp' too.
+const _snackLock = (e) => !_tutDrive() || _servicePoi?.type !== 'gasStation' || !['snack', 'pump', 'camp'].includes(_dayStop()) ? null
+  : _dayStop() === 'pump' ? 'the $3 is for gas'   // FEAT-403 (DEC-776): the early stop sells only the tank [DEFAULT] words
   : e.id !== TUT_SNACK ? 'Katie asked for the peanuts' : _snackOnBoard() ? 'one bag will do' : null
 /** FEAT-288 P3b: within reach of the snack's station — Katie's waypoint card takes a drop there and nowhere else. */
 const TUT_SNACK_WAYPOINT_M = 150   // m — the station's own road point is well inside; a pad's row-centered drop lands on it
@@ -5418,10 +5432,13 @@ const _fillSnack = (cards) => cards.map(c => c.hi ? { ...c, hi: c.hi.map(q => q.
 function _tutWaypointOk (p) {
   return allows('map: drop / clear the waypoint') && (!p || dialogueSystem.current()?.until !== 'waypoint' || _nearSnack(p))
 }
-/** Mom's money (DEC-306): the bag's shelf price today in whole dollars, plus the gas money she does not mention — the
- *  wallet is topped up to it from her hand-over until the bag is bought, so spending it on something else first cannot
- *  strand the errand. */
-const _momCash = () => Math.ceil(shelfPrice({ id: TUT_SNACK }) * economySystem.tierNow()) + TUT_PARAMS.gasCash
+/** Mom's money at her door (DEC-305, DEC-777): the bag's shelf price today in whole dollars — the wallet is topped up to it
+ *  from her hand-over until the bag is bought, so spending it on something else first cannot strand the errand. Her gas
+ *  money (TUT_PARAMS.gasCash) comes with her gas call instead (_gasCallPaid). */
+const _momCash = () => Math.ceil(shelfPrice({ id: TUT_SNACK }) * economySystem.tierNow())
+/** FEAT-403 (DEC-777: "your wallet can move while shes on the phone"): her gas money is in hand from the card of her gas
+ *  call that names it (`pays: 'gas'`) until the fill-up is done — not before it (her ring, her first card). */
+const _gasCallPaid = () => dialogueSystem.has('tut-gas') && !(dialogueSystem.current()?.call === 'ring' || TUT['tut-gas'].slice(0, TUT['tut-gas'].findIndex(c => c.pays === 'gas')).includes(dialogueSystem.current()))
 /** The camping area's door: the road point the camp zone nearest the station was grown from (its middle, FEAT-299), as
  *  the waypoint's door is (`_setWaypoint`). Looked for until found, then kept for the region (onRegionLive clears it). */
 let _snackCampDoor = null
@@ -5475,8 +5492,10 @@ function _flatSpare () {
  *  did — the near-empty tank, the scripted flat, the flat spare (re-inflated, or taken back when it was granted). */
 function _undoWorstDay () {
   // BUG-183: the station's visit too, mid-fill — undone, not paid: the tank and wallet a skip before it would have.
-  if (_evePump && !_evePump.done) {
-    if (fuelStop.isOpen && fuelStop.poiId === _evePump.q.id) { fuelStop.reset(); setPumpFlow(false) }
+  // FEAT-403 (DEC-776): the fill-up is now the day's FIRST stop, so a skip often comes after it — the tank goes back to a
+  // clean skip's either way (the $3 of gas was the tutorial's, like her money below).
+  if (_evePump) {
+    if (!_evePump.done && fuelStop.isOpen && fuelStop.poiId === _evePump.q.id) { fuelStop.reset(); setPumpFlow(false) }
     vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * RANGER_PARAMS.fuelStartFrac
   }
   if (_eveFlat) damageModel.flat[0] = false
@@ -5485,17 +5504,22 @@ function _undoWorstDay () {
   _evePump = null; _eveFlat = false; _eveTowed = false; _eveSpare = null
   if (_dayStop() === 'snack') _setWaypoint(null)   // FEAT-288 P3b: the pin Katie's map beat had you drop on the station
   if (missionSystem.mission?.noFail) missionSystem.exit()   // FEAT-395: her job in hand goes with the tutorial
-  // DEC-150/306: mom's money goes too. FEAT-395 (DEC-713): a skip starts where her top-up brings a played run, the paycheck + TUT_JOB.pay.S.
-  economySystem.withholdPaycheck(TUT_JOB.pay.S)
+  // DEC-150/306: mom's money goes too. DEC-802: a skip starts where her top-up brings a played run, the paycheck + TUT_TOPUP.
+  economySystem.withholdPaycheck(TUT_TOPUP)
   // DEC-238: the errand's pack back on the truck, from the ground or (still at mom's) anew.
   const g = _packOnGround()
   if (g) { _dropGroundHandle(g); takeWorldItem(runWorldItems.items.indexOf(g)) }
   if (!_packOnBoard()) inventorySystem.restoreEntry(startingPack())
 }
 
-/** FEAT-184 stage 3: at a played opening's start, the near-empty tank and its fill-up at the snack's station (DEC-306). */
+/** FEAT-184 stage 3: at a played opening's start, the near-empty tank and its fill-up — FEAT-403 (DEC-776): at the station
+ *  nearest the joint, the first stop, once mom's gas call has played. */
+const _gasShop = () => {
+  const j = _joint(), d = q => Math.hypot(q.x - j.x, q.z - j.z)
+  return j ? poiSystem.list().filter(q => q.type === 'gasStation').sort((a, b) => d(a) - d(b))[0] ?? null : null
+}
 function _planEvePump () {
-  const q = _snackShop()
+  const q = _gasShop()
   _evePump = q && { q, done: false }
   if (q) vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * TUT_PARAMS.lowTankFrac
 }
@@ -5627,7 +5651,8 @@ function _eveningBeats () {
     _stampClock(stop)
     // DEC-305: parked at her door, her hand-over — Larry's old pack tossed by her steps, the pick-up lesson — and her
     // money (DEC-306); parked at Larry's with the pack, his gift.
-    if (stop === 'mom' && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
+    // FEAT-403 (DEC-776): not while the early fill-up is still due — her gas call (below) sends you back to the pump first.
+    if (stop === 'mom' && !(_evePump && !_evePump.done) && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
     if (stop === 'pack') { _tossPack(); if (_packOnGround()) _tut('tut-pickup') }
     // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; its cards
     // on accept, the details lesson once the run is under way.
@@ -5642,15 +5667,16 @@ function _eveningBeats () {
     // her map beat had you drop on it is spent here (it was the lesson's: no pin may outlive the tutorial).
     if (stop === 'snack' && serviceScreen.isOpen && _servicePoi?.id === _snackShop()?.id && !dialogueSystem.has('tut-shop')) { _setWaypoint(null); _tut('tut-shop') }
     if (dialogueSystem.has('tut-handover') && !_snackBought() && economySystem.money() < _momCash()) economySystem.addSpot(_momCash() - economySystem.money())
-    // DEC-323: the peanuts bought at the store, mom calls as the shop closes (DEC-422; DEC-345 had it on the brake) and sends
-    // you to a pump.
-    if (stop === 'pump' && !serviceScreen.isOpen) _tut('tut-gas')
+    // FEAT-403 (DEC-776, DEC-777): mom's call over, she calls back about the gas — live, on the way — and her $3 lands in
+    // the wallet on the card that names it; it stays topped up until the fill-up, so no other spend can strand the pump.
+    if (stop === 'mom' && _evePump && !_evePump.done && dialogueSystem.has(DLG.momCall)) _tut('tut-gas')
+    if (stop === 'pump' && _gasCallPaid() && economySystem.money() < TUT_PARAMS.gasCash) economySystem.addSpot(TUT_PARAMS.gasCash - economySystem.money())
     // DEC-346: the camping area, the old McGill ranch — mom's send-off, the line and the map's pin already on it
     // (_tutRanchPin); arrived (its zone, or the waypoint's radius at its door) Katie calls and walks you through the camp:
     // the hunt, the vibe bar once you look, the snack once camp is made. A camp made there with the peanuts eaten (before
     // or in it), Katie's talk in person (DEC-347), which stamps 17:00. No camping area on this world: it comes at once.
     if (stop === 'camp') {
-      _tut('tut-snackcamp')
+      dialogueSystem.restoreSeen(['tut-snackcamp'])   // FEAT-403: no card now (the tank was filled first); the key marks the bag bought for a resume
       const door = _campDoor()
       // DEC-356: camp made anywhere short of the ranch skips her arrival call (the pin and the line go with the camp); the
       // snack's card does not wait on it, so no order of arrival and camp can strand the day.
@@ -5678,8 +5704,7 @@ function _showResetCountdown (n) {
   el.style.opacity = n ? '1' : '0'
 }
 function _eveningLessons (q, v, stop) {
-  // FEAT-184 stage 3: the pedals once the key has caught.
-  if (vehicleState.ignition?.state === 'running') _tut('tut-drive')
+  _firstDrive(v)
   // Stage 4: on the drive home from the camping area (DEC-304), FLAT.alongM along its line (FEAT-288 P4: before the
   // tunnel), the front left goes flat — once. Then V shows it.
   if (stop === 'home') {
@@ -5707,7 +5732,15 @@ function _eveningLessons (q, v, stop) {
 function _stampClock (stop) {
   const h = stop === 'home' && dialogueSystem.has('tut-home') ? TUT_STAMPS.bed : TUT_STAMPS[stop]
   const at = h == null ? -Infinity : (OPENING_START.day - 1) * 24 + h
-  if (daySystem.clockH() < at) daySystem.advanceMinutes((at - daySystem.clockH()) * 60)
+  if (daySystem.clockH() < at) _stampTo = Math.max(_stampTo, at)
+}
+/** FEAT-403 (DEC-778: "animate the timeskip so its a fast rate not a pure skip ... no need to mention it"): a stamp runs the
+ *  clock up to its hour at TUT_PARAMS.skipHPerS game hours a real second, the sky moving with it, instead of jumping.
+ *  Per rendered frame, on real time (the pause stops it); the hours pass as hours do (DaySystem.update: energy drains). */
+let _stampTo = -Infinity
+function _stampRun (dt) {
+  const left = _stampTo - daySystem.clockH()
+  if (left > 0) daySystem.update(Math.min(left, TUT_PARAMS.skipHPerS * dt) * secPerGameH())
 }
 
 /** The evening is over (a sleep, or 07:00 awake): the morning leg, back to the joint for the paycheck (DEC-153). */
@@ -5820,7 +5853,7 @@ function _resetRunLocals () {
   fuelStop.reset(); _pumpReceiptT = 0; _showResetCountdown(0)
   _waypoint = null
   _evePump = null; _eveFlatR = null; _eveFlat = false; _eveTowed = false; _eveSpare = null; _eveOffAt = null
-  _momOwes.part = _momOwes.labour = _momOwes.patch = true; _skipArmedUntil = 0
+  _momOwes.part = _momOwes.labour = _momOwes.patch = true; _skipArmedUntil = 0; _stampTo = -Infinity
   exitFreecam()
 }
 
@@ -5886,9 +5919,7 @@ function _playTutorial () {
   if (pi >= 0) inventorySystem.remove(pi)
   _syncTutCard()
   if (TUT_SEED_RETURNS && !_returnSeed) _returnSeed = _resolveSeed('')
-  _cardHold = true
-  dialogueSystem.play(DLG.momCall, MOM_CALL)   // the firing day; FEAT-184: the key first (her call's last card, DEC-354)
-  _renderDialogue()
+  // FEAT-403 (DEC-775): no card here — the first drive's prompts and mom's call are _firstDrive's
 }
 document.getElementById('tc-play')?.addEventListener('click', () => { if (_tutCardOpen) _playTutorial() })
 document.getElementById('tc-skip')?.addEventListener('click', () => {
@@ -5937,12 +5968,10 @@ function _tut (key, cards = TUT[key], done = null, always = false) {
 /** DEC-359: the action a card with `until` waits for. Each is true once the player has done what the card asked (or it
  *  can no longer matter). A card never clears on a click-through, and never freezes the game while it waits. */
 const _UNTIL = {
-  engine: () => vehicleState.ignition?.state === 'running',
   pickup: () => !_packOnGround(),
   accepted: () => missionSystem.isOnJob(),   // FEAT-395: her job taken
   details: () => _jbDetails || !missionSystem.isOnJob(),   // FEAT-395: the job details reopened (or the job is over)
   damage: () => damageScreen.isOpen,
-  diagback: () => !damageScreen.isOpen,   // FEAT-288 P3a: out of the diagnostics, on to the inventory
   spare: () => dialogueSystem.has('tut-spareflat') || _tutQueue.some(t => t.key === 'tut-spareflat'),   // the swap was tried (the spare is flat, DEC-151)
   recovery: () => _recoveryOpen || dialogueSystem.has('tut-tow') || _tutQueue.some(t => t.key === 'tut-tow'),   // X queues the tow's card behind this one
   lights: () => getHeadlightMode() > 0,
@@ -5968,6 +5997,18 @@ const _UNTIL = {
 function _untilTick () {
   const u = dialogueSystem.current()?.until
   if (u && _UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() }
+  if (dialogueSystem.tickLive(_playedS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
+}
+/** FEAT-403 (DEC-775): the tutorial's first drive. No card before it: the key's System prompt while the engine is off, the
+ *  pedals' while it runs (each re-flashed here, so it stays up while true and fades once not); once the truck is
+ *  TUT_PARAMS.callM from the joint, Billy is on the phone to mom (MOM_CALL, live cards, read on the move). */
+function _firstDrive (vp) {
+  if (dialogueSystem.has(DLG.momCall)) return
+  const j = _joint()
+  if (!j || Math.hypot(vp.x - j.x, vp.z - j.z) >= TUT_PARAMS.callM) { _tut(DLG.momCall, MOM_CALL); return }
+  if (dialogueSystem.active) return
+  if (vehicleState.ignition?.state !== 'running') showIgnitionHint()
+  else _flash(document.getElementById('drive-hint'), 1500)
 }
 function _pumpTut () {
   if (!_tutQueue.length || dialogueSystem.active || _heldPause() || _pauseOpen || storySystem.isEntering()) return
@@ -5999,9 +6040,8 @@ function _checkOpeningEnd () {
   if (_returnSeed) { _returnToRunWorld(); return }
   if (skipped && !dialogueSystem.has(DLG.bossCheck)) { _tut(DLG.bossCheck, BOSS_CHECK, null, true); return }
   _topUpLunches()
-  _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL, null, true)   // Larry's call: DEC-326's two cards, or DEC-236's four on a skip
+  _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL, null, true)   // DEC-805: Larry's call, after Katie's on a skip
   _markPlayed()   // FEAT-184: the tutorial is over
-  if (!skipped) hintsTaught()   // FEAT-395: what it taught starts as seen; a skip leaves the hints live
 }
 
 // ── FEAT-61: the paper route ───────────────────────────────────────────────────────────────
@@ -6081,8 +6121,8 @@ gpsSystem = new GpsSystem(scene, {
     if (missionSystem?.mission?.approach) return null
     // FEAT-170: the opening's evening has no job, only the way home to mom's (FEAT-184: the morning's, back to the joint).
     // BUG-203: no line (so no "Wrong way", gps.js _updateWrongWay) while the opening owns the screen — the firing, the
-    // intro's card, mom's call — until her pedals card ('tut-drive') says to follow it.
-    if (_tutDrive()) return _firingDay() && !dialogueSystem.has('tut-drive') ? null : _tutLine(_homeGuide())   // BUG-118: re-planned from the truck when it strays
+    // intro's card — until "play" is chosen (FEAT-403, DEC-775: the line is up from the key's prompt on).
+    if (_tutDrive()) return _firingDay() && !dialogueSystem.has(DLG.played) ? null : _tutLine(_homeGuide())   // BUG-118: re-planned from the truck when it strays
     // FEAT-267: a demolition job's GPS is the leg to the next cluster on the remaining tour (_updateSite).
     if (_site?.guide.leg && _site.mission === missionSystem.mission && missionSystem.isOnJob()) return _site.guide.leg
     if (s === 'countdown' || s === 'staging' || s === 'running') return _tutLine(missionSystem.guideRoute())
@@ -6735,9 +6775,9 @@ function _pumpPrice (q) {
 }
 
 /** The pump island whose zone the truck is in (story mode, no dialogue up), or null. */
-/** DEC-323: on the firing day's snack stop the pumps are shut and their halos hidden — the peanuts are bought from a
- *  shopping spot; once they are, mom sends you to a pump as you pull away. */
-function _pumpsShut () { return _firingDay() && dialogueSystem.has(DLG.played) && _dayStop() === 'snack' }
+/** DEC-323 → DEC-801: on a played firing day every pump is shut and its halo hidden but while the early fill-up is the
+ *  stop (DEC-776) — the tank is done by the snack, whose peanuts are bought from a shopping spot. */
+function _pumpsShut () { return _firingDay() && dialogueSystem.has(DLG.played) && (_dayStop() !== 'pump' || !_gasCallPaid()) }   // DEC-804: a short leg — the pump waits for her $3
 function _pumpInReach () {
   if (!storySystem.isActive() || storySystem.isEntering()) return null
   if (_campUi || _campBusy || _pumpsShut()) return null
@@ -6878,7 +6918,7 @@ function _renderPumpDisplay (dt) {
   const pay = !padBByMotion() ? `release the handbrake ${keycap('Space')} to pay`
     : `<span class="kc-kb">release the handbrake ${keycap('Space')} to pay</span><span class="kc-pad">release the handbrake ${keycap('Space')} to pay · ${keycap('Esc', 'B')}back</span>`
   document.getElementById('pd-hint').innerHTML = !fuelStop.isOpen ? 'thank you — drive safe'
-    : _momMakesYouFill() ? `mom says fill it up · hold ${keycap('F')} till the money's gone`   // FEAT-184 PLACEHOLDER words
+    : _momMakesYouFill() ? `mom's $${TUT_PARAMS.gasCash} of gas · hold ${keycap('F')} till the sale reads $${TUT_PARAMS.gasCash.toFixed(2)}`   // FEAT-403 (FEAT-404 row 3): her one rule, [DEFAULT] words
     : full ? `${fuelStop.cans.length ? 'all full' : 'tank full'} · ${pay}`
     : broke ? `that's all you can afford · ${pay}`
     : tankFull ? `tank full · hold ${keycap('F')} to fill the jerry can · ${pay}`
@@ -6989,6 +7029,10 @@ function _pickSpare (e) {
     onClose: _backToInventory,
   })
 }
+
+// FEAT-403 (DEC-781: "swap from the condition screen"): the condition screen's own "Fit the spare", beside the flat.
+damageScreen.spare = () => runInventory.entries.some(e => e.id === 'spareTire')
+damageScreen.onSpare = () => inventorySystem.use('spareTire')   // the item's own use: ITEMS.spareTire → _pickSpare
 
 /** FEAT-177: the damage screen's "Swap two wheels" — pick one corner, then the button for the other. */
 const _CORNER_WORD = ['front left', 'front right', 'rear left', 'rear right']
@@ -8049,7 +8093,7 @@ function _sleepAtCamp () {
     // Stage 4, the morning: breakfast if you slept at hers (the evening's end above has fed you), then her card.
     if (evening && atMoms && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')   // DEC-426 (Q4)
     if (evening && atMoms) _tut('tut-breakfast')
-    if (evening && atMoms && economySystem.topUp(TUT_JOB.pay.S) > 0) _tut('tut-topup')   // FEAT-395 (DEC-713): mom gives the difference
+    if (evening && atMoms && economySystem.topUp(TUT_TOPUP) > 0) _tut('tut-topup')   // DEC-802: mom tops up to $10, the $10 paycheck to come
     // FEAT-33: you turned the key off to make camp, so you wake to a dead truck and start the
     // morning by starting it. This is the diegetic bookend the ignition exists for (SM-INV-6) —
     // and on a worn engine it is also the morning's first piece of news about what you're driving.
@@ -8247,7 +8291,6 @@ function _renderCampUI () {
       // because a grayed "no view" would read as a promise the site broke rather than a fact.
       const vf = (st.site.viewScore ?? 0) / VIBE_W.view
       const vista = vf >= CAMP_VIEW_BIG ? 'big view' : vf >= CAMP_VIEW_OK ? 'open outlook' : ''
-      hintFire('vibe')   // FEAT-409
       body.innerHTML = `<span class="cp-stat">Camp Vibe ${(vibe * 100) | 0}%</span>`
         + ` &middot; <span class="cp-flat">${ground}</span>`
         + (vista ? ` &middot; <span class="cp-view">${vista}</span>` : '')
@@ -10259,8 +10302,6 @@ const storySystem = new StorySystem({
     roadSystem.update(roadStreamCenter())
   },
 })
-// FEAT-395: the pad drove for the first time (gamepad.js sets body.pad-on): its three partly taught gestures. Below storySystem: an observer above it fired in its TDZ (pad-e2e console error).
-new MutationObserver(() => { if (document.body.classList.contains('pad-on') && storySystem.isActive() && !_inTutorial()) { hintFire('padMap'); hintFire('padDrive'); hintFire('holdB') } }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
 initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
 
 // ── Story-mode seed prompt (FEAT-43) ──────────────────────────────────────────────────────
@@ -11193,6 +11234,7 @@ document.addEventListener('keydown', e => {
   // BUG-119: Esc / pad B on the towel's confirm is its back — it fell through to the pause toggle, which showed the
   // menu over the still-open card, and the pad (menu-nav reads the card first) kept driving the card.
   if (document.getElementById('towel-card').style.display === 'flex') { document.getElementById('tc-back').click(); return }
+  if (fuelStop.isOpen && _momMakesYouFill()) return   // FEAT-403 (FEAT-404 row 3): at mom's pump Esc neither leaves nor pauses — hold F
   // FEAT-90: an open damage screen takes Esc too — one press closes it, the next one pauses. FEAT-122 / SM-3: same rule for the
   // inventory and the shop (the map over it goes first). DEC-573: the cards, the Recovery card, the map and the job details are
   // the same walk (_topWindowClose), and B (key or pad) is the same BACK; only with nothing open does Esc pause.
@@ -11485,6 +11527,9 @@ function loop (t) {
   } else if (storySystem.isActive() && !storySystem.isEntering() && !_pauseOpen && !_runEnded) {
     _playedS += frameTime   // FEAT-146: playtime — a live run, not paused (the clamp drops a hidden tab's gap)
   }
+  // FEAT-403 (DEC-778): a tutorial stamp's run-up goes on real time, not the sim step — a stamp lands while a held card (Katie's
+  // talk at camp) holds the sim, and the old jump landed then too. Only the pause stops it.
+  if (!_pauseOpen && !_runEnded && storySystem.isActive() && !storySystem.isEntering()) _stampRun(frameTime)
   if (_pauseOpen) _syncPauseSave()   // save & exit follows the brake while the menu is up
   damageHUD.update(frameTime)   // SM-3 diagnostic readout — returns on the first line while hidden
   damageScreen.update(frameTime)   // FEAT-90: alert detection + icon tint at 10 Hz

@@ -105,8 +105,6 @@ export function hintUse (id) {
   _save()
 }
 
-/** The tutorial was played through: what it taught is known. */
-export function hintsTaught () { for (const h of HINTS) if (h.taught) hintUse(h.id) }
 
 /** The how-to page's list: every hint seen, as HTML lines. */
 export const hintsSeen = () => HINTS.filter(h => _st.h[h.id]?.n).map(_html)

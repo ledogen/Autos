@@ -4,7 +4,7 @@
 //    selector whose #ids and data-ids exist (index.html / src, data/items.js).
 // 2. The base lock refuses exactly LOCKED — never driving, the brake, the key, lights, the map, pause, back, the reset.
 // 3. Elements: a step with `allow` locks the in-game cards' other elements; back always works; pause / settings never lock.
-// 3b. P3a's lessons (FEAT-288 P3a): the flat → diagnostics → inventory → spare → tow path, break camp under Katie's talk,
+// 3b. P3a's lessons (FEAT-288 P3a; FEAT-403 DEC-781: the spare from the condition screen): the flat → diagnostics → spare → tow path, break camp under Katie's talk,
 //     eating only the lesson's item, the sleep card's slider, and between cards (BETWEEN) the inventory / damage screen
 //     locked while the shop, the camp card, the job card and the tow stay free.
 // 3c. P3b's lessons (FEAT-288 P3b): the map beat (the map, Shopping, a waypoint on the station only, the legend, the map
@@ -15,6 +15,7 @@
 //    in place, a change of speaker slides the old card out to the right and the new one in from the left (FEAT-305: one
 //    way, every change), the first card enters from the left and the last leaves to the right. (The browser
 //    half — the slide on screen, a press mid-slide, reduced motion — is test/cdp-smoke.mjs's opening step.)
+// 6. FEAT-403 (DEC-775): the first drive — Mom's call as live cards, no card before the first control.
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { BINDINGS } from '../src/gamepad.js'
@@ -83,17 +84,17 @@ ok(!allowsEl(el('camp-icon', ['#hud-icons']), flat) && !allowsEl(el('inv-icon', 
 ok(allowsEl(el('', ['#svc-screen'], ['button']), BASE), 'a step without allow leaves the cards free (the shop)')
 
 // ── 3b. P3a's lessons ──
-const [diag, spare] = DLG.TUT['tut-damage']
-const swap = el('', ['#dmg-screen'], ['button', '.ds-swap'])
-ok(allows('damage screen', diag) && !allows('inventory', diag), 'diagnostics card: V (to close it) only, the inventory locked')
+// FEAT-403 (DEC-781): one card — the condition screen's own "Fit the spare", then the flat corner; no route out.
+const [diag] = DLG.TUT['tut-damage'], spare = diag
+const swap = el('', ['#dmg-screen'], ['button', '.ds-swap']), fit = el('', ['#dmg-screen'], ['button', '#dmg-screen [data-act="spare"]'])
+ok(DLG.TUT['tut-damage'].length === 1 && diag.until === 'spare', 'DEC-781: the damage card waits for the spare, on the condition screen')
+ok(allows('damage screen', diag) && !allows('inventory', diag) && !allows('recovery', diag), 'diagnostics card: V only, the inventory locked')
 ok(allowsEl(el('', ['#dmg-screen'], ['.ds-row']), diag) && allowsEl(el('', ['#dmg-screen'], ['.ds-part']), diag), 'diagnostics card: the rows and the diagram stay live (hover)')
-ok(!allowsEl(swap, diag), 'diagnostics card: "Swap two wheels" is locked')
+ok(!allowsEl(swap, diag) && allowsEl(fit, diag), 'diagnostics card: "Swap two wheels" is locked, "Fit the spare" is live')
 ok(allowsEl(el('', ['#dmg-screen'], ['[data-act="close"]']), diag), 'diagnostics card: back is live')
-ok(diag.until === 'diagback' && spare.until === 'spare', 'the damage cards wait for the back, then the spare')
-ok(allows('inventory', spare) && !allows('damage screen', spare) && !allows('recovery', spare), 'spare card: the inventory only (no V back into the diagnostics)')
-ok(allowsEl(el('', ['#inv-screen'], ['.inv-slot[data-id="spareTire"]']), spare) && !allowsEl(el('', ['#inv-screen'], ['.inv-slot[data-id="packedLunch"]']), spare),
-  'spare card: the spare\'s slot is live, the food is not')
-ok(allowsEl(el('', ['#dmg-screen', '#dmg-screen.picking'], ['button']), spare) && !allowsEl(swap, spare), 'spare card: the tire picker is live, the plain damage screen is not')
+ok(allowsEl(el('', ['#dmg-screen', '#dmg-screen.picking'], ['button']), spare), 'spare card: the tire picker is live')
+ok(/damageScreen\.onSpare = \(\) => inventorySystem\.use\('spareTire'\)/.test(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'))
+  && /data-act="spare">Fit the spare</.test(readFileSync(new URL('../src/damage-screen.js', import.meta.url), 'utf8')), 'DEC-781: the condition screen fits the spare itself')
 const sleep = DLG.TUT['tut-moms'].at(-1)
 ok(sleep.until === 'slept' && /\{alarm\}/.test(sleep.text), "mom's last card waits for the night on the alarm")
 for (const id of ['cp-sleep', 'cp-hours', 'cp-sleep-go']) ok(allowsEl(el(id, ['#camp-panel']), sleep), `sleep card: #${id} is live`)
@@ -137,7 +138,13 @@ for (const c of [pick, pay, bye]) ok(['inventory', 'damage screen', 'camp', 'rec
 const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
 const untils = new Set([...(mainSrc.match(/const _UNTIL = \{([\s\S]*?)\n\}/)?.[1] ?? '').matchAll(/^  (\w+): /gm)].map(m => m[1]))
 for (const [name, c] of cards) if (c.until) ok(untils.has(c.until), `${name}: until '${c.until}' is a main.js _UNTIL action`)
-ok(/stop === 'pump' && !serviceScreen\.isOpen\) _tut\('tut-gas'\)/.test(mainSrc), "main.js: mom's gas call fires as the shop closes, not on the brake")
+// FEAT-403 (DEC-776, DEC-777, DEC-801): the gas call follows Billy's call on the road; the station nearest the joint is the
+// first stop; her $3 lands on the card that names it; every other pump of the day is shut.
+ok(/if \(stop === 'mom' && _evePump && !_evePump\.done && dialogueSystem\.has\(DLG\.momCall\)\) _tut\('tut-gas'\)/.test(mainSrc), "DEC-776: mom's gas call follows her first call, on the way")
+ok(DLG.TUT['tut-gas'].every(c => c.live && c.phone) && DLG.TUT['tut-gas'].filter(c => c.pays === 'gas').length === 1 && !DLG.TUT['tut-gas'].at(-1).holds, 'DEC-777: the gas call is live, one card pays, it hangs up')
+ok(/: _evePump && !_evePump\.done && dialogueSystem\.has\('tut-gas'\) \? 'pump'[^\n]*\n  : !dialogueSystem\.has\('tut-handover'\) \? 'mom'/.test(mainSrc), 'DEC-776: the pump is the stop before her door')
+ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
+ok(!('tut-snackcamp' in DLG.TUT) && !/pump: 10/.test(mainSrc), 'the old send-off card and the pump stamp are gone')
 ok(/onWaypoint: \(p\) => [^\n]*_tutWaypointOk\(p\) && _setWaypoint\(p\)/.test(mainSrc), 'main.js: every waypoint drop passes _tutWaypointOk')
 
 // ── 4. release ──
@@ -180,7 +187,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
         `P8: ${f[i - 1].speaker} → ${f[i].speaker} (${same ? 'cycle' : 'slide'}): ${JSON.stringify(m[i])}`)
     }
   }
-  ok(changes > 5, `P8: the scripts hold ${changes} changes of speaker (the ring card → the caller counts)`) }
+  ok(changes >= 5, `P8 (FEAT-403: the firing and her first call lost one each): the scripts hold ${changes} changes of speaker (the ring card → the caller counts)`) }
 
 // ── 6. FEAT-305 (tutorial round 5) ──
 { const nav = readFileSync(new URL('../src/menu-nav.js', import.meta.url), 'utf8'), hud = readFileSync(new URL('../src/hud-menu.js', import.meta.url), 'utf8')
@@ -199,7 +206,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/if \(!k\.closest\('\.kc-pad'\) && _DLG_PAD_KEYS\.has/.test(dlgView), 'item 4: a pad half\'s dlg-key is not re-read as a keyboard key')
   ok(Object.values(DLG.TUT).flat().every(c => !/>View</.test(c.text)), 'item 6: no card names the pad\'s View')
   // item 11: a press-any card shuts the screens under it; item 12: the lesson's spare fits only the flat corner
-  ok(/if \(card && card !== _dlg\.card && !card\.until\) \{ damageScreen\.close\(\); inventoryScreen\.close\(\) \}/.test(dlgView), 'item 11: a card that owns every key shuts the inventory under it')
+  ok(/if \(card && card !== _dlg\.card && !card\.until && !card\.live\) \{ damageScreen\.close\(\); inventoryScreen\.close\(\) \}/.test(dlgView), 'item 11: a card that owns every key shuts the inventory under it (FEAT-403: a live one owns none)')
   ok(/corner: \(c\) => trap \? damageModel\.flat\[c\] : !e\.flat/.test(main), 'item 12: the trap\'s spare is offered the flat corner alone') }
 
 // FEAT-350 (DEC-578): the inventory opens moving, eating works moving, every other action keeps the parking brake.
@@ -211,6 +218,44 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/el\.matches\('#inv-icon\.ready'\)/.test(hud) && /#hud-icons \.hud-icon:not\(#camp-icon, #close-icon, #jobdet-icon, #inv-icon\.ready\)|\.hud-icon:not\(#camp-icon, #close-icon, #jobdet-icon, #inv-icon\.ready\)/.test(html), 'DEC-578: the side list walks Inventory and inks it moving')
   const day = readFileSync(new URL('../src/day.js', import.meta.url), 'utf8')
   ok(!/eat \(satietyH\) \{[^}]*advance/.test(day), 'DEC-578: eating advances no game time (day.js eat() only sets the satiety counter)') }
+
+// 6. FEAT-403 (DEC-775): the first drive. Mom's call is live cards (read while driving): none holds the sim or the keys,
+//    each turns by itself after liveS on a pausable clock, the framing click is live too, and no card plays before the
+//    first control (the key and the pedals are System prompts, index.html #ignition-hint / #drive-hint).
+{ const { liveS, LIVE_MIN_S } = await import('../src/dialogue.js')
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  ok(DLG.MOM_CALL.every(c => c.live && c.phone && !c.until && !c.allow), 'DEC-775: every MOM_CALL card is live, on the phone, waits for nothing')
+  ok(DLG.MOM_CALL[0].answered && !/how's everything going/.test(DLG.MOM_CALL.map(c => c.text).join(' ')), 'DEC-775: Billy called her (no ring), as if he just told her')
+  { const r = new DialogueSystem(DLG.PHONE); r.play('run-intro', DLG.RUN_INTRO)   // DEC-805: Katie's call, then Larry's — two calls
+    const calls = r._queue.map(c => c.call ? `${c.call}` : c.speaker).join(',')
+    ok(calls === 'ring,Katie,Katie,click,ring,Uncle Larry,Uncle Larry,click', `DEC-805: a skip hears Katie's call, then Larry's: ${calls}`)
+    ok(!/expedition|good deed/i.test(DLG.LARRY_CALL.map(c => c.text).join(' ')), "DEC-805: Larry's call leaves the camp to Katie") }
+  const d = new DialogueSystem(DLG.PHONE)
+  d.play('mom-call', DLG.MOM_CALL)
+  const framed = d._queue.length
+  ok(framed === DLG.MOM_CALL.length + 1 && d._queue.every(c => c.live) && d._queue.at(-1).call === 'click', 'DEC-354: the live call ends on a live <click>, no ring')
+  ok(d.active && !d.holding, 'a live card holds neither the sim nor the keys')
+  let t = 100, turns = 0
+  ok(!d.tickLive(t), 'the first tick only starts its clock')
+  const need = liveS(d.current())
+  ok(need >= LIVE_MIN_S && !d.tickLive(t + need - 0.01), `a live card stays up its reading time (${need.toFixed(1)} s)`)
+  ok(d.tickLive(t + need + 1e-6) && d.progress().n === 2, 'a live card turns by itself once its reading time has run')
+  for (let i = 0; i < 20 && d.active; i++) { t += 60; d.tickLive(t); t += 60; if (d.tickLive(t)) turns++ }
+  ok(!d.active && turns === framed - 1, `the whole call plays out on its own (${turns + 1} of ${framed})`)
+  ok(liveS({ text: 'Hi.' }) === LIVE_MIN_S && liveS({ text: Array(30).fill('word').join(' ') }) > 10, 'liveS: a floor, then longer with the words')
+  ok(!/'tut-drive'/.test(main) && !('tut-drive' in DLG.TUT), "the pedals card ('tut-drive') is retired")
+  ok(!/dialogueSystem\.play\(DLG\.momCall/.test(main) && /_tut\(DLG\.momCall, MOM_CALL\)/.test(main), 'no card on "play": mom\'s call is queued by _firstDrive once rolling')
+  ok(/if \(dialogueSystem\.tickLive\(_playedS\)\) _renderDialogue\(\)/.test(main), 'live cards turn on _playedS (stops when paused)')
+  ok(idExists('drive-hint') && /'ignition-hint', 'drive-hint'/.test(main), 'the pedals prompt exists and hides under a window like the key\'s')
+  // DEC-804: the cards read on the move are live; Enter (the pad's B) turns one early and no other key does; the pump waits for her $3
+  ok(DLG.TUT['tut-vibe'].every(c => c.live) && DLG.TUT['tut-lights'][1].live, 'DEC-804: the hunt\'s vibe cards and the night drive\'s advice are live')
+  ok(/if \(dialogueSystem\.current\(\)\?\.live\) \{\n    if \(e\.key !== 'Enter' \|\| e\.repeat\) return/.test(main), 'DEC-804: Enter turns a live card early, every other key drives on')
+  const gp = readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')
+  ok(/const k = pad\.cardLive\(\) \? 'Enter' : 'Escape'/.test(gp) && /pad\.cardLive = \(\) => !!dialogueSystem\.current\(\)\?\.live/.test(main), "DEC-804: the pad's B turns a live card as Enter")
+  ok(/_dayStop\(\) !== 'pump' \|\| !_gasCallPaid\(\)\)/.test(main), 'DEC-804: the early pump stays shut until her $3 card')
+  ok(/if \(fuelStop\.isOpen && _momMakesYouFill\(\)\) return/.test(main) && /_momMakesYouFill\(\) \? `mom's \$\$\{TUT_PARAMS\.gasCash\}/.test(main),
+    "FEAT-404 row 3: mom's pump states her $3 and Esc does nothing there")
+  ok(/!\['snack', 'pump', 'camp'\]\.includes\(_dayStop\(\)\) \? null/.test(main), 'DEC-356: the peanuts bought (the stop now camp), the shelf still sells no second bag') }
 
 console.log(fails ? `tut-gate: ${fails} FAIL` : `tut-gate: PASS (${steps} steps)`)
 process.exit(fails ? 1 : 0)

@@ -1160,7 +1160,7 @@
        gave out (--bad). Same toast family, a line lower so it never sits on the ignition hint. */
     /* FEAT-172: a stranded truck that can still pay for a tow says so and points at it. Held while stuck,
        a line below the machine's words. */
-    #spawn-toast, #say-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint, #hint-toast {
+    #spawn-toast, #say-toast, #ignition-hint, #drive-hint, #reset-countdown, #machine-word, #stranded-hint, #hint-toast {
       position: fixed;
       left: 50%;
       transform: translateX(-50%);
@@ -1176,7 +1176,7 @@
        "Wrong way" under the tile; BUG-297: and under the top-right dock, --dock-b): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
        writes it from a ResizeObserver; unset with no job, so the 8 % / 14 % / 20 % rows stand). px rides FEAT-248's
        zoom with the stack. */
-    :is(#spawn-toast, #say-toast, #ignition-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
+    :is(#spawn-toast, #say-toast, #ignition-hint, #drive-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
     #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
     #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px, var(--dock-b, 0px) + 60px); }
     /* FEAT-395 (DEC-694): a first-time hint is a System line (olive bar), at the bottom so it never sits on the job stack; 12 px floor. */
@@ -1186,15 +1186,15 @@
     .h-pad { display: none; } body.pad-on .h-pad { display: inline; } body.pad-on .h-kb { display: none; }   /* DEC-704: a hint's keyboard line and its pad line; the device that last drove shows its own */
     #hint-toast .keycap { color: var(--r-ink); border-color: var(--r-ink); background: none; }
     /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
-    body.win-open :is(#spawn-toast, #say-toast, #ignition-hint, #reset-countdown, #machine-word, #stranded-hint) { visibility: hidden; }
+    body.win-open :is(#spawn-toast, #say-toast, #ignition-hint, #drive-hint, #reset-countdown, #machine-word, #stranded-hint) { visibility: hidden; }
     /* FEAT-342 (DEC-573): the strip's toasts in the Roamer card family: paper, 2 px ink border, bold ink words, no glow. A warning (--r-mustard) and
        a failure (--r-red) change the border and a 6 px side bar only; the words stay ink. The key is an ink chip, like the hold-B row's. */
     /* (the toasts' paper look is in the shared rule above) */
     #machine-word { border-left: 6px solid var(--r-mustard); color: var(--r-ink); }
     #machine-word.bad { border-left-color: var(--r-red); color: var(--r-ink); }
-    #ignition-hint .k { color: var(--r-paper); }
-    #ignition-hint .k > span { display: inline-block; min-width: 20px; margin: 0 2px; padding: 0 4px; box-sizing: border-box; background: var(--r-ink); border-radius: 3px; text-align: center; }
-    #ignition-hint .k > .kc-pad { display: none; } body.pad-on #ignition-hint .k > .kc-pad { display: inline-block; } body.pad-on #ignition-hint .k > .kc-kb { display: none; }   /* the rule above won the device swap: both glyphs showed */
+    :is(#ignition-hint, #drive-hint) .k { color: var(--r-paper); }
+    :is(#ignition-hint, #drive-hint) .k > span { display: inline-block; min-width: 20px; margin: 0 2px; padding: 0 4px; box-sizing: border-box; background: var(--r-ink); border-radius: 3px; text-align: center; }
+    :is(#ignition-hint, #drive-hint) .k > .kc-pad { display: none; } body.pad-on :is(#ignition-hint, #drive-hint) .k > .kc-pad { display: inline-block; } body.pad-on :is(#ignition-hint, #drive-hint) .k > .kc-kb { display: none; }   /* the rule above won the device swap: both glyphs showed */
     /* FEAT-47: the doze/blink overlay. Two eyelids that meet in the middle — a crossfade to black
        reads as a fade-out, closing lids read as a blink, which is the whole point. Above the HUD
        and panels, below the story loading screen (z 200). JS only ever writes the two transforms
@@ -2276,6 +2276,8 @@
   <div id="hint-toast"></div>
   <div id="reset-countdown"></div>
   <div id="ignition-hint">hold <span class="k"><span class="kc-kb">I</span><span class="kc-pad kc-round">Y</span></span> to start the truck</div>
+  <!-- FEAT-403 (DEC-775): the tutorial's first drive, after the key catches: the pedals, until the truck is rolling ([DEFAULT] words, System voice) -->
+  <div id="drive-hint"><span class="k"><span class="kc-kb">W</span><span class="kc-pad">RT</span></span> gas &middot; <span class="k"><span class="kc-kb">S</span><span class="kc-pad">LT</span></span> brake &middot; <span class="k"><span class="kc-kb">A</span><span class="kc-kb">D</span><span class="kc-pad">left stick</span></span> steer</div>
 
   <script type="module" src="src/main.js"></script>
 </body>

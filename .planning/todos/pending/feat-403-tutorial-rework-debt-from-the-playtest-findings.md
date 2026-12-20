@@ -12,48 +12,52 @@ lane: A (tutorial lane), Sonnet text; folds into the FEAT-184/229 restructure
 # FEAT-403: Tutorial rework debt: the playtest rows the owner tagged for the restructure
 
 ## Next steps
-Plan written (lane tp1217, 2026-12-17): nine slices below, one lane agent each, in this order. Owner: the deep dive
-`.planning/dives/FEAT-403-tutorial-rework.html` (9 calls). Slices 1 and 3 need none of them and can start now.
-After the last slice the orchestrator re-runs a playtest capture (FEAT-404's next step).
+Re-planned by lane t403 (2026-12-19) to the owner's answers (DEC-775..783), then round 2 (DEC-799..805, 2026-12-20). Order
+is the owner's: get the player driving first, deliver information during play, pause only at objectives and natural stops.
+Everything below is on `land/feat-403-rework` (lane t403) unless marked DONE. **Next: the orchestrator's browser jobs**
+(cdp-smoke full run + pad-e2e; neither has run on this branch), then slice 8 (screenshots) and slice 12 (the goals list).
 
-1. **Loading-screen hints** (FEAT-395 row, DEC-746). Delete `LOAD_HINT_STORY` (src/main.js) and show a line from
-   data/hints.js on the loading screen, device-aware, a different one each load. No new words. Rows for FEAT-409 (rate
-   arrows, Camp Vibe) wait on FEAT-409. Files: src/main.js, src/hints.js. Gate: hints.mjs (+ a check that the note
-   string is gone). Owner: none.
-2. **Live cards + the first drive** (FEAT-404 row 4; also FEAT-403 row 2 if dive `fuel-lamp` = a). A `live: true` card
-   in src/dialogue.js: never holds the sim, moves on by itself after a reading time ([DEFAULT] ~1 s per 12 words, 3 s
-   floor) or on the advance key, drawn bottom-middle (DEC-695); phone framing unchanged (DEC-354). Mom's call splits:
-   ring, greeting and key card before the first control; the rest plays live once the engine runs. FEAT-396's beats
-   reuse the flag. Files: src/dialogue.js, src/dialogue-view.js, data/dialogue.js (MOM_CALL, tut-drive), src/main.js
-   (_tut), index.html. Gate: a new pure-node check in test/ (a live card does not hold, it advances on time) +
-   tut-gate.mjs; BROWSER JOB: cdp-smoke tutorial walk. Owner: dive `live-split`, `fuel-lamp` (the line).
-3. **Cards clear of what they teach** (FEAT-404 row 5). After FEAT-416's capture recheck. One placement rule in
-   src/dialogue-view.js: a card with `hi` targets, or over an open screen (condition, offer, camp, pump), docks to the
-   side or edge away from those rects; the camp card and Katie's card never stack. Gate: a pure-node placement check
-   (rects in, side out); BROWSER JOB: a screenshot set at 100 % and 160 % under wip/FEAT-403/. Owner: a look only.
-4. **The job lesson before the score** (FEAT-404 row 1, FEAT-403 row 3). The tutorial job's clock holds while a
-   tutorial card is up (or starts on the first metre: dive `job-clock`); at accept the `rank` hint shows by the tape,
-   then tut-abandon and tut-details, then the clock runs. TUT_JOB.pay per dive `first-tip`; the top-up to $15
-   (DEC-721) is unchanged. Files: src/main.js (or the src/mission.js tick), data/tutorial.js. Gate: offer-board.mjs,
-   hints.mjs, a new check (the clock stands still while a card is up on a noFail job). Owner: `job-clock`, `first-tip`.
-5. **Mom's money and the clock** (FEAT-403 row 1). Per dive `moms-money` (rec: the peanut money at her door, the $3 gas
-   money with her gas call after Larry's) and `clock-jumps` (rec: drop TUT_STAMPS pack/larry/snack/pump/camp; keep
-   home 17, bed and joint). Files: src/main.js (_momCash, TUT_STAMPS, the addSpot line in _eveningBeats),
-   data/dialogue.js if a line changes. Gate: tutorial-seed.mjs (heavy, `--only`), tut-gate.mjs; BROWSER JOB: cdp-smoke
-   walk. Owner: `moms-money`, `clock-jumps`.
-6. **The pump lesson says one thing** (FEAT-404 row 3). The tutorial pump's hint (pd-hint, `_momMakesYouFill`) states
-   the $3 rule and reads the sale against $3.00; Esc at the tutorial pump does nothing (DEC-443) instead of opening
-   pause over it. Files: src/main.js. Gate: tut-gate.mjs; BROWSER JOB: cdp-smoke walk. Owner: approve the hint line
-   (System voice, button-forward per DEC-704; the agent drafts it as [DEFAULT]).
-7. **The flat shows its fix** (FEAT-404 row 2). Per dive `flat-fix` (rec: unlock and ring the condition screen's
-   "Swap it on" row; tut-damage's allow/hi change and the Esc → Tab step goes). Needs slice 3. Files: data/dialogue.js
-   (tut-damage), src/main.js. Gate: tut-gate.mjs; BROWSER JOB: cdp-smoke walk. Owner: `flat-fix` (+ a line if b).
-8. **Key strip labels** (FEAT-403 row 4). Per dive `key-labels` (rec: a one-word label beside each key, always).
-   Files: index.html, src/hud-menu.js. Gate: none pure-node; BROWSER JOB: a screenshot. Owner: `key-labels`, then a look.
-9. **The second act lines** (FEAT-396 row). Katie: one card in `tut-katie`; Larry: one card in LARRY_CALL and the
-   same card in RUN_INTRO. Data only; the words are the owner's. Files: data/dialogue.js. Gate: tut-gate.mjs.
-   Owner: `second-act` (placement + both lines).
-
+1. **Loading-screen hints** (DEC-746). DONE (ts1, on main).
+2. **The first drive** (DEC-775, DEC-799, DEC-800). BUILT. The firing is the manager's line alone (DEC-800: Katie speaks
+   in the tutorial only; her wrap-up card is retired), then the play / skip card (DEC-799), then no card: the key's prompt
+   (#ignition-hint), the pedals' prompt (#drive-hint, [DEFAULT] words), and 40 m out (TUT_PARAMS.callM [DEFAULT]) Billy's
+   live call to mom (MOM_CALL). Live cards (src/dialogue.js): hold neither sim nor keys, turn after liveS = 1 s + 3 words/s,
+   3 s floor, on the played-time clock. Gate: tut-gate §6.
+3. **Gas stop first** (DEC-776, DEC-777, DEC-801). BUILT. The station nearest the joint is the first stop; her gas call
+   (tut-gas, live) plays on the drive there and its second card puts the $3 in; her door gives only the peanut money. The
+   snack stays at Katie's station after Larry's with its pumps shut (DEC-801). _gasShop / _dayStop 'pump' / _pumpsShut.
+   Gate: tutorial-seed.mjs (the legs), tut-gate.
+4. **Information on the move** (DEC-804). BUILT. The night drive's advice and the hunt's vibe cards are live; Enter (the
+   pad's B, sent as Enter by gamepad.js over a live card) turns one early, every other key drives on; the early pump stays
+   shut until her $3 card. Gate: tut-gate.
+5. **The job lesson before the clock; the cash** (DEC-780, DEC-802). BUILT. Already true: tut-abandon plays on accept and
+   the rank is in tut-joboffer, both before the clock (her job stages inside START_ZONE_R 25 m; the clock starts on leaving
+   it). tut-details stays a running-job card: it teaches bringing the folded details back, and they only fold when the
+   circle is left. Cash: TUT_TOPUP $10 (Mom at breakfast), then the fixed $10 paycheck: $20 every run; a skip starts on the
+   same. Her job pays TUT_JOB.base $1 + a $1 (D) .. $5 (S) tip, so no rank reads a zero tip. Gate: offer-board, tut-gate.
+6. **Time skips run fast** (DEC-778). BUILT. _stampClock sets a target; _stampRun runs the clock up at
+   TUT_PARAMS.skipHPerS = 2 game h a real second ([DEFAULT]) through DaySystem.update (energy drains as hours do).
+7. **The pump lesson says one thing** (FEAT-404 row 3). BUILT. pd-hint: "mom's $3 of gas · hold F till the sale reads
+   $3.00" ([DEFAULT], System voice); Esc at mom's pump does nothing while she makes you fill.
+8. **Cards clear of what they teach** (FEAT-404 row 5). NOT BUILT: needs screenshots at 100 % / 160 % (browser job).
+9. **The flat from the condition screen** (DEC-781). BUILT. The condition screen has its own "Fit the spare" (Wheels
+   tab, while a mounted spare is carried; the item's own use, so the flat-spare trap is unchanged). tut-damage is one card:
+   ring the flat corner and the button, then the corner. The Esc → Tab inventory step (DEC-422's route) is gone.
+10. **Every page named, no repeated hints** (DEC-782, DEC-803). BUILT. Strip pages: Job details (N), Truck (V), Inventory
+    (Tab, now named in tut-breakfast since slice 9 removed it), Camp (Z), Tow (X), abandon (J), and the map (M; the pad's
+    ◂ Back added to MOM_CALL). Hints dropped for every player: vibe, rank, padMap, padDrive, holdB, advance, and with them
+    the `taught` mechanism (hintsTaught). Kept: hints for what the tutorial does not teach (due, rate, camp, quick, ...).
+11. **The second act** (DEC-805, replaces DEC-783's placement). BUILT (words [DEFAULT]). One voice per purpose: Katie =
+    the camp and the deeds, Larry = work and what money buys. Played run: Katie in person (tut-katie, unchanged), Larry's
+    call after the paycheck (LARRY_CALL, now map + paper route + "something to eat, better camping gear, better tires,
+    upgrades for the truck"). Skip and no-opening runs: RUN_INTRO = Katie's short call (camp, deeds) then the same
+    LARRY_CALL, after the manager's check — so the firing still opens every run (DEC-800) and Katie is not before it (the
+    owner was "not crazy about" that). _frame now rings and hangs up each caller. Gate: tut-gate.
+12. **The optional goals** (DEC-805). NOT BUILT. Design: under the goal line (`_goalLine`, src/main.js) four quiet lines,
+    "buy something to eat", "get better camping gear", "get better tires", "upgrade the truck", each ticked off when done,
+    never a popup; shown while the deed beat ('deeds') is the goal. Ticks are set where the thing happens — the service /
+    shop cart's checkout (src/service.js checkout: a food line, a camp-kind item, a tire buyAndFit/exchange, any other part
+    buyAndFit) — kept in runEconomy (saved with the run). Gate: a headless check on the checkout classifier.
 ## Summary
 One home for the findings the owner tagged as tutorial burden, so they are not separate tickets, and the build plan
 that also carries FEAT-404's five rows, FEAT-395's loading-screen hints and FEAT-396's second act. Each slice is one
@@ -79,43 +83,54 @@ Rows:
 - Flat: tut-damage locks the condition screen's swap and sends you through the inventory (DEC-422).
 
 ## Tracker
-- [ ] Mom says where the $5 comes from, and the clock jump is explained or removed (slice 5)
-- [ ] Fuel lamp / low tank is spoken to before the 14-minute silence (slice 2)
-- [ ] First job pays something the player can see (pay and tip not both nil) (slice 4)
-- [ ] Key strip keys introduced (V, X, hold B at least) or labelled (slice 8)
-- [ ] FEAT-404's five rows (slices 2, 3, 4, 6, 7)
+- [x] Owner answered the deep dive FEAT-403-tutorial-rework (DEC-775..783)
+- [x] Owner answered round 2, FEAT-403-round-2 (DEC-799..805)
 - [x] FEAT-395: loading-screen hints replace the loading note (slice 1)
-- [ ] FEAT-396: second act, Katie's camping supplies and Larry's truck upgrades (slice 9)
-- [ ] Owner answered the deep dive FEAT-403-tutorial-rework
+- [ ] The first drive: no card before the first control, Mom's call live while driving (slice 2; built, smoke pending)
+- [ ] Fuel lamp answered at once: the gas stop first, her gas money with her call (slice 3; built, smoke pending)
+- [ ] Information delivered on the move, held cards only at stops (slice 4; built, smoke pending)
+- [ ] Job lessons before the clock; real pay; every run starts on $20 (slice 5; built, smoke pending)
+- [ ] Time skips run fast, unmentioned (slice 6; built, smoke pending)
+- [ ] FEAT-404's five rows (slices 2, 5, 7, 9 built; 8 needs screenshots)
+- [ ] Every strip page mentioned in the tutorial, no repeated hints (slice 10; built)
+- [ ] FEAT-396 / DEC-805: Katie's and Larry's purposes (slice 11; built) and the optional goals (slice 12)
 
 ## Decisions
-Conflicts the plan's recommendations raise with standing records (flagged for the owner, not resolved; each one is a
-question in the dive):
-- DEC-306 (Mom does not mention the gas money): dive `moms-money` (a) and (b) both have her speak of it.
-- DEC-720 (the job's timer keeps running while parked): slice 4 holds the tutorial job's clock while a card is up,
-  parked at her door. Tutorial-only.
-- DEC-422 ("force them out of the diagnostics menu and into the inventory"): dive `flat-fix` (a) swaps from the
-  condition screen instead.
-- DEC-151 (fuel disabled in the tutorial): only dive `fuel-lamp` (b) would turn burn on. Not recommended.
-- DEC-304 (the day's order): only dive `fuel-lamp` (c) would move the gas stop. Not recommended.
-- DEC-442 (no tutorial tips in the actual game): slice 9's Larry line plays after the tutorial; it must stay a story
-  line (DEC-692/695 beats), never an instruction. Slice 1 is the owner's own later ruling (DEC-746), so no conflict.
-- No conflict: DEC-359 (`until` cards do not freeze) and DEC-695 (beats autoplay or skip while driving) are what the
-  live card builds; DEC-354's phone framing is kept; DEC-713/721 leave the run's starting money unchanged.
+Round 1: DEC-775 (first drive), DEC-776 (gas stop before Larry's), DEC-777 (her gas money with her call; supersedes
+DEC-306), DEC-778 (fast time skips), DEC-779 ($20 start; superseded by DEC-802), DEC-780 (job clock on the first drive),
+DEC-781 (flat from the condition screen), DEC-782 (every page mentioned, no labels), DEC-783 (second act; superseded by
+DEC-805).
+Round 2 resolves the five conflicts and both proposals: DEC-799 (keep the play / skip card), DEC-800 (every run opens on
+the manager's line; Katie's dialogue in the tutorial only), DEC-801 (the snack after Larry's, pumps shut), DEC-802 (Mom
+tops up to $10, then the $10 paycheck; supersedes DEC-779), DEC-803 (no hint for what the tutorial teaches, for every
+player), DEC-804 (live cards turn themselves, an optional press turns them early; the slice-2 defaults approved), DEC-805
+(Larry recommends, Katie points at the camp, four optional goals; supersedes DEC-783).
 
 ## Open questions
-All in the deep dive (.planning/dives/FEAT-403-tutorial-rework.html): live-split, fuel-lamp, moms-money, clock-jumps,
-first-tip, job-clock, flat-fix, key-labels, second-act.
+For the owner, from lane t403's round-2 build (none blocks the next slice; each has a built default):
+1. **The words marked [DEFAULT]**: KATIE_CALL and LARRY_CALL (data/dialogue.js, condensed from his own DEC-236 / tut-katie
+   lines; the camp left Larry's call), the pump line, the "Fit the spare" button and its card's second sentence, the
+   breakfast card's inventory key, #drive-hint. tut-gas lost "You're right there, honey. Back out of that spot," (the
+   station is no longer the spot she means).
+2. **The skip's two calls** (DEC-805): built as Katie's call then Larry's, after the manager's check. The other reading
+   of his note (Katie's call before the firing) he was "not crazy about", so it is not built.
+3. **The pad's side menu over a live card**: B over a live card turns the card (DEC-804), so the B-hold menu waits for
+   the card to turn (a few seconds). Acceptable, or should a hold still open the menu?
+4. **tut-details** stays on the running job (see slice 5): the details only fold away once the circle is left, so
+   "bring them back" cannot be taught before. Fine as is?
 
 ## Links
 - .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brackets)
 - .planning/dives/FEAT-403-tutorial-rework.html (the owner's calls for this plan)
+- .planning/dives/FEAT-403-round-2.html (round 2: the five conflicts, proposals A and B, the slice-2 defaults)
 
 ## Files
 data/dialogue.js · data/tutorial.js · data/hints.js · src/main.js (_eveningBeats, TUT_STAMPS, _momCash, pd-hint,
-LOAD_HINT_STORY) · src/dialogue.js · src/dialogue-view.js · src/hints.js · src/hud-menu.js · index.html
+LOAD_HINT_STORY, _stampRun, _frame) · src/dialogue.js · src/dialogue-view.js · src/hints.js · src/hud-menu.js · src/damage-screen.js · src/gamepad.js · src/run-hud.js · index.html · test/tut-gate.mjs · test/tutorial-seed.mjs · test/cdp-smoke.mjs
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
 - 2026-12-17 tp1217: plan written (9 slices in Next steps) + deep dive FEAT-403-tutorial-rework (9 calls). Planning only.
 - 2026-12-17 ts1: slice 1 built: LOAD_HINT_STORY deleted; loading screen shows a random non-anchored data/hints.js line (device-aware, never the same twice running); hints.mjs checks it. 16 gates green.
+- 2026-12-19 t403: dive answers recorded (DEC-775..783; DEC-306, DEC-721 superseded); plan re-ordered (11 slices); slice 2 built on land/feat-403-rework (live cards, the first drive); smoke opening + pad steps rewritten, not run (browser job). Proposal A/B in Open questions.
+- 2026-12-20 t403: round-2 answers recorded (DEC-799..805; DEC-779, DEC-783 superseded). Built slices 3, 4, 5, 6, 7, 9, 10, 11 on land/feat-403-rework; slice 8 (screenshots) and slice 12 (the goals list, designed above) remain. cdp-smoke rewritten to the new flow, not run (browser job).
