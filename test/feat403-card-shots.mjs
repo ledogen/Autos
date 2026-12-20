@@ -5,7 +5,8 @@
 // every card (dialogue panel, Katie's ghost, tut-card, hint toast) against the ringed controls it teaches (.tut-hi) and the screen each sits in. Overlap in px².
 // Output: <out>/<scale>-<w>/NN-<slug>.jpg, <out>/overlaps.json, <out>/index.html (contact sheet, overlapping moments first).
 // Exit 1 when any card overlaps a teach target or leaves the screen (the slice's pass/fail); --report only prints.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, copyFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { jsOrThrow } from './lib/cdp.mjs'
@@ -28,7 +29,8 @@ const MEASURE = String.raw`(() => {
   // What a card teaches = the ringed controls (.tut-hi, the step hi list) and the screen each sits in (src/tut-gate.js placeCard's rule).
   const SCREEN = '#mission-panel, #svc-screen, #inv-screen, #dmg-screen, #map-window, #camp-panel, #recovery-card'
   const rings = [...document.querySelectorAll('.tut-hi')]
-  const teach = [...new Set(rings.flatMap(e => [e, e.closest(SCREEN)]))].filter(e => e && vis(e) && !cards.includes(e) && !cards.some(c => c.contains(e)))
+  const fills = e => { const b = e.getBoundingClientRect(); return b.width * b.height >= 0.6 * innerWidth * innerHeight }   // = tut-gate.js FILLS: a screen that fills the view cannot be cleared; its rings count
+  const teach = [...new Set(rings.flatMap(e => [e, e.closest(SCREEN)]))].filter(e => e && vis(e) && (rings.includes(e) || !fills(e)) && !cards.includes(e) && !cards.some(c => c.contains(e)))
   const hits = []
   for (const c of cards) for (const t of teach) {
     const a = r(c), b = r(t), w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1])
@@ -68,7 +70,24 @@ globalThis.__cardHook = async (client, S) => {
   results.push(moment); writeFileSync(join(OUT, 'overlaps.json'), JSON.stringify(results, null, 1))
 }
 
+// The owner's calls: every moment where a card went to the TOP, or still overlaps, as before | after, in <out>/owner/.
+// Before = a run of the same script on main (--before=<dir>, default the orchestrator's s8-before); matched by card words.
+const BEFORE = resolve(arg('before', join(homedir(), 'CodeShit/CarGame/wip/feat-403/s8-before')))
+function ownerPairs () {
+  const top = m => Object.entries(m.per).filter(([, p]) => p.hits.length || p.off.length || p.cards.some(([nm, r]) => nm === 'dialogue-panel' && r[1] < 60)).map(([d]) => d)
+  const picks = results.map(m => [m, top(m)]).filter(([, d]) => d.length)
+  if (!picks.length) return
+  let before = []; try { before = JSON.parse(readFileSync(join(BEFORE, 'overlaps.json'), 'utf8')) } catch {}
+  const od = join(OUT, 'owner'); mkdirSync(od, { recursive: true })
+  const rows = picks.flatMap(([m, dirs]) => dirs.map(d => {
+    const b = before.find(x => x.text === m.text), bn = b && `${b.n}-${b.slug}.jpg`, an = `${m.n}-${m.slug}.jpg`
+    const img = (src, tag) => { const f = `${d}-${tag}-${an}`; try { copyFileSync(src, join(od, f)); return `<img src="${f}" width="560">` } catch { return '(no shot)' } }
+    return `<tr><th>#${m.n} ${m.text}<br>${d}</th><td>before<br>${bn ? img(join(BEFORE, d, bn), 'before') : '(none)'}</td><td>after<br>${img(join(OUT, d, an), 'after')}</td></tr>`
+  }))
+  writeFileSync(join(od, 'index.html'), `<!doctype html><meta charset=utf-8><title>FEAT-403 s8 owner calls</title><body style="background:#111;color:#ddd;font:12px monospace"><h1>Cards at the top of the screen, or still overlapping</h1><table>${rows.join('\n')}</table>`)
+}
 process.on('exit', code => {
+  try { ownerPairs() } catch (e) { console.log('owner pairs failed: ' + e.message) }
   const bad = results.filter(m => Object.values(m.per).some(p => p.hits.length || p.off.length))
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
   const cell = (m, dir) => { const p = m.per[dir]; return p ? `<td><a href="${dir}/${m.n}-${m.slug}.jpg"><img src="${dir}/${m.n}-${m.slug}.jpg" width="380"></a><br><small>${p.hits.map(h => `${esc(h.card)} over ${esc(h.target)}: ${h.px2} px²`).concat(p.off.map(o => 'OFFSCREEN ' + esc(o))).join('<br>') || 'clear'}</small></td>` : '<td></td>' }

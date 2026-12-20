@@ -83,6 +83,7 @@ function paint () {
  *  screen each sits in (the offer panel round Accept, the shop round its rows, the gauge cluster). Tries the default spot,
  *  then slid sideways to clear, then the top of the screen. Rects are viewport px; a card inside the --ui-zoom layer takes
  *  its translate in zoomed px, so the shift divides by z = rect width / offsetWidth. */
+const FILLS = 0.6   // a screen this much of the viewport (the map, the shop at Big) cannot be cleared
 const SCREEN = '#mission-panel, #svc-screen, #inv-screen, #dmg-screen, #map-window, #camp-panel, #recovery-card'
 let _shift = [0, 0]   // viewport px the card is now moved by (so the next look measures where it WOULD sit)
 const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
@@ -93,8 +94,10 @@ function placeCard (s, hi) {
   if (!me.width) return
   const z = me.width / dp.offsetWidth
   const home = { left: me.left - _shift[0], right: me.right - _shift[0], top: me.top - _shift[1], bottom: me.bottom - _shift[1] }
-  const prot = [...new Set([...(s?.hi ? hi : []), ...[...(s?.hi ? hi : [])].map(e => e.closest(SCREEN))].filter(Boolean))]
-    .filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect())
+  const rings = s?.hi ? [...hi] : []
+  const fills = e => { const r = e.getBoundingClientRect(); return r.width * r.height >= FILLS * innerWidth * innerHeight }
+  const prot = [...new Set([...rings, ...rings.map(e => e.closest(SCREEN))].filter(Boolean))]
+    .filter(e => e.checkVisibility() && (rings.includes(e) || !fills(e))).map(e => e.getBoundingClientRect())   // a screen that fills the view has no clear spot: only its rings count
   const at = (dx, dy) => ({ left: home.left + dx, right: home.right + dx, top: home.top + dy, bottom: home.bottom + dy })
   const ok = (dx, dy) => { const r = at(dx, dy); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && !prot.some(p => _hit(r, p)) }
   let to = [0, 0]
