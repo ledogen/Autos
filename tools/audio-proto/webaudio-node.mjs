@@ -1,6 +1,6 @@
 // tools/audio-proto/webaudio-node.mjs — a minimal Web Audio graph in pure node (FEAT-398 round 4), so a src/*-audio.js module
 // renders OFFLINE without Chrome (DEC-630: lanes never start a browser). It implements only what src/tire-audio.js builds:
-// GainNode, BiquadFilterNode (lowpass / bandpass, the spec's cookbook formulas: lowpass Q in dB, bandpass Q linear),
+// GainNode, BiquadFilterNode (lowpass / highpass / bandpass, the spec's cookbook formulas: lowpass Q in dB, bandpass Q linear),
 // OscillatorNode (sine / triangle / periodic wave), AudioBufferSourceNode (looped), AudioParams with .value,
 // setTargetAtTime and node outputs summed into them (a-rate). Pull-based, one sample at a time, memoised per sample.
 // Not a spec implementation: no channel mixing (mono), no k-rate params, filter coefficients refreshed every 16 samples.
@@ -41,6 +41,8 @@ class Biquad extends Node {
     let b0, b1, b2, a0, a1, a2
     if (this.type === 'lowpass') {
       const a = s / (2 * Math.pow(10, q / 20)); b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a
+    } else if (this.type === 'highpass') {   // FEAT-398 scrub bed; Q in dB like lowpass
+      const a = s / (2 * Math.pow(10, q / 20)); b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a
     } else {   // bandpass, constant 0 dB peak gain
       const a = s / (2 * Math.max(1e-4, q)); b0 = a; b1 = 0; b2 = -a; a0 = 1 + a; a1 = -2 * c; a2 = 1 - a
     }

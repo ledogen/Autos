@@ -379,7 +379,7 @@ export function ensureTireAudio () {
   const scrubHp = ctx.createBiquadFilter()
   scrubHp.type = 'highpass'
   scrubHp.frequency.value = SCRUB_HP
-  scrubHp.Q.value = Math.SQRT1_2
+  scrubHp.Q.value = -3.01   // Web Audio reads lowpass/highpass Q in dB: −3.01 dB = linear 0.707, a flat Butterworth corner
   scrubHp.connect(scrubLp)
   loopNoise(ctx, brown).connect(scrubHp)
 
