@@ -56,7 +56,7 @@ export function keyPlan (text, labels) {
 }
 
 /** The words the decider reads a target slider value from: "slide it until it reads wake 6 am" → "wake 6 am". */
-export const slideTarget = text => /reads\s+(wake [^.,:]+?)(?:,|\.|:|\s+then\b|$)/i.exec(text ?? '')?.[1] ?? null
+export const slideTarget = text => /reads\s+(wake (?:\d{1,2}:\d\d|[^.,:])+?)(?:,|\.|:|\s+then\b|$)/i.exec(text ?? '')?.[1] ?? null   // 12-20: "wake 06:30" whole
 
 // Buttons that carry a screen's main action once its choice is made (a selected slot's use, the picker's do, the tow's
 // confirm, an offer's accept): pressed when nothing on the card names anything else.
@@ -70,12 +70,22 @@ export function objectiveLeftM (strings) {
   }
   return null
 }
+/** The objective's place, read off the HUD line ("1.2 mi - the gas station" → "the gas station"), or null. */
+export function objectiveName (strings) {
+  for (const t of strings ?? []) { const m = /^[\d,.]+\s*(?:ft|mi|km|m)\s+(?:-\s+)?(.+)$/.exec(t); if (m) return m[1] }
+  return null
+}
 /** Farther than this from the objective, a card that says "park" is not yet the moment: the line is driven to its end first (FEAT-400). */
 export const PARK_REACH_M = 8   // run 2 fix 1: 30 m parked the truck 21 m short, in the lane; the helper (seatPlace) puts it in the spot from here
 /** Farther than this from the objective, a park prompt is only a place on the way (the drive's stop uses the same 80 m). */
 export const PARK_PROMPT_FAR_M = 80
 /** A stall in the tutorial: reseat on the GPS line while the tries last, the skip only as a last resort (FEAT-400). */
-export const stallAction = (gps, reseats, max = 4) => gps && reseats < max ? 'reseat' : 'skip'
+// 12-20 (run 18-24-39): never while a card's screen is up (a waiting card over an open map or screen): the seat closes every menu, and
+// run 18-24-39 then pressed the waypoint card's ↑ ↓ N on the road for 4 reseats (8 min) before the skip.
+export const stallAction = (gps, reseats, max = 4, screenUp = false) => gps && reseats < max && !screenUp ? 'reseat' : 'skip'
+/** A key that opens a screen the card names it for: pressed again with that screen up it shuts it (breakfast's Tab under the
+ *  open inventory), so it is not pressed then, unless the card says close ("Close the map (M)"). */
+export const KEY_OPENS = { Tab: S => S.screens?.includes('inv-screen'), V: S => S.screens?.includes('dmg-screen'), X: S => S.screens?.includes('recovery-card'), M: S => S.menus?.includes('map') }
 
 /**
  * The next thing to do, from one screen snapshot S (test/autoplay.mjs PT_PAGE read()). Returns { do, …, why } where do is
@@ -90,7 +100,9 @@ export function decide (S, tried = new Set()) {
   if (S.title === 'root') return pick([btn(S, /^new game$/i)], tried, 'the title screen: new game')
   if (S.title === 'setup') return pick([btn(S, /^start$/i)], tried, 'the new-game page: start (the seed left blank: random)')
   if (S.tutCard?.length) return pick([btn({ buttons: S.tutCard }, /play/i)], tried, 'the tutorial card: play it (a new player)')
-  const d = S.dlg
+  // FEAT-403 round 2 (DEC-804): a live card is read on the move and turns by itself; it asks nothing (run 18-24-39 pressed mom's
+  // "Press M for the map" 4 times, the map open and shut), so the HUD's asks go on under it.
+  const d = S.dlg?.live ? null : S.dlg
   if (d && !d.typed) return { do: 'wait', why: 'the card is still typing out' }
   if (d && !d.waits) return { do: 'key', label: 'Enter', why: d.any ? 'the card says press any key' : 'turn the card' }
   // A card that waits for an action, or a screen with a ringed control: the ring first (the lesson's own control), then
@@ -103,16 +115,28 @@ export function decide (S, tried = new Set()) {
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
     if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
-    else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text })   // a list row under a card: the arrows walk to it (a click is the card's)
+    else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text, i: r.i })   // a list row under a card, or a screen's control under it (run 19-37-51: the shop's peanuts row, below the fold and under Katie's card): the arrows walk to it, then its keys (Enter) press it
     else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
-    const rowRing = (S.rings ?? []).some(r => r.row)   // run 3 fix 9: also once the row is ON: the card's arrows would walk off it
+    let rowRing = (S.rings ?? []).some(r => r.row)   // run 3 fix 9: also once the row is ON: the card's arrows would walk off it
+    const arrows = (d.keys ?? []).some(k => /^[↑↓]$/.test(k)), open = !!(S.screens?.length || S.menus?.length)
+    // 12-20 (run 18-24-39): no ringed row on the map's list: the row the objective names ("1.2 mi - the gas station"), else the list's other tab
+    if (arrows && !rowRing && S.menus?.includes('map')) {
+      const name = objectiveName(S.strings)?.toLowerCase(), row = name && (S.listRows ?? []).find(t => t.toLowerCase().includes(name))
+      if (row) { c.push({ do: 'walk', label: '↓', text: row, name }); rowRing = true }
+      else for (const t of S.mapTabs ?? []) if (!t.on) c.push({ do: 'click', i: t.i, text: t.text })
+    }
     for (const k of keyPlan(text, d.keys ?? [])) {
-      if (k.key && /^[↑↓]$/.test(k.label) && rowRing) continue   // the arrows walk to the ringed row: that is the walk above
+      if (k.key && /^[↑↓]$/.test(k.label) && (rowRing || !open)) continue   // the arrows walk to the ringed row (the walk above); with no list open they would drive the truck
+      if (k.key && KEY_OPENS[k.label]?.(S) && !/\bclose\b/i.test(text)) continue   // its screen is up: a press would shut it
+      if (k.label === 'N' && S.wpt && /waypoint/i.test(text)) continue   // 12-20 (run 19-08-25): N toggles: the pin is down, a second press would lift it
       if (k.key) c.push({ do: k.hold ? 'hold' : 'key', label: k.label })
       else if (/^park$/i.test(k.label)) c.push({ do: 'park' })
     }
+    // 12-20 (run 19-08-25): N on the picked row dropped no pin (the leg's own pin and line stayed): the map's controls say
+    // "N click waypoint", so a click on the row's place (the sheet center, where the pick put it) is the next way
+    if (/waypoint/i.test(text) && (d.keys ?? []).includes('N') && S.menus?.includes('map') && !S.wpt) c.push({ do: 'mapclick', text: 'the picked row\'s place' })
   }
   const said = (text || S.lastCard || '').toLowerCase()
   for (const b of S.buttons ?? []) if (b.text.length >= 3 && said.includes(b.text.toLowerCase())) c.push({ do: 'click', i: b.i, text: b.text, named: true })
@@ -132,7 +156,12 @@ export function decide (S, tried = new Set()) {
     if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked && !(S.gps && left != null && left > PARK_PROMPT_FAR_M)) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt) }
   if (S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /^make camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'the camp card offers "make camp": the one live button') }   // run 3 fix 4
   if (S.campRow && S.tut?.stop === 'camp' && !S.screens?.length && !tried.has(akey({ do: 'assist', what: 'campsite' }))) return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')   // run 3 fix 3: before the GPS line, which won and left toCampsite unrun
-  if (S.gps && S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /break camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'camp is done and the line goes on') }
+  // 12-20: mom's card in the morning says "leave" (the 12-15 run drove against it for 4 min); 3 s with no card, so a card still to come (breakfast) is not left
+  if (S.gps && S.screens?.includes('camp-panel')) {
+    const b = (S.buttons ?? []).find(x => /break camp|\bleave$/i.test(x.text))
+    if (b && S.quietMs < 3000) return { do: 'wait', why: 'a camp card just came up: a card may still follow (breakfast)' }
+    if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'camp is done and the line goes on')
+  }
   if (S.tut?.phase === 'free') return { do: 'free', why: 'the tutorial is over (free roam)' }
   // A screen open and nothing on it asked for: its own back button (never a bare Esc: on a card it opens the pause menu)
   if (S.screens?.length) { const b = (S.buttons ?? []).find(x => x.act === 'close'); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'a screen is open and nothing on it is asked for: its back button') }
@@ -145,6 +174,21 @@ const akey = a => [a.do, a.label ?? '', a.text ?? '', a.what ?? ''].join(':')
 function pick (cands, tried, why) {
   const a = cands.filter(Boolean).find(x => !tried.has(akey(x)))
   return a ? { ...a, key: akey(a), why } : { do: 'stuck', why: `${why}: every way was tried` }
+}
+
+/** 12-20 loop guard: an input done LOOP_MAX times with no tutorial progress (its phase, stop, card or objective place) is
+ *  banned until progress comes. The tries are per screen and a screen that leaves forgets them, so a two-screen
+ *  oscillation re-ran one input for ever (run 5: "inventory" re-clicked under the open inventory for 9 min). `g` is the
+ *  caller's state ({}); call it with a = null on every read, so progress clears the bans. → true when `a` was just banned. */
+export const LOOP_MAX = 20
+export const progressOf = S => [S.tut?.phase, S.tut?.stop, S.marks?.dlg, objectiveName(S.strings)].join('|')
+export function loopGuard (g, S, a, max = LOOP_MAX) {
+  const p = progressOf(S)
+  if (g.p !== p) Object.assign(g, { p, n: new Map(), banned: new Set() })
+  if (!a?.key || a.do === 'drive') return false   // the line has its own stall (90 s with no headway)
+  const n = (g.n.get(a.key) ?? 0) + 1; g.n.set(a.key, n)
+  if (n < max) return false
+  g.banned.add(a.key); return true
 }
 
 /** A held key lets go when the screen has answered (the card turned, the engine caught: `s` differs from `s0`), held at
@@ -193,6 +237,7 @@ export function inWords (a) {
   if (a.do === 'slide') return `slid "${a.text}"${a.target ? ` until it read "${a.target}"` : ''}`
   if (a.do === 'park') return 'stopped and set the handbrake (Space)'
   if (a.do === 'drive') return 'drove along the GPS line'
+  if (a.do === 'mapclick') return `clicked the map at ${a.text}`
   return a.do
 }
 
@@ -279,6 +324,12 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   const w2 = decide(wp, new Set([w1.key]))
   ok(w2.do === 'key' && w2.label === 'N', 'then N (the arrows skipped): ' + JSON.stringify(w2))
   ok(decide(wp, new Set([w1.key, w2.key])).do === 'stuck', 'all tried → stuck')
+  { // 12-20 (run 19-37-51): the shop card: the peanuts row walked to by its index (the walk reads the real highlight), then Enter, never a blind ↑ ↓
+    const shop = { ...base, screens: ['svc-screen'], dlg: { typed: true, waits: true, text: 'Got it? Pick the peanuts off the shelf: ↑ ↓ to the row, Enter to open it, then add to cart.', keys: ['↑', '↓', 'Enter'] },
+      rings: [{ i: 9, text: '▸ Bag of peanuts $1.44 always', row: true }] }
+    const a = decide(shop); ok(a.do === 'walk' && a.i === 9, 'run 19-37-51: the shop row is walked to by its index: ' + JSON.stringify(a))
+    const b = decide(shop, new Set([a.key])); ok(b.do === 'key' && b.label === 'Enter', 'run 19-37-51: then Enter, the arrows skipped: ' + JSON.stringify(b))
+  }
   const sl = decide({ ...base, dlg: { typed: true, waits: true, text: 'Set your alarm for 6 am: pick sleep and slide it until it reads wake 6 am, then sleep.', keys: [] },
     rings: [{ i: 1, text: 'sleep' }, { i: 2, text: '8 h', range: true }], buttons: [{ i: 1, text: 'sleep' }] }, new Set(['click::sleep:']))
   ok(sl.do === 'slide' && sl.target === 'wake 6 am', 'the slider: ' + JSON.stringify(sl))
@@ -325,6 +376,39 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(decide(pump).do === 'drive', 'fix 4: after the lesson the pump prompt does not beat the line')
     ok(decide({ ...pump, strings: ['20 ft Take the pack to Larry\'s'] }).do === 'park' && decide({ ...pump, gps: false }).do === 'park', 'fix 4: near the objective or without a line: park') }
   ok(decide({ ...base, gps: true, strings: ['OBJECTIVE', 'pump gas'], tut: { stop: 'pump' } }).what === 'pump', 'run 5 (12-20): the objective "pump gas" alone pulls up at a pump')
+  // 12-20 (pt1220): the round-2 tutorial walk, each fix aimed at its own failure
+  { const c7 = { ...base, menus: ['map'], strings: ['OBJECTIVE', '1.2 mi - the gas station'], listRows: ['▸ Nice Muffler 1.6 mi', '▸ The gas station 1.0 mi $0.45/gal'],
+      dlg: { typed: true, waits: true, text: 'There\'s the station. Walk the list to it with ↑ ↓ and drop a waypoint on it: N .', keys: ['↑', '↓', 'N'] } }
+    const w = decide(c7); ok(w.do === 'walk' && w.name === 'the gas station' && /gas station/.test(w.text), '12-20 waypoint: no ringed row: walk to the row the objective names: ' + JSON.stringify(w))
+    const n = decide(c7, new Set([w.key])); ok(n.do === 'key' && n.label === 'N', '12-20 waypoint: then N, the arrows skipped: ' + JSON.stringify(n))
+    const mc = decide(c7, new Set([w.key, n.key])); ok(mc.do === 'mapclick', 'run 19-08-25: N dropped no pin: a click on the row\'s place: ' + JSON.stringify(mc))
+    ok(decide({ ...c7, wpt: true }, new Set([w.key])).do === 'stuck', 'run 19-08-25: the pin is down: N is not pressed again (it would lift it), no click')
+    const ringed = decide({ ...c7, listRows: ['▸ The gas station 1.0 mi', '▸ The gas station 2.4 mi'], rings: [{ i: 9, text: '▸ The gas station 2.4 mi', row: true }] })
+    ok(ringed.do === 'walk' && ringed.text === '▸ The gas station 2.4 mi' && !ringed.name, 'run 19-08-25: a ringed row wins over the same-named row: ' + JSON.stringify(ringed))
+    const tab = decide({ ...c7, listRows: ['▸ Nice Muffler 1.6 mi'], mapTabs: [{ i: 4, text: 'Missions', on: false }, { i: 5, text: 'Shopping', on: true }] })
+    ok(tab.do === 'click' && tab.i === 4, '12-20 waypoint: the row on no list: the list\'s other tab: ' + JSON.stringify(tab))
+    const shut = { ...c7, menus: [] }; let t = new Set(), seen = []
+    for (let k = 0; k < 5; k++) { const x = decide(shut, t); if (x.do === 'stuck') break; seen.push(x.label); t.add(x.key) }
+    ok(!seen.includes('↑') && !seen.includes('↓'), '12-20 waypoint: with no list open the arrows are never pressed (they drive the truck): ' + seen)
+    ok(stallAction(true, 0, 4, true) === 'skip' && stallAction(true, 0, 4, false) === 'reseat', '12-20 waypoint: no reseat while a card\'s screen is up (the seat shuts the map)') }
+  { const live = { ...base, gps: true, dlg: { typed: true, waits: true, live: true, text: 'Press M for the map if you forgot the way.', keys: ['M'] } }
+    ok(decide(live).do === 'drive' && decide({ ...live, dlg: { ...live.dlg, typed: false } }).do === 'drive', '12-20 waypoint: a live card asks nothing: the line goes on (no M toggled 4 times)') }
+  { const bf = { ...base, screens: ['camp-panel', 'inv-screen'], dlg: { typed: true, waits: true, text: 'Morning! Eat one before you go. Open your inventory, Tab , then a packed lunch.', keys: ['Tab'] },
+      buttons: [{ i: 2, text: 'eat', act: 'use' }] }
+    const e = decide(bf); ok(e.do === 'click' && e.i === 2, 'breakfast: Tab is not pressed under the open inventory (it would shut it): ' + JSON.stringify(e))
+    ok(decide({ ...bf, screens: ['camp-panel'] }).label === 'Tab', 'breakfast: the inventory shut: Tab')
+    const cl = decide({ ...base, menus: ['map'], dlg: { typed: true, waits: true, text: 'And the key to all those little marks is down in the corner. Close the map ( M ) and holler.', keys: ['M'] } })
+    ok(cl.label === 'M', 'a card that says close presses the key over its open screen: ' + JSON.stringify(cl)) }
+  { const moms = { ...base, gps: true, screens: ['camp-panel'], buttons: [{ i: 3, text: 'Space leave' }, { i: 4, text: 'sleep' }], quietMs: 5000 }
+    ok(decide(moms).i === 3 && decide({ ...moms, quietMs: 800 }).do === 'wait', 'the 12-15 morning stall: mom\'s card says leave, once no card has come for 3 s') }
+  ok(slideTarget('Set your alarm clock for 06:30: pick sleep and slide it until it reads wake 06:30, then sleep.') === 'wake 06:30', 'slideTarget: wake 06:30 whole')
+  ok(objectiveName(['OBJECTIVE', '1.2 mi - the gas station']) === 'the gas station' && objectiveName(['360 ft Drive to Mom\'s']) === 'Drive to Mom\'s' && objectiveName(['take the pack']) === null, 'objectiveName')
+  { const g = {}, S1 = { tut: { phase: 'day', stop: 'camp' }, marks: { dlg: 'Katie: Nice spot!' }, strings: [] }, a = { key: 'click::inventory:' }
+    let fired = 0; for (let k = 0; k < LOOP_MAX; k++) { loopGuard(g, S1, null); if (loopGuard(g, S1, a)) fired = k + 1 }
+    ok(fired === LOOP_MAX && g.banned.has(a.key), 'loop guard: the 20th same input with no progress is banned: ' + fired)
+    ok(decide({ ...base, screens: ['inv-screen'], dlg: { typed: true, waits: true, text: 'select inventory and eat', keys: [] }, buttons: [{ i: 0, text: 'inventory' }, { i: 1, text: 'eat', act: 'use' }] }, g.banned).i === 1, 'loop guard: the banned input gives way to the next')
+    loopGuard(g, { ...S1, marks: { dlg: 'Katie: So what are you gonna do' } }, null); ok(!g.banned.size, 'loop guard: progress clears the bans')
+    ok(!loopGuard({}, S1, { key: 'drive::::', do: 'drive' }), 'loop guard: the line is not counted') }
   { const t = { stuckS: 0 }; closeStall(t, 0, 120000); closeStall(t, 130000, 145000); ok(t.stuckS === 135, 'fix 13 (run 4): a 120 s stall counts whole, and the next adds') }
   ok(/SKIPPED/.test(tutorialWords({ tutorialHow: 'skipped', tutorialS: 2400 })) && !/SKIPPED/.test(tutorialWords({ tutorialHow: 'free', tutorialS: 5 })), 'fix 13 (run 4): a skip is reported as a skip')
   ok(frameWaits({ dlg: { typed: false } }) && !frameWaits({ dlg: { typed: true } }) && !frameWaits({ dlg: null }) && !frameWaits({}), 'fix 14 (run 4): a typing card is not framed')

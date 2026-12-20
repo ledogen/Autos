@@ -173,13 +173,13 @@ round 2 + Fog sliders (DEC-807), FEAT-405 card answers (DEC-790..793), FEAT-403 
 **In flight:**
 - FEAT-418 nature LANDED 6a3ce86d (rock map 512, DEC-809; Bands finer / coarser options). The bands DEFAULT waits on card
   feat418-bands-wide-look.
-- Playtest: the PC went offline ~01:00 and its 60-min run never came back, so it runs on the Mac (chrome-slot) from CarGame-land-t403c
-  detached at main 2219a8e6 (the first try ran in the main checkout and died when a landing reloaded Vite): log
-  wip/batch-1217/playtest-1220b.log, package CarGame-land-t403c/wip/playtest/<stamp>/. After it: run the full affected gates on
-  main (goals + nature were tested apart; never together). If the tutorial reached its end, run the
-  playtest-review skill on the package (DEC-728).
+- Playtest: PC offline since ~01:00, so it runs on the Mac from a spare worktree DETACHED at main (never the main checkout:
+  a landing reloads Vite and kills the reader). Four starts on 12-20, none reviewable: (1) the Vite reload, (2) stalled at round 2's
+  gas pump, fixed c097bce0, (3) the camp-snack inventory toggle loop, fixed 86607627, (4) Katie's map/waypoint card. Lane pt1220
+  (CarGame-land-pt1220, land/feat-400-round2-walk) is tracing the whole round-2 tutorial against the harness and adding a
+  loop guard. Run its 12-min check, then the 60-min run; review only if the tutorial ends on its own (DEC-728).
 - FEAT-403 slice 8 (lane t403s8, CarGame-land-t403s8, land/feat-403-s8-cards @ 07b4235c): card-vs-subject shots script built;
-  its 40-min run is queued after the playtest (log wip/batch-1217/cardshots-s8.log). Send the results back to a lane that fixes
+  its 40-min run rides the playtest walk, so it waits for lane pt1220's harness fixes (merge main into it first; log wip/batch-1217/cardshots-s8.log). Send the results back to a lane that fixes
   the real overlaps at the root (dialogue.js / CSS).
 
 **Built, waiting on an owner card (do not land before the answer):**

@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, closeStall, frameWaits } from './lib/playtest.mjs'
+import { visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, closeStall, frameWaits, loopGuard, LOOP_MAX } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -760,6 +760,11 @@ const PT_PAGE = () => String.raw`(async () => {
   const CTRL = 'button, input, [data-act], [data-tab], .ml-row, .sv-line, .inv-slot, .ds-part, .ds-row, .hud-icon, .ds-pbtn'
   const SCREENS = ['inv-screen', 'dmg-screen', 'svc-screen', 'camp-panel', 'mission-panel', 'recovery-card', 'pause-menu']
   const TOASTS = ['spawn-toast', 'ignition-hint', 'reset-countdown', 'machine-word', 'stranded-hint', 'hint-toast']
+  // 12-20: a control another LAYER covers (a screen, a card, the map) is not clickable (run 5: the camp card's "inventory" under
+  // the open inventory, re-clicked for 9 min, shutting it each time); one in its own layer is (a row scrolled out of its list).
+  const LAYERS = '#' + [...SCREENS, 'map-window', 'dialogue-panel'].join(', #')
+  const WALKED = '#svc-screen, #inv-screen, #dmg-screen, #camp-panel, #mission-panel, #recovery-card'   // the cards menu-nav.js walks (cardContainer)
+  const covered = e => { const b = e.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && !e.contains(h) && !h.contains(e) && h.closest(LAYERS) !== e.closest(LAYERS) }
   pt.read = () => {
     els = []
     const S = {}, v = window.__vs, ap = window.__ap
@@ -767,21 +772,28 @@ const PT_PAGE = () => String.raw`(async () => {
     S.title = shown('mm-root') ? 'root' : shown('mm-setup-panel') ? 'setup' : null
     S.live = getComputedStyle(byId('run-hud')).display !== 'none' && !document.body.classList.contains('stage-on')
     S.strings = visibleBlocks(document.body, vis).slice(0, 250)
-    S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e)).slice(0, 150)
+    S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e) && !covered(e)).slice(0, 150)
       .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? (e.id === 'mp-accept' ? 'accept' : null) }))
     S.tutCard = shown('tut-card') ? [...byId('tut-card').querySelectorAll('button')].filter(vis).map(e => ({ i: reg(e), text: tx(e) })) : null
     const dp = byId('dialogue-panel')
     if (vis(dp)) {
       const t = byId('dlg-text'), words = [...t.querySelectorAll('span')].filter(w => !w.children.length)
       S.dlg = { speaker: byId('dlg-speaker').textContent, text: tx(t), typed: words.every(w => w.style.visibility !== 'hidden'), waits: dp.classList.contains('dlg-waits'),
-        any: /press any key/.test(byId('dlg-more')?.textContent ?? ''), keys: [...t.querySelectorAll('.dlg-key')].filter(vis).map(tx).filter(Boolean) }
-      if (S.dlg.typed) pt.lastCard = S.dlg.text
+        any: /press any key/.test(byId('dlg-more')?.textContent ?? ''), keys: [...t.querySelectorAll('.dlg-key')].filter(vis).map(tx).filter(Boolean),
+        live: !!window.__tutorial?.()?.live }   // FEAT-403 (DEC-804): the screen does not tell a live card (it turns by itself) from one that waits
+      if (S.dlg.typed && !S.dlg.live) pt.lastCard = S.dlg.text   // a live card's ask is optional: no later step acts on it
+      pt.cardAt = Date.now()
     } else S.dlg = null
-    // Run 5 (12-20): a ring another layer covers is not clickable (the camp card's "inventory" under the open inventory, which
-    // the harness re-clicked for 9 min, shutting it each time); a slot's name is its hidden label.
-    const covered = e => { const b = e.getBoundingClientRect(), h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && !e.contains(h) && !h.contains(e) }
-    S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && !covered(e)).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
-      range: e.matches('input[type=range]'), row: e.matches('.ml-row'), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+    S.quietMs = Date.now() - (pt.cardAt ?? 0)
+    // A slot's name is its hidden label. A list row is walked with the arrows, never clicked: covered or not, it counts (run 18-24-39:
+    // the covered check hid the station's ringed row, and the waypoint card stalled 10 min). So is a covered control on a card
+    // the arrows walk (menu-nav.js): run 19-37-51, the shop's peanuts row sat below the fold, under Katie's card, and was dropped.
+    const walked = e => e.matches('.ml-row') || (covered(e) && !!e.closest(WALKED))
+    S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && (walked(e) || !covered(e))).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
+      range: e.matches('input[type=range]'), row: walked(e), on: e.classList.contains('on'), hint: !e.matches(CTRL) }))
+    S.wpt = !!window.__tutorial?.()?.wpt   // the player's own pin (the map draws the leg's when there is none)
+    S.listRows = [...document.querySelectorAll('#map-list .ml-row')].filter(vis).slice(0, 60).map(tx)
+    S.mapTabs = [...document.querySelectorAll('#map-list-head [data-tab]')].filter(vis).map(e => ({ i: reg(e), text: tx(e), on: e.classList.contains('on') }))
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
     S.screens = SCREENS.filter(shown)
     S.menus = window.__openMenus?.() ?? []
@@ -810,7 +822,7 @@ const PT_PAGE = () => String.raw`(async () => {
     return S
   }
   pt.saveLog = async () => { const L = window.__runLog; let text = null; const s0 = L.save; L.save = (n, t) => { text = t }; try { await L.saveNow(false) } finally { L.save = s0 } return text }
-  pt.click = i => { const e = els[i]; if (!e?.isConnected) return false; e.click(); return true }
+  pt.click = i => { const e = els[i]; if (!e?.isConnected) return false; if (e.click) e.click(); else e.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true }   // an SVG part (the condition screen's flat corner) has no click()
   // A slider stepped as a drag would, until the card's words show (the sleep alarm: "reads wake 6 am"); up first, then down.
   pt.slide = async (i, target) => {
     const e = els[i]; if (!e) return false
@@ -822,7 +834,19 @@ const PT_PAGE = () => String.raw`(async () => {
     }
     return ok()
   }
-  pt.ringRowOn = () => [...document.querySelectorAll('.ml-row.tut-hi')].some(e => e.classList.contains('on'))
+  // 12-20 (run 19-08-25): where a click lands on the picked row's place (the sheet center), and the map's state for the timeline
+  pt.mapAt = () => { const m = window.__map2d?.(), c = m?._canvas, s = m?._sheet?.(); if (!c || !s) return null; const r = c.getBoundingClientRect(); return { x: Math.round(r.left + s.cx), y: Math.round(r.top + s.cy) } }
+  pt.mapState = () => { const m = window.__map2d?.(); return m && { hoverX: m._hoverX ?? null, padCursor: !!m._padCursor, listId: m._listId ?? null, pan: [Math.round(m._panX), Math.round(m._panZ)], tab: m.tab, wpt: window.__tutorial?.()?.wpt ?? null, until: window.__tutorial?.()?.until ?? null } }
+  // The REAL selection, never the harness's belief (run 19-37-51): a map row is picked when map2d's _listId is its key (the DOM's
+  // .on lags it by a list rebuild), a card's control when menu-nav's highlight (.nav-focus) is on it. i: the ring walked to;
+  // none: the map row whose text has name.
+  pt.selOn = (i, name) => {
+    const e = els[i] ?? (name ? [...document.querySelectorAll('#map-list .ml-row')].find(r => r.textContent.toLowerCase().includes(name)) : null)
+    if (!e) return false
+    if (e.matches('.ml-row')) return window.__map2d?.()._listId === e.dataset.key
+    const f = document.querySelector('.nav-focus')
+    return !!f && (e.contains(f) || (!e.isConnected && f.textContent === e.textContent))
+  }
   // The GPS line, driven by the game's Driving AI as a one-edge route (its own route picker has no destination).
   const AD = () => window.__autoDrive
   const install = () => {
@@ -980,6 +1004,7 @@ async function ptTutorial (client, ctl, pt, end) {
     return place
   }
   const tried = new Map(), driveTries = new Map(), done = new Set()   // done: once-only moves, kept when a screen's tries are forgotten (run 4 fix 3)
+  const loop = {}   // 12-20: the loop guard's state (loopGuard)
   let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
@@ -1002,7 +1027,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (drive) {   // on the line: stop for any card or screen, a prompt to act on, the place at its end; help the AI when it gives up
       const L = await js('window.__pt.lineState()')
       const left = objectiveLeftM(S.strings)
-      const stop = (S.dlg && !(drive.card && S.dlg.text === drive.card && !(left != null && left < PARK_REACH_M))) || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
+      const stop = (S.dlg && !S.dlg.live && !(drive.card && S.dlg.text === drive.card && !(left != null && left < PARK_REACH_M))) || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
         || (S.prompt && /\bpark\b/i.test(S.prompt) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
       if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
       const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
@@ -1023,8 +1048,14 @@ async function ptTutorial (client, ctl, pt, end) {
       forgetSig([tried, driveTries], sig)   // run 4 fix 3
       sig = S.sig; since = Date.now(); stuckAt = null; retried = 0
     }
-    const a = decide(S, new Set([...(tried.get(sig) ?? []), ...done]))
+    loopGuard(loop, S, null)
+    let a = decide(S, new Set([...(tried.get(sig) ?? []), ...done, ...(loop.banned ?? [])]))
     if (a.do === 'wait') continue
+    if (a.do !== 'stuck' && a.do !== 'free' && loopGuard(loop, S, a)) {
+      pt.tl.line({ ev: 'stuck', why: `the loop guard: ${inWords(a)} ${LOOP_MAX} times with no tutorial progress; banned until it comes` }, S)
+      a = decide(S, new Set([...(tried.get(sig) ?? []), ...done, ...loop.banned]))
+      if (a.do === 'wait') continue
+    }
     if (a.do !== 'free' && Date.now() - t0 > 40 * 60000 && skips < 2) {   // the hour's cap on the tutorial: the skip a player has
       skips = 2; for (let i = 0; i < 2; i++) { await press('m', 1300); await sleep(800) }
       await pt.input({ do: 'hold', label: 'M', why: 'the tutorial ran 40 min: skipped it' }, S); await disarmCamp(); skipped = true; continue
@@ -1045,7 +1076,7 @@ async function ptTutorial (client, ctl, pt, end) {
       // A stall is not the end of the tutorial (FEAT-400): the truck goes back on the GPS line and the lesson carries on, four times at most;
       // the skip prompt ("hold M to skip tutorial") is the last resort and is logged as a stuck finding.
       if (s > 120 || Date.now() - t0 > 35 * 60000) {
-        if (stallAction(S.gps, stallReseats) === 'reseat') {
+        if (stallAction(S.gps, stallReseats, 4, !!(S.dlg && !S.dlg.live && (S.screens.length || S.menus.length))) === 'reseat') {
           stallReseats++
           const r = await js('window.__pt.lineDrive()')
           if (r.ok && await js('window.__pt.reseatLine()')) {
@@ -1085,7 +1116,13 @@ async function ptTutorial (client, ctl, pt, end) {
       await client.cmd('Input.dispatchKeyEvent', { type: 'keyUp', key: k.key, code: k.code, windowsVirtualKeyCode: k.vk })
     }
     else if (a.do === 'walk') {
-      for (let k = 0; k < 40 && !await js('window.__pt.ringRowOn()'); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
+      const on = () => js(`window.__pt.selOn(${a.i ?? -1}, ${JSON.stringify(a.name ?? '')})`)
+      for (let k = 0; k < 40 && !await on(); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
+      if (!await on()) { a.why += ' (40 presses never reached it)'; pt.tl.line({ ev: 'diag', what: `the walk never reached "${a.text}"`, map: await js('window.__pt.mapState()') }, S) }
+    } else if (a.do === 'mapclick') {
+      pt.tl.line({ ev: 'diag', what: 'N on the picked row dropped no pin', map: await js('window.__pt.mapState()') }, S)
+      const at = await js('window.__pt.mapAt()')
+      if (at) for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 })
     } else if (a.do === 'slide') { if (!await js(`window.__pt.slide(${a.i}, ${JSON.stringify(a.target)})`)) a.why += ' (the target never showed)' }
     else if (a.do === 'fill') {   // hold F until the tank level (a number: the pump's digit wheels are constant text, run 3 fix 2) stops rising for 3 s, or the card turns
       if (!named('F', S)) await pt.hidden('the F key fills the tank', 'held F at the pump; no keycap on screen names it', S)
@@ -1102,7 +1139,8 @@ async function ptTutorial (client, ctl, pt, end) {
         release: async () => { await keyFor('Space', S, 120, 'Space is the handbrake'); await sleep(400) }, start: () => js('window.__pt.lineDrive()') })
       if (!r.ok) {
         a.why += ` (not driven: ${r.why})`; await pt.input(a, S)
-        if (/already/.test(r.why ?? '') && /\bpark\b/i.test(S.dlg?.text ?? '')) await seatHere(S, 'a park card at the line\'s end')   // fixes 2 and 3
+        // fixes 2 and 3; 12-20: with no card too (runs 5-6: "take the pack" at Larry's after the job, 2 min stalled before this seat)
+        if (/already/.test(r.why ?? '') && (!S.dlg || S.dlg.live || /\bpark\b/i.test(S.dlg.text ?? ''))) await seatHere(S, S.dlg ? 'a park card at the line\'s end' : 'at the line\'s end with nothing asked')
         continue
       }
       drive = { t0: Date.now(), reseats: 0, best: Infinity, tBest: Date.now(), card: /\bpark\b/i.test(S.dlg?.text ?? '') ? S.dlg.text : null }   // a park card stays up while the line is driven to its end
