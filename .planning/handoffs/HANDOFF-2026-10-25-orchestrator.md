@@ -163,30 +163,28 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `bash ~/.claude/skills/window-title/scripts/title.sh <path>`.
 - Owner rules: n = 1 is not a calibration signal; a visual regression → revert first; fix the root, not the symptom.
 
-## Current state (2026-12-18 ~05:00; REWRITE this block, never append)
+## Current state (2026-12-20 ~07:30; REWRITE this block, never append)
 
-**Landed overnight 12-17/18 (main green: smoke + pad at 4cd50a82):** BUG-332, FEAT-402 brief, FEAT-407, FEAT-388, BUG-334/335,
-FEAT-406, QUAL-42, INFRA-23 (DEC-754 privacy scrub + gate), PERF-58 step 3 (menu bake: 4.24 s → 2.60 s), FEAT-414/415 arrows,
-FEAT-409, FEAT-411 rows 1–2 (DEC-758 approved), FEAT-403 plan + slice 1, FEAT-419 night clouds (DEC-760), BUG-334 docked amount +
-FEAT-410 lines in #say-toast (DEC-765..767), PERF-59 A+stripe+F + far-ring pop fix + fog curve (DEC-759), the PC runner fixes
-(DEC-761, .gitattributes eol=lf).
+**Landed 12-19/20 (each with gates + smoke + pad green):** FEAT-407 new-game words (DEC-794), FEAT-391 replay, FEAT-406 objective
+words, headlights row (DEC-806 supersedes DEC-771), free look holds while parked (DEC-796), FEAT-398 squeal (DEC-797), PERF-59 fog
+round 2 + Fog sliders (DEC-807), FEAT-405 card answers (DEC-790..793), FEAT-403 tutorial round 2 (DEC-799..805), FEAT-411 dyno key
+(DEC-798), FEAT-403 slice 12 goals (c0125493, + anchored-hint fallback fix). Gate fixes: feedback-lines + hints list main.js in extraDeps.
+
+**In flight:**
+- land/feat-418-nature (CarGame-land-nature): rock map at 512 (DEC-809) + Bands finer / coarser options; main merged, gates →
+  smoke → pad queued (log wip/batch-1217/*-f418.log). Land when green; the bands DEFAULT waits on card feat418-bands-wide-look.
+- Playtest: the PC went offline ~01:00 and its 60-min run never came back, so it runs on the Mac (chrome-slot) after nature's
+  browser jobs: log wip/batch-1217/playtest-1220.log, package wip/playtest/<stamp>/. If the tutorial reached its end, run the
+  playtest-review skill on the package (DEC-728).
+- FEAT-403 slice 8 (lane t403s8, CarGame-land-t403s8, land/feat-403-s8-cards @ 07b4235c): card-vs-subject shots script built;
+  its 40-min run is queued after the playtest (log wip/batch-1217/cardshots-s8.log). Send the results back to a lane that fixes
+  the real overlaps at the root (dialogue.js / CSS).
 
 **Built, waiting on an owner card (do not land before the answer):**
-- land/feat-397-distortion (~/CodeShit/CarGame-b326, served :3899) — exhaust ladder + FEAT-379 rock slide · card feat397-ladder-listen · PC full suite clean.
-- land/feat-398-squeal (CarGame-b329) — round 5 continuous stick-slip · card feat398-squeal-listen-5.
-- land/feat-402-sky-probe (CarGame-land-sky) — brick 1 light probe + BUG-333 + contact shadow (very subtle) · card feat402-brick1-look · PC clean.
-- land/ui-cards-units (CarGame-land-ui-cards) — FEAT-408 units + FEAT-405 (DEC-768) · dive FEAT-405-cards (card feat405-cards-dive) · PC clean except menu-bake (PC-only).
-- land/feat-418-nature (CarGame-land-nature) — ground looks 0–5 · card feat418-views-look · look 5's cost run was INVALID (busy machine): rerun `node test/feat418-cost.mjs` on a quiet machine.
-- land/lights-key (CarGame-land-lights) — headlights row; smoke FAILS the side-menu order (lights first) · card lights-key-abandon.
+- land/feat-402-drop-probe / land/feat-402-sky-probe (CarGame-land-sky, :3902): card feat402-brick1-keep. The `--cost` A/B never ran.
+- land/feat-397-distortion (CarGame-b326, :3899): card feat397-ladder-listen.
 
-**Other open cards:** feat403-tutorial-rework-dive (order 2: opens slices 2, 4–9), perf59-fog-look (landed; card can still change it),
-feat406-objective-words, feat399-try-rigs, feat411-truck-preview-look, feat120-clips, feat407-new-game-words, givers-lines, feat167-descs.
+**Other open cards:** feat403-round2-defaults, feat391-replay-try, perf59-fog2-look (its numbers become a new record that
+supersedes DEC-759 AND DEC-807 whole: 807 replaced only 759's far half), feat411-dyno-key-look, feat120-clips, feat167-descs, givers-lines.
 
-**PC overflow (DEC-761):** the orchestrator schedules it (`tools/pc-test.sh <ref>` + SendMessage "Autos /rc setup on Windows"); hourly
-schtasks runner live. The runner runs on the PC's portable Node v25.8.2 (matches the Mac); the three old PC-only failures are fixed (778eae4a), so ANY PC failure is now real.
-
-**Open bugs filed tonight:** BUG-336 (smoke opening step, Maintenance click lost on world 3260616168, not reproduced).
-
-**Also landed 12-18 morning:** FEAT-411 items 3–4 (ec4eece1), BUG-337 shop curtain (cf08961f, closed), BUG-336 hardened smoke step (0da32161; ticket open for a recurrence). main@f854c724 queued on the PC.
-
-**Next free work:** FEAT-402 brick 2 after the brick-1 card; FEAT-403 slices after the dive. (INFRA-23 .glb leftovers fixed 03efcd0a; the scrub gate now checks binaries.)
+**PC overflow (DEC-761):** offline since ~01:00 12-20 (tailscale last seen). Queued Taildrops pulled 07:00 were all 12-18 logs (pre-Node-25 fix).
