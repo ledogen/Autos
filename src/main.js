@@ -128,7 +128,7 @@ import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
-import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
+import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
@@ -5162,7 +5162,7 @@ missionSystem = new MissionSystem({
     if (mission?.tutPay) {
       const payout = economySystem.addSpot(mission.tutPay[result.letter] ?? mission.tutPay.D)
       offerBoard?.complete(mission.offerId, daySystem.clockH())
-      return { payout, base: mission.tutPay.D, tip: payout - mission.tutPay.D, points: 0 }
+      return { payout, base: TUT_JOB.base, tip: payout - TUT_JOB.base, points: 0 }   // FEAT-403: never a zero tip
     }
     // FEAT-103: a requisition line pays nothing and earns no deed. C or better delivers it; a D (late,
     // or too much of the load lost) puts it back on the list unchanged.
@@ -5482,8 +5482,8 @@ function _undoWorstDay () {
   _evePump = null; _eveFlat = false; _eveTowed = false; _eveSpare = null
   if (_dayStop() === 'snack') _setWaypoint(null)   // FEAT-288 P3b: the pin Katie's map beat had you drop on the station
   if (missionSystem.mission?.noFail) missionSystem.exit()   // FEAT-395: her job in hand goes with the tutorial
-  // DEC-150/306: mom's money goes too. FEAT-395 (DEC-713): a skip starts where her top-up brings a played run, the paycheck + TUT_JOB.pay.S.
-  economySystem.withholdPaycheck(TUT_JOB.pay.S)
+  // DEC-150/306: mom's money goes too. DEC-802: a skip starts where her top-up brings a played run, the paycheck + TUT_TOPUP.
+  economySystem.withholdPaycheck(TUT_TOPUP)
   // DEC-238: the errand's pack back on the truck, from the ground or (still at mom's) anew.
   const g = _packOnGround()
   if (g) { _dropGroundHandle(g); takeWorldItem(runWorldItems.items.indexOf(g)) }
@@ -8060,7 +8060,7 @@ function _sleepAtCamp () {
     // Stage 4, the morning: breakfast if you slept at hers (the evening's end above has fed you), then her card.
     if (evening && atMoms && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')   // DEC-426 (Q4)
     if (evening && atMoms) _tut('tut-breakfast')
-    if (evening && atMoms && economySystem.topUp(TUT_JOB.pay.S) > 0) _tut('tut-topup')   // FEAT-395 (DEC-713): mom gives the difference
+    if (evening && atMoms && economySystem.topUp(TUT_TOPUP) > 0) _tut('tut-topup')   // DEC-802: mom tops up to $10, the $10 paycheck to come
     // FEAT-33: you turned the key off to make camp, so you wake to a dead truck and start the
     // morning by starting it. This is the diegetic bookend the ignition exists for (SM-INV-6) —
     // and on a worn engine it is also the morning's first piece of news about what you're driving.

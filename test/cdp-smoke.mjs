@@ -3206,7 +3206,7 @@ const STEPS = [
     await readCards()   // the details lesson, if the run began before the seat (it clears with the job)
     check(await until(() => js("window.__mission().state === 'done'"), 8000), `her job did not deliver at Larry's: ${await js('window.__mission().state')}`)
     const tip = await js('window.__mission().result?.payout ?? 0')
-    check(tip >= 1 && tip <= 5 && await js('window.__econ.money') >= tip, `her job paid $${tip} (TUT_JOB.pay is $1-$5)`)
+    check(tip >= 2 && tip <= 6 && await js('window.__econ.money') >= tip, `her job paid $${tip} (TUT_JOB.pay is $2-$6, FEAT-403)`)
     await js('document.getElementById("mp-accept").click()')   // continue
     // The truck seats latched, which counts as parked: his hand-over may open a beat after the seat (as the joint's paycheck).
     await readCards(800, 'Uncle Larry')
