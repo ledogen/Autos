@@ -53,7 +53,7 @@ Everything below is on `land/feat-403-rework` (lane t403) unless marked DONE. **
     upgrades for the truck"). Skip and no-opening runs: RUN_INTRO = Katie's short call (camp, deeds) then the same
     LARRY_CALL, after the manager's check — so the firing still opens every run (DEC-800) and Katie is not before it (the
     owner was "not crazy about" that). _frame now rings and hangs up each caller. Gate: tut-gate.
-12. **The optional goals** (DEC-805). BUILT on `land/feat-403-goals` (lane t403c), smoke pending. Under the run readout,
+12. **The optional goals** (DEC-805). DONE (on main c0125493, smoke + pad green). Under the run readout,
     while the deed beat is the goal and the tutorial is over, four dim lines (main.js GOALS / _goalsHtml): "buy something to
     eat", "get better camping gear", "get better tires", "upgrade the truck"; a done one reads ✓ and struck, never a popup.
     Ticks: service.js goalOf() classifies each cart line at queue, checkout() hands each paid line's goal to the `goal` dep,
