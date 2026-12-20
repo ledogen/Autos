@@ -5,7 +5,8 @@
 // index.html, the pairs side by side. Views start from the truck's spawn pose: 'road' at chase height looking
 // level down the nose (the horizon), 'vista' 45 m up looking slightly down.
 //   node test/perf59-shots.mjs [--b=~/CodeShit/CarGame] [--seeds=a,b,c (default: 3 random)]
-//        [--tiers=Normal,Ultra] [--out=~/CodeShit/CarGame/wip/perf-59/shots]
+//        [--tiers=Normal,Ultra] [--hours=13,19.6 (default: the boot clock)] [--out=~/CodeShit/CarGame/wip/perf-59/shots]
+// --hours (DEC-807 fog look): one shot set per clock hour, the sky put there with window.sky.setTimeOfDay.
 import { homedir } from 'node:os'
 import { launchChrome, connect, sleep, freePort, startVite, until } from './lib/cdp.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -18,6 +19,7 @@ const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const B = arg('b', homedir() + '/CodeShit/CarGame')
 const SEEDS = arg('seeds', '') ? arg('seeds').split(',') : [0, 1, 2].map(() => String(randomInt(1, 2 ** 32 - 1)))
 const TIERS = arg('tiers', 'Normal,Ultra').split(',')
+const HOURS = arg('hours', '') ? arg('hours').split(',').map(Number) : [null]
 const OUT = arg('out', homedir() + '/CodeShit/CarGame/wip/perf-59/shots')
 const VIEWS = [['road', 7, 2.6, -0.04], ['vista', 30, 45, -0.22]]   // [name, m back along the nose, m up, pitch]
 mkdirSync(OUT, { recursive: true })
@@ -45,7 +47,9 @@ for (const seed of SEEDS) for (const tier of TIERS) for (const [build, port] of 
   await checkHooks(build)
   const sp = await js(`(() => { const v = window.__vs, q = v.quaternion; const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)); return { x: v.position.x, y: v.position.y, z: v.position.z, h: Math.atan2(-fx, -fz) } })()`)
   await js(`window.__q('${tier}')`)
-  for (const [vn, back, up, pitch] of VIEWS) {
+  for (const hr of HOURS) for (const [vn0, back, up, pitch] of VIEWS) {
+    const vn = hr === null ? vn0 : `${vn0}@${hr}`
+    if (hr !== null) await js(`(() => { window.sky._playH = ${hr}; window.sky.setTimeOfDay(${hr}) })()`)
     await js(`window.__view(${sp.x + Math.sin(sp.h) * back}, ${sp.y + up}, ${sp.z + Math.cos(sp.h) * back}, ${sp.h}, ${pitch})`)
     let last = -1, still = 0   // settle: the chunk count stops rising for 3 s, then 2 s for the far ring's swap
     for (let i = 0; i < 60 && still < 3; i++) { const c = (await js(`window.__world()`)).chunks; still = c === last ? still + 1 : 0; last = c; await sleep(1000) }
