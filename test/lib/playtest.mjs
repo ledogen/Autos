@@ -184,10 +184,20 @@ function pick (cands, tried, why) {
  *  caller's state ({}); call it with a = null on every read, so progress clears the bans. → true when `a` was just banned. */
 export const LOOP_MAX = 20
 export const progressOf = S => [S.tut?.phase, S.tut?.stop, S.marks?.dlg, objectiveName(S.strings)].join('|')
+export const LOOP_ROUNDS = 3
 export function loopGuard (g, S, a, max = LOOP_MAX) {
   const p = progressOf(S)
-  if (g.p !== p) Object.assign(g, { p, n: new Map(), banned: new Set() })
-  if (!a?.key || a.do === 'drive') return false   // the line has its own stall (90 s with no headway)
+  if (g.p !== p) Object.assign(g, { p, n: new Map(), banned: new Set(), last: null })
+  if (!a?.key) return false
+  const last = g.last; g.last = a.key
+  // Run 12-20T23-16-57 fix 2: a drive that follows another input (the card it reopened, then its back button) is one round
+  // of a (back, drive) loop; LOOP_ROUNDS of them → true, and the caller reseats on the line (a drive is never banned).
+  if (a.do === 'drive') {
+    if (!last || last === a.key) return false
+    const n = (g.n.get(a.key) ?? 0) + 1
+    if (n < LOOP_ROUNDS) { g.n.set(a.key, n); return false }
+    g.n.delete(a.key); return true
+  }
   const n = (g.n.get(a.key) ?? 0) + 1; g.n.set(a.key, n)
   if (n < max) return false
   g.banned.add(a.key); return true
@@ -200,6 +210,39 @@ export function holdDone (label, t, s0, s, { minMs = 1000, maxMs = 6000 } = {}) 
   return t >= maxMs || (t >= minMs && s !== s0)
 }
 
+/** Run 12-20T23-16-57 fix 1: a shop's or a house's pad ("park Space for service", "park Space to sleep at mom's house"): a
+ *  handbrake pull there opens its card, and the Driving AI pulls it as it starts (it holds the handbrake while it cranks and at
+ *  a standstill, src/autopilot.js), so the truck is rolled off the pad by hand first. */
+export const onPad = prompt => /\bpark\s+Space\s+(for|to)\b/i.test(prompt ?? '')
+/** Run 12-20T23-16-57 fix 4: the line runs back past the truck (its heading > 120° off the line's way at the nearest point):
+ *  the Driving AI's turn round on the road fails ("could not turn round"), so the truck is reseated facing along it at once.
+ *  line [{x, z}], p {x, z}, fwd {x, z} the truck's nose. */
+export function lineReversed (line, p, fwd) {
+  if (!line || line.length < 2) return false
+  let k = 0; for (let i = 1; i < line.length; i++) if (Math.hypot(line[i].x - p.x, line[i].z - p.z) < Math.hypot(line[k].x - p.x, line[k].z - p.z)) k = i
+  const a = line[Math.min(k, line.length - 2)], b = line[Math.min(k + 3, line.length - 1)], tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) * Math.hypot(fwd.x, fwd.z)
+  return l > 0 && (tx * fwd.x + tz * fwd.z) / l < -0.5
+}
+/** Run 12-20T23-16-57 fix 3: a key the screen named, now or earlier this session (a person remembers a lesson): a keycap or a
+ *  card's key, or the label as its own token in a visible string ("W gas · S brake", the pump face's "hold [F] till…"). I and A
+ *  count only bracketed ("[I]"): as words they are the pronoun and the article. `seen` is the caller's { caps, strings } (Sets). */
+export function noteSeen (seen, S) {
+  for (const k of [...(S.keycaps ?? []), ...(S.dlg?.keys ?? [])]) seen.caps.add(k.toLowerCase())
+  for (const t of S.strings ?? []) { seen.strings.delete(t); seen.strings.add(t) }
+  for (const t of seen.strings) { if (seen.strings.size <= 3000) break; seen.strings.delete(t) }   // the oldest go first
+}
+export function keyNamed (label, S, seen) {
+  if (label === 'Enter' && S.dlg?.any) return true
+  noteSeen(seen, S)
+  if (seen.caps.has(label.toLowerCase())) return true
+  const e = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const re = /^[AI]$/.test(label) ? new RegExp(`\\[${e}\\]`) : new RegExp(`(^|[\\s\\[(·])${e}(?=[\\s\\])·,:]|$)`)
+  for (const t of seen.strings) if (re.test(t)) return true
+  return false
+}
+/** Run 12-20T23-16-57 fix 6: the 2 s after a seat take no frame (the "spawn point set" toast), except a page-asked one or a card
+ *  that has typed out (Larry's line 1 turned inside the window and was never framed). */
+export const seatHolds = (S, prev) => !!S.seated && !(S.want && S.want !== prev?.want) && !(S.marks?.dlg && S.marks.dlg !== prev?.marks?.dlg)
 /** Run 4 fix 1: the drive action asks the line BEFORE it lets the handbrake go (a refused line left the truck rolling free, twice).
  *  `ask` is the dry run, `release` lets the brake off, `start` starts the AI. Returns { r, released }. */
 export async function driveFirst ({ parked, ask, release, start }) {
@@ -418,7 +461,27 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(fired === LOOP_MAX && g.banned.has(a.key), 'loop guard: the 20th same input with no progress is banned: ' + fired)
     ok(decide({ ...base, screens: ['inv-screen'], dlg: { typed: true, waits: true, text: 'select inventory and eat', keys: [] }, buttons: [{ i: 0, text: 'inventory' }, { i: 1, text: 'eat', act: 'use' }] }, g.banned).i === 1, 'loop guard: the banned input gives way to the next')
     loopGuard(g, { ...S1, marks: { dlg: 'Katie: So what are you gonna do' } }, null); ok(!g.banned.size, 'loop guard: progress clears the bans')
-    ok(!loopGuard({}, S1, { key: 'drive::::', do: 'drive' }), 'loop guard: the line is not counted') }
+    ok(!loopGuard({}, S1, { key: 'drive::::', do: 'drive' }), 'loop guard: a first drive is not counted') }
+  { const g = {}, S1 = { tut: { phase: 'day', stop: 'shop' }, marks: { dlg: '' }, strings: ['0.5 mi - Mom\'s'] }, back = { key: 'click:::Esc back', do: 'click' }, dr = { key: 'drive::::', do: 'drive' }
+    const fired = []; for (let k = 1; k <= 4; k++) { loopGuard(g, S1, null); loopGuard(g, S1, back); if (loopGuard(g, S1, dr)) fired.push(k) }
+    ok(fired.join() === '3', 'fix 2 (12-20T23): the (back, drive) pair fires on its 3rd round, and counts afresh: ' + fired)
+    ok(!g.banned.has(dr.key), 'fix 2: a drive is never banned (the caller reseats)')
+    const h = {}; let f2 = 0; for (let k = 0; k < 6; k++) if (loopGuard(h, S1, dr)) f2++
+    ok(!f2, 'fix 2: drive after drive (the line restarted with nothing between) is no loop') }
+  ok(onPad('park Space for service') && onPad("park Space to sleep at mom's house") && !onPad('park') && !onPad(null), 'fix 1 (12-20T23): onPad')
+  { const L = [0, 10, 20, 30, 40].map(x => ({ x, z: 0 }))
+    ok(lineReversed(L, { x: 12, z: 2 }, { x: -1, z: 0 }) && !lineReversed(L, { x: 12, z: 2 }, { x: 1, z: 0.2 }) && !lineReversed(L, { x: 12, z: 2 }, { x: 0, z: 1 }) && lineReversed(L, { x: 41, z: 0 }, { x: -1, z: 0 }), 'fix 4 (12-20T23): lineReversed') }
+  { const seen = { caps: new Set(), strings: new Set() }
+    ok(keyNamed('S', { strings: ['W gas · S brake · A D steer'] }, seen), 'fix 3 (12-20T23): S in the hint text')
+    ok(keyNamed('S', { strings: [] }, seen), 'fix 3: still named once the hint has closed')
+    ok(keyNamed('F', { strings: ['hold [F] till the sale reads $3.00'] }, seen), 'fix 3: the pump face\'s [F]')
+    ok(!keyNamed('I', { strings: ['I need a hand here'] }, seen) && keyNamed('I', { keycaps: ['I'], strings: [] }, seen), 'fix 3: I as a word is no key; its keycap is')
+    ok(!keyNamed('Q', { strings: ['Quarry road', 'FAQ'] }, seen) && !keyNamed('Space', { strings: ['Spacey'] }, seen) && keyNamed('Space', { strings: ['park Space for service'] }, seen), 'fix 3: only a whole token')
+    ok(keyNamed('Enter', { dlg: { any: true }, strings: [] }, { caps: new Set(), strings: new Set() }), 'fix 3: press any key')
+    const big = { caps: new Set(), strings: new Set() }; noteSeen(big, { strings: Array.from({ length: 3500 }, (_, i) => 's' + i) }); ok(big.strings.size === 3000 && !big.strings.has('s0') && big.strings.has('s3499'), 'fix 3: the oldest strings drop past 3000') }
+  { const prev = { marks: { dlg: '' }, want: '' }
+    ok(seatHolds({ seated: true, marks: { dlg: '' }, want: '' }, prev) && !seatHolds({ seated: true, marks: { dlg: 'Larry: Hey' }, want: '' }, prev) && !seatHolds({ seated: false, marks: {} }, prev)
+      && seatHolds({ seated: true, marks: { dlg: 'Larry: Hey' }, want: '' }, { marks: { dlg: 'Larry: Hey' } }), 'fix 6 (12-20T23): a typed card is framed inside the seat window, once') }
   { const t = { stuckS: 0 }; closeStall(t, 0, 120000); closeStall(t, 130000, 145000); ok(t.stuckS === 135, 'fix 13 (run 4): a 120 s stall counts whole, and the next adds') }
   ok(/SKIPPED/.test(tutorialWords({ tutorialHow: 'skipped', tutorialS: 2400 })) && !/SKIPPED/.test(tutorialWords({ tutorialHow: 'free', tutorialS: 5 })), 'fix 13 (run 4): a skip is reported as a skip')
   ok(frameWaits({ dlg: { typed: false } }) && !frameWaits({ dlg: { typed: true } }) && !frameWaits({ dlg: null }) && !frameWaits({}), 'fix 14 (run 4): a typing card is not framed')
