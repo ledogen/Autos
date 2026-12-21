@@ -14,7 +14,7 @@ export const NEED = {
   jobEnergyH: 1,    // likewise sleep: only at the last step with a job in hand (tiredAtH is 2, empty is 0)
   duskFromH: 19,    // FEAT-400: no job, evening (19:00 to 05:00) and energy at or under duskEnergyH: sleep like a person, until morning
   duskEnergyH: 12,
-  serviceOil: 0.8,  // FEAT-400: once, with no job in hand, an oil level under this (1 = new) is taken to the auto shop's Service & parts
+  serviceOil: 0.5,  // FEAT-400: once, with no job in hand, an oil level under this (1 = new) is taken to the auto shop's Service & parts. Run 12-20T23-16-57 fix 5: the game's own "the oil is dirty" alert (src/alerts.js wearLevel, ≤ 50 %); 80 % was a level no player acts on
   shelfMs: 1500,    // FEAT-400: on a shelf (the row open) this long before the buy, so a frame (one per 15 s) and the eye can hold it
   fullEnergyH: 16,  // DAY_PARAMS.fullEnergyH: a full tank of energy (run 4 fix 12)
   dinnerBelowH: 3,  // run 4 fix 15: the dinner invitation is accepted only with under this many hours of food left
@@ -173,8 +173,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const ok5 = near({}) === 'sleep' && near({ dropM: 120 }) === null && near({ dropM: 900 }) === 'sleep' && near({ dueH: 16 }) === null && near({ dueH: 40 }) === 'sleep' &&
     near({ dropM: 120, energyH: 0.2 }) === 'sleep' && plan({ energyH: 2, dropM: 100, dueH: 15, clockH: 14 }) === 'sleep'
   const ok6 = plan({ look: true }) === 'service' && plan({ look: true, serviced: true }) === null && jb({ look: true }) === 'service' && plan({ look: true, money: 5 }) === 'service'
-  const ok4 = ok6 && plan({ oil: 0.7 }) === 'service' && plan({ oil: 0.9 }) === null && plan({ oil: 0.7, serviced: true }) === null && jb({ oil: 0.7 }) === null &&
-    plan({ oil: 0.7, money: 5 }) === null && plan({ oil: 0.7, energyH: 2 }) === 'sleep'
+  const ok4 = ok6 && plan({ oil: 0.4 }) === 'service' && plan({ oil: 0.76 }) === null && plan({ oil: 0.4, serviced: true }) === null && jb({ oil: 0.4 }) === null &&
+    plan({ oil: 0.4, money: 5 }) === null && plan({ oil: 0.4, energyH: 2 }) === 'sleep'
   // fix 9: a slot click toggles: selected already + button hidden (a click would deselect) ends with the button up after the retry
   let sel = true, shown9 = false; const click9 = () => { sel = !sel; shown9 = sel }
   const t9 = await pressUntil(click9, () => shown9, { tries: 3, gapMs: 100 }, fast) && sel

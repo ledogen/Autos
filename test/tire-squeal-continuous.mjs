@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { stickSlipStrength, stickSlipHz } from '../src/tire-audio.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
 
@@ -20,7 +21,7 @@ if (!(h1 > 10 && h1 < 30)) fail.push(`1 m/s cycle ${h1.toFixed(1)} Hz not 10..30
 if (!(h3 > h1)) fail.push('cycle rate does not rise with slip')
 if (!(stickSlipHz(3, 2 * fn, P) < h3)) fail.push('cycle rate does not fall with load')
 
-const out = execFileSync(process.execPath, [new URL('../tools/audio-proto/squeal-r4-render.mjs', import.meta.url).pathname,
+const out = execFileSync(process.execPath, [fileURLToPath(new URL('../tools/audio-proto/squeal-r4-render.mjs', import.meta.url)),
   mkdtempSync(join(tmpdir(), 'sq5-')), '--check'], { encoding: 'utf8' }).trim().split('\n')
 for (const l of out) if (/screech gain/.test(l)) console.log(l.replace(/ {2}· {2}rms.*/, ''))
 if (!out.at(-1).startsWith('PASS')) fail.push(out.at(-1))

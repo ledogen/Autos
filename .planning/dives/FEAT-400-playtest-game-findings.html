@@ -4,17 +4,19 @@
 <!-- Dive for FEAT-400 (DEC-728). Built from the 13 synthesis files of the AI playtest reviews. GAME and BOTH findings only,
      with the bot's own faults left out. Public repo: no private details. Rules for the prose: CLAUDE.md, Communicating with the owner. -->
 <h1>FEAT-400 playtest: every game finding</h1>
-<p>This is the list of game findings from 13 AI playtest runs, merged where several runs saw the same problem. Each entry says what a player sees, how many runs saw it and which run saw it last. Pick one answer per entry: <em>make it work</em>, <em>later</em> or <em>not a problem</em>. Answers save as you go, so you can do this over days.</p>
-<p>The bot's own faults are left out. Where the bot and the game share a fault, only the game half is here. Counts are runs out of 13, taken from the synthesis files. A few early runs did not mark every repeat, so a count may be one or two low.</p>
+<p>This is the list of game findings from 14 AI playtest runs, merged where several runs saw the same problem. Each entry says what a player sees, how many runs saw it and which run saw it last. Pick one answer per entry: <em>make it work</em>, <em>later</em> or <em>not a problem</em>. Answers save as you go, so you can do this over days.</p>
+<p>The bot's own faults are left out. Where the bot and the game share a fault, only the game half is here. Counts are runs out of 14, taken from the synthesis files. A few early runs did not mark every repeat, so a count may be one or two low. Run 1220 had two readers, not four, so its reader counts read "2 of 2". Entries you already answered keep your answer and carry a "seen again in run 1220" line where the problem came back.</p>
 
 <h2>1. The goal and the opening</h2>
 <h3>The goal comes late and has no picture</h3>
 <p>The counter <q>0 / 6 good deeds</q> is on screen from the first minute. No card says what six deeds buy until the uncle's or Katie's speech: <q>they'd take anyone with 6 good deeds to their name</q>. The camp is never shown or marked on the map, so the player has no reason to want it.</p>
-<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<p>Seen again in run 1220. The hook ("6 good deeds", "connected back up with the outside world") comes at 18:41 to 18:52 (frames 0106, 0107). The counter has been up since 00:21.</p>
+<p><small>Seen in 14 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j, 1220). Last: run 1220. Readers: 4 of 4.</small></p>
 <dive-q id="goal-late" options="make it work | later | not a problem"></dive-q>
 <h3>The handbrake key is never named before it is needed</h3>
 <p>The truck starts with the handbrake on. Mom's first card names W, S, A and D and not Space, so a new player sits still.</p>
-<p><small>Seen in 11 runs (3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<p>Seen again in run 1220. The first hint reads "W gas · S brake · A D steer" and the truck starts with the handbrake on (frame 0006, 0:36).</p>
+<p><small>Seen in 12 runs (3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j, 1220). Last: run 1220. Readers: 4 of 4.</small></p>
 <dive-q id="handbrake-key" options="make it work | later | not a problem"></dive-q>
 <h3>The $5 appears at Mom's with no word</h3>
 <p>The wallet goes from $0 to $5 at Mom's and no line says where it came from. The clock also jumps from 7 am to 8 am there.</p>
@@ -34,7 +36,8 @@
 <dive-q id="fuel-lamp" options="make it work | later | not a problem"></dive-q>
 <h3>The first drive has no clock, no talk and nothing to do</h3>
 <p>Ten dialogue cards play before the first control (0:51 to 1:37). The first drive then runs about four minutes. All four readers listed it as dead time.</p>
-<p><small>Seen in 2 runs (5e, 5h). Last: run 5h. Readers: 4 of 4 (run 5e).</small></p>
+<p>Seen again in run 1220. The first drive to Mom's runs 4.6 minutes with an empty road and a frozen 7 am clock (frames 0025 to 0041).</p>
+<p><small>Seen in 3 runs (5e, 5h, 1220). Last: run 1220. Readers: 4 of 4 (run 5e).</small></p>
 <dive-q id="first-drive-quiet" options="make it work | later | not a problem"></dive-q>
 
 <h2>2. The tutorial</h2>
@@ -55,14 +58,28 @@
 <p><small>Seen in 3 runs (3, 4, 5b). Last: run 5b. Readers: 4 of 4 (run 3).</small></p>
 <dive-q id="pump-three-dollars" options="make it work | later | not a problem"></dive-q>
 
+<h3>The tutorial is 33 minutes on rails with three empty drives</h3>
+<p>No choice of any kind before free roam at 33:22. Three long drives (4.6, 2.5 and 3.9 minutes) have no traffic, no event and a frozen clock. The first thing a player chooses is at minute 33.</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 2 of 2.</small></p>
+<dive-q id="tutorial-on-rails" options="make it work | later | not a problem"></dive-q>
+<h3>The screen contradicts itself</h3>
+<p>The spare reads "holding air" (frame 0103) and then "flat" (0116). The tire shop lists tires at $0.00 beside a $7.20 steel wheel (0122), and nothing says why. The toast "the front-left tire is flat" returns after the patch (0124). "collect your last paycheck" stays the objective for 90 s after the paycheck (0252 to 0270).</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 2 of 2.</small></p>
+<dive-q id="screen-contradicts" options="make it work | later | not a problem"></dive-q>
+<h3>Nothing says how to drive off a shop or house pad</h3>
+<p>After the tow the pad shows "park Space for service" and the engine reads 0 rpm. Nothing says to release the handbrake and press W. A handbrake pull on the pad reopens its card, so a lost player loops (frames 0130, 0193).</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 2 of 2; small, the bot's loop is the bigger share.</small></p>
+<dive-q id="pad-leave-hint" options="make it work | later | not a problem"></dive-q>
 <h2>3. Jobs and result cards</h2>
 <h3>The result card hides how you did</h3>
 <p>The card shows a time such as <q>3:29.9</q> and no rank letter, no target times and no gap to the next rank. Its heading is <q>STORY MODE</q>. The racing reader's first complaint in most runs: a player cannot learn from it.</p>
+<p>Seen again in run 1220. The card now shows the letter, base pay, tip and "off the books · no deed on offer" (frame 0065). Still missing: the next rank's time, for example "C at 3:24".</p>
 <p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
 <dive-q id="result-card-no-letter" options="make it work | later | not a problem"></dive-q>
 <h3>Two clocks in two time scales, and the scale is never stated</h3>
 <p><q>Due in 6h 48m</q> is game time and <q>Clock S rank − 02:13</q> is real time, on one panel. One real second is one game minute and nothing says so. In the tutorial the game clock also stands still for long stretches.</p>
-<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<p>Seen again in run 1220. The tutorial clock stands still through five drives (7 am from 0:21 to 8:09, 11:54 am from 12:33 to 18:24, 5 pm, 9:17 pm, 6:30 am). During the job it runs one game minute per real second. The result card's "3:48.4" was read as game hours. "Due in 6h 55m" sits next to "Clock S rank - 01:58" (frame 0280).</p>
+<p><small>Seen in 14 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j, 1220). Last: run 1220. Readers: 4 of 4.</small></p>
 <dive-q id="two-clocks" options="make it work | later | not a problem"></dive-q>
 <h3>Choice cards do not say what you get</h3>
 <p><q>Optional item: Dinner invitation (−$1.60) — if C or better</q> reads like a cost. <q>take $6.65</q> against <q>take 3.55 final drive + $0.65</q> gives no value for the part. A tick on an earned item reads as taken.</p>
@@ -74,11 +91,13 @@
 <dive-q id="modifier-tags" options="make it work | later | not a problem"></dive-q>
 <h3>"Wrong way. Turn around" fires on the route's own sharp junction turns</h3>
 <p>The toast comes up as the truck slows and turns 130 to 160 degrees at the same few junctions on the marked route. Readers stopped trusting it. When the player really is going the wrong way, no arrow points back. (The bot's driving is a share of the cause: a person's turn may differ.)</p>
-<p><small>Seen in 9 runs (4, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<p>Seen again in run 1220. Mom's call switches the objective from Mom's to the gas station mid-drive, so the banner points backwards (frames 0014, 0015; three alerts from 01:05 to 01:15). Down from 13 frames in the previous run to 2.</p>
+<p><small>Seen in 10 runs (4, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j, 1220). Last: run 1220. Readers: 4 of 4.</small></p>
 <dive-q id="wrong-way" options="make it work | later | not a problem"></dive-q>
 <h3>Nothing shows what a good run looks like</h3>
 <p>Every early courier job ends at C or D, which pays half a deed or none. The rank bar's tip arrives after S and A are gone. Readers read the half deeds as <q>I keep failing</q>. (Whether B is too hard for a person is not known from these runs.)</p>
-<p><small>Seen in 6 runs (1, 2, 5d, 5g, 5h, 5i). Last: run 5i. Readers: 4 of 4.</small></p>
+<p>Seen again in run 1220. The rank lines are not shown anywhere. C is par (3:24), B is 2:42 and S is 2:13. The truck took 3:48 (D) and missed C by 24 s. The AI's pace is the bot's share (B needs about 40 mph on that road).</p>
+<p><small>Seen in 7 runs (1, 2, 5d, 5g, 5h, 5i, 1220). Last: run 1220. Readers: 4 of 4.</small></p>
 <dive-q id="no-picture-good-run" options="make it work | later | not a problem"></dive-q>
 <h3>Failure cards say what to do and not how</h3>
 <p><q>OUT OF TIME · park and sign the job off</q> and <q>CARGO DESTROYED · park and clean up</q> do not say which key, how long it takes or what it costs. Cargo shown as <q>Abandoned</q> when it was destroyed adds to the confusion.</p>
@@ -120,11 +139,13 @@
 <h2>4. Text, labels and what covers the screen</h2>
 <h3>The loading line is a developer note</h3>
 <p><q>the whole region is routed once, up front — after this the roads are frozen and no routing runs while you drive.</q> The load also takes about 32 s.</p>
+<p>Run 1220: The loading line is now in the game's voice (frame 0003). Not seen this run.</p>
 <p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
 <dive-q id="loading-note" options="make it work | later | not a problem"></dive-q>
 <h3>Cards sit on the thing they teach</h3>
 <p>Mom's card covers the Accept button and the lower half of the condition screen. The rank lesson stacks three panels. <q>check the fuel gauge</q> is drawn over the gauge. The camp card sits under Katie's.</p>
-<p><small>Seen in 10 runs (1, 2, 4, 5b, 5c, 5d, 5e, 5h, 5i, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
+<p>Seen again in run 1220. Mom's "check the fuel gauge" box covers the gauge (frame 0015). Her rank-clock tip covers the offer's load, time limit, deed and Accept button (0046). The dash covers the flat front-left corner (0114).</p>
+<p><small>Seen in 11 runs (1, 2, 4, 5b, 5c, 5d, 5e, 5h, 5i, 5j, 1220). Last: run 1220. Readers: 3 to 4 of 4.</small></p>
 <dive-q id="cards-cover" options="make it work | later | not a problem"></dive-q>
 <h3>The side strip of keys is never introduced</h3>
 <p>V, Tab, hold B, Z, X, N and J sit in a strip with no labels. V, X and hold B are not taught in the first hour.</p>
@@ -136,11 +157,13 @@
 <dive-q id="spawn-point-set" options="make it work | later | not a problem"></dive-q>
 <h3>"double click to teleport" is printed on the map</h3>
 <p>Readers asked whether it is a debug leftover. If it is real, they asked why anyone would drive.</p>
-<p><small>Seen in 6 runs (3, 4, 5a, 5g, 5i, 5j). Last: run 5j. Readers: 3 of 4.</small></p>
+<p>Seen again in run 1220. Printed on the story map (frames 0046, 0075). Both readers asked whether fast travel is part of the game. The owner ruled teleport off before alpha.</p>
+<p><small>Seen in 7 runs (3, 4, 5a, 5g, 5i, 5j, 1220). Last: run 1220. Readers: 3 of 4.</small></p>
 <dive-q id="double-click-teleport" options="make it work | later | not a problem"></dive-q>
 <h3>The new-game page asks developer questions</h3>
 <p><q>POI spacing</q>, <q>terrain relief</q>, <q>road climbs</q>, <q>world code: random/K</q> and <q>free tows</q> come before the first second of play.</p>
-<p><small>Seen in 6 runs (1, 2, 3, 4, 5a, 5j). Last: run 5j. Readers: 3 of 4.</small></p>
+<p>Seen again in run 1220. <q>seed: random/K</q> still has no word for what K is (frame 0002).</p>
+<p><small>Seen in 7 runs (1, 2, 3, 4, 5a, 5j, 1220). Last: run 1220. Readers: 3 of 4.</small></p>
 <dive-q id="new-game-page" options="make it work | later | not a problem"></dive-q>
 <h3>Mixed units</h3>
 <p>Speedo in mph with a small km/h ring, distances in miles and feet, loads in kg, fuel in gallons and a <q>20 lb</q> tank.</p>
@@ -152,7 +175,8 @@
 <dive-q id="wip-text" options="make it work | later | not a problem"></dive-q>
 <h3>Typos on Katie's and Larry's cards</h3>
 <p><q>say, i hear theres an expedition camp</q>, <q>its your uncle</q> and <q>an new supply route</q>. The phone-call typo is fixed (BUG-332). The three in the skip's four cards wait on your word, because they sit inside your quoted text.</p>
-<p><small>Seen in 3 runs (3, 5e, 5j). Last: run 5j. Readers: 1 to 2 of 4.</small></p>
+<p>Seen again in run 1220. New: <q>&lt;click&gt;</q> as Uncle Larry's whole line (card 4 of 4, frame 0257), <q>want's</q> and <q>dont</q> (0253), and <q>say, i hear theres an expedition camp</q> again (0106). These are the owner's quoted text in part, so check before editing.</p>
+<p><small>Seen in 4 runs (3, 5e, 5j, 1220). Last: run 1220. Readers: 1 to 2 of 4.</small></p>
 <dive-q id="typos" options="make it work | later | not a problem"></dive-q>
 <h3>The shop list repeats a place under two names</h3>
 <p><q>The gas station 1.0 mi</q> and, under it, <q>Gas 1.0 mi</q> at a different price. A plain <q>Work</q> row sits beside the real ones.</p>
@@ -170,6 +194,14 @@
 <p>With a job running, the camp card's cancel button reads <q>Space abandon</q>.</p>
 <p><small>Seen in 1 run (5a). Last: run 5a. Readers: 1 of 4.</small></p>
 <dive-q id="space-abandon" options="make it work | later | not a problem"></dive-q>
+<h3>Mom says "press J twice" and the panel says "park, then press J"</h3>
+<p>The two lines disagree about how to abandon the job (frame 0047).</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 1 of 2.</small></p>
+<dive-q id="abandon-j-twice" options="make it work | later | not a problem"></dive-q>
+<h3>The camp card says "camp for the night" at noon and offers "break camp" before a camp exists</h3>
+<p>It reads "make camp · 30 min" next to "Space break camp" (frame 0101). The loading tip "Cook, relight the fire or break camp from the camp card." also means nothing before the first drive (frame 0003).</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 1 of 2.</small></p>
+<dive-q id="camp-card-wording" options="make it work | later | not a problem"></dive-q>
 <h3>"Fragile type Fragile"</h3>
 <p>The type word repeats on the job panel.</p>
 <p><small>Seen in 1 run (5j). Last: run 5j. Readers: 1 of 4.</small></p>
@@ -182,7 +214,8 @@
 <h2>5. The world</h2>
 <h3>Nobody lives here</h3>
 <p>Every speaker is an empty portrait square. No client speaks on delivery, and no person, car or animal was seen on 22 minutes of driving in run 5j. The open-world reader scores the game lowest on this every run.</p>
-<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 4 of 4.</small></p>
+<p>Seen again in run 1220. Every speaker is an empty portrait. No other vehicle in any driving frame. Katie says "I'll meet you out there" and "Nice spot!" and is never there (0072, 0102, 0110).</p>
+<p><small>Seen in 14 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5e, 5g, 5h, 5i, 5j, 1220). Last: run 1220. Readers: 4 of 4.</small></p>
 <dive-q id="nobody-lives-here" options="make it work | later | not a problem"></dive-q>
 <h3>The same road spots hit the truck again and again</h3>
 <p>Run logs show repeated bump-stop hits at the same few places: one pull-off (four hits at about 20 km/h) and one dip near a farm (13 to 30 kN at 50 km/h). No toast followed any of them. Worth a look at the road there.</p>
@@ -196,7 +229,8 @@
 <h2>6. Camp, needs and the truck</h2>
 <h3>Wear toasts lead nowhere</h3>
 <p><q>the air filter is dirty</q>, <q>the rear-right tire is worn</q> and <q>the front-left wheel is bent</q> fade in seconds. None names the effect, the fix, the place or the price, and no dash lamp stays lit.</p>
-<p><small>Seen in 12 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5g, 5h, 5i, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
+<p>Seen again in run 1220. The oil read 76% and the game never says when oil matters (frame 0263). The bot changed it at under 80%, which a person would not.</p>
+<p><small>Seen in 13 runs (1, 2, 3, 4, 5a, 5b, 5c, 5d, 5g, 5h, 5i, 5j, 1220). Last: run 1220. Readers: 3 to 4 of 4.</small></p>
 <dive-q id="wear-toasts" options="make it work | later | not a problem"></dive-q>
 <h3>Hunger and energy have no visible teeth</h3>
 <p>Past empty on both bars, no screen shows a cost. Readers asked: <q>If there is none, the bars are clutter.</q> The pacing is yours to judge: a loaf holds about 5 game hours, which is 5 real minutes.</p>
@@ -218,13 +252,26 @@
 <p>After a tow the next frame is the shop with the wallet $13.20 lower and no line about the bill, the distance or the time. A rear hit that took a third of the armor raised no alert.</p>
 <p><small>Seen in 3 runs (5g, 5h, 5i). Last: run 5i. Readers: 4 of 4.</small></p>
 <dive-q id="after-crash-silent" options="make it work | later | not a problem"></dive-q>
+<h3>The tow takes 3h 47m for 1.0 mi and says nothing about it</h3>
+<p>The run log has 1.58 km and 3.79 h (frame 0118). Whether the number is right is your call. The card does not show what it is made of.</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 2 of 2.</small></p>
+<dive-q id="tow-time" options="make it work | later | not a problem"></dive-q>
+<h3>The truck's state is not on the truck</h3>
+<p>The pack and the propane tank never show in the bed, though both are in the inventory (frames 0050, 0280). The flat is a toast and a menu, not a sagging wheel (0114). The wear data is good and lives only in lists.</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 1 of 2 (sim fan).</small></p>
+<dive-q id="truck-state-not-shown" options="make it work | later | not a problem"></dive-q>
+<h3>Scraping by has no teeth yet</h3>
+<p>The opening gives $3 gas money, $2 food money, $10 in the morning, a $10 paycheck, a free tow, a free patch and four packed lunches. The player earns $2. After about 9 miles the tank is still about half full (8.73 of 16.5 gal). Only energy and hunger at night bit. A design call.</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 1 of 2 (sandbox fan).</small></p>
+<dive-q id="gifts-outweigh-earnings" options="make it work | later | not a problem"></dive-q>
 <h3>"campsites provide more rest than your truck" gives no number</h3>
 <p>A truck night restores 1 hour of energy per hour slept, so a full night is 12 to 14 hours. A camp restores up to 1.77.</p>
 <p><small>Seen in 3 runs (1, 4, 5a). Last: run 5a. Readers: 2 of 4.</small></p>
 <dive-q id="truck-rest-number" options="make it work | later | not a problem"></dive-q>
 <h3>The campsite lesson cannot be read</h3>
 <p><q>not flat · park on the shoulder to sleep in the truck</q> and <q>no camping here</q> do not say how flat is flat or which way to go. The map's <q>Camping area</q> lines match nothing on the road.</p>
-<p><small>Seen in 3 runs (3, 5a, 5g). Last: run 5g. Readers: 4 of 4.</small></p>
+<p>Seen again in run 1220. The vibe bar grades only the spot you stand on. Katie said "anything flat enough will do" and the accepted spot was rated "hilly" (frames 0100, 0101).</p>
+<p><small>Seen in 4 runs (3, 5a, 5g, 1220). Last: run 1220. Readers: 4 of 4.</small></p>
 <dive-q id="camp-lesson-unreadable" options="make it work | later | not a problem"></dive-q>
 <h3>The engine row shows three unlabelled figures</h3>
 <p><q>filter 55% oil 69% 79%</q> and no word on which is bad. The screen names no worn part.</p>
@@ -236,7 +283,8 @@
 <dive-q id="sleep-black-frame" options="make it work | later | not a problem"></dive-q>
 <h3>Eating at the picnic makes you hungrier</h3>
 <p>The peanuts add 3 hours of food, then a 279-minute time skip leaves you at 1 hour. Nothing says <q>you spent the afternoon</q>.</p>
-<p><small>Seen in 1 run (5e). Last: run 5e. Readers: 4 of 4.</small></p>
+<p>Run 1220: The picnic jumps the clock from 12:24 pm to 5 pm in about 5 s of chat (frames 0102 to 0105) with no card saying so. The run log has no time skip for it. The peanuts are used up by the jump.</p>
+<p><small>Seen in 2 runs (5e, 1220). Last: run 1220. Readers: 4 of 4.</small></p>
 <dive-q id="picnic-hungrier" options="make it work | later | not a problem"></dive-q>
 <h3>Food rots with no warning</h3>
 <p>Three items rotted, one of them a packed lunch that said <q>spoils in 19h 35m</q>. Nothing on the HUD warns when food is about to go.</p>
@@ -247,11 +295,13 @@
 <p>These are things I could not prove from the recordings. Some may be the recording tool (a small headless window, dark frames). Each needs one look in the real game.</p>
 <h3>Night looks black and no headlight beam shows</h3>
 <p>From about 8 pm the road ahead is near black. No key for lights is named. Brake lights do light the road, so lamps cast light. Tunnels read the same by day.</p>
+<p>Run 1220: Both readers praised the night drive this run (frame 0176). A different machine and capture, so read it with care.</p>
 <p><small>Seen in 10 runs (1, 3, 4, 5a, 5b, 5c, 5d, 5h, 5i, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
 <dive-q id="night-dark" options="make it work | later | not a problem"></dive-q>
 <h3>The dash covers the lower right quarter</h3>
 <p><q>right where the road ahead is on left-hand bends.</q> The recordings use a 960 by 600 window, so check the share at a real size.</p>
-<p><small>Seen in 9 runs (1, 2, 3, 4, 5a, 5b, 5e, 5h, 5j). Last: run 5j. Readers: 3 to 4 of 4.</small></p>
+<p>Run 1220: The dash covers the lower right third and hides the flat front-left corner (frame 0114).</p>
+<p><small>Seen in 10 runs (1, 2, 3, 4, 5a, 5b, 5e, 5h, 5j, 1220). Last: run 1220. Readers: 3 to 4 of 4.</small></p>
 <dive-q id="dash-covers" options="make it work | later | not a problem"></dive-q>
 <h3>The junction arrow fills the sky and reads as a glitch</h3>
 <p>A white and pale-blue slab fills a third of the frame when the camera passes through a junction's turn arrow.</p>
@@ -273,6 +323,14 @@
 <p>The prompt appears at a bare shoulder with nothing there.</p>
 <p><small>Seen in 2 runs (5i, 5j). Last: run 5j. Readers: 1 of 4.</small></p>
 <dive-q id="stranded-motorist" options="make it work | later | not a problem"></dive-q>
+<h3>The waypoint lesson shows no change</h3>
+<p>Katie says "drop a waypoint on it: N" (frame 0076). The objective already pointed at the gas station, so a player sees no difference. The harness logged "N on the picked row dropped no pin". Check by hand whether N on a list row drops a pin, and if it does, show "waypoint set".</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 2 of 2.</small></p>
+<dive-q id="waypoint-n" options="make it work | later | not a problem"></dive-q>
+<h3>The morning gift may set the wallet instead of adding to it</h3>
+<p>The wallet goes from $2.56 to $10.00 at 25:42 (frame 0187), 4 s before Mom says "here's a little extra spending money" (0189). Expected $12.56. Check in the real game.</p>
+<p><small>Seen in 1 run (1220). Last: run 1220. Readers: 0 of 2 (found in the log).</small></p>
+<dive-q id="gift-sets-wallet" options="make it work | later | not a problem"></dive-q>
 <h3>An amber engine lamp at the pump with no word</h3>
 <p>The tach reads zero, so it is probably the key-on lamp check. Nothing on screen says so.</p>
 <p><small>Seen in 1 run (5j). Last: run 5j. Readers: 1 of 4.</small></p>

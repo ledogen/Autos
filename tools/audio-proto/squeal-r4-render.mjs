@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { pathToFileURL, fileURLToPath } from 'node:url'
 import { NodeAudioContext, seedRandom, wav16 } from './webaudio-node.mjs'
 import { RANGER_PARAMS as P } from '../../data/ranger.js'
 
@@ -40,8 +40,8 @@ const tagArg = args.find(a => a.startsWith('--tag='))?.slice(6)
 mkdirSync(OUT, { recursive: true })
 const tmp = mkdtempSync(join(tmpdir(), 'sq4-'))
 
-let file = new URL('src/tire-audio.js', ROOT).pathname, tag = 'r5'
-if (control) { file = join(tmp, 'tire-audio.js'); writeFileSync(file, execFileSync('git', ['show', `${control}:src/tire-audio.js`], { cwd: ROOT.pathname })); tag = 'r4-control' }
+let file = fileURLToPath(new URL('src/tire-audio.js', ROOT)), tag = 'r5'
+if (control) { file = join(tmp, 'tire-audio.js'); writeFileSync(file, execFileSync('git', ['show', `${control}:src/tire-audio.js`], { cwd: fileURLToPath(ROOT) })); tag = 'r4-control' }
 if (variant) {
   let s = readFileSync(file, 'utf8')
   for (const [k, v] of Object.entries(VARIANTS[variant])) {
