@@ -81,9 +81,10 @@ function paint () {
 
 /** FEAT-403 s8: ONE placement rule for the lesson card. It never covers what it teaches: the ringed controls (`hi`) and the
  *  screen each sits in (the offer panel round Accept, the shop round its rows, the gauge cluster). Tries the default spot,
- *  then slid sideways to clear, then the top of the screen. Rects are viewport px; a card inside the --ui-zoom layer takes
+ *  then slid sideways, then the top of the screen; every spot is fully in view (8 px gutter) and the least-overlap one wins. The skip badge is an obstacle too. Rects are viewport px; a card inside the --ui-zoom layer takes
  *  its translate in zoomed px, so the shift divides by z = rect width / offsetWidth. */
 const FILLS = 0.6   // a screen this much of the viewport (the map, the shop at Big) cannot be cleared
+const ROWS = '#mission-panel'
 const SCREEN = '#mission-panel, #svc-screen, #inv-screen, #dmg-screen, #map-window, #camp-panel, #recovery-card'
 let _shift = [0, 0]   // viewport px the card is now moved by (so the next look measures where it WOULD sit)
 const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
@@ -96,15 +97,22 @@ function placeCard (s, hi) {
   const home = { left: me.left - _shift[0], right: me.right - _shift[0], top: me.top - _shift[1], bottom: me.bottom - _shift[1] }
   const rings = s?.hi ? [...hi] : []
   const fills = e => { const r = e.getBoundingClientRect(); return r.width * r.height >= FILLS * innerWidth * innerHeight }
+  // Obstacles: what the card teaches, and what is drawn over a card (the skip badge). The offer panel's rows (title, pays, accept) are
+  // read as a whole, so they count even when the panel fills the view.
+  const parts = e => e.matches(ROWS) && fills(e) ? [...e.children] : [e]
   const prot = [...new Set([...rings, ...rings.map(e => e.closest(SCREEN))].filter(Boolean))]
-    .filter(e => e.checkVisibility() && (rings.includes(e) || !fills(e))).map(e => e.getBoundingClientRect())   // a screen that fills the view has no clear spot: only its rings count
-  const at = (dx, dy) => ({ left: home.left + dx, right: home.right + dx, top: home.top + dy, bottom: home.bottom + dy })
-  const ok = (dx, dy) => { const r = at(dx, dy); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && !prot.some(p => _hit(r, p)) }
-  let to = [0, 0]
-  if (prot.length && !ok(0, 0)) {
-    const L = Math.min(...prot.map(p => p.left)), R = Math.max(...prot.map(p => p.right)), g = 8
-    to = [[L - g - home.right, 0], [R + g - home.left, 0], [0, g * 2 - home.top]].find(([dx, dy]) => ok(dx, dy)) ?? [0, 0]
+    .filter(e => e.checkVisibility() && (rings.includes(e) || !fills(e) || e.matches(ROWS))).flatMap(e => rings.includes(e) ? [e] : parts(e))
+    .concat(document.getElementById('skip-hint') ?? []).filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect())
+  const g = 8, w = home.right - home.left, h = home.bottom - home.top
+  const clamp = ([dx, dy]) => [Math.min(Math.max(dx, g - home.left), innerWidth - g - w - home.left), Math.min(Math.max(dy, g - home.top), innerHeight - g - h - home.top)]
+  const cost = ([dx, dy]) => prot.reduce((n, p) => n + Math.max(0, Math.min(home.right + dx, p.right) - Math.max(home.left + dx, p.left)) * Math.max(0, Math.min(home.bottom + dy, p.bottom) - Math.max(home.top + dy, p.top)), 0)
+  // Every candidate lies fully in view; the least-overlap one wins, the earlier on a tie (the default spot first).
+  let to = [[0, 0]]
+  if (prot.length) {
+    const L = Math.min(...prot.map(p => p.left)), R = Math.max(...prot.map(p => p.right))
+    to = [[0, 0], [L - g - home.right, 0], [R + g - home.left, 0], [0, g - home.top]]
   }
+  to = to.map(clamp).reduce((best, c) => cost(c) < cost(best) ? c : best)
   if (to[0] === _shift[0] && to[1] === _shift[1]) return
   _shift = to
   dp.style.translate = to[0] || to[1] ? `${to[0] / z}px ${to[1] / z}px` : ''

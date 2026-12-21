@@ -31,7 +31,16 @@ const MEASURE = String.raw`(() => {
   const rings = [...document.querySelectorAll('.tut-hi')]
   const fills = e => { const b = e.getBoundingClientRect(); return b.width * b.height >= 0.6 * innerWidth * innerHeight }   // = tut-gate.js FILLS: a screen that fills the view cannot be cleared; its rings count
   const teach = [...new Set(rings.flatMap(e => [e, e.closest(SCREEN)]))].filter(e => e && vis(e) && (rings.includes(e) || !fills(e)) && !cards.includes(e) && !cards.some(c => c.contains(e)))
+  // Rows of the offer panel (title, pays, accept) are read as a whole, so they count even when it fills the view (= tut-gate.js ROWS).
+  const mp = document.getElementById('mission-panel')
+  if (mp && vis(mp) && fills(mp)) teach.push(...[...mp.children].filter(e => vis(e) && !cards.some(c => c.contains(e))))
+  // Drawn over a card: the skip badge and the toasts.
+  const over = ['skip-hint', 'spawn-toast', 'say-toast', 'ignition-hint', 'drive-hint', 'reset-countdown', 'machine-word', 'stranded-hint', 'hint-toast'].map(id => document.getElementById(id)).filter(e => vis(e) && !cards.includes(e) && getComputedStyle(e).opacity > 0.1)
   const hits = []
+  for (const c of cards) for (const t of over) {
+    const a = r(c), b = r(t), w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1])
+    if (w > 0 && h > 0) hits.push({ card: name(c), target: 'COVERED-BY ' + name(t), px2: w * h, cardRect: a, targetRect: b })
+  }
   for (const c of cards) for (const t of teach) {
     const a = r(c), b = r(t), w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1])
     if (w > 0 && h > 0) hits.push({ card: name(c), target: name(t), px2: w * h, cardRect: a, targetRect: b })
