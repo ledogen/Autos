@@ -100,17 +100,20 @@ function placeCard (s, hi) {
   // Obstacles: what the card teaches, and what is drawn over a card (the skip badge). The offer panel's rows (title, pays, accept) are
   // read as a whole, so they count even when the panel fills the view.
   const parts = e => e.matches(ROWS) && fills(e) ? [...e.children] : [e]
-  const prot = [...new Set([...rings, ...rings.map(e => e.closest(SCREEN))].filter(Boolean))]
+  const teach = [...new Set([...rings, ...rings.map(e => e.closest(SCREEN))].filter(Boolean))]
     .filter(e => e.checkVisibility() && (rings.includes(e) || !fills(e) || e.matches(ROWS))).flatMap(e => rings.includes(e) ? [e] : parts(e))
-    .concat(document.getElementById('skip-hint') ?? []).filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect())
-  const g = 8, w = home.right - home.left, h = home.bottom - home.top
+    .map(e => e.getBoundingClientRect())
+  const prot = teach.concat(['skip-hint', 'hint-toast'].map(id => document.getElementById(id)).filter(e => e?.checkVisibility() && getComputedStyle(e).opacity > 0.1).map(e => e.getBoundingClientRect()))
+  const g = 8, gap = 12, w = home.right - home.left, h = home.bottom - home.top   // g: gutter to the viewport edge, gap: to anything it must not cover
   const clamp = ([dx, dy]) => [Math.min(Math.max(dx, g - home.left), innerWidth - g - w - home.left), Math.min(Math.max(dy, g - home.top), innerHeight - g - h - home.top)]
-  const cost = ([dx, dy]) => prot.reduce((n, p) => n + Math.max(0, Math.min(home.right + dx, p.right) - Math.max(home.left + dx, p.left)) * Math.max(0, Math.min(home.bottom + dy, p.bottom) - Math.max(home.top + dy, p.top)), 0)
-  // Every candidate lies fully in view; the least-overlap one wins, the earlier on a tie (the default spot first).
+  const cost = ([dx, dy]) => prot.reduce((n, p) => n + Math.max(0, Math.min(home.right + dx, p.right + gap) - Math.max(home.left + dx, p.left - gap)) * Math.max(0, Math.min(home.bottom + dy, p.bottom + gap) - Math.max(home.top + dy, p.top - gap)), 0)
+  // Every candidate lies fully in view; the least-overlap one wins, the earlier on a tie (the default spot first). The top
+  // spot also comes slid clear of the skip badge (centred at the top) and under it.
   let to = [[0, 0]]
   if (prot.length) {
-    const L = Math.min(...prot.map(p => p.left)), R = Math.max(...prot.map(p => p.right))
-    to = [[0, 0], [L - g - home.right, 0], [R + g - home.left, 0], [0, g - home.top]]
+    const L = Math.min(...(teach.length ? teach : prot).map(p => p.left)), R = Math.max(...(teach.length ? teach : prot).map(p => p.right)), B = document.getElementById('skip-hint')?.getBoundingClientRect()
+    to = [[0, 0], [L - gap - home.right, 0], [R + gap - home.left, 0], [0, g - home.top]]
+    if (B?.width) to.push([0, B.bottom + gap - home.top], [B.left - gap - home.right, g - home.top], [B.right + gap - home.left, g - home.top])
   }
   to = to.map(clamp).reduce((best, c) => cost(c) < cost(best) ? c : best)
   if (to[0] === _shift[0] && to[1] === _shift[1]) return
