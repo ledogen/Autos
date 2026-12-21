@@ -965,6 +965,7 @@ function ptSession (out) {
       if (why && frameWaits(S)) return   // run 4 fix 14: a card still typing out is not framed ("Pull"); prev stays, so the change is framed once it has typed
       prev = S
       if (why) await shot(why, S)
+      if (why) await globalThis.__cardHook?.(client, S, why)   // FEAT-403 s8: test/feat403-card-shots.mjs measures each card moment at every UI size
     },
     async input (a, S) { tl.input(inWords(a)); tl.line({ ev: 'input', why: a.why }, S ?? prev) },
     async hidden (what, why, S) {   // once per what: a finding, not a counter

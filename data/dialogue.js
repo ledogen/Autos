@@ -125,7 +125,7 @@ export const LARRY_PACK = [
  * and row of the in-game cards is locked while it is up. `hi` is what gets the yellow ring. test/tut-gate.mjs checks them.
  */
 export const TUT = {
-    'tut-fuel': [{ speaker: 'Mom', text: `Fill up here. That old truck drinks &mdash; keep an eye on the fuel gauge on the dashboard, `
+    'tut-fuel': [{ speaker: 'Mom', hi: ['#cluster'], text: `Fill up here. That old truck drinks &mdash; keep an eye on the fuel gauge on the dashboard, `
         + `because running dry out there means a tow you can't afford.` }],   // DEC-363: mom's, not Larry's (placeholder words)
     'tut-service': [{ speaker: 'Mom', text: `The shop fixes what you broke and sells what you need. `
         + `Every repair has a price on it &mdash; drive gentle and you'll keep more of your pay.` }],
@@ -180,7 +180,7 @@ export const TUT = {
     // of that spot," is dropped: she now calls on the road, not at the store.
     'tut-gas': [
         { speaker: 'Mom', phone: true, live: true, text: `Hey, is everything alright? I almost forgot, when I looked over the truck last night I noticed it was plumb outta gas.` },
-        { speaker: 'Mom', phone: true, live: true, pays: 'gas', text: `Pull up at a pump and put three dollars in her. You can check how much is in the tank on the fuel gauge on the dashboard.` },
+        { speaker: 'Mom', phone: true, live: true, pays: 'gas', hi: ['#cluster'], text: `Pull up at a pump and put three dollars in her. You can check how much is in the tank on the fuel gauge on the dashboard.` },
     ],
     // FEAT-184 (DEC-151): the handbrake held at the station's pump while money is left. PLACEHOLDER words.
     'tut-fillup': [{ speaker: 'Mom', phone: true, answered: true, holds: true, text: `Not yet, honey &mdash; put the whole three dollars in. You won't get far on fumes.` }],   // DEC-719
@@ -271,7 +271,7 @@ export const TUT = {
         + `Take the job with <span class="kc-kb"><span class="dlg-key">Enter</span></span><span class="kc-pad"><span class="dlg-key">A</span></span>.` }],
     // …taken: dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's
     // (gamepad.js: J twice parked, or the B list's last row), and dropping is locked in the tutorial (src/tut-gate.js).
-    'tut-abandon': [{ speaker: 'Mom', text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
+    'tut-abandon': [{ speaker: 'Mom', hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
         + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job.</span>` }],
     // …and on the road, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
     'tut-details': [{ speaker: 'Mom', until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
