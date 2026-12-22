@@ -78,3 +78,4 @@ intact prop.
 
 ## Log
 - 2026-12-09: minted from the owner's chat request (orchestrator).
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): post-alpha polish.

@@ -36,3 +36,4 @@ restore into a shift request. Check that the owner was not shifting on purpose.
 
 ## Log
 - 2026-12-07: minted by the orchestrator from the owner's run log.
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): a 2 % gearbox tick on resume; minor, autoplay has not hit it.
