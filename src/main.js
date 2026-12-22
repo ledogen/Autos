@@ -11476,6 +11476,15 @@ function _menuSettle () {
   }
   perfMark(`menu: truck settled in ${n} steps`)
   _menuBuilt = true
+  _showBegin()   // the lens, the clock and the shot set a frame ahead, so the first world frame is already the menu's
+}
+function _showBegin () {
+  const p = vehicleState.position, q = vehicleState.quaternion
+  const at = (v) => new THREE.Vector3(v.x, v.y - _mcBodyY, v.z).applyQuaternion(q).add(p)   // truck-local over the ground → world
+  const eye = at(_mcLocal.eye), target = at(_mcLocal.target)
+  _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rocks: [], t: 0, acc: 0, x0: p.x, z0: p.z }
+  camera.fov = MENU_CAM.fov; camera.updateProjectionMatrix()
+  skySystem.setTimeOfDay(MENU_PLACE.hour)
 }
 function _menuShow (on, dt) {
   if (!on) {
@@ -11486,14 +11495,7 @@ function _menuShow (on, dt) {
     _show = null
     return
   }
-  if (!_show) {
-    const p = vehicleState.position, q = vehicleState.quaternion
-    const at = (v) => new THREE.Vector3(v.x, v.y - _mcBodyY, v.z).applyQuaternion(q).add(p)   // truck-local over the ground → world
-    const eye = at(_mcLocal.eye), target = at(_mcLocal.target)
-    _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rocks: [], t: 0, acc: 0, x0: p.x, z0: p.z }
-    camera.fov = MENU_CAM.fov
-    skySystem.setTimeOfDay(MENU_PLACE.hour)
-  }
+  if (!_show) _showBegin()   // normally already begun by _menuSettle, the frame before
   // The stage's catch-up policy: at most 4 steps a frame, the rest dropped (slow motion, never a burst).
   _show.acc = showSteps(_show.acc, dt, () => {
     debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
