@@ -2,7 +2,7 @@
 // pair of hands through the AI's own seat: controls only, never a force or a pose), points a camera and films the LIVE
 // game. The shot table is test/trailer-shots.mjs. Unlike film-take-cdp.mjs (a replayed take: no dust, no sound) this films
 // the drive itself, twice (the sim is fixed-step, so the same start and hands give the same drive; the drift is printed):
-//   sound    real time at Low quality: the game's own mix, recorded off its master bus.
+//   sound    real time, in a small window: the game's own mix, recorded off its master bus.
 //   picture  FRAME-STEPPED: the page's clock is replaced, every drawn frame is exactly 1/60 s of game time however long it
 //            took to draw, and each goes to an H.264 encoder. No hitch can reach the clip, at any quality or size.
 // USAGE: CHROME_SLOTS=1 tools/chrome-slot.sh node test/trailer-film.mjs --shot=<name>[,<name>] [--out=<dir>] [--draft]
@@ -91,9 +91,11 @@ function PAGE () {
     const fov = r.fov2 ? lerp(r.fov, r.fov2, Math.min(1, t / r.over)) : r.fov ?? 40
     f.fov = fov; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
   }
-  /** A rig object, or the game's own 'chase' / 'hood' / 'cockpit'. The HUD is off either way. */
+  /** A rig object, or the game's own 'chase' / 'hood' / 'cockpit'. The HUD is off either way.
+   *  g: 1 = the height in p is above the ground there, the one in at is above the truck. */
   T.view = w => {
     const own = typeof w === 'string'
+    if (w.g) w = { ...w, g: 0, p: [w.p[0], window.terrain(w.p[0], w.p[2]) + w.p[1], w.p[2]], at: w.at && [w.at[0], window.__vs.position.y + w.at[1], w.at[2]] }
     T.rig = own ? null : w; st = null
     if (own) {
       f.setOn(false); cam.fov = 60; cam.updateProjectionMatrix()
@@ -103,7 +105,7 @@ function PAGE () {
     document.body.classList.add('ui-hidden')
   }
   T.hour = h => { window.sky._playH = h; window.sky.setTimeOfDay(h) }
-  T.seat = async (x, z, h, drop = 0.3) => { T.hands(null); await window.__teleport(x, z, h, drop) }
+  T.seat = async (x, z, h, drop = 0.3) => { T.hands(null); await window.__teleport(x, z, h, drop); window.__damage.setAll(1); window.__damage.publish() }   // undamaged: the last take's knocks would steer this one
   /** fn(vs, t, s) → { steer, throttle, brake, hand }: a scripted driver in the AI's seat (steer = road-wheel rad, + left). null = hands off. */
   T.hands = fn => {
     const a = window.__autoDrive; a.setOn(false); if (!fn) return
@@ -115,6 +117,14 @@ function PAGE () {
   T.line = (x, z, h, more) => T.hands((vs, t, s) => {
     const right = (vs.position.x - x) * Math.cos(h) - (vs.position.z - z) * Math.sin(h)
     return { steer: Math.max(-0.5, Math.min(0.5, 1.1 * wrap(h + Math.atan(0.08 * right) - yawOf(vs.quaternion)))), throttle: 1, ...more?.(vs, t, s) }
+  })
+  /** Scripted hands: follow [[x, z, km/h], …], then `end` (controls) once past the last point. For long approaches: which way the AI turns at a junction is not repeatable. */
+  T.follow = (pts, end) => T.hands((vs, t, s) => {
+    const p = vs.position, v = Math.hypot(vs.velocity.x, vs.velocity.z); s.i ??= 0
+    while (s.i < pts.length && Math.hypot(pts[s.i][0] - p.x, pts[s.i][1] - p.z) < Math.max(8, 0.55 * v)) s.i++
+    if (s.i >= pts.length) return end
+    const d = pts[s.i][2] / 3.6 - v, a = wrap(Math.atan2(p.x - pts[s.i][0], p.z - pts[s.i][1]) - yawOf(vs.quaternion)), L = Math.hypot(pts[s.i][0] - p.x, pts[s.i][1] - p.z)
+    return { steer: Math.atan(2 * 2.83 * Math.sin(a) / L) * (1 + v * v / 900), throttle: Math.max(0, Math.min(1, 0.3 + d * 0.5)), brake: Math.max(0, Math.min(0.8, -d * 0.2 - 0.2)) }   // pure pursuit; the v² term makes up the understeer
   })
   /** The driving AI, its route draw reset so every pass takes the same road. */
   T.ai = (skill, pace) => { const a = window.__autoDrive; a.setOn(false); Object.assign(a, { skill, pace, _n: 0 }); a.setOn(true) }
@@ -182,9 +192,9 @@ export async function open ({ seed, story = false, draft = false, out }) {
      */
     film: async (name, s) => {
       const cuts = s.cuts ?? [[0, s.view]], logs = [], f = join(out, name)
-      for (const sound of draft ? [false] : [true, false]) {
-        await size(sound || draft ? 1 : 1.5)
-        await js(`window.__q('${sound ? 'Low' : draft ? 'Normal' : 'Ultra'}')`)
+      for (const sound of draft ? [false] : [true, false]) {   // the sound pass is light by its pixel count, not its quality step: the grass a low step drops does not come back
+        await size(sound ? 0.5 : draft ? 1 : 1.5)
+        await js(`window.__q('${draft ? 'Normal' : 'Ultra'}')`)
         if (s.at) await js(`window.__T.seat(${s.at.join(', ')})`)
         await js(`window.__T.hour(${s.hour ?? 9}); window.__T.view(${JSON.stringify(cuts[0][1])})`)
         if (s.prep) await js(s.prep)
