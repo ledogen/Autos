@@ -42,7 +42,7 @@ import { parkPrompt, leavePrompt, keycap, hintPark } from './park-badge.js'     
 import { updateVehicle, setLaunchHold, setParkLock, setThrottleCut, setControlAttenuation, setSteerRateScale } from './vehicle.js'
 import { PARK_SPEED } from './park-brake.js'
 import { makeIgnitionState, keyPosition, seized, catchTime, OFF as IGN_OFF, RUNNING as IGN_RUNNING, CRANKING as IGN_CRANKING } from './ignition.js'
-import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles } from './camera.js'
+import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles, getDrawnView } from './camera.js'
 // Dev handle (mirrors window.terrain / window.sky): jump the freecam to a spot for visual troubleshooting.
 // window.__view(x, y, z, yaw, pitch) — used by test/screenshot.mjs (headless CDP) and the browser console.
 window.__view = placeFreecam
@@ -983,6 +983,7 @@ function applyWorldSeed (v) {
   _spawnOverride = null
   _labSavedSpawn = null   // QUAL-41 MAIN-03: a spawn point saved by the lab is the OLD world's; exitLab must not restore it
   _menuWorld = false   // FEAT-365: whatever the menu showed is going
+  _menuBuilt = false   // PERF-58: the next menu world waits for its own scene
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
@@ -1108,7 +1109,15 @@ let _spawnOverride = null
 let _menuOpen = !_urlParams.has('nomenu')   // the main menu is up (not a load caption, not the world)
 let _menuWorld = false
 let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rocks, t, acc, x0, z0 (where it found the truck) }
-const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
+// PERF-58 (owner, 2026-12-21: "It's jank the way it loads into the void and then drops the truck again in a scene. It needs to
+// load straight into nature"): the stage stays up until the scene around the seated truck is BUILT: the visible terrain ring
+// carved against the adopted network, the far ring, the road tiles and the prop scatter all drained, and the truck settled
+// on it behind the stage (_menuSettle). Latched, so a later re-carve (a quality change on the settings page) never drops the
+// menu back to the stage; every seat and reseed clears it.
+let _menuBuilt = false
+const _menuSceneBuilt = () => (!terrainSystem || (terrainSystem.isRingSettled() && (!terrainSystem._far.R || !!terrainSystem._far.mesh)))
+  && !propSystem?.isFilling() && !roadMeshSystem?.isFilling()
+const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit && _menuBuilt
 const _heldEl = document.getElementById('menu-held')   // PERF-58: the menu world's last frame over a load (_holdMenuFrame)
 let _held = false
 function _menuSeat () {
@@ -1347,6 +1356,7 @@ async function _reseatTruckAtSpawnInner () {
   // out from under the show's fixed camera and handed it back fresh (engine running, handbrake off: the held show never
   // runs updateVehicle), so it crept off at ~1 m/s (smoke menuWin, seed 3536081374: 10.3 m in 10 s).
   _menuWorld = !!ov?.menu && ov === _spawnOverride
+  _menuBuilt = false   // PERF-58: shown only once the ground around THIS seat is built (_menuWorldShown)
 }
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
@@ -2426,7 +2436,7 @@ const dirtSpraySystem = new DirtSpraySystem(scene, RANGER_PARAMS)
 
 // Vehicle visual model (body, wheels, lights) + per-frame mesh sync now live in
 // src/vehicle-model.js. syncMeshesToState(state) is called once per render frame below.
-const { carGroup, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode, prewarmLightPrograms,
+const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode, prewarmLightPrograms,
   compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook } = createVehicleModel(scene, RANGER_PARAMS)
 FAR_SHADOW_HIDE.push(carGroup)   // BUG-78: the truck never casts into the far shadow cascade
 
@@ -2584,7 +2594,9 @@ window.__simT = () => simTime   // INFRA-08 test hook (a read-only getter — no
 // FEAT-49: gauge cluster (bottom-right canvas overlay). The odometer seeds to a random jalopy
 // mileage at boot and RE-seeds on every story-mode entry — "the next run's jalopy". The temp needle
 // reads damageModel's engine temperature (FEAT-51); fuel is a placeholder until FEAT-50.
-const gaugeCluster = new GaugeCluster(document.getElementById('cluster'))
+const _clusterCanvas = document.getElementById('cluster')
+const gaugeCluster = new GaugeCluster(_clusterCanvas)
+let _dashWas = false   // the cockpit's dash cluster was shown last frame (the 2D overlay hidden)
 gaugeCluster.seedOdometer()
 
 // ── Lab ramp ──────────────────────────────────────────────────────────────────
@@ -11443,8 +11455,8 @@ const _frameDue = createFrameCap()   // src/frame-cap.js
 
 // FEAT-365 (DEC-637): the show on the menu world — the stage's beats (src/stage.js dropBedRock, SHOW) played by the REAL truck
 // in the real physics world. On its first frame: the shot's lens and the place's sky clock; the camera fixed once from the seat
-// (data/menu-places.js MENU_CAM, so it frames the truck the way the stage frames its own); the truck raised SHOW.dropH, parked,
-// engine off. DEC-710: NO lift rock here (the paper stage keeps its own): all four wheels land on the shoulder, level with it.
+// (data/menu-places.js MENU_CAM, so it frames the truck the way the stage frames its own); the truck parked where the seat put it,
+// engine off: already at rest on its struts, no drop (PERF-58, owner 2026-12-21: the world must not drop the truck again). DEC-710: NO lift rock here (the paper stage keeps its own): all four wheels land on the shoulder, level with it.
 // Each frame the world sim stays HELD (no input, no game systems): this steps the truck alone, like the stage, on the world's
 // wheel contacts, and drops the bed rocks on the stage's clock. Off (a load or the world takes the screen): the bed rocks are
 // removed, the lens and clock put back; the truck is the next seat's to place (every game start reseats it).
@@ -11452,6 +11464,37 @@ const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcBodyY = computeStaticEquilibriu
 // DEC-640/641: the menu camera drags with the mouse (and the pad's right stick), parallax and bed-pivot slide included,
 // exactly as the old stage did: ONE implementation, createMenuOrbit in src/stage.js (the shot is the same ~6.8 m).
 const _drag = createMenuOrbit(() => !!_show)
+// PERF-58 (owner, 2026-12-21: no drop): the seat stands the truck on the road's TOP (_groundSampleY), and the menu place is
+// the shoulder, ~0.18 m lower, so a truck shown at the seat fell that far on the first frames. Once the scene is built, the
+// truck is parked and stepped HERE, behind the stage, until it is at rest on the real colliders; the menu world shows from
+// the next frame. Called after the frame's render, so a frame never flips from stage to world half way (the old first frame
+// drew the world before _menuShow had placed the camera: a sky-and-tree-trunks view from under the ground).
+const SETTLE_V = 0.01, SETTLE_N = 30, SETTLE_MAX = 600   // m/s and rad/s held for 0.5 s; at most 10 s of sim
+function _menuSettle () {
+  if (_menuBuilt || !_menuWorld || !_menuOpen || !_worldInit || !_menuSceneBuilt()) return
+  const vs = vehicleState
+  vs.velocity.set(0, 0, 0); vs.angularVelocity.set(0, 0, 0)
+  vs.ignition = makeIgnitionState(IGN_OFF); vs.drivetrain.engineRPM = 0   // a truck that has been sitting (stage.js reset)
+  vs.handbrake = true; vs.parked = true; vs.throttle = 0; vs.brake = 0; vs.steerAngle = 0
+  let n = 0, still = 0
+  while (still < SETTLE_N && n < SETTLE_MAX) {
+    debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
+    stepPhysics(vs, RANGER_PARAMS, PHYSICS_DT, queryContacts, engineCtx)
+    n++
+    still = vs.velocity.length() < SETTLE_V && vs.angularVelocity.length() < SETTLE_V ? still + 1 : 0
+  }
+  perfMark(`menu: truck settled in ${n} steps`)
+  _menuBuilt = true
+  _showBegin()   // the lens, the clock and the shot set a frame ahead, so the first world frame is already the menu's
+}
+function _showBegin () {
+  const p = vehicleState.position, q = vehicleState.quaternion
+  const at = (v) => new THREE.Vector3(v.x, v.y - _mcBodyY, v.z).applyQuaternion(q).add(p)   // truck-local over the ground → world
+  const eye = at(_mcLocal.eye), target = at(_mcLocal.target)
+  _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rocks: [], t: 0, acc: 0, x0: p.x, z0: p.z }
+  camera.fov = MENU_CAM.fov; camera.updateProjectionMatrix()
+  skySystem.setTimeOfDay(MENU_PLACE.hour)
+}
 function _menuShow (on, dt) {
   if (!on) {
     _drag.reset()
@@ -11461,18 +11504,7 @@ function _menuShow (on, dt) {
     _show = null
     return
   }
-  if (!_show) {
-    const p = vehicleState.position, q = vehicleState.quaternion
-    const at = (v) => new THREE.Vector3(v.x, v.y - _mcBodyY, v.z).applyQuaternion(q).add(p)   // truck-local over the ground → world
-    const eye = at(_mcLocal.eye), target = at(_mcLocal.target)
-    _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rocks: [], t: 0, acc: 0, x0: p.x, z0: p.z }
-    camera.fov = MENU_CAM.fov
-    skySystem.setTimeOfDay(MENU_PLACE.hour)
-    p.y += SHOW.dropH
-    vehicleState.velocity.set(0, 0, 0); vehicleState.angularVelocity.set(0, 0, 0)
-    vehicleState.ignition = makeIgnitionState(IGN_OFF); vehicleState.drivetrain.engineRPM = 0   // a truck that has been sitting (stage.js reset)
-    vehicleState.handbrake = true; vehicleState.parked = true; vehicleState.throttle = 0; vehicleState.brake = 0; vehicleState.steerAngle = 0
-  }
+  if (!_show) _showBegin()   // normally already begun by _menuSettle, the frame before
   // The stage's catch-up policy: at most 4 steps a frame, the rest dropped (slow motion, never a burst).
   _show.acc = showSteps(_show.acc, dt, () => {
     debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
@@ -12129,7 +12161,7 @@ function loop (t) {
   if (dtrain) {
     setEngineAudioEnabled(heard && RANGER_PARAMS.engineAudioEnabled !== false)
     setEngineAudioVolume(RANGER_PARAMS.engineAudioVolume ?? 0.5)
-    setEngineAudioTuning(RANGER_PARAMS.engineAudioDynamics, getCameraMode() !== 'hood', RANGER_PARAMS.engineChaseBrightDb, RANGER_PARAMS.engineChaseBoomDb, RANGER_PARAMS.starterAudioLevel, RANGER_PARAMS.engineAudioCompRatio)
+    setEngineAudioTuning(RANGER_PARAMS.engineAudioDynamics, getCameraMode() !== 'hood' && getCameraMode() !== 'cockpit', RANGER_PARAMS.engineChaseBrightDb, RANGER_PARAMS.engineChaseBoomDb, RANGER_PARAMS.starterAudioLevel, RANGER_PARAMS.engineAudioCompRatio)
     setExhaustIr(RANGER_PARAMS.exhaustIr)   // FEAT-189: the fitted exhaust's IR (null = stock)
     // FEAT-50: a low-fuel stumble drops the drone out for its length, with one pop per stumble.
     const fuel = vehicleState.fuel
@@ -12192,7 +12224,7 @@ function loop (t) {
   setWindAudioEnabled(heard && RANGER_PARAMS.windAudioEnabled !== false)
   setWindAudioVolume(RANGER_PARAMS.windVolume ?? 0.4)
   updateWindAudio(vehicleState)
-  setCabView(getCameraMode() === 'hood')   // FEAT-120 camera-aware mix: the cab hears the world through the glass
+  setCabView(getCameraMode() === 'hood' || getCameraMode() === 'cockpit')   // FEAT-120 camera-aware mix: the cab hears the world through the glass
   setTunnelReverb(RANGER_PARAMS.tunnelReverbEnabled !== false, RANGER_PARAMS.tunnelReverbLevel ?? 0.9)
   setInTunnel(_listenerInBore())           // FEAT-163: the camera is the listener — it leaves a portal after the truck
   setContactAudio(heard && RANGER_PARAMS.contactAudioEnabled !== false, RANGER_PARAMS.contactVolume ?? 0.6)
@@ -12428,6 +12460,13 @@ function loop (t) {
       : (dtr?.activeGear === 0 ? 'R' : 'D' + (dtr?.gear ?? 1)))
   }
   gaugeCluster.update(frameTime, vehicleState.velocity.length(), vehicleState.drivetrain?.engineRPM ?? 0)
+  {
+    // The cockpit view reads the cluster off the dash (syncDashCluster), so the 2D overlay steps aside. visibility, not
+    // setVisible: a hidden cluster stops drawing, and the dash shows this same canvas.
+    const dash = getDrawnView() === 'cockpit'
+    syncDashCluster(_clusterCanvas, dash, gaugeCluster.paints)
+    if (dash !== _dashWas) { _dashWas = dash; _clusterCanvas.style.visibility = dash ? 'hidden' : '' }
+  }
 
   // feature/teleport: show the "teleport here" button only in free-cam, where isTeleportEnabled()
   // (free roam or story). Toggle on change to avoid touching the DOM every frame.
@@ -12466,6 +12505,7 @@ function loop (t) {
   // PERF-26: stamp the frame's CPU span + the program count, so a shader compile shows up as a
   // +N on the hitch record rather than as unexplained time outside every bucket.
   perfFrameEnd(renderer.info.programs?.length ?? -1)
+  _menuSettle()   // PERF-58: after the render, so the menu world shows from the NEXT frame, whole
   if (_worldInit && !menuStage.isActive()) _lampSweepStep()
 
   // FEAT-63: THE SPARE-TIME PUMP. Dead last in the frame, on purpose — by here everything that

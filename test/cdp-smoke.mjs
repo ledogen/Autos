@@ -3064,9 +3064,9 @@ const STEPS = [
       await sleep(250) }
     await client.cmd('Emulation.setEmulatedMedia', { features: [] })
     check(!await speaker(), `DEC-775: mom's calls did not play out on their own: ${JSON.stringify(call)}`)
-    check(/^Mom: He what/.test(call[0] ?? '') && call[3] === 'Mom: <click>' && !/^Phone:/.test(call[1] ?? '') && call.length === 8,
+    check(/^Mom: He what/.test(call[0] ?? '') && call[3] === 'Mom: click' && !/^Phone:/.test(call[1] ?? '') && call.length === 8,
       `DEC-775: mom's call is not "he what", her two cards, <click> (no ring), then her gas call: ${JSON.stringify(call)}`)
-    check(call[4] === 'Phone: Ring ring ring' && /plumb outta gas/.test(call[5]) && /^Mom: Pull up at a pump/.test(call[6]) && call[7] === 'Mom: <click>',
+    check(call[4] === 'Phone: Ring ring ring' && /plumb outta gas/.test(call[5]) && /^Mom: Pull up at a pump/.test(call[6]) && call[7] === 'Mom: click',
       `DEC-776: her gas call is not ring, "plumb outta gas", the pump, <click>: ${JSON.stringify(call.slice(4))}`)
     check(paidAt === 6 && await js('window.__econ.money') === 3, `DEC-777: her $3 did not land on the card that names it (card ${paidAt}, $${await js('window.__econ.money')})`)
     check((await tut()).stop === 'pump' && !await js('window.__worstDay().pumpsShut'), `DEC-776: her gas call did not make the station the stop: ${JSON.stringify(await tut())}`)
@@ -3284,7 +3284,7 @@ const STEPS = [
     await gateShot('13-map-legend')
     await padOff(); await tap('m')   // the keyboard closes it
     check(await until(async () => !await js('window.__map2d().isOpen()') && !await speaker(), 3000), `M did not close the map and end her map beat: ${JSON.stringify(await tut())}`)
-    check(!said.slice(said.indexOf('Katie: Hey Billy! How you doing? Sorry about yesterday…')).includes('Katie: <click>'), 'Katie hung up at Larry\'s: her call holds the line to the store')
+    check(!said.slice(said.indexOf('Katie: Hey Billy! How you doing? Sorry about yesterday…')).includes('Katie: click'), 'Katie hung up at Larry\'s: her call holds the line to the store')
     // The station nearest Larry's: a bag of peanuts at its store, then (mom's card) its pump, filled until broke.
     const gs = await js(`(() => { const L = window.__poi().list().find(q => q.type === 'larrysHouse'), d = q => Math.hypot(q.x - L.x, q.z - L.z)
       const q = window.__poi().list().filter(q => q.type === 'gasStation').sort((a, b) => d(a) - d(b))[0]
@@ -3361,7 +3361,7 @@ const STEPS = [
     // FEAT-403 (DEC-801): the shop closed, Katie hangs up, and no call follows (the tank was filled first).
     await readCards()
     { const e = said.findIndex(t => /^Katie: You know where to go, I'll see you there!/.test(t))
-      check(e > 0 && said[e + 1] === 'Katie: <click>' && !said.slice(e + 2).some(t => /^Mom: /.test(t)), `Katie's send-off, her click, and no mom after: ${JSON.stringify(said.slice(e - 1, e + 4))}`) }
+      check(e > 0 && said[e + 1] === 'Katie: click' && !said.slice(e + 2).some(t => /^Mom: /.test(t)), `Katie's send-off, her click, and no mom after: ${JSON.stringify(said.slice(e - 1, e + 4))}`) }
     // the bag's change rides on top of her job's pay
     { const m = await js('window.__econ.money') - tip; check(m >= 0 && m < 1, `the peanuts did not leave just the bag's change on top of her job's $${tip}: $${m}`) }
     await stamped(10, 'the peanuts')
@@ -3381,7 +3381,7 @@ const STEPS = [
     check(await until(() => js('/Ring ring ring|already there/.test(document.getElementById("dlg-text")?.textContent ?? "")'), 5000), `at the waypoint, no call from Katie: ${JSON.stringify(await tut())}`)
     await readCards()
     check(saidAny(/^Katie: .*Hold B and select the camping menu to look for a campsite\. Then drive slowly down the road and look for the best site\. Anything flat enough will do!$/)
-      && said[said.length - 1] !== 'Katie: <click>', `Katie's camp instruction is not the owner's words, or she hung up before the hunt (DEC-355): ${JSON.stringify(said.slice(-3))}`)
+      && said[said.length - 1] !== 'Katie: click', `Katie's camp instruction is not the owner's words, or she hung up before the hunt (DEC-355): ${JSON.stringify(said.slice(-3))}`)
     check(saidAny(/^Katie: Oh, you're already there\? I'm just a couple minutes out\. Go ahead and find a good spot\. I'll just pull over where I see your truck\./),
       `Katie's arrival call is not the owner's words: ${JSON.stringify(said.slice(-3))}`)
     check(!await js('window.__map2d()._getWaypoint()'), 'arrived, the waypoint stayed on the map')
@@ -3406,7 +3406,7 @@ const STEPS = [
     await tap('z')
     check(await until(() => js('/That.s the vibe/.test(document.getElementById("dlg-text")?.textContent ?? "")'), 5000), 'looking for a campsite, Katie did not explain the vibe bar')
     await readCards()
-    check(said[said.length - 1] === 'Katie: <click>', `the vibe cards did not hang up Katie's call (DEC-354): ${JSON.stringify(said.slice(-2))}`)
+    check(said[said.length - 1] === 'Katie: click', `the vibe cards did not hang up Katie's call (DEC-354): ${JSON.stringify(said.slice(-2))}`)
     const makeUp = async () => await campPanel() && await shown('cp-make')
     for (let i = 0; i < 4 && !await makeUp(); i++) { await park(true); await until(makeUp, 1500) }   // the re-park the hunt asks for
     if (!await makeUp()) console.log('  camp: ' + await js(`JSON.stringify((() => { const v = window.__vs.position, g = window.__campSys().evaluate(v.x, v.z)
@@ -3443,7 +3443,7 @@ const STEPS = [
       check(!menu && await card() !== t0, `FEAT-288: the pad's B did not turn Katie's card (menu opened ${menu}, card "${(await card()).slice(0, 40)}")`) }
     check(await readCards() >= 5, "Katie's call is not her six cards")
     { const w = said.findLastIndex(t => /now that you don.t have a job/.test(t))
-      check(said[w] === "Katie: So what are you gonna do now that you don't have a job?" && said[w - 1] !== 'Phone: Ring ring ring' && !said.slice(w).includes('Katie: <click>'),
+      check(said[w] === "Katie: So what are you gonna do now that you don't have a job?" && said[w - 1] !== 'Phone: Ring ring ring' && !said.slice(w).includes('Katie: click'),
         `Katie's talk at the camp is not in person (no "Hey, it's me.", no ring, no click, DEC-355): ${JSON.stringify(said.slice(w - 1, w + 1))}`) }
     if (await js('document.getElementById("inv-screen").classList.contains("open")')) await tap('Escape')
     // BUG-189: in camp no menu hint to start the truck, and no pedal latches. W held in camp: no hint; focus lost with W
@@ -3697,7 +3697,7 @@ const STEPS = [
     check(back.money > cash0, `the last paycheck did not land: $${cash0} → $${back.money}`)
     check(await until(async () => await speaker() === 'Phone', 5000), `no Larry's call ringing after the paycheck (speaker "${await speaker()}")`)
     await readCards()
-    check(saidAny(/^Uncle Larry: .*find yourself some work/) && said[said.length - 1] === 'Uncle Larry: <click>', `Larry's call after a played tutorial is not DEC-326's, rung and hung up: ${JSON.stringify(said.slice(-3))}`)
+    check(saidAny(/^Uncle Larry: .*find yourself some work/) && said[said.length - 1] === 'Uncle Larry: click', `Larry's call after a played tutorial is not DEC-326's, rung and hung up: ${JSON.stringify(said.slice(-3))}`)
     // FEAT-148: midnight drops its overlay over the road, then clears it (every clock path counts). Day 0 → 1 is the run's
     // first midnight, adopted silently; day 1 → 2 is the first the overlay marks.
     const toMidnight = '{ const d = window.__day(); d.advanceMinutes((24 - (d.clockH() % 24 + 24) % 24) * 60 + 1) }'
