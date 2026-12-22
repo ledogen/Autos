@@ -405,3 +405,4 @@ Run from the worktree root, one at a time, on a quiet machine (each starts its o
   Normal 100 m 4→3 · inner 184 m 13→11 · mid 339 m 62→32 · 0.9 R 445 m 100→47 · reach 494 m 100
   High   100 m 2→2 · inner 376 m 23→20 · mid 554 m 57→37 · 0.9 R 659 m 96→47 · reach 733 m 100
   Ultra  100 m 1→1 · inner 504 m 22→19 · mid 746 m 50→37 · 0.9 R 890 m 89→47 · reach 989 m 100
+- 2026-12-22 (polish lane P1, decided under DEC-810): the dots on boulders, road and far trees were the built-edge / tree-edge dissolve's 1-pixel screen door (`sky.js` fog_fragment), not QUAL-18. The bands are unchanged (64 m, 50 m); the ramp now goes through alpha: transparent materials blend, props + road + stream bed + GLB models + billboards carry `alphaToCoverage` (the MSAA keeps that share of the pixel's 4 samples), snapped to 1/4 steps because Apple's hardware dots between them. Other opaque materials keep the screen door.

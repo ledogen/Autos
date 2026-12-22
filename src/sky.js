@@ -607,11 +607,14 @@ if (skyGlare.w > 0.5) {
   #ifndef NO_EDGE_K
   // HOW IT DISSOLVES (polish P1): through alpha, so it reads as translucent, not as a dot screen. A transparent material
   // blends; an opaque one with alphaToCoverage hands alpha to the MSAA (the hardware keeps that share of the pixel's 4
-  // samples; its 1/4 steps are not smoothed with noise, which drew the dots again). Everything big carries that flag (props, road, stream bed,
+  // samples; it is snapped to those 1/4 steps because Apple's hardware dots between them). Everything big carries that flag (props, road, stream bed,
   // models); a plain opaque material still falls back to the 1-pixel screen door.
   #ifdef OPAQUE
   if (edgeK < 1.0 && edgeK <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   #else
+  #ifdef ALPHA_TO_COVERAGE
+  edgeK = floor(edgeK * 4.0 + 0.5) * 0.25;
+  #endif
   if (edgeK <= 0.0) discard;
   gl_FragColor.a *= edgeK;
   #endif
