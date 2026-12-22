@@ -38,7 +38,7 @@ Sources: .planning/dives/FEAT-400-playtest-game-findings.html (entry ids in brac
 - [ ] Shop list: no duplicate place, no stray "Work" row
 - [x] Night price-rise notice readable
 - [ ] Energy-bar triangle identified and labelled or removed
-- [ ] Teleport disabled before the alpha cut (DEC-740)
+- [x] Teleport disabled before the alpha cut (DEC-740)
 
 ## Open questions
 - world-size knob (owner idea, NOT built): it would replace POI spacing. Alpha's story region is the fixed 2500 m circle (MILESTONES.md Release cuts), and beta is 3 to 5 regions, so size for a story run would change what the release cut defines; for free roam it is free to vary. Cost: world-gen time grows with area (roads, POIs, props), and the POI roster is tuned to the pad count of one circle, so a small world starves it and a large one dilutes it. Recommendation: do not build for story; if wanted, offer it in free roam only (radius notches 50 to 100 %, never above Classic, per DEC-047), after alpha.
@@ -55,3 +55,4 @@ src/menu*.js · src/hud.js · src/shop*.js · src/map2d.js
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
 - 2026-12-17 orchestrator: on main — spirits button gone, "fish (coming soon)", confirm card's Space reads "break camp" (DEC-747).
 - 2026-12-17 lane tx1217: night notice colour --text-bright (dark ink since the Roamer palette) -> --r-paper. Triangle: not found in code (the only triangles are the scroller arrow --r-ink and a hollow ghost; .energy-bar CSS is dead) — needs a screenshot. New-game renames need the owner's words. Shop-list and teleport rows untouched.
+- 2026-12-21 lane feat43-lock: teleport row built with FEAT-43 slice 2 — isTeleportEnabled() is free roam only (map double-click + its hint, freecam "Teleport here (T)", Shift+R). Decision (DEC-810 rule 3): ?debug=1 lifts it for a tester, per DEC-045's "behind a cheat or debug mode".

@@ -13,7 +13,7 @@ lane: cockpit lane (branch worktree-agent-a0b495fb5e1e5dc0e)
 # FEAT-75: Cockpit camera
 
 ## Next steps
-Owner: drive it in first person and judge the seat (eye height, rest pitch, FOV). Then land the branch.
+Built; under DEC-810 the owner drive is feedback, not a gate. Close once the P5 branch lands.
 
 ## Summary
 A third view on the view key, chase → hood → cockpit, at the driver's eye. The `SteeringWheel` node turns with
@@ -22,11 +22,11 @@ while the cockpit view is on.
 
 ## Description
 ### Eye (body space: x right, y up, −z forward; ranger.py → body is x = x, y = Z − 0.651, z = −Y)
-- **(−0.355, 0.819, 0.24)**, that is ranger.py (−0.355, −0.24, 1.47). It sits on the driver's centreline (SEAT_X).
-  It is 0.615 m above the cushion (Z_CUSHION 0.855) and 86 mm under the headliner (Z_HEADLINER 1.556). It is 0.53 m
-  behind the wheel hub (SW_AT Y 0.291) and ~0.2 m ahead of the headrest.
-- The resting gaze is pitched **12° down** (−0.21 rad). Level, the 60° vertical frame ends 30° down, so the cluster
-  (33° down from the eye) and the hub (38°) fall out of it. At 12° down the frame runs to 42°.
+- **(−0.355, 0.749, 0.32)**, that is ranger.py (−0.355, −0.32, 1.40), on the driver's centreline (SEAT_X), 0.545 m above
+  the cushion and 0.58 m behind the wheel hub (SW_AT Y 0.261). (First pass: 0.819, 0.24; the visors cut the road.)
+- The resting gaze is pitched **4.6° down** (−0.08 rad): the 60° frame runs to 34.6° down, the cluster's bottom edge is at 33°.
+- ranger.py: the wheel hub moved 30 mm down and 30 mm back, smaller, so the dials read through the rim's upper opening;
+  the rim has 16 segments; the A-pillars' inner faces are dark trim.
 - **FOV 60° vertical** (the game camera's, unchanged). **Near plane 0.05 m only in the cockpit view** (0.1 in every
   other view). At 0.1, the top of the near plane cuts the headliner once the look pitches up past ~0.3 rad. At 0.05,
   the near plane's farthest corner is 58 mm from the eye, short of the headliner's 86 mm.
@@ -63,9 +63,11 @@ while the cockpit view is on.
 - 2026-12-22, owner: a third stop in the view cycle; animate the wheel; "leave the dashboard alone or if its simple
   enough print our current cluster on the dash surface in the car" (done: simple).
 
+- 2026-12-22, lane P5 (DEC-810 rule 3): the cabin is lifted to dark gray in the cockpit view only (`cabin` in data/vehicle-models.js);
+  the .glb keeps its near-black, tuned for looking in through the glass.
+
 ## Open questions
-- Is a parked drag in the hood or cockpit view meant to hold the way the chase's does (DEC-796 / FEAT-420)? Today
-  both re-centre on release. That is lane G's code, left untouched here.
+None. (A parked drag holds in the hood and cockpit views since FEAT-420, 44a1871d.)
 
 ## Files
 `src/camera.js` · `src/vehicle-model.js` · `src/cluster.js` · `src/main.js` · `data/vehicle-models.js` · `test/camera-follow-clock.mjs`
@@ -76,3 +78,6 @@ while the cockpit view is on.
   (−0.355, 0.397, −0.291), exactly ranger.py's SW_AT through the mapping. The dash quad is at (−0.355, 0.408,
   −0.335). Shots: wip/cockpit/. The gate camera-follow-clock now presses the view key: chase → hood → cockpit →
   chase, and checks the near plane goes 0.05 → 0.1.
+- 2026-12-22, lane P5: the cab reads in daylight (`cabin` colors, eye, wheel, A-pillar trim; the sun leak along the windshield's
+  foot is gone but for a thin line). In the browser: a parked drag held 0.80 rad for 3 s and re-centred on throttle. Same lane,
+  truck lights: the red tail pool now scales with darkness from zero, so none at noon; the night pool (DEC-748) is unchanged.

@@ -13,10 +13,16 @@
 
 import * as THREE from 'three'
 
-export const WIND = { uTime: { value: 0 } }
+// uTruck / uTruckFwd: the drawn truck's centre and unit forward, world (main.js, every frame): the curtains clear the view
+// of it (windTruck).
+export const WIND = { uTime: { value: 0 }, uTruck: { value: new THREE.Vector3() }, uTruckFwd: { value: new THREE.Vector3(0, 0, -1) } }
 
 export const NEAR_GONE_M = 1.5   // m from the camera: a guidance fragment is fully gone inside this
 export const NEAR_FULL_M = 3.0   // m: fully drawn beyond this (the owner's 3 m)
+// A zone curtain is 4 m tall and the player parks INSIDE it, so at 3 m its strands still sliced the frame (audit
+// 2026-12-22). It fades over a longer reach than a road glyph, and out of the way of the truck (windTruck).
+const CURTAIN_GONE_M = 3.5, CURTAIN_FULL_M = 6.5   // m from the camera
+const TRUCK_GONE_M   = 1.1, TRUCK_FULL_M   = 1.7   // m from the truck's long axis (its half-width is 0.9)
 const PERIOD_M  = 6.0    // m between comets on a strand
 const SPEED     = 4.0    // m/s the comets run along a strand
 const BASE      = 0.18   // the curtains' faint line between comets
@@ -81,6 +87,8 @@ export function patchCurtain (m) {
 }
 function curtainCompile (sh) {
   sh.uniforms.uTime = WIND.uTime
+  sh.uniforms.uTruck = WIND.uTruck
+  sh.uniforms.uTruckFwd = WIND.uTruckFwd
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec2 vCurtain;')
     .replace('#include <project_vertex>', `#include <project_vertex>
@@ -91,6 +99,19 @@ function curtainCompile (sh) {
   }`)
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>${COMMON}varying vec2 vCurtain;
+uniform vec3 uTruck, uTruckFwd;
+// 0 where a strand would cross the truck on screen: the fragment's sight line passes within TRUCK_GONE_M of the truck
+// and the fragment is in front of it or in it. Strands beyond the truck stay (the body hides them by depth).
+float windTruck (vec3 frag) {   // view space, the camera at 0
+  float d = length(frag), a = 1.0;
+  for (int i = -1; i <= 1; i++) {   // three spheres along the truck cover its 4.7 m
+    vec3 truck = (viewMatrix * vec4(uTruck + uTruckFwd * (1.5 * float(i)), 1.0)).xyz;
+    float t = dot(truck, frag / d);
+    float beyond = smoothstep(t, t + ${f(TRUCK_GONE_M)}, d);
+    a = min(a, max(beyond, smoothstep(${f(TRUCK_GONE_M)}, ${f(TRUCK_FULL_M)}, length(truck - frag / d * t))));
+  }
+  return a;
+}
 float windCurtain (vec2 c) {
   float a = c.x + c.y * ${f(CURTAIN_TWIST)};
   float line = 1.0 - smoothstep(${f(CURTAIN_W)}, ${f(CURTAIN_W * 2.5)}, abs(fract(a) - 0.5) * 2.0);
@@ -98,7 +119,8 @@ float windCurtain (vec2 c) {
   return line * (${f(BASE)} + ${f(1 - BASE)} * windComet(p)) * ${f(CURTAIN_GAIN)};
 }`)
     .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
-  diffuseColor.a *= windCurtain(vCurtain) * windNear(vViewPosition);`)
+  diffuseColor.a *= windCurtain(vCurtain) * windTruck(-vViewPosition)
+    * smoothstep(${f(CURTAIN_GONE_M)}, ${f(CURTAIN_FULL_M)}, length(vViewPosition));`)
 }
 
 /**
