@@ -9267,8 +9267,8 @@ function _acceptOffer () {
   if (j?.targets && missionSystem.isOnJob()) _placeSite(j)   // FEAT-65: the site stands from accept
 }
 /**
- * FEAT-199: the result card's item button — the cash less the item's cost (capped at the pay, so ≥ $0), and the
- * item. Disabled while the truck has no room (it says so; the inventory's onChange re-syncs it once room is
+ * FEAT-199: the result card's item button — the item and what it takes off the cash (its cost, capped at the pay), as the
+ * offer writes it: "Duffel (−$10.00)" (DEC-254). Disabled while the truck has no room (it says so; the inventory's onChange re-syncs it once room is
  * made). A full truck still takes the cash.
  */
 /** DEC-310: the cooking kit stands over the fire — camp is made and the equipped pack holds it (what campGear renders). */
@@ -9281,7 +9281,7 @@ function _syncItemChoice () {
     const aw = r?.award
     if (!b || !aw || aw.stowed) continue
     const room = inventorySystem.fits(aw.rewardId)
-    b.textContent = room ? `take ${aw.name} + $${formatMoney(Math.round((r.payout - aw.cost) * 100) / 100)}` : `no room for the ${aw.name} (Tab)`
+    b.textContent = room ? `take ${aw.name} (\u2212$${formatMoney(aw.cost)})` : `no room for the ${aw.name} (Tab)`
     b.disabled = !room
   }
 }
