@@ -12,7 +12,7 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync, writeFileSync, readFileSync, renameSync, rmSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { launchChrome, connect, sleep, freePort, screenshot } from './lib/cdp.mjs'
 import { startVite, pageCtl, until, goLive, skipOpening } from './lib/story-boot.mjs'
@@ -147,7 +147,7 @@ function PAGE () {
     if (T._load) D.remove(T._load); T._load = []; T._bed = bed
     bedDropPoints(n, bed, 'trailer').forEach((d, i) => {
       const p = V().set(d.x, bed.floorY + 0.19 + 0.34 * Math.floor(i / 6), d.z).applyQuaternion(vs.quaternion).add(vs.position), q = vs.quaternion.clone().set(d.quaternion.x, d.quaternion.y, d.quaternion.z, d.quaternion.w).premultiply(vs.quaternion)
-      const h = D.spawn(d.kind, { x: p.x, y: p.y, z: p.z }, { x: 0, y: 0, z: 0 }, { quaternion: { x: q.x, y: q.y, z: q.z, w: q.w }, pinned: true, noDamage: true, spin: { x: 0, y: 0, z: 0 } })   // no spin given is a random one: no two takes alike
+      const h = D.spawn(d.kind, { x: p.x, y: p.y, z: p.z }, { x: 0, y: 0, z: 0 }, { quaternion: { x: q.x, y: q.y, z: q.z, w: q.w }, pinned: true, noDamage: true, spin: { x: 0, y: 0, z: 0 } })   // none given is a random one, and no two takes alike
       if (!h) throw new Error('bundle model not loaded'); T._load.push(h)
     })
   }
@@ -210,6 +210,19 @@ export async function open ({ seed, story = false, draft = false, soundOnly = fa
   await new Promise(r => srv.listen(0, '127.0.0.1', r))
   const T = {
     ...ctl, c, out, sleep, until, size, draft,
+    /** True when the page's audio clock runs. It can stall for the whole Mac (coreaudiod), and then every recording is empty: the picture is filmed alone and the run ends with an error. */
+    hears: async name => {
+      const d = await js('new Promise(r => { const c = window.__tapCtx, t = c?.currentTime ?? 0; setTimeout(() => r((c?.currentTime ?? 0) - t), 1000) })'), ok = d > 0.8 && d < 1.3
+      if (!ok) { process.exitCode = 1; console.log(`${name}: NO SOUND TAKE, the audio clock moved ${d.toFixed(2)} s in a second`) }
+      return ok
+    },
+    /** Print the length and level of a recording just made; an empty or short one ends the run with an error. */
+    heard: (name, file, secs) => {
+      const o = spawnSync(process.env.FFMPEG ?? 'ffmpeg', ['-hide_banner', '-i', file, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr
+      const [h, m, x] = (o.match(/time=(\d+):(\d+):([\d.]+)(?![\s\S]*time=)/) ?? []).slice(1).map(Number), len = h * 3600 + m * 60 + x, max = +(o.match(/max_volume: (\S+)/)?.[1] ?? -999), ok = len > secs - 0.3 && max > -70
+      if (!ok) process.exitCode = 1
+      console.log(`${name}: ${ok ? '' : 'BAD SOUND TAKE, '}sound ${(len || 0).toFixed(2)} s of ${secs}, peak ${max} dB`)
+    },
     still: n => screenshot(c, join(out, `${n}.png`)),
     settle: async (max = 25) => { let was = '', still = 0; for (let i = 0; i < max && still < 3; i++) { const w = await js('(w => w.chunks + "," + w.propChunks)(window.__world())'); still = w === was ? still + 1 : 0; was = w; await sleep(700) } },
     /**
@@ -217,8 +230,9 @@ export async function open ({ seed, story = false, draft = false, soundOnly = fa
      * that starts the driver (none: parked), pre, secs, view or cuts: [[sim s, view]] }. Writes <name>.mp4, <name>.json (telemetry).
      */
     film: async (name, s) => {
-      const cuts = s.cuts ?? [[0, s.view]], logs = [], f = join(out, name)
-      for (const sound of draft ? [false] : soundOnly ? [true] : [true, false]) {   // the sound pass is light by its pixel count, not its quality step: the grass a low step drops does not come back
+      const cuts = s.cuts ?? [[0, s.view]], logs = [], f = join(out, name), deaf = !draft && !await T.hears(name), mute = draft || deaf
+      if (deaf && soundOnly) return null
+      for (const sound of mute ? [false] : soundOnly ? [true] : [true, false]) {   // the sound pass is light by its pixel count, not its quality step: the grass a low step drops does not come back
         await size(sound ? 0.5 : draft ? 1 : 1.5)
         await js(`window.__q('${draft ? 'Normal' : 'Ultra'}')`)
         if (s.at) await js(`window.__T.seat(${s.at.join(', ')})`)
@@ -232,10 +246,11 @@ export async function open ({ seed, story = false, draft = false, soundOnly = fa
         await js('window.__T.hands(null)')
         writeFileSync(`${f}.${sound ? 'webm' : 'h264'}`, await got); logs.push(await js('window.__T.log'))
         console.log(`${name}: ${sound ? 'sound' : 'picture'}, ${s.secs} s of game in ${((Date.now() - w0) / 1000).toFixed(0)} s`)
+        if (sound) T.heard(name, f + '.webm', s.secs)
       }
       const L = logs.at(-1), old = soundOnly && JSON.parse(readFileSync(f + '.json')); if (old) logs.push(old); else writeFileSync(`${f}.json`, JSON.stringify(L))
-      if (!draft) writeFileSync(`${f}.sound.json`, JSON.stringify(logs[0]))
-      if (!draft) {   // the same sim moment in both passes, relative to the first frame taken
+      if (!mute) writeFileSync(`${f}.sound.json`, JSON.stringify(logs[0]))
+      if (!mute) {   // the same sim moment in both passes, relative to the first frame taken
         const S = logs[0]; let d = 0, j = 0
         const V = logs.at(-1)
         for (const r of V) { const t = r[0] - V[0][0]; while (j < S.length - 1 && S[j][0] - S[0][0] < t) j++; d = Math.max(d, Math.hypot(r[1] - S[j][1], r[3] - S[j][3]) - r[5] / 30) }
@@ -245,7 +260,7 @@ export async function open ({ seed, story = false, draft = false, soundOnly = fa
         renameSync(f + '.mp4', f + '.was.mp4')
         execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-v', 'error', '-y', '-i', f + '.was.mp4', '-i', f + '.webm', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', f + '.mp4'])
         rmSync(f + '.was.mp4')
-      } else execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-v', 'error', '-y', '-r', '60', '-i', f + '.h264', ...(draft ? [] : ['-i', f + '.webm', '-c:a', 'aac', '-b:a', '256k']), '-c:v', 'copy', '-bsf:v', 'setts=ts=N/60/TB', f + '.mp4'])
+      } else execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-v', 'error', '-y', '-r', '60', '-i', f + '.h264', ...(mute ? [] : ['-i', f + '.webm', '-c:a', 'aac', '-b:a', '256k']), '-c:v', 'copy', '-bsf:v', 'setts=ts=N/60/TB', f + '.mp4'])
       for (const x of ['.h264', '.webm']) rmSync(f + x, { force: true })
       return L
     },
@@ -259,12 +274,13 @@ export async function open ({ seed, story = false, draft = false, soundOnly = fa
       const f = join(out, name), N = Math.round(secs * 60)
       const clipAt = t => { const [x, y, w] = zoom.map((a, i) => a + (zoom2[i] - a) * Math.min(1, t / over)); return { x, y, width: w, height: w * 9 / 16, scale: 1920 / w } }
       await size(1); await js(`window.__q('Ultra')`); await sleep(1500)
-      if (!draft) {
+      const mute = draft || !await T.hears(name)
+      if (!mute) {
         await js(`(() => { const ch = [], r = window.__uiRec = new MediaRecorder(window.__tapCtx.__tap.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 256000 })
           r.ondataavailable = e => ch.push(e.data); r.onstop = () => fetch('http://127.0.0.1:${srv.address().port}/', { method: 'POST', mode: 'no-cors', body: new Blob(ch) }); r.start() })()`)
         const w0 = Date.now(); for (const [at, act] of acts) { await sleep(Math.max(0, at * 1000 - (Date.now() - w0))); await act() }
         await sleep(Math.max(0, secs * 1000 - (Date.now() - w0)))
-        const got = new Promise(r => { sink = r }); await js('window.__uiRec.stop()'); writeFileSync(f + '.webm', await got)
+        const got = new Promise(r => { sink = r }); await js('window.__uiRec.stop()'); writeFileSync(f + '.webm', await got); T.heard(name, f + '.webm', secs)
         await reset?.(); await sleep(1500)
       }
       const dir = f + '-frames', left = acts.slice(); rmSync(dir, { recursive: true, force: true }); mkdirSync(dir)
@@ -277,7 +293,7 @@ export async function open ({ seed, story = false, draft = false, soundOnly = fa
         await js('(() => { const g = window.__go; window.__go = null; g() })()')
       }
       await js('window.__clock.after = null; window.__clock.stop(); window.__go?.(); window.__go = null')
-      execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-v', 'error', '-y', '-framerate', '60', '-i', join(dir, '%05d.jpg'), ...(draft ? [] : ['-i', f + '.webm', '-c:a', 'aac', '-b:a', '256k']), '-vf', 'scale=1920:1080,format=yuv420p', '-c:v', 'libx264', '-crf', '12', '-preset', 'fast', f + '.mp4'])
+      execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-v', 'error', '-y', '-framerate', '60', '-i', join(dir, '%05d.jpg'), ...(mute ? [] : ['-i', f + '.webm', '-c:a', 'aac', '-b:a', '256k']), '-vf', 'scale=1920:1080,format=yuv420p', '-c:v', 'libx264', '-crf', '12', '-preset', 'fast', f + '.mp4'])
       rmSync(dir, { recursive: true, force: true }); rmSync(f + '.webm', { force: true }); console.log(`${name}: page, ${secs} s`)
     },
     rect: q => js(`(() => { const b = document.querySelector(${JSON.stringify(q)})?.getBoundingClientRect(); return b && [b.x, b.y, b.width, b.height] })()`),

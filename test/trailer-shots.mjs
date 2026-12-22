@@ -44,14 +44,14 @@ const lane = (P, d) => P.map(([x, z], i) => { const a = P[Math.max(0, i - 1)], b
 const STORE = 'poi:-3,1,2|', YARD = 'poi:-1120943,-889907'
 /** Page css. bare: the 3D view alone. card(zoom, x, y): the 3D view and the job card, drawn `zoom` times its size with its top left corner at (x, y): the frame crops the rest of it. */
 const css = t => `(window.__fs ??= document.head.appendChild(document.createElement('style'))).textContent = ${JSON.stringify(t)}`
-const BARE = 'body *{visibility:hidden!important} body>canvas{visibility:visible!important}'
+const BARE = 'body *{visibility:hidden!important} body>canvas:not([id]){visibility:visible!important}'
 const card = (zoom, x, y) => `${BARE} #mission-panel,#mission-panel *{visibility:visible!important} #mission-panel{zoom:${zoom};left:${x / zoom}px!important;top:${y / zoom}px!important;right:auto!important;bottom:auto!important;transform:none!important}`
 /** Park at a giver and put up its first offer card. roll = which roll of the board's own stream that offer is (0: as it was posted). Repeatable. */
 const offerUp = async (T, giver, roll = 0, seat = null) => {
   await T.js(`window.__fs && (window.__fs.textContent = ''); document.body.classList.remove('ui-hidden'); (() => {
     const M = window.__mission(); if (M.isOnJob()) M.cancel(); if (M.state !== 'idle') M.exit()
     const b = window.__board(), q = window.__poi().list().find(q => q.id.startsWith(${JSON.stringify(giver)})), K = window.__kept ??= {}
-    if (!K[q.id]) { const o = b.offers(q.id, window.__day().clockH())[0]; o._spec = b._rollSpec(o, ${roll}); K[q.id] = [b._slots.find(s => s.offer === o), o] }
+    if (!K[q.id]) { const d = window.__day(), h = d._hour; d._hour = 19.6; const o = b.offers(q.id, window.__day().clockH())[0]; o._spec = b._rollSpec(o, ${roll}); K[q.id] = [b._slots.find(s => s.offer === o), o]; d._hour = h }   // the board as it stands when a run opens (7:30 pm), whatever hour the shot is lit at
     const [s, o] = K[q.id]; s.offer = o; s.state = 'live'; o.route = undefined; o.expiresH = window.__day().clockH() + 14 })()`)
   const at = seat ?? await T.js(`(() => { const q = window.__poi().list().find(q => q.id.startsWith(${JSON.stringify(giver)})), s = window.__towSeat(q); return [s.x, s.z, s.heading] })()`)
   await T.js(`window.__T.seat(${at.join(', ')})`); await T.sleep(2500)
@@ -102,14 +102,14 @@ export const SHOTS = {
   } },
   card: { seed: 1193926225, story: true, desc: 'the top rows of the offer card, close: an upright piano, and the pay', run: async (T, n) => {
     await T.js(`${BLUE}; ${STOCK}; window.__T.hour(9)`); await offerUp(T, STORE, 4)
-    await T.js(`window.__map2d().hide(); ${css(card(3.1, 240, 150))}`); await T.settle(12)
+    await T.js(`window.__map2d().hide(); ${css(card(3.2, 60, -250))}`); await T.settle(12)
     await T.filmUI(n, { secs: 3, zoom2: [60, 34, 1800], acts: [] }); await T.js(css(''))
   } },
   map: { seed: 1193926225, story: true, desc: 'the map alone, along the job\'s route', run: async (T, n) => {
     await T.js(`${BLUE}; ${STOCK}; window.__T.hour(9)`); await offerUp(T, STORE, 4)
     await T.js(`document.getElementById('mp-map').click(); ${css('body *{visibility:hidden!important} #map2d{visibility:visible!important}')}`)
     await T.js(`(() => { const P = window.__mission().markers().poly, X = P.map(p => p.x), Z = P.map(p => p.z); window.__map2d().frameBounds(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)) })()`); await T.sleep(9000)
-    await T.filmUI(n, { secs: 5, zoom: [0, 0, 1500], zoom2: [420, 236, 1500], acts: [] })
+    await T.filmUI(n, { secs: 2.5, zoom: [64, 46, 1250], zoom2: [600, 330, 1250], acts: [] })
     await T.js(`${css('')}; window.__map2d().hide()`)
   } },
   piano: { seed: 1193926225, story: true, desc: 'the piano down the steps in the road at about 80 km/h: it takes one real hit and flashes red', run: async (T, n) => {
@@ -150,8 +150,8 @@ export const SHOTS = {
     await T.filmUI(n, { secs: 11, reset: ready, acts: [[0.6, () => T.js('document.getElementById("mp-accept").click()')]] })
     await T.js(css(''))
   } },
-  spill: { seed: 1193926225, ...steps(80), hour: 9, pre: 10.5, secs: 8, prep: wood(32), desc: '25 or so bundles in the bed, down the steps in the road at 84 km/h: the tail steps out and some leave over the side',
-    view: { t: 'side', off: [-3.0, 1.9, 6.4], aim: [0.3, 0.7, 0.8], fov: 47, tau: 0.6 } },
+  spill: { seed: 1193926225, ...steps(77), hour: 9, pre: 10.5, secs: 8, prep: wood(33), desc: '25 or so bundles in the bed, down the steps in the road at 82 km/h: the tail steps out and some leave over the side',
+    view: { t: 'side', off: [-2.9, 1.9, 5.6], aim: [0.9, 0.7, 1.0], fov: 47, tau: 0.6 } },
   haul: { ...road, desc: 'the road drive again with the firewood aboard: from behind, the roadside pass, the hairpin', pre: 3, secs: 26, prep: wood(30),
     cuts: [[0, { t: 'side', off: [2.6, 2.4, 6.4], aim: [0, 0.9, 0], fov: 48, tau: 0.35 }], [11.6, pan(-378.2, -133.8)], [15.3, side(3.6, 1.5, 2.6, -0.6)], [24, pan(-521, -240)]] },
   haul2: { ...dip, desc: 'the road compression with the firewood aboard', prep: wood(30), view: pan(-526, -574, 0.5) },
