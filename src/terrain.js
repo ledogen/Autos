@@ -2003,7 +2003,7 @@ export class TerrainSystem {
      * surfaces, so neighbouring chunks agree along their border. Road carve only: a stream bank is natural ground.
      */
     _bankSlopeGrid(carveData, heights, cx, cz) {
-        const N = GRID_SAMPLES, cell = CHUNK_SIZE / (N - 1), ST = 4, R = 2, H = R + 1
+        const N = GRID_SAMPLES, cell = CHUNK_SIZE / (N - 1), ST = 4, H = 2
         const M = (N - 1) / ST + 1 + 2 * H, step = ST * cell
         const raw = new Float32Array(M * M), car = new Float32Array(M * M)
         for (let z = 0; z < M; z++) for (let x = 0; x < M; x++) {
@@ -2020,14 +2020,15 @@ export class TerrainSystem {
             }
             raw[k] = r; car[k] = w > 1e-6 ? r + w * (g - r) : r
         }
-        const slope = (h, k) => 1 - 1 / Math.hypot(1, (h[k + 1] - h[k - 1]) / (2 * step), (h[k + M] - h[k - M]) / (2 * step))
+        // Excess per 4 m cell (slope from its four corners), then each node averages the 4 × 4 cells within 8 m of it.
+        const slope = (h, k) => 1 - 1 / Math.hypot(1, (h[k + 1] + h[k + M + 1] - h[k] - h[k + M]) / (2 * step), (h[k + M] + h[k + M + 1] - h[k] - h[k + 1]) / (2 * step))
         const ex = new Float32Array(M * M)
-        for (let z = 1; z < M - 1; z++) for (let x = 1; x < M - 1; x++) { const k = z * M + x; ex[k] = Math.max(0, slope(car, k) - slope(raw, k)) }
+        for (let z = 0; z < M - 1; z++) for (let x = 0; x < M - 1; x++) { const k = z * M + x; ex[k] = Math.max(0, slope(car, k) - slope(raw, k)) }
         const B = (N - 1) / ST + 1, avg = new Float32Array(B * B)
         for (let z = 0; z < B; z++) for (let x = 0; x < B; x++) {
             let s = 0
-            for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) s += ex[(z + H + dz) * M + x + H + dx]
-            avg[z * B + x] = s / (2 * R + 1) ** 2
+            for (let dz = 0; dz < 2 * H; dz++) for (let dx = 0; dx < 2 * H; dx++) s += ex[(z + dz) * M + x + dx]
+            avg[z * B + x] = s / (2 * H) ** 2
         }
         return (i) => {   // bilinear, at grid vertex i
             const fx = (i % N) / ST, fz = ((i / N) | 0) / ST, x = Math.min(B - 2, fx | 0), z = Math.min(B - 2, fz | 0), tx = fx - x, tz = fz - z, k = z * B + x
