@@ -38,6 +38,10 @@ looks at the cream backdrop while it builds.
   adopted through RoadNetworkClient.adopt; its key is the seat, the radius and the values of the 36 params the build reads, so
   any mismatch (another row, a world preset after a game, a quality radius) builds cold. test/menu-bake.mjs (gate) fails when a
   fresh build differs from the file; `node test/menu-bake.mjs --write` regenerates it.
+- 2026-12-21 (DEC-810, agent's call on the owner's "no void, no drop"): the menu world's show no longer raises the truck
+  SHOW.dropH; the truck is settled behind the stage instead, and the menu world shows only once its scene is built
+  (_menuSceneBuilt in main.js). The terrain-ring bake (step 4) is not needed: the reveal is bound by the shader prewarm
+  (worldInit), and the ring is already full ~0.1 s before it.
 - DEC-711, DEC-638 (the menu world may be baked), DEC-637, DEC-057 (played worlds stay cold)
 
 ## Links
@@ -55,3 +59,14 @@ looks at the cream backdrop while it builds.
 - 2026-12-17: step 3 (lane p58c): data/menu-network.json (111 KB, 10 runs) + src/menu-bake.js, adopted in main.js's menu seat;
   gate test/menu-bake.mjs (fresh-build equality + exact decode). Browser measure owed (Next steps).
 - 2026-12-17 orchestrator: step 3 measured on main (wip/perf-58/menu-load-bake.json, 5 cold runs, built app): menu shown 2.60 s median (was 4.24 s; range 2.56–2.67). 'reseat: menu bake adopted' at 0.69 s, first frame 0.86 s.
+- 2026-12-21 (lane, owner: "It's jank the way it loads into the void and then drops the truck again in a scene. It needs to
+  load straight into nature"): the menu world shows only when the terrain ring is settled, the far ring is up, the road
+  tiles and prop scatter have drained, and the truck has been stepped to rest behind the stage (_menuSettle, after the
+  frame's render, 109 steps ≈ 1.8 s of sim; the show's lens, clock and shot are set in that frame too). Cause of the void: the
+  first world frame was drawn before the show placed the camera (a view from under the ground). Cause of the drop: the
+  show's 0.46 m raise, plus the seat standing the truck on the road top over a shoulder ~0.18 m lower. Same gate on every
+  menu seat (a return from a run reseats, which clears the latch). test/menu-load-probe.mjs --frames=DIR saves the reveal's
+  frames and the truck's motion. Built app, 3 cold runs each, machine at load ~14-25: before shown 3.56 s median (first frame
+  the void, truck dropping at up to 3.1 m/s); after 3.14 s median (one 35.5 s outlier: the shader prewarm under load), first
+  frame the finished scene, truck still (0.001 m/s for the first second; the bed rocks later move it 2 cm, by design).
+  Frames: wip/menu-load/{before,after}/.
