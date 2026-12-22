@@ -3487,6 +3487,9 @@ const STEPS = [
     console.log('  worst day: the flat')
     await park(true)
     // FEAT-217 (DEC-271/272): the line says pull over, and the accelerator is cut — W neither drives nor lets the brake go.
+    // BUG-340: a blink in flight opens under a card that holds the sim (it froze shut: the whole screen black at mom's door)
+    await js('window.__day()._beginBlink(100, 100, 100, false)')
+    check(await until(() => js('window.__day().eyelidFactor() === 0 && !window.__day()._blink'), 3000), 'BUG-340: a blink froze under a held card')
     await readCards()   // the flat's card holds the sim
     check(/pull over and check your tire/.test((await eve()).hud), `after the flat the HUD does not say pull over ("${(await eve()).hud}")`)
     await hold('w', 1)
