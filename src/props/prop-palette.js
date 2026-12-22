@@ -183,7 +183,7 @@ export function buildPalette(worldSeed, params = FLORA_PARAMS) {
   if (params.grass) variants.grassLo = bakeCover(params.grass, makeGrassLo)
   if (params.rye)   variants.ryeLo   = bakeCover(params.rye, makeRyeLo)
   if (params.sage)  variants.sageLo  = bakeCover(params.sage, makeSageLo)
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, alphaToCoverage: true })   // the built-edge dissolve (sky.js)
   // PERF-59 F (DEC-732): the 3D trees (aspen, pine) take the trees' dissolve (sky.js setTreeEdge), like their
   // billboards: on Low it is the content band (as before), past it the hand-off to the canopy shell. Rocks, boulders,
   // bushes and logs keep the content dissolve (they end at the prop ring, inside the band).

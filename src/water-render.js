@@ -352,6 +352,7 @@ export class WaterRenderer {
         this.bedMaterial = new THREE.MeshStandardMaterial({
             map: _cobbleTex.map, normalMap: _cobbleTex.normalMap,
             roughness: 0.95, metalness: 0.0,
+            alphaToCoverage: true,   // the built-edge dissolve (sky.js)
         })
         this._meshes = new Map()   // feature key -> mesh (dedup / reuse); bed ribbons keyed "<key>|bed"
         this._winKey = ''          // BUG-32: chunk-quantized clip window of the current stream meshes
