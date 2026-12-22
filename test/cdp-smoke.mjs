@@ -1568,6 +1568,10 @@ const STEPS = [
         // FEAT-394 (DEC-700): a farm with a job up opens on the chooser — two buttons, Jobs carrying the offer count, no shop tabs yet
         check(await js('!!document.querySelector("#svc-screen [data-act=shop]") && /Jobs \\(\\d+\\)/.test(document.querySelector("#svc-screen [data-act=jobs]")?.textContent ?? "") && !document.querySelector("#svc-screen [data-tab]")'),
           'FEAT-394: a place with offers did not open on the Shop / Jobs chooser')
+        // BUG-339: ↓ walks Shop → Jobs → Back on the chooser (the D-pad sends the same arrows). It threw before: no columns there.
+        const navAct = () => js('document.querySelector("#svc-screen .nav-focus")?.dataset.act ?? null')
+        const seen = [await navAct()]; for (let i = 0; i < 3; i++) { await tap('ArrowDown'); seen.push(await navAct()) }   // the card opens with Shop lit
+        check(seen.includes('shop') && seen.includes('jobs'), `BUG-339: the arrows did not move between the chooser's Shop and Jobs buttons (${seen})`)
         await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
         if (await until(() => vis('mp-accept'), 2000)) {
           // BUG-325: shoot the LONGEST offer (largest natural height at Big, 1280x720), not whichever is up, so the old code fails every run
@@ -1743,6 +1747,7 @@ const STEPS = [
     await park(true)
     const open = () => js('document.getElementById("svc-screen").checkVisibility()')
     check(await until(open, 2000), `parking at the general store opened no shop (prompt "${await js('document.getElementById("poi-prompt")?.textContent.trim()')}")`)
+    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     const txt = await js('document.querySelector("#svc-screen").textContent')
     check(/Coffee/.test(txt) && !/My Vehicle|My items|Parts Shop/.test(txt), `the store's shop reads: "${txt.slice(0, 200)}"`)
     // FEAT-121: the camp-gear rows are on the shelf; picture in wip/camp-gear-shelf/
@@ -1750,7 +1755,6 @@ const STEPS = [
     mkdirSync('wip/camp-gear-shelf', { recursive: true })
     writeFileSync('wip/camp-gear-shelf/general-store-shelf.png', Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
     await js('window.__econ.money = 50')
-    await js(SHOP_IN)   // FEAT-394: step past the Shop / Jobs chooser when offers are up
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')   // repaints with the new wallet
     const coffees = () => js('window.__inv.list().filter(r => r.id === "coffee").reduce((a, r) => a + r.n, 0) + (window.__inv.pending()?.id === "coffee" ? 1 : 0)')
     const row = 'Array.from(document.querySelectorAll("#svc-screen [data-act=node][data-slot]")).find(r => /Coffee/.test(r.textContent))'
@@ -1772,6 +1776,7 @@ const STEPS = [
     await sleep(1000)
     check(await js('window.__day().clockH()') === h0, 'the clock ran while the shop was open')
     await tap('Escape')
+    if (await open()) await tap('Escape')   // offers up: the first Esc is back to the chooser
     check(await until(async () => !await open(), 1000), 'Esc left the shop open')
     { await sleep(300)   // FEAT-403 slice 12: the run HUD's four goal lines under the deed goal, the camp one struck
       const g = await js('({ goal: document.querySelector("#run-hud .rh-deeds")?.textContent, lines: [...document.querySelectorAll("#run-hud .rh-goals > *")].map(e => e.tagName + ":" + e.textContent) })')

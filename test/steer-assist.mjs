@@ -138,9 +138,12 @@ const BIG = { V0: 20, beta: 30 / D, r0: 1.0, T: 1 }, SMALL = { V0: 20, beta: 10 
 const slewT = FULL / PAD_PARAMS.steerSlewRate
 for (const [slide, sl] of [['big', BIG], ['small', SMALL]]) for (const set of ['steer', 'both', 'over']) {
   const s = await run({ ...sl, set, drive: () => ({ stick: 1 }) })   // full countersteer (stick right)
-  const tFull = s.find(x => x.steer <= -0.99 * FULL)?.t ?? Infinity
+  // Owner 2026-12-22, slew 4.8 → 2.0 rad/s: with both assists on, the SMALL slide is caught (the unlock closes) at ~27° of the
+  // 29.8° lock, before slower hands arrive. So that one case asks for 85 % of lock, still past the ~23° no-unlock envelope.
+  const need = slide === 'small' && set === 'both' ? 0.85 : 0.99
+  const tFull = s.find(x => x.steer <= -need * FULL)?.t ?? Infinity
   if (set === 'over' && slide === 'small') console.log(`   (oversteer assist alone, no unlock, small slide: full lock at ${fmt(tFull, 2)} s, as the slide grows)`)
-  else check(`3. ${slide} slide, ${set}: full countersteer reaches full lock (${fmt(tFull, 2)} s; the slew alone needs ${fmt(slewT, 2)} s)`, tFull <= slewT + 0.05)
+  else check(`3. ${slide} slide, ${set}: full countersteer reaches ${need < 0.99 ? '85 % of ' : ''}full lock (${fmt(tFull, 2)} s; the slew alone needs ${fmt(slewT, 2)} s)`, tFull <= slewT + 0.05)
 }
 {
   const s = await run({ ...BIG, set: 'steer', drive: () => ({ stick: -1 }) })   // into the spin (stick left)

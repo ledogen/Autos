@@ -48,7 +48,8 @@ export const PAD_PARAMS = {
   // negative-slope at center past k = 1 — became a power law; 0 % and 100 % are unchanged. Only with
   // the steering assist OFF (DEC-585): with it on the stick is linear into the turning-force map.
   steerShape:      1,
-  steerSlewRate:   4.8,   // rad/s (6.0 → 4.8, −20 % 2026-10-21) — max wheel-angle rate, so a flicked stick can't step the physics
+  steerSlewRate:   2.0,   // rad/s at the ROAD wheel (6.0 → 4.8 2026-10-21 → 2.0, owner 2026-12-22: "inhumanly fast... cut it in half or one third").
+                          // Centre to full lock (0.52 rad) in 0.26 s. At the 17:1 column 4.8 was 13 turns of the rim per second; 2.0 is 5.4
   // Right stick = camera orbit RATE (not a 1:1 map of the mouse drag): full deflection turns the
   // view at orbitRate; orbitHold seconds after the stick is let go the chase cam takes back over.
   orbitRate: 2.0,         // rad/s at full deflection (FEAT-133: one rate, aiming a paper too)
