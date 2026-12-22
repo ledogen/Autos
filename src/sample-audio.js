@@ -29,6 +29,7 @@ const NAMES = [
   'bump/low', 'bump/med', 'bump/high', 'handbrake/pull', 'handbrake/release',
   'engine/keyoff', 'engine/starter-take',
   'money/paid', 'money/paying', 'ambience/camp-zip',
+  ...sets('rockslide/impact', 4), 'rockslide/bed', 'rockslide/bed-boss', 'rockslide/blast',   // FEAT-379
   'ambience/birds-1', 'ambience/birds-2', 'ambience/campfire', 'ambience/jobsite', 'ambience/stream-far', 'ambience/stream-near',
   ...SHOP_TOOLS.flat(),
 ]
@@ -61,27 +62,29 @@ function pickName (pick) {
 
 /**
  * @param {string|string[]} pick
- * @param {{gain?:number, jitter?:boolean, at?:number, fadeIn?:number, from?:number}} [o] gain is linear; `at` s from now; `from` s into the take
+ * @param {{gain?:number, jitter?:boolean, at?:number, fadeIn?:number, from?:number, rate?:number, pan?:number, out?:AudioNode}} [o] gain is linear; `at` s from now; `from` s into the take; `rate` × the pitch; `pan` −1 (left) … 1 (right); `out` the node it plays into (default the world bus)
  * @returns {{src:AudioBufferSourceNode, gain:GainNode, dur:number}|null}
  */
-export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0, from = 0 } = {}) {
+export function playSample (pick, { gain = 1, jitter = true, at = 0, fadeIn = 0, from = 0, rate = 1, pan = 0, out = null } = {}) {
   const ctx = liveContext(), buf = ctx && bufs.get(pickName(pick))
   if (!buf) return null
   const t = ctx.currentTime + at
   const src = ctx.createBufferSource()
   src.buffer = buf
-  if (jitter) src.playbackRate.value = jit(0.075)
+  src.playbackRate.value = rate * (jitter ? jit(0.075) : 1)
   const g = ctx.createGain()
   const level = gain * (jitter ? db(3) : 1)
   if (fadeIn) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + fadeIn) } else g.gain.value = level
-  src.connect(g); g.connect(getWorldBus())
+  src.connect(g)
+  const dest = out ?? getWorldBus()
+  if (pan) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(dest) } else g.connect(dest)
   src.start(t, from)
   return { src, gain: g, dur: (buf.duration - from) / src.playbackRate.value }
 }
 
 /** A looping take starting `at` s from now, `from` s into the take (no jitter: the caller drives the rate). `loopStart`..`loopEnd`
- *  (s, both > 0) loop a window of it: a `from` before the window plays into it once (Web Audio's own loop points). */
-export function loopSample (name, { gain = 1, at = 0, from = 0, loopStart = 0, loopEnd = 0 } = {}) {
+ *  (s, both > 0) loop a window of it: a `from` before the window plays into it once (Web Audio's own loop points). `out` as playSample's. */
+export function loopSample (name, { gain = 1, at = 0, from = 0, loopStart = 0, loopEnd = 0, out = null } = {}) {
   const ctx = liveContext(), buf = ctx && bufs.get(name)
   if (!buf) return null
   const src = ctx.createBufferSource()
@@ -89,7 +92,7 @@ export function loopSample (name, { gain = 1, at = 0, from = 0, loopStart = 0, l
   if (loopEnd > loopStart) { src.loopStart = loopStart; src.loopEnd = loopEnd }
   const g = ctx.createGain()
   g.gain.value = gain
-  src.connect(g); g.connect(getWorldBus())
+  src.connect(g); g.connect(out ?? getWorldBus())
   src.start(ctx.currentTime + at, from)
   return { src, gain: g }
 }
@@ -99,12 +102,13 @@ const beds = new Map()   // name → { src, gain }: the loops setBed keeps alive
 /**
  * An ambient loop held at `level` (linear), approached with time constant `tau` s. Starts when the level is
  * first above zero, stops once it has faded to silence. Call every frame (or every few) with the level you want.
+ * `out` the node a NEW loop plays into (default the world bus).
  */
-export function setBed (name, level, tau = 0.6) {
+export function setBed (name, level, tau = 0.6, out = null) {
   const ctx = liveContext(); if (!ctx) return
   let b = beds.get(name)
   if (!b) {
-    if (!(level > 0.001) || !(b = loopSample(name, { gain: 0 }))) return
+    if (!(level > 0.001) || !(b = loopSample(name, { gain: 0, out }))) return
     beds.set(name, b)
   }
   b.gain.gain.setTargetAtTime(level, ctx.currentTime, tau)

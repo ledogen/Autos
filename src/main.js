@@ -154,6 +154,7 @@ import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.j
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio, playBushCrash } from './ambient-audio.js'   // FEAT-120: crickets, grass
 import { playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
+import { stepRockSlideAudio, playRockBlast } from './rockslide-audio.js'   // FEAT-379: the slides' beds, impacts and the recorded blast
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
 import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
@@ -3248,8 +3249,11 @@ const bossSlide = new BossSlide({ debris: debrisSystem, engine: physicsEngine, s
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0 })
 _bossWheels = bossSlide
 window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
+/** FEAT-379: the camera as an ear for the slides' sound: position and right vector (rockslide-audio.js). */
+const _slideEar = () => { const e = camera.matrixWorld.elements; return { x: camera.position.x, y: camera.position.y, z: camera.position.z, rx: e[0], rz: e[2] } }
 bossSlide.onBlast = c => {   // FEAT-341: the blast heard from the camera, and its dust off the ground under it
   playBlast(Math.hypot(c.x - camera.position.x, c.y - camera.position.y, c.z - camera.position.z))
+  playRockBlast(c, _slideEar())
   dustSystem.burst(c.x, _fxGroundYAt(c.x, c.z), c.z, bossSlide.P.blastR)
 }
 // FEAT-326 slice 4 PROTOTYPE (DEC-507..510): at story go-live the boss world is built from the seed (never saved): the
@@ -12325,6 +12329,10 @@ function loop (t) {
     if (storySystem.isActive()) _bossTick(frameTime)   // FEAT-326 slice 4 PROTOTYPE: the boss road's slides, charges and end
   }
   stepFuseAudio(bossSlide.flights, camera.position, !(_simHeld || _genHold || _heldPause()))   // FEAT-341: fuses fade with distance
+  stepRockSlideAudio(debrisSystem, [   // FEAT-379
+    { kind: 'regular', bodies: rockslides.slides.flatMap(sl => sl.bodies) },
+    { kind: 'boss', bodies: bossSlide.rocks.keys(), mass: h => (bossSlide.P.sizeR[bossSlide.rocks.get(h)] / 0.6) ** 2 },
+  ], _slideEar(), frameTime, !(_simHeld || _genHold || _heldPause()))
   _paintBossReadout()
 
   // Restore physics position/quaternion — the interpolated copies were render-only.
