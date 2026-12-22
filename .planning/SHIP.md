@@ -41,6 +41,7 @@ P1 the built edge fades by alpha, not dots, and FEAT-421 the road drawn out to t
 far billboards for rocks and bushes out to 450 m 49782757. Every polish lane has landed.
 Lane W landed: 33 shop descriptions cut to two lines (FEAT-167 closed); the job givers' lines filled, the owner's kept word for word (FEAT-148).
 Checks on the final build, 12-22 05:00: PC full suite 233/233 green (6dd18ca0); pad-e2e ALL OK and cdp-smoke on a quiet Mac.
+The lift rock is back under the menu truck's camera-side front tire (owner inbox 12-22; DEC-817) ed498843.
 Owner's 12-22 try-out: parked view good, truck front good, pad prompt loved; the menu still shows cream for a while on a
 loaded PC (re-evaluate; if the cream is long on a quiet machine, shorten the shader warm-up or bake the terrain ring). Left alone by owner ruling: the empty portrait box (DEC-745), the
 far fog (DEC-807), the menu spot (DEC-711).
@@ -52,9 +53,10 @@ far fog (DEC-807), the menu spot (DEC-711).
 | Game name | **owner** | ✅ **The Roamer** (DEC-812, 2026-12-22); the title screen already reads it |
 | Steamworks account, app fee, tax/bank forms | **owner** | NOT started (owner 12-22). The one step with a wait nobody can shorten |
 | Domain + social accounts | **owner** | after the name |
-| Full gate suite + smoke + one autoplay run on the release build | agent | after section 1 — lane B's full smoke flaked at load ~45 on `lab` (truck under the world) and `uibatch` (2.2 s real-time wait): recheck both quiet |
+| Full gate suite + smoke + one autoplay run on the release build | agent | ✅ gates 233/233 on the PC (7e2029c2), `cdp-smoke` 51 steps and `pad-e2e` green on a quiet Mac (6dd18ca0). The one playtest capture is running on the PC (12-22 morning) |
 | Trailer rough cut (replay cameras + autopilot + ffmpeg) | agent; owner picks music and approves the cut | after section 1. Brief is DEC-815: starts quiet (ambiance, realism), modding shown briefly, then hauling fast with suspension motion and bump-stop hits; ~45 s; ends on the title. Film with the truck in frame: ground detail streams around the truck, not the camera |
-| Steam capsule art (in-game shots) + store copy draft | agent; owner approves | after the name |
+| Store copy draft | agent; owner approves | drafted: `.planning/release/steam-store-draft.md` (3 open points for the owner: how the alpha reaches players, Early Access, price) |
+| Steam capsule art (in-game shots) | agent; owner approves | after the trailer lane frees the Mac's one Chrome |
 | Repo rename + web address move | agent, at the owner's command (push) | after the domain |
 | Go/no-go drive | **owner** | last |
 
