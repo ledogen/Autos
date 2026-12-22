@@ -3,7 +3,9 @@
 // Pure strings, no DOM. Pins: the offer card's rows keep their order and escaping, the modifier box, the family band,
 // the abandoned card's row order (word, time, cargo, bought, pay), the expired card and the line rows.
 // NOT covered: _payRows (Base pay, Tip, deeds, Bonus) — it reads main.js's run economy, so it stayed there.
-import { _esc, _expand, _jobBand, _jobCardHtml, _lineRows, _expiredCard, _abandonedCard, _upgradeRows } from '../src/job-card.js'
+import { _esc, _expand, _jobBand, _jobCardHtml, _lineRows, _expiredCard, _abandonedCard, _upgradeRows, _totalLine } from '../src/job-card.js'
+import { EconomySystem } from '../src/economy.js'
+import { readFileSync } from 'node:fs'
 
 const fails = []
 const check = (ok, msg) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`); if (!ok) fails.push(msg) }
@@ -38,6 +40,20 @@ check(inOrder(lr, ['Firewood delivered', '5 / 6', 'Smashed', '3 / 4', 'Requisiti
 check(_lineRows({ line: { delivered: false, need: 4 } }).includes('not counted'), 'line rows: an undelivered line says not counted')
 
 check(_upgradeRows((a, b, c) => `[${a}|${b}|${c}]`) === '[truck|stock|true]', 'upgrade rows: an unmodified run reads "truck stock"')
+
+// The card never lies: Total is the wallet's own change at settle, and the lines over it sum to it, to the cent.
+{
+  const eco = new EconomySystem({ getDay: () => 1 }); eco.start()
+  const c = (x) => Math.round(x * 100), terms = eco.terms()
+  const jobs = { courier: {}, 'fragile, docked': { fragile: { tier: 'sturdy' }, distance: 0 }, haul: { payMult: 0.7 }, freight: { cargoKg: 300, tipMult: 0.5 } }
+  for (const [name, job] of Object.entries(jobs)) for (const ratio of [0.5, 0.68, 0.9, 3]) {
+    const before = eco.money(), s = eco.settle({ par: 187.3, ratio, letter: 'A', health: job.fragile ? 0.87 : undefined }, { terms, ...job })
+    const shown = c(+_totalLine(s.payout).match(/\$([\d.]+)</)[1])
+    check(shown === c(eco.money() - before) && shown === c(s.base) + c(s.tip) - c(s.dock ?? 0) && (!job.fragile || s.dock > 0), `total line: ${name} at ${ratio} par reads the wallet's change, $${s.payout}`)
+  }
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  check((main.match(/_payRows\(\{ base: r\.base, tip: r\.tip, total: r\.payout,/g) ?? []).length === 2 && main.includes('_totalLine(total + (spot ?? 0))'), 'both result cards hand the total line settle\'s payout')
+}
 
 if (fails.length) { console.error(`\n${fails.length} FAILED`); process.exit(1) }
 console.log('\njob-card: all checks passed')

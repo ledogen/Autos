@@ -1054,16 +1054,19 @@
     #rank-timer .rt-gate { display: none; position: absolute; top: 0; height: 100%; width: 0; border-left: 2px solid var(--key); box-shadow: 0 0 1px #000; }
     #rank-timer .rt-gate.lost { border-left-color: var(--line-control); }
     /* DEC-822: the deed rule on the bar. Under the tape, a pip and its worth end on the line they hold to: a whole deed up to the B line, a half
-       up to the C line. main.js sets .rt-deeds where the letter earns the deed, and data-at to the letter now: a line gone past strikes its pip. */
-    #rank-timer .rt-pip { display: none; position: absolute; top: 22px; left: calc(3 * var(--sc-cell)); padding-right: 4px; border-right: 2px solid var(--text);
-      transform: translateX(-100%); font: 700 12px/14px var(--font); white-space: nowrap; color: var(--text); }
-    #rank-timer .rt-half { left: calc(4 * var(--sc-cell)); }
-    #rank-timer .rt-pip::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border: 1px solid var(--text); border-radius: 50%; background: var(--text); }
-    #rank-timer .rt-half::before { background: linear-gradient(90deg, var(--text) 50%, transparent 50%); }
-    #rank-timer.rt-deeds .rt-pip { display: block; }
-    #rank-timer.rt-deeds .sc-v { height: 46px; }
+       up to the C line. run-hud.js sets .rt-deeds where the letter earns the deed, and data-at to the letter now: a line gone past strikes its pip.
+       It places them per frame (rank-timer.js pipLayout, which holds these widths): .off = the line is outside the window, .bare = no room for the label. */
+    #rank-timer .rt-pip { display: none; position: absolute; top: 32px; left: 0; align-items: center; gap: 3px; height: 14px; padding-right: 2px; border-right: 2px solid var(--text);
+      font: 700 12px/14px var(--font); white-space: nowrap; color: var(--text); }
+    #rank-timer .rt-pip.off { padding-right: 0; border-right: 0; }
+    #rank-timer .rt-pip.bare { font-size: 0; gap: 0; }
+    #rank-timer .rt-pip::before { content: ''; box-sizing: border-box; flex: none; width: 9px; height: 9px; border: 1px solid var(--text); border-radius: 50%; background: var(--text); }
+    #rank-timer #rt-half::before { background: linear-gradient(90deg, var(--text) 50%, transparent 50%); }
+    #rank-timer.rt-deeds .rt-pip { display: flex; }
+    #rank-timer.rt-deeds .sc-v { height: 46px; --fade: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent) 0 0 / 100% 32px no-repeat, linear-gradient(#000, #000) 0 32px / 100% 14px no-repeat;
+      -webkit-mask: var(--fade); mask: var(--fade); }   /* the tape fades at the edges, the pips' line does not */
     #rank-timer.rt-deeds .sc { height: 46px; }
-    #rank-timer:is([data-at=C], [data-at=D]) .rt-pip:not(.rt-half), #rank-timer[data-at=D] .rt-half { opacity: 0.45; text-decoration: line-through; }
+    #rank-timer:is([data-at=C], [data-at=D]) #rt-pip, #rank-timer[data-at=D] #rt-half { opacity: 0.45; text-decoration: line-through; }
     /* The beat: a flash over the view plus a word, played once when the bonus gate or the C/D line goes past. */
     #rank-timer .rt-beat {
       display: none;
@@ -1085,6 +1088,7 @@
 
     /* FEAT-53: payout / good-deeds line on the mission result card (and FEAT-61's route card). */
     #mission-panel .mp-pay, #paper-panel .mp-pay { font-size: 18px; color: var(--money); }
+    #mission-panel .mp-total, #paper-panel .mp-total { font-size: 22px; font-weight: 700; }   /* the card's money figure */
     #mission-panel .mp-warning { color: var(--warn); }   /* FEAT-112 load verdicts */
     #mission-panel .mp-overload { color: var(--bad-text); font-weight: 700; }
     #mission-panel button:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -2157,7 +2161,8 @@
   <div id="job-stack">
   <div id="rank-timer">
     <div class="sc"><span class="sc-l">Rank</span><div class="sc-v"><i class="sc-arrow"></i>
-      <div class="sc-tape" id="rt-strip"><b id="rt-seg-S">S</b><b id="rt-seg-A">A</b><b id="rt-seg-B">B</b><b id="rt-seg-C">C</b><b id="rt-seg-D">D</b><i class="rt-gate" id="rt-gate"></i><i class="rt-pip">1 deed</i><i class="rt-pip rt-half">1/2 deed</i></div>
+      <div class="sc-tape" id="rt-strip"><b id="rt-seg-S">S</b><b id="rt-seg-A">A</b><b id="rt-seg-B">B</b><b id="rt-seg-C">C</b><b id="rt-seg-D">D</b><i class="rt-gate" id="rt-gate"></i></div>
+      <i class="rt-pip" id="rt-pip">1 deed</i><i class="rt-pip" id="rt-half">1/2 deed</i>
       <div class="rt-beat" id="rt-beat"></div></div></div>
   </div>
   <!-- R-17/R-28: the promise lines — the load aboard, the job's reward and its deed, restated live in one

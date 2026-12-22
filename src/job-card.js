@@ -67,6 +67,9 @@ export function _lineRows (r) {
       : `<br><span class="mp-bad">not counted &mdash; back on the list</span> <span class="mp-dim">(needed ${L.need})</span>`)
 }
 
+/** The result card's sum, under its money lines: what the job put in the wallet (settle's `payout`). Counts up with the tip. */
+export const _totalLine = (total) => `<br><b>Total</b> <span class="mp-pay mp-total" data-countup="${total}">$${formatMoney(total)}</span>`
+
 /**
  * N-04: run the result card's reveal on the rows _payRows just wrote: each `data-countup` amount counts
  * up over 0.5–1.4 s by its size once its row has landed (an ease-out, so the last cents settle), and each `data-tally`
@@ -81,7 +84,7 @@ export function _revealResult (body, letter = null) {
   // after the last row — the grade is heard, never printed.
   const rows = [...body.querySelectorAll('.mp-reveal')]
   for (const el of rows) {
-    const pay = el.querySelector('.mp-pay:not(.mp-bad)')   // money only: counts and conditions share the class
+    const pay = el.querySelector('.mp-pay:not(.mp-bad, .mp-total)')   // money only: counts and conditions share the class; the total is no payment of its own
     const amt = pay && (pay.dataset.countup != null || pay.textContent.includes('$'))
       ? parseFloat(pay.dataset.countup ?? pay.textContent.replace(/[^0-9.]/g, '')) : 0
     if (amt > 0) setTimeout(() => { if (el.isConnected) playSample('money/paid') }, delayOf(el))

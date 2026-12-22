@@ -47,6 +47,25 @@ export function deedPips (job) {
     return rankBarMode(job) === 'full' && job.deeds !== 'none' && !job.line && !!job.fromPoi
 }
 
+/** The pips' widths, px: a glyph; its tick; each pip with label and tick (12 px JetBrains Mono, index.html .rt-pip); the gap kept between them. */
+const PIP = { glyph: 9, tick: 4, whole: 60, half: 74, gap: 4 }
+/**
+ * Where the two deed pips stand under the bar, so neither is ever cut by its window. A pip ends on its line, tick and all; a line
+ * outside the window leaves its pip at that edge without the tick. A label with no room is dropped, its glyph stays.
+ * @param {number} b
+ * @param {number} c — the B and C lines, px from the window's left edge (one cell apart)
+ * @param {number} w — the window's width, px
+ * @returns {{whole:{right:number,label:boolean,tick:boolean}, half:{right:number,label:boolean,tick:boolean}}} `right` = the pip's right edge
+ */
+export function pipLayout (b, c, w) {
+    const edge = w - 2, bOff = b > edge - PIP.glyph - PIP.gap   // the B line leaves no room for the half glyph: both wait at the right
+    const half = c <= edge ? { right: c, label: true, tick: true } : { right: edge, label: bOff, tick: false }
+    const right = bOff ? edge - PIP.half - PIP.gap : b
+    const whole = right >= PIP.whole ? { right, label: true, tick: !bOff }
+        : right >= PIP.glyph + PIP.tick ? { right, label: false, tick: true } : { right: PIP.glyph, label: false, tick: false }
+    return { whole, half }
+}
+
 export const RANK_TIMER_PARAMS = {
     appearS:    15,     // s — the bar pops up this long before the S/A line, not before (paper rounds)
     // R-22 (owner, 2026-10-24): on a courier job the bar shows only NEAR THE GOAL — "if you're

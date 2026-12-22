@@ -16,7 +16,7 @@
 //   5. rank-timer.js imports nothing (pure; headless by construction).
 //
 // Pure node: no THREE, no worldgen, no DOM.
-import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, deedPips, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
+import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, deedPips, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
 import { gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
 import { bonusEarned } from '../src/economy.js'
 import { readFileSync } from 'node:fs'
@@ -144,6 +144,17 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('DEC-822: the deed pips ride the bar where its letter earns the deed: courier, fragile, demolition, +1/2; not haul, freight, off the books, a requisition line, a test job',
     [poi, { ...poi, fragile: {}, cargoKg: 40 }, { ...poi, targets: [1] }, { ...poi, deeds: 'extraHalf' }].every(deedPips)
       && ![{ ...poi, bundles: 8 }, { ...poi, cargoKg: 400 }, { ...poi, deeds: 'none' }, { ...poi, line: 'fuel' }, {}].some(deedPips))
+  {
+    // every place the tape can stand (the arrow mid-window, x 0 to 4.5 cells), at run-hud.js's cell and window
+    const W = 251, CELL = 79, full = { whole: 60, half: 74 }, left = (k, p) => p.right - (p.label ? full[k] : 13) + (p.tick ? 0 : 4)
+    const bad = []; let both = 0
+    for (let x = 0; x <= 4.5 * CELL; x += 0.5) {
+      const b = W / 2 - x + 3 * CELL, c = b + CELL, { whole, half } = pipLayout(b, c, W)
+      if (left('whole', whole) < 0 || half.right > W || left('half', half) < whole.right + 2 || (whole.tick && whole.right !== b) || (half.tick && half.right !== c)) bad.push(x)
+      if (whole.label && half.label) both++
+    }
+    check('the deed pips: both whole inside the window at every tape position, never overlapping, a tick only on its own line', bad.length === 0 && both > 0, `x = ${bad.slice(0, 5)}`)
+  }
   check('the driver takes its mode from rankBarMode; a tip-only bar carries no gate; demolition is hurried',
     /const mode = rankBarMode\(m\.mission\)/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))
   check('the driver never calls formatTime (no m:ss on the bar)', !/formatTime\s*\(/.test(block))
