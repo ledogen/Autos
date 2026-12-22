@@ -1944,7 +1944,9 @@ function _renderSelectors () {
       + `${label}<i class="sel-next">▸</i></span>${plot}`
   }
   const code = document.getElementById('su-code')
-  if (code) code.textContent = `seed: ${formatWorldCode(parseWorldCode(document.getElementById('su-seed')?.value ?? '').seed || 'random', _world())}`
+  // The code (seed/world knobs) means something only once a seed is typed: a random world has nothing to share yet.
+  const seed = parseWorldCode(document.getElementById('su-seed')?.value ?? '').seed
+  if (code) code.textContent = seed ? `share this world: ${formatWorldCode(seed, _world())}` : 'seed: random'
 }
 /** Step a selector by `dir` (±1), save, and apply what applies live. */
 function _cycleSelector (b, dir) {
