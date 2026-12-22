@@ -149,8 +149,8 @@ export const SKY_PARAMS = {
   goldFill: 0.35,      // the sky's fill on the land under a low sun, + decades (× 10^…): the road and the truck in shadow stay readable…
   duskFill: 0.4,     // …and this much more after sunset, when the fill is all the land has
   duskSky: 0.7,       // the sky and the fog after sunset, + decades: the blue hour keeps a sky
-  goldSat: 0.9,       // + saturation of the low sun's own light (orange key against the blue fill)
-  duskBlue: 0.8,      // how far the fill, and the sky away from the glow, turn to BLUE_HOUR (their brightness kept)
+  goldSat: 0.9,       // + saturation of the low sun's own light (orange key against the blue fill); turns over by sunset, whose light is already red: more made it magenta
+  duskBlue: 0.65,     // how far the fill, and the sky away from the glow, turn to BLUE_HOUR (their brightness kept)
   bounce: 0.35,       // × the ground's bounce light (the hemisphere fill from below). The fill has no occlusion: at 1 the
                       // ground under the truck lit its wheel wells as if nothing shaded it
   glare: 6e-4,        // strength of the sharp forward-scatter lobe round the sun (the glare, not the disc)
@@ -167,11 +167,11 @@ function hazeAt (hour) {
   return aerosol(p.aod) * (1 + p.hazeAfternoon * smooth(10, 17, hour) * (1 - smooth(21, 24, hour)))
 }
 
-/** THE LOW SUN's two weights at sun elevation `el`. low: 0 at 28° up, 1 from 6° up; dusk: 0 at 1° up, 1 from 6° down. Both
- *  fade out over the end of twilight, to 0 at DARK_EL (21:18), so the night stays as dark as the owner ruled it (DEC-748). */
+/** THE LOW SUN's weights at sun elevation `el`. low: 0 at 28° up, 1 from 6° up; dusk (light): 0 at 1° up, 1 from 6° down;
+ *  blue (color): 0 at 6° up, 1 from 3° down. All fade out over the end of twilight, to 0 at DARK_EL (21:18), so the night stays as dark as the owner ruled it (DEC-748). */
 function lowSun (el) {
   const out = smooth(DARK_EL, -6 * D2R, el)
-  return { low: (1 - smooth(6 * D2R, 28 * D2R, el)) * out, dusk: (1 - smooth(-6 * D2R, 1 * D2R, el)) * out }
+  return { low: (1 - smooth(6 * D2R, 28 * D2R, el)) * out, dusk: (1 - smooth(-6 * D2R, 1 * D2R, el)) * out, blue: (1 - smooth(-3 * D2R, 6 * D2R, el)) * out }
 }
 
 // ── The atmosphere: scattering in a spherical shell (km) ──────────────────────────────────────────────
@@ -607,16 +607,12 @@ if (skyGlare.w > 0.5) {
   #ifndef NO_EDGE_K
   // HOW IT DISSOLVES (polish P1): through alpha, so it reads as translucent, not as a dot screen. A transparent material
   // blends; an opaque one with alphaToCoverage hands alpha to the MSAA (the hardware keeps that share of the pixel's 4
-  // samples), its 1/4 steps smoothed by a quarter-step of noise. Everything big carries that flag (props, road, stream bed,
+  // samples; its 1/4 steps are not smoothed with noise, which drew the dots again). Everything big carries that flag (props, road, stream bed,
   // models); a plain opaque material still falls back to the 1-pixel screen door.
-  float edgeN = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   #ifdef OPAQUE
-  if (edgeK < 1.0 && edgeK <= edgeN) discard;
+  if (edgeK < 1.0 && edgeK <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   #else
   if (edgeK <= 0.0) discard;
-  #ifdef ALPHA_TO_COVERAGE
-  if (edgeK < 1.0) edgeK = clamp(edgeK + (edgeN - 0.5) * 0.25, 0.0, 1.0);
-  #endif
   gl_FragColor.a *= edgeK;
   #endif
   #endif
@@ -756,7 +752,7 @@ const TEAL = [0.56, 1.12, 1.12], WARM_LO = 0.65, WARM_HI = 0.9, TEAL_EL0 = Math.
 const WB_STRENGTH = 0.5
 // The blue hour (luminance 1). The air's own twilight blue is ozone's, at the zenith; single scattering in three wavelengths
 // leaves the dome's sum, and so the land's fill, mauve to brown once the sun is down (fill on gray 14,8,13 at 20:30).
-const BLUE_HOUR = [0.62, 1.0, 2.1]
+const BLUE_HOUR = [0.55, 1.05, 1.85]
 /** Pull an rgb toward BLUE_HOUR by k, luminance kept, in place. */
 const toBlue = (c, k) => { const l = lum(c[0], c[1], c[2]); for (let i = 0; i < 3; i++) c[i] += (l * BLUE_HOUR[i] - c[i]) * k; return c }
 /** three's ACESFilmicToneMapping on a gray input (its color matrices are identity on gray), already × exposure / 0.6. */
@@ -922,7 +918,7 @@ export class SkySystem {
   _apply (st) {
     this.sunDir.copy(st.sunDir); this.moonDir.copy(st.moonDir)   // first: nightFactor() reads sunDir
     // S: the eye (sun units → render units); X: the sky's pre-exposed scale; SL: the land's light, into ACES.
-    const p = SKY_PARAMS, S = this._adaptScale(st.eEye), { low, dusk } = lowSun(st.sun.el), X = S * p.exposure * Math.pow(10, p.duskSky * dusk), SL = this._adaptScale(st.eEye, true) * p.landGain
+    const p = SKY_PARAMS, S = this._adaptScale(st.eEye), { low, dusk, blue } = lowSun(st.sun.el), X = S * p.exposure * Math.pow(10, p.duskSky * dusk), SL = this._adaptScale(st.eEye, true) * p.landGain
     // White balance, rod vision and the saturation trim: one color treatment for every natural radiance.
     // `night` is rods() of the light's own brightness.
     const ill = illuminant(st), il = lum(...ill)
@@ -962,7 +958,7 @@ export class SkySystem {
     // Rod vision on the land keeps its blue (nightBlue) rather than draining to the sky's gray: the legacy's moonlit
     // blue night, which the owner wants back.
     const wt = p.warmth * (1 - night), tint = [1, 1 - 0.25 * wt, 1 - wt], ls = p.saturation * (1 - night) + p.nightBlue * night
-    const key = treat(e[0] * SL * tint[0], e[1] * SL * tint[1], e[2] * SL * tint[2], [0, 0, 0], night, ls + (sunKey ? p.goldSat * low : 0), wbL)
+    const key = treat(e[0] * SL * tint[0], e[1] * SL * tint[1], e[2] * SL * tint[2], [0, 0, 0], night, ls + (sunKey ? p.goldSat * low * (1.5 * smooth(0, 8 * D2R, st.sun.el) - 0.5) : 0), wbL)
     const kmax = Math.max(key[0], key[1], key[2], 1e-9)
     // Shadows from a body at the horizon smear the whole map; hold the direction ≥ 3° up (its light is ~0 there).
     this.sunDirection.copy(kd)
@@ -975,7 +971,7 @@ export class SkySystem {
     if (this.sunFar) { this.sunFar.color.copy(this.sun.color); this.sunFar.intensity = kmax * this.farSplit }
     // The fill: the sky's own irradiance (× ambient), and the ground lit by everything above it.
     const sky = treat(st.eSky[0] * p.skyGain * SL * tint[0], st.eSky[1] * p.skyGain * SL * tint[1], st.eSky[2] * p.skyGain * SL * tint[2], [0, 0, 0], night, ls, wbL)
-    toBlue(sky, p.duskBlue * dusk)
+    toBlue(sky, p.duskBlue * blue)
     const fillUp = Math.pow(10, p.goldFill * low + p.duskFill * dusk)
     for (let c = 0; c < 3; c++) sky[c] *= fillUp
     const down = Math.max(0, kd.y)
@@ -1053,9 +1049,9 @@ export class SkySystem {
         const l2 = lum(t3[0], t3[1], t3[2]) || 1
         for (let c = 0; c < 3; c++) t3[c] *= l / l2
       }
-      if (dusk > 0) {   // THE LOW SUN: the glow keeps its orange toward the sun, the rest of the dome (and its fog) goes blue
+      if (blue > 0) {   // THE LOW SUN: the glow keeps its orange toward the sun, the rest of the dome (and its fog) goes blue
         const R = ROWS[(i / LUT_W) | 0], mu = R.ce * sh * Math.cos(2 * Math.PI * (i % LUT_W + 0.5) / LUT_W - saz) + R.y * sd.y
-        toBlue(t3, p.duskBlue * dusk * (1 - 0.8 * Math.pow(Math.max(0, mu), 4)))
+        toBlue(t3, p.duskBlue * blue * (1 - 0.8 * Math.pow(Math.max(0, mu), 4)))
       }
       LUT_DATA[i * 4] = THREE.DataUtils.toHalfFloat(t3[0])
       LUT_DATA[i * 4 + 1] = THREE.DataUtils.toHalfFloat(t3[1])
