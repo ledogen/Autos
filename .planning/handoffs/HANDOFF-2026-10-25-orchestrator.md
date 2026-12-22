@@ -47,10 +47,16 @@ menu shows cream for a while on a loaded PC (re-evaluate on a quiet one). Steeri
 **Frames (main checkout, git-ignored):** `wip/polish/p1` .. `p7`, `wip/cockpit`, `wip/menu-rock`, the audit in
 `wip/visual-audit/2026-12-22/`. The before/after page's link is in `.planning/local-links.md` (key `night-1222-sheet`).
 
-**Running when this was written:** lane T, the trailer rough cut (DEC-815) into `wip/trailer/` (`roamer-rough-v1.mp4`,
-`SHOTS.md`, `clips/`). The PC: full suite on main@7e2029c2, then ONE 60-minute `--playtest` capture; it Taildrops the
-package (`tailscale file get <dir>`). Review it with the `playtest-review` skill only if the tutorial ended on its own
-(DEC-728), readers on Opus (DEC-730).
+**After the morning summary (12-22, 06:45 to 08:30), all on main:**
+- Trailer rough cut v1 (lane T, f515cf22): `wip/trailer/roamer-rough-v1.mp4` (45 s, 1080p60, game sound only), a 720p watch
+  copy beside it, `SHOTS.md` (shot list, the guitar's timing map, re-film commands). Weakest shots: the roll at 39.0 s, the
+  pond at 4.2 s, the valley at 0.0 s. The owner has the watch copy; music and the final cut are theirs.
+- The PC's 60-minute playtest of 7e2029c2: the tutorial ended on its own (1652 s), 0 console errors. Reviewed (FEAT-400 log;
+  page link under `playtest-run-1222` in `.planning/local-links.md`). Its two defects are fixed: BUG-340 (d1f1d704), a black
+  screen at Mom's door while her cards were up (the tired blink's eyelids froze shut under a card that holds the sim), and
+  the parked POI prompt wrapping one word a line at 960 px wide (70a7d1a7). The rest is design feedback, cut to Later.
+- Steam capsule art, first pass, in `wip/capsule/` (five sizes, built from the trailer's stills by `shoot.sh`). No 3840 px
+  library hero yet. The owner approves.
 
 **Owner-only work left:** Steamworks signup (not started), a domain, social handles, the trailer's music (a friend records
 dry blues/bluegrass guitar; the timing grid is in `wip/trailer/SHOTS.md`) and final cut, store copy, the go/no-go drive.
