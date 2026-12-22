@@ -846,9 +846,12 @@
     #poi-prompt {
       display: none;
       position: fixed;
+      --pp-dash: 557px; --pp-left: 12px;   /* what the gauge cluster (531 px + 14 margin, zoomed 1/1.4 from 130 %) and the job block take off each side, + 12 clear */
       bottom: 96px;
       left: 50%;
-      transform: translateX(-50%);
+      width: max-content; text-wrap: balance;
+      max-width: calc(100vw / var(--ui-zoom) - var(--pp-dash) - var(--pp-left));
+      transform: translateX(min(-50%, calc(50vw / var(--ui-zoom) - var(--pp-dash) - 100%)));   /* centred, or slid left until it clears the cluster */
       background: var(--hud-bg);
       border: 2px solid var(--line-card);
       padding: 12px 20px;
@@ -858,8 +861,12 @@
       box-shadow: 0 2px 0 rgba(43, 38, 32, 0.25);   /* the toasts' */
       z-index: 88;
       pointer-events: none;
-      white-space: nowrap;
     }
+    html[data-ui-scale=big] #poi-prompt { --pp-dash: 401px; }
+    body:has(#job-block:is(.has-job, .objective)) #poi-prompt { --pp-left: 358px; }
+    body:has(#job-block.details) #poi-prompt { --pp-left: 444px; }
+    /* Big UI on a small window: no room between the job block and the cluster, so it sits centred above both. */
+    @media (max-width: 1740px) { html[data-ui-scale=big] body:has(#job-block:is(.has-job, .objective)) #poi-prompt { bottom: 220px; max-width: calc(100vw / var(--ui-zoom) - 24px); transform: translateX(-50%); } }
     /* Parked there with nothing open: the way off the pad (main.js _poiHtml), secondary under a hairline. */
     #poi-prompt .pp-leave { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 400; font-size: 14px; color: var(--text-dim); }
     #poi-prompt :is(.keycap, .kc-round) { border-color: var(--r-ink); color: var(--r-ink); }
