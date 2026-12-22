@@ -11,6 +11,33 @@ land their work on main, and keep the tracker page current. Read this file, then
 with the owner" (an engineer, not a programmer: gloss code and platform terms inline, never physics, maths,
 git or design). Resume word: `orchestrator`. Window title `CarGame  :8000`.
 
+## SHIP MODE state, 2026-12-22 (read this first; DEC-810)
+
+The live list is `.planning/SHIP.md`. Owed pile: empty. The name is **The Roamer** (DEC-812). Owner-only work left:
+Steamworks, a domain, social handles, the go/no-go drive.
+- **On main today:** FEAT-397 exhaust ladder (e43ddf58), FEAT-402 contact shadow without the probe (44f158e8, DEC-811), the
+  hero truck's grille and bumper strip (6fc62a50), the POI drive-off prompt (7d7befa7), the phone click cue (d1a2543e), 60
+  tickets closed and 17 cut (16fba2fc).
+- **Lanes in flight** (each in `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`, WIP committed; a session restart
+  kills the agent but keeps the branch: read its `git log main..<branch>`, merge main in, finish or land):
+  A `aabb4f13bf39db0cd` story run closed to debug cheats and map teleport (FEAT-43/407/41) ·
+  D `a458460aaf2d53590` the menu loads straight into nature, no void, no truck drop (PERF-58) ·
+  G `ac8072aed74f1725a` the dragged view holds while parked (FEAT-420 redo: suspect brake counts as a pedal) ·
+  H `a0b495fb5e1e5dc0e` cockpit camera + the steering wheel turns (+ the cluster on the dash if cheap) ·
+  audit `a77af34ab42785e79` visual audit: ~50 frames on 3 random seeds, top-15 polish list, into `wip/visual-audit/2026-12-22/`.
+- **Trap:** Agent `isolation: "worktree"` branches from `origin/main` (stale, 12-11: pushes are owner-only). Every lane brief
+  starts with `git merge main` (or `git reset --hard main` on a fresh worktree). Lanes B and C hit it; A, D, G, H were told.
+- **Owed checks:** the PC runs the full gate suite on main@586000d0 at 02:05 (collect: `tools/pc-test.sh --get`). ONE full
+  `cdp-smoke` + `pad-e2e` on main on a quiet Mac after the lanes land (lane smokes ran on the stale base; `lab` "truck under
+  the world" and `uibatch` failed there under load ~45: recheck). Then one autoplay run.
+- **Next after the lanes:** polish lanes from the audit (look-only changes check by screenshots, DEC-097; one smoke per batch),
+  FEAT-167's 16 shop descriptions and FEAT-148's empty giver lines (agent writes), then SHIP.md section 2 (trailer rough cut
+  from the FEAT-391 replay cameras, Steam capsule + store copy).
+- **Models:** the owner wants lanes on **Opus 5.6** (`claude-opus-5-6`). `ANTHROPIC_DEFAULT_OPUS_MODEL` is set in the user
+  settings and a `lane` agent type pinned to 5.6 sits in the user agents folder; both need a session RESTART to load (the
+  12-21 session still resolved `opus` to 5.5). After a restart: spawn a one-line `model: opus` agent asking its model ID to
+  confirm. Always pass `model: opus` (the orchestrator may be on Fable; DEC-730 keeps repeated work off Fable).
+
 ## Lanes are YOUR subagents (owner, 2026-11-09)
 The owner no longer talks to lanes, pastes their prompts or clears them. **You run each lane as a background
 subagent, one task per agent; the fresh agent IS the clear.** Their rules: `.planning/handoffs/LANE-AGENT-BRIEF.md`
