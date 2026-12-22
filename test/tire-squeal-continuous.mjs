@@ -13,8 +13,8 @@ import { stickSlipStrength, stickSlipHz } from '../src/tire-audio.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
 
 const fail = []
-if (stickSlipStrength(1.0) !== 1 || stickSlipStrength(0.5) !== 1) fail.push('strength not 1 at/below the floor')
-if (stickSlipStrength(6) !== 0 || stickSlipStrength(12) !== 0) fail.push('strength not 0 at/above SKIP_END')
+if (stickSlipStrength(2.5) !== 1 || stickSlipStrength(0.5) !== 1) fail.push('strength not 1 at/below the floor')
+if (stickSlipStrength(8) !== 0 || stickSlipStrength(12) !== 0) fail.push('strength not 0 at/above SKIP_END')
 if (!(stickSlipStrength(3) > 0 && stickSlipStrength(3) < 1)) fail.push('strength not between at 3 m/s')
 const fn = P.mass * 9.81 / 4, h1 = stickSlipHz(1, fn, P), h3 = stickSlipHz(3, fn, P)
 if (!(h1 > 10 && h1 < 30)) fail.push(`1 m/s cycle ${h1.toFixed(1)} Hz not 10..30`)
