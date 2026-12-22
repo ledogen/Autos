@@ -46,13 +46,13 @@ const STORE = 'poi:-3,1,2|', YARD = 'poi:-1120943,-889907'
 const css = t => `(window.__fs ??= document.head.appendChild(document.createElement('style'))).textContent = ${JSON.stringify(t)}`
 const BARE = 'body *{visibility:hidden!important} body>canvas:not([id]){visibility:visible!important}'
 const card = (zoom, x, y) => `${BARE} #mission-panel,#mission-panel *{visibility:visible!important} #mission-panel{zoom:${zoom};left:${x / zoom}px!important;top:${y / zoom}px!important;right:auto!important;bottom:auto!important;transform:none!important}`
-/** Park at a giver and put up its first offer card. roll = which roll of the board's own stream that offer is (0: as it was posted). Repeatable. */
+/** Park at a giver and put up its first offer card. roll = which roll of the board's own stream that offer is (0: as it was posted). The giver's other offers are taken down, so this is the one on the card. Repeatable. */
 const offerUp = async (T, giver, roll = 0, seat = null) => {
   await T.js(`window.__fs && (window.__fs.textContent = ''); document.body.classList.remove('ui-hidden'); (() => {
     const M = window.__mission(); if (M.isOnJob()) M.cancel(); if (M.state !== 'idle') M.exit()
     const b = window.__board(), q = window.__poi().list().find(q => q.id.startsWith(${JSON.stringify(giver)})), K = window.__kept ??= {}
-    if (!K[q.id]) { const d = window.__day(), h = d._hour; d._hour = 19.6; const o = b.offers(q.id, window.__day().clockH())[0]; o._spec = b._rollSpec(o, ${roll}); K[q.id] = [b._slots.find(s => s.offer === o), o]; d._hour = h }   // the board as it stands when a run opens (7:30 pm), whatever hour the shot is lit at
-    const [s, o] = K[q.id]; s.offer = o; s.state = 'live'; o.route = undefined; o.expiresH = window.__day().clockH() + 14 })()`)
+    if (!K[q.id]) { const L = b.offers(q.id, window.__day().clockH()), o = L.find(o => b._rollSpec(o, ${roll})?.thingId === 'uprightPiano') ?? L[0]; o._spec = b._rollSpec(o, ${roll}); K[q.id] = [b._slots.find(s => s.offer === o), o] }   // the store's piano, whichever slot it is in at this hour; elsewhere the first offer
+    const [s, o] = K[q.id]; s.offer = o; s.state = 'live'; for (const x of b._slots) if (x !== s && x.poiId === q.id) Object.assign(x, { poiId: null, type: null, offer: null, state: 'idle', until: 1e9 }); o.route = undefined; o.expiresH = window.__day().clockH() + 14 })()`)
   const at = seat ?? await T.js(`(() => { const q = window.__poi().list().find(q => q.id.startsWith(${JSON.stringify(giver)})), s = window.__towSeat(q); return [s.x, s.z, s.heading] })()`)
   await T.js(`window.__T.seat(${at.join(', ')})`); await T.sleep(2500)
   const parked = () => T.js('!!window.__vs.parked'), up = () => T.js('document.getElementById("mp-accept").checkVisibility() && window.__mission().state === "offer"')
@@ -65,20 +65,22 @@ const offerUp = async (T, giver, roll = 0, seat = null) => {
   if (!await up()) throw new Error('no offer card at ' + giver)
   return at
 }
+/** No job, nothing in the bed. */
+const NO_JOB = '(M => { if (M.isOnJob()) M.cancel(); if (M.state !== "idle") M.exit() })(window.__mission())'
 /** The piano job taken: the piano is strapped in the bed. */
 const pianoAboard = async T => {
   if (await T.js('window.__cargo().freight?.key === "uprightPiano" && window.__mission().isOnJob()')) return
   await offerUp(T, STORE, 4); await T.js('document.getElementById("mp-accept").click()')
-  if (!await T.until(() => T.js('window.__cargo().freight?.key'), 8000)) throw new Error('no piano')
+  if (!await T.until(() => T.js('window.__cargo().freight?.key === "uprightPiano"'), 25000)) throw new Error('no piano')
 }
 
 /** The last 60 m to the piano's house, then the handbrake: the job is done. `page` = the css over it. */
 const arrive = async (T, n, page) => {
   const P = lane([[741, 690], [739, 675], [737, 660], [735, 645], [734, 637]], 1.6), S = [738.5, 700, 0.1]
   const ready = async () => {
-    await T.js(`${BLUE}; ${STOCK}; window.__T.hour(14.5)`); await offerUp(T, STORE, 4); await T.js('document.getElementById("mp-accept").click()'); await T.until(() => T.js('window.__cargo().freight?.key'), 8000)
+    await T.js(`${NO_JOB}; ${BLUE}; ${STOCK}`); await pianoAboard(T); await T.js('window.__T.hour(16.8)')
     await T.js(`window.__gpsSys().setEnabled(false); window.__T.seat(${S})`); await T.sleep(2500)
-    await T.js(`window.__T.view({ t: 'dolly', p: [727.4, window.terrain(727, 623) + 1.7, 623], p2: [728, window.terrain(727, 623) + 1.6, 624.5], over: 11, at: [732.8, window.terrain(733, 640) + 1, 642], fov: 46 }); document.body.classList.remove('ui-hidden'); ${css(page)}`)
+    await T.js(`window.__T.view({ t: 'dolly', p: [727.4, window.terrain(727, 623) + 1.7, 623], p2: [728, window.terrain(727, 623) + 1.6, 624.5], over: 11, at: [732.2, window.terrain(733, 640) + 1, 642], fov: 36 }); document.body.classList.remove('ui-hidden'); ${css(page)}`)
     await T.settle(12)
   }
   await ready()
@@ -89,11 +91,11 @@ const arrive = async (T, n, page) => {
 export const SHOTS = {
   // the menu shots are close-ups: the map without its frame, a few rows of a card. The rest of each screen is out of frame.
   strap: { seed: 1193926225, story: true, desc: 'parked at the general store: the job is taken and the piano is in the bed', run: async (T, n) => {
-    await T.js(`${BLUE}; ${STOCK}; window.__T.hour(9)`)
+    await T.js(`${BLUE}; ${STOCK}`)
     const ready = async () => {
       const [x, z, h] = await offerUp(T, STORE, 4), f = [-Math.sin(h), -Math.cos(h)], r = [Math.cos(h), -Math.sin(h)], p = (a, b) => [+(x + f[0] * a + r[0] * b).toFixed(2), +(z + f[1] * a + r[1] * b).toFixed(2)]
       const a = p(-6.4, -4.6), b = p(-5.8, -4.2), c = p(-0.6, 0.2)
-      await T.js(`window.__map2d().hide(); window.__T.view({ t: 'dolly', g: 1, p: [${a[0]}, 2.6, ${a[1]}], p2: [${b[0]}, 2.4, ${b[1]}], over: 7, at: [${c[0]}, 0.55, ${c[1]}], fov: 46 }); document.body.classList.remove('ui-hidden'); ${css(BARE)}`)
+      await T.js(`window.__map2d().hide(); window.__T.hour(9); window.__T.view({ t: 'dolly', g: 1, p: [${a[0]}, 2.6, ${a[1]}], p2: [${b[0]}, 2.4, ${b[1]}], over: 7, at: [${c[0]}, 0.55, ${c[1]}], fov: 46 }); document.body.classList.remove('ui-hidden'); ${css(BARE)}`)
       await T.sleep(2500); await T.settle(12)
     }
     await ready()
@@ -101,38 +103,40 @@ export const SHOTS = {
     await T.js(css(''))
   } },
   card: { seed: 1193926225, story: true, desc: 'the top rows of the offer card, close: an upright piano, and the pay', run: async (T, n) => {
-    await T.js(`${BLUE}; ${STOCK}; window.__T.hour(9)`); await offerUp(T, STORE, 4)
-    await T.js(`window.__map2d().hide(); ${css(card(3.2, 60, -250))}`); await T.settle(12)
+    await T.js(`${BLUE}; ${STOCK}`); await offerUp(T, STORE, 4); await T.js('window.__T.hour(9)')
+    await T.js(`window.__map2d().hide(); ${css(card(2.6, 230, 130))}`); await T.settle(12)
     await T.filmUI(n, { secs: 3, zoom2: [60, 34, 1800], acts: [] }); await T.js(css(''))
   } },
   map: { seed: 1193926225, story: true, desc: 'the map alone, along the job\'s route', run: async (T, n) => {
-    await T.js(`${BLUE}; ${STOCK}; window.__T.hour(9)`); await offerUp(T, STORE, 4)
+    await T.js(`${BLUE}; ${STOCK}`); await offerUp(T, STORE, 4); await T.js('window.__T.hour(9)')
     await T.js(`document.getElementById('mp-map').click(); ${css('body *{visibility:hidden!important} #map2d{visibility:visible!important}')}`)
     await T.js(`(() => { const P = window.__mission().markers().poly, X = P.map(p => p.x), Z = P.map(p => p.z); window.__map2d().frameBounds(Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)) })()`); await T.sleep(9000)
     await T.filmUI(n, { secs: 2.5, zoom: [64, 46, 1250], zoom2: [600, 330, 1250], acts: [] })
     await T.js(`${css('')}; window.__map2d().hide()`)
   } },
   piano: { seed: 1193926225, story: true, desc: 'the piano down the steps in the road at about 80 km/h: it takes one real hit and flashes red', run: async (T, n) => {
-    await T.js(`${BLUE}; ${STOCK}; window.__T.hour(10)`); await pianoAboard(T); await T.js('window.__gpsSys().setEnabled(false)')
+    await T.js(`${BLUE}; ${STOCK}`); await pianoAboard(T); await T.js('window.__T.hour(10)'); await T.js('window.__gpsSys().setEnabled(false)')
     await T.film(n, { ...steps(76), secs: 6, hour: 10, pre: 10, view: { t: 'side', off: [-3.9, 2.0, 2.6], off2: [-3.7, 1.9, 3.4], over: 17, aim: [0, 1.0, 0], fov: 46, tau: 0.4 } })
   } },
   piano2: { seed: 1193926225, story: true, desc: 'the piano going by, unhurried', run: async (T, n) => {
-    await T.js(`${BLUE}; ${STOCK}; window.__T.hour(13)`); await pianoAboard(T); await T.js('window.__gpsSys().setEnabled(false)')
-    await T.film(n, { secs: 5, hour: 13, at: [-281, -1147, -2.12], pre: 14, drive: `window.__T.ai(0.75, 0.8)`, view: { t: 'dolly', g: 1, p: [-122, 1.6, -1019], p2: [-117.5, 1.6, -1011], over: 5, up: 0.7, fov: 42 } })
+    await T.js(`${BLUE}; ${STOCK}`); await pianoAboard(T); await T.js('window.__T.hour(9.5)'); await T.js('window.__gpsSys().setEnabled(false)')
+    await T.film(n, { secs: 5, hour: 9.5, at: [-281, -1147, -2.12], pre: 14, drive: `window.__T.ai(0.75, 0.8)`, view: { t: 'dolly', g: 1, p: [-122, 1.6, -1019], p2: [-117.5, 1.6, -1011], over: 5, up: 0.7, fov: 42 } })
   } },
   paid: { seed: 1193926225, story: true, desc: 'pulling up at the house with the piano', run: (T, n) => arrive(T, n, BARE) },
-  result: { seed: 1193926225, story: true, desc: 'the same arrival, close on the result card: the letter, the money counting up', run: (T, n) => arrive(T, n, card(3.4, 300, 170)) },
+  result: { seed: 1193926225, story: true, desc: 'the same arrival, close on the result card: the letter, the money counting up', run: (T, n) => arrive(T, n, card(7.2, 330, -310)) },
   camp: { seed: 1193926225, story: true, desc: 'dusk: the fire, then the bedroll, the tent, the cooking kit, one at a time, the truck behind them', run: async (T, n) => {
     // The site the game itself grades from the road at (2032.6, 738.7); the truck is seated beside its pad first, since a seat breaks camp.
-    await T.js(`${MODS}; document.body.classList.contains('camp-on') && document.getElementById('cp-break').click()`)
+    await T.js(`${NO_JOB}; ${MODS}; document.body.classList.contains('camp-on') && document.getElementById('cp-break').click()`)
     const p = await T.js(`(() => { const cs = window.__campSys(); delete cs.evaluate; cs._eval = null; const g = cs.evaluate(2032.6, 738.7); cs.evaluate = () => g; return g.pad })()`)
-    const at = (u, v) => [p.x + p.tx * u + p.nx * v, p.z + p.tz * u + p.nz * v], [tx, tz] = at(6.2, -0.6), [ax, az] = at(6.2 + Math.sin(0.6), -0.6 - Math.cos(0.6))
-    await T.js(`window.__T.seat(${tx}, ${tz}, ${Math.atan2(tx - ax, tz - az)}, 0.4)`); await T.sleep(3000)
+    // The camera stands on the sun's side of the fire and the truck on the far side of it, so the low sun is on the truck.
+    const H = 18.4; await T.js(`window.__T.hour(${H})`); const sun = await T.js('(s => [s.x, s.z])(window.sky.sunDirection)'), A = Math.atan2(...sun) + 0.95
+    const c = [p.x + p.tx * 2.2, p.z + p.tz * 2.2], out = (a, d) => [+(c[0] + Math.sin(a) * d).toFixed(2), +(c[1] + Math.cos(a) * d).toFixed(2)]
+    await T.js(`window.__T.seat(${out(A + Math.PI - 0.5, 5)}, ${A - 1.15}, 0.4)`); await T.sleep(3000)
     await T.js(`[...document.querySelectorAll('.lil-gui .controller')].find(c => c.textContent.trim() === 'skip to camp dialogue').querySelector('button').click(); window.__vs.ignition.state = 'off'`); await T.sleep(1500); await T.tap('l')
-    const cam = (a, d) => { const c = at(2.4 + Math.sin(a) * d, Math.cos(a) * d); return [+c[0].toFixed(2), 2.3, +c[1].toFixed(2)] }, c = at(2.2, 0)
-    await T.film(n, { secs: 9, hour: 18.7, prep: `window.__dress = ids => { const g = window.__campGear, l = g._last; g.show(l.pad, ids, l.groundAt) }; __dress(['bedroll', 'tent', 'cookingKit']); setTimeout(() => __dress([]), 1500)`,
+    const cam = (a, d) => { const [x, z] = out(a, d); return [x, 2.0, z] }
+    await T.film(n, { secs: 9, hour: H, prep: `window.__dress = ids => { const g = window.__campGear, l = g._last; g.show(l.pad, ids, l.groundAt) }; __dress(['bedroll', 'tent', 'cookingKit']); setTimeout(() => __dress([]), 1500)`,
       drive: `window.__T.hands((vs, t, s) => { s.n ??= 0; if (s.n < 3 && t > 1.2 * (s.n + 1)) window.__dress(['bedroll', 'tent', 'cookingKit'].slice(0, ++s.n)); return { hand: true } })`,
-      view: { t: 'dolly', g: 1, p: cam(4.25, 8.4), p2: cam(3.8, 7.6), over: 9, at: [c[0], -0.1, c[1]], fov: 48 } })
+      view: { t: 'dolly', g: 1, p: cam(A + 0.1, 8.2), p2: cam(A - 0.15, 7.4), over: 9, at: [c[0], 0.1, c[1]], fov: 48 } })
     await T.tap('l'); await T.js(`document.getElementById('cp-break').click(); delete window.__campSys().evaluate`)
   } },
   job2: { seed: 1193926225, story: true, desc: 'the next morning at the firewood yard: the job taken, the bundles drop into the bed one by one', run: async (T, n) => {
@@ -162,7 +166,7 @@ export const SHOTS = {
   valley: park(1193926225, 900, 540, 5.89, 1.8, 8.4, 7, { back: 11, right: 3, up: 1.9, fov: 42, side: 1.5 }, { desc: 'the truck in the grass over the valley road' }),
   cab: { seed: 1193926225, at: [-166.2, 13.5, 0.555], hour: 8.6, prep: BLUE, drive: 'window.__T.ai(1, 0.55)', pre: 5, secs: 9, view: 'cockpit', desc: 'from the seat, rolling down the empty road' },
   bay: { seed: 1193926225, story: true, desc: 'in the auto shop\'s bay, one framing: tires, lift, bull bar, light bar go on, one a beat', run: async (T, n) => {
-    await parkAtAutoShop(T); await T.js(`${BLUE}; document.getElementById('hint-toast').style.visibility = 'hidden'`); const p = await T.js('(p => [p.x, p.y, p.z])(window.__vs.position)')
+    await T.js(NO_JOB); await parkAtAutoShop(T); await T.js(`${BLUE}; document.getElementById('hint-toast').style.visibility = 'hidden'`); const p = await T.js('(p => [p.x, p.y, p.z])(window.__vs.position)')
     const on = [TIRES('tireOffroad'), ...['liftKit', 'bullBar', 'lightBar'].map(q => `window.__parts.fit('${q}')`)]
     await T.film(n, { secs: 6, hour: 14.5, prep: STOCK, view: { t: 'static', p: [p[0] + 1.6, p[1] + 0.6, p[2] - 3.7], v: [-0.06, -0.02, 0], at: [p[0] + 0.3, p[1] + 0.05, p[2]], fov: 56 },
       drive: `window.__T.hands((vs, t, s) => { s.n ??= 0; const w = [${on.map(q => `() => { ${q} }`).join(', ')}][s.n]; if (w && t > 1.5 + 0.6 * s.n) { w(); s.n++ } return { brake: 1, hand: true } })` })

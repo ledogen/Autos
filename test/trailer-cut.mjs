@@ -1,9 +1,9 @@
 /**
  * test/trailer-cut.mjs: assembles the trailer from the clips of test/trailer-film.mjs. Not a gate.
- *   node test/trailer-cut.mjs [--dir=wip/trailer] [--name=roamer-rough-v2] [--no-banners]
+ *   node test/trailer-cut.mjs [--dir=wip/trailer] [--name=roamer-rough-v3] [--no-banners]
  * Reads <dir>/clips, writes <dir>/<name>.mp4 (1080p60), <name>-720p.mp4 (720p30) and one PNG per banner in <dir>/banners.
- * The grid (DEC-815, DEC-818): one beat = 0.6 s (100 bpm) from 0.0, and every cut and banner is on it.
- * To re-word, move or drop a banner, edit BANNERS and run this again: no clip is touched. (v1's list is in git, 37f0daa1^.)
+ * The grid (DEC-815, DEC-818, DEC-824): one beat = 0.6 s (100 bpm) from 0.0, and every cut and banner is on it.
+ * To re-word, move or drop a banner, edit BANNERS and run this again: no clip is touched. (v1's list is in git, 37f0daa1^; v2's, 4a032736.)
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -11,27 +11,26 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d
-const dir = resolve(arg('dir', 'wip/trailer')), clips = join(dir, 'clips'), out = join(dir, arg('name', 'roamer-rough-v2'))
+const dir = resolve(arg('dir', 'wip/trailer')), clips = join(dir, 'clips'), out = join(dir, arg('name', 'roamer-rough-v3'))
 const FF = process.env.FFMPEG ?? 'ffmpeg', B = 0.6
 
 // [clip, in point (s), length (beats), sound level (dB), { fade: sound fades (s), black: picture black, the clip's sound runs on }]
 const CUT = [
   ['valley', 0, 8, 12, { fade: 0.6 }],
-  ['job', 0.6, 7],
-  ['piano', 1.47, 6], ['piano', 6.9, 4],
-  ['paid', 7.3, 6],
-  ['lift', 0, 5, 10], ['dyno', 0.3, 3, 14], ['bay', 1.15, 3, 10],
+  ['strap', 0, 4, 8], ['card', 0, 2, 14], ['strap', 2.1, 3, 8], ['map', 0.4, 2, 14],
+  ['piano', 0.6, 7], ['piano2', 3.1, 3],
+  ['paid', 7.3, 3], ['result', 8, 2],
+  ['bay', 0.6, 8, 10],
   ['camp', 0.6, 7, 8],
-  ['job2', 0.3, 7, 6],
-  ['haul', 0, 3], ['haul', 10, 3], ['road2', 3.6, 2], ['haul2', 2.9, 3], ['spill', 2.6, 5], ['haul', 22.2, 3],
-  ['wreck', 1.7, 4], ['wreck', 4.1, 3],
-  ['screech', 0.7, 2, 4, { black: true }], ['wreck', 5.9, 5, 0, { black: true }],
+  ['job2', 0.4, 3, 6], ['job2', 8, 3, 6],
+  ['haul', 0.3, 4], ['road2', 2.6, 2], ['haul', 15.4, 3], ['haul2', 3.7, 3], ['spill', 0.9, 6],
+  ['wreck', 1.9, 6], ['wreck', 5.5, 6, 0, { black: true }],
 ]
 const TITLE = 10   // beats
 // [text, first beat, beats on screen, look]
 const BANNERS = [
-  ['TAKE A JOB', 9, 5], ['MAKE A DELIVERY', 16, 5], ['GET PAID', 26, 5], ['UPGRADE THE RIG', 32, 6], ['GO CAMPING', 43, 5], ['TAKE ANOTHER JOB', 50, 5],
-  ['KEEP IT TOGETHER', 57, 5], ["DON'T WRECK", 76, 5],
+  ['TAKE A JOB', 8, 4], ['MAKE A DELIVERY', 19, 4], ['GET PAID', 29, 3], ['UPGRADE THE RIG', 35, 5], ['GO CAMPING', 43, 5], ['TAKE ANOTHER JOB', 49, 6],
+  ['KEEP IT TOGETHER', 56, 5], ["DON'T WRECK", 73, 4],
 ]
 /** Banner looks: css on the 1920 x 1080 frame. `lower` = the plate at bottom left; `card` = the words alone on a full paper frame. */
 const LOOKS = {
