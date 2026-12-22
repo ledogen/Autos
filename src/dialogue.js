@@ -140,6 +140,9 @@ export class DialogueSystem {
         return out
     }
 
+    /** DEC-821: seconds a call of live cards runs, its ring and click included. */
+    runS (cards) { return this._frame(cards).reduce((s, c) => s + liveS(c), 0) }
+
     /**
      * Advance one card; fire onDone after the last. This is the ONLY way a sequence ends normally —
      * press-any-key, per the brief.

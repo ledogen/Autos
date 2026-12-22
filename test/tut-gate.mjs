@@ -262,5 +262,40 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
     "FEAT-404 row 3: mom's pump states her $3 and Esc does nothing there")
   ok(/!\['snack', 'pump', 'camp'\]\.includes\(_dayStop\(\)\) \? null/.test(main), 'DEC-356: the peanuts bought (the stop now camp), the shelf still sells no second bag') }
 
+// 7. DEC-821: the calls on the three long drives. Each is live cards and fits its drive (the leg's census length, read from
+//    test/tutorial-seed.mjs) at CALL.kmh; driven here at a slow and a fast pace through the real DialogueSystem, each plays once,
+//    in order, and is over before the stop; a resume (the seen keys back) replays none, and one near the stop starts none.
+{ const { DRIVE_CALLS, CALL, callDue } = await import('../data/tutorial.js')
+  const KM = Function(`return ${readFileSync(new URL('./tutorial-seed.mjs', import.meta.url), 'utf8').match(/const KM = (\{[^}]*\})/)[1]}`)()
+  const LEG = { larry: ['momLarry', 'Mom'], snack: ['larryStation', 'Katie'], joint: ['momJoint', 'Katie'] }
+  ok(Object.keys(DRIVE_CALLS).join() === Object.keys(LEG).join(), `DEC-821: a call on each long drive (${Object.keys(DRIVE_CALLS)})`)
+  // main.js _driveCall + _pumpTut + _untilTick at the HUD poll's 10 Hz, over a leg of `m` meters at `kmh`
+  const drive = (d, key, m, kmh, at = 0) => { const seen = []; let last = null, end = null
+    for (let t = 0, x = at; x < m; t += 0.1, x += kmh / 36) {
+      if (!d.active && !d.has(key) && callDue(x, m - x, d.runS(DLG.TUT[key]))) d.play(key, DLG.TUT[key])
+      d.tickLive(t)
+      if (d.current() !== last) { last = d.current(); if (last) seen.push(last); else end = m - x }
+    }
+    return { seen, end } }
+  for (const [stop, key] of Object.entries(DRIVE_CALLS)) {
+    const cs = DLG.TUT[key], [leg, who] = LEG[stop], m = KM[leg] * 1000, name = `DEC-821 ${key}`
+    ok(cs.length >= 3 && cs.length <= 6 && cs.every(c => c.live && c.phone && !c.until && !c.allow && c.speaker === who), `${name}: 3-6 live phone cards from ${who}, waiting for nothing`)
+    ok(!cs.some(c => /dlg-key/.test(c.text)), `${name}: asks for no key`)
+    for (const kmh of [25, CALL.kmh]) {
+      const d = new DialogueSystem(DLG.PHONE), r = drive(d, key, m, kmh)
+      ok(r.seen.filter(c => !c.call).map(c => c.text).join('|') === cs.map(c => c.text).join('|'), `${name}: at ${kmh} km/h every card once, in order (${r.seen.length} shown)`)
+      ok(r.end >= CALL.spareM - 30, `${name}: at ${kmh} km/h the call is over ${r.end?.toFixed(0)} m before the stop (${d.runS(cs).toFixed(0)} s on a ${m} m drive)`)
+      const again = new DialogueSystem(DLG.PHONE); again.restoreSeen(d.seen())
+      ok(!drive(again, key, m, kmh, 400).seen.length, `${name}: a resume mid-drive does not ring again`)
+    }
+    ok(!drive(new DialogueSystem(DLG.PHONE), key, m, 50, m - 300).seen.length, `${name}: none starts 300 m from the stop`)
+  }
+  const deeds = DLG.TUT['tut-calldeeds']
+  ok(DLG.TUT['tut-picnic'].at(-1).holds && deeds[0].answered && deeds.at(-1).holds && DLG.TUT['tut-shop'][0].answered, "DEC-821: the drive for peanuts is inside Katie's one call: no ring, no click")
+  ok(/^Morning, Billy!/.test(DLG.TUT['tut-calltires'][0].text), 'DEC-349: her morning call opens "Morning, Billy!"')
+  ok(!/expedition|good deed/i.test(DLG.TUT['tut-callrank'].map(c => c.text).join(' ')), "DEC-348: the deeds and the camp are Katie's to tell, not mom's")
+  ok(/\n  _driveCall\(stop, vp\)\n/.test(mainSrc) && /dialogueSystem\.has\(key\) \|\| dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked\) return/.test(mainSrc)
+    && /if \(callDue\([^\n]*_tut\(key, cards\)/.test(mainSrc), 'main.js: _driveCall runs on both legs, once, never behind another card, never parked') }
+
 console.log(fails ? `tut-gate: ${fails} FAIL` : `tut-gate: PASS (${steps} steps)`)
 process.exit(fails ? 1 : 0)

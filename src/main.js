@@ -128,7 +128,7 @@ import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
-import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
+import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
@@ -5726,6 +5726,7 @@ function _eveningBeats () {
     }
     _eveningLessons(q, vp, stop)
   }
+  _driveCall(stop, vp)
   // FEAT-184 (DEC-151): off the road, brake off, for TUT_PARAMS.offRoadS of play, the truck goes back on it. A place's
   // ground (the pumps, the shop, her yard) and a parked truck (the flat, on the shoulder) are never "off". Play time
   // (_playedS), so a pause or a card never counts.
@@ -6048,6 +6049,17 @@ function _firstDrive (vp) {
   if (dialogueSystem.active) return
   if (vehicleState.ignition?.state !== 'running') showIgnitionHint()
   else _flash(document.getElementById('drive-hint'), 1500)
+}
+/** DEC-821: the live call on a long drive (data/tutorial.js DRIVE_CALLS), once under way. Never behind another card: it waits
+ *  for a clear line and callDue then says whether the road left still holds it. The seen key is the once, saved with the run. */
+function _driveCall (stop, v) {
+  const key = DRIVE_CALLS[stop]
+  if (!key || dialogueSystem.has(key) || dialogueSystem.active || _tutQueue.length || vehicleState.parked) return
+  if (stop === 'larry' && !_tutJobOn()) return   // mom's is about the job's clock
+  const from = stop === 'snack' ? _larry() : _mom(), line = _tutLine(_tutLeg()?.base)
+  if (!from || !line?.poly?.length) return
+  const cards = _fillCamp(TUT[key])
+  if (callDue(Math.hypot(v.x - from.x, v.z - from.z), routeLeftM(line, v.x, v.z), dialogueSystem.runS(cards))) _tut(key, cards)
 }
 function _pumpTut () {
   if (!_tutQueue.length || dialogueSystem.active || _heldPause() || _pauseOpen || storySystem.isEntering()) return

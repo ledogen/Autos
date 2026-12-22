@@ -314,6 +314,36 @@ export const TUT = {
             + `throw in an item.` },
         { speaker: KATIE, text: `Well, I better get going. Break camp whenever you're ready, and head on home.` },   // DEC-422: the paycheck is mom's
     ],
+
+    // DEC-821: drafted by a lane 2026-12-22, the owner edits these. The calls on the three silent drives, live cards read on
+    // the move (data/tutorial.js DRIVE_CALLS says which drive, main.js _driveCall when). A longer call starts only where it
+    // still ends before the stop; test/tut-gate.mjs fails when one no longer fits its drive.
+    // To Larry's with the pack, the job's clock running: mom, what a letter costs.
+    'tut-callrank': [
+        { speaker: 'Mom', phone: true, live: true, text: `Hi honey, it's just me. I forgot to tell you how the tip works.` },
+        { speaker: 'Mom', phone: true, live: true, hi: ['#job-block'], text: `See that clock? You start out on an S, and an S gets you the whole tip.` },
+        { speaker: 'Mom', phone: true, live: true, text: `The second it slips to an A, some of that money is gone. It's the same every time it drops another letter.` },
+        { speaker: 'Mom', phone: true, live: true, text: `But a quick A pays the same as a slow one, so the S is the one worth hurrying for.` },
+        { speaker: 'Mom', phone: true, live: true, text: `And if you miss it, don't you go flying off the road over it. Just hold on to the letter you've got.` },
+    ],
+    // To the peanuts: Katie, still on the line from tut-picnic (`answered`) and on it into tut-shop (`holds`). What a good deed
+    // is and what counts as one; what they open stays hers to tell at the picnic (tut-katie). {deeds}: main.js _fillCamp.
+    'tut-calldeeds': [
+        { speaker: KATIE, phone: true, answered: true, live: true, hi: ['#run-hud'], text: `I'm still here! Hey, see where it says get {deeds} good deeds, up in the corner?` },
+        { speaker: KATIE, phone: true, live: true, text: `When you do right by somebody around here, word gets around. That's a good deed.` },
+        { speaker: KATIE, phone: true, live: true, text: `Finish a job with a B or better and you get one. A C only gets you half.` },
+        { speaker: KATIE, phone: true, live: true, text: `Your uncle's pack was off the books, so that one didn't count. The offer always tells you if a job is like that.` },
+        { speaker: KATIE, phone: true, live: true, holds: true, text: `I'll tell you what they're good for when I see you. It's kind of a big deal.` },
+    ],
+    // The morning, to the last paycheck: Katie (DEC-349: her morning call opens "Morning, Billy!"), the flat explained and the
+    // camp on the map. What to buy is Larry's alone to say (DEC-805), and the paycheck is mom's (DEC-422).
+    'tut-calltires': [
+        { speaker: KATIE, phone: true, live: true, text: `Morning, Billy! Your mom told me about the flat. And then the spare was flat too? That's rough.` },
+        { speaker: KATIE, phone: true, live: true, text: `Tires wear down just from driving on them. Once one is worn past half, a big enough hit can pop it.` },
+        { speaker: KATIE, phone: true, live: true, text: `So take a look at yours before you go jumping off anything.` },
+        { speaker: KATIE, phone: true, live: true, text: `Oh, and the expedition camp is already on your map. Once you've got your {deeds} good deeds, that's where you take them.` },
+        { speaker: KATIE, phone: true, live: true, text: `Okay, I'll let you drive. I think you're going to be good at this.` },
+    ],
 }
 
 /** FEAT-148 (owner, 2026-10-31): the midnight overlay's words — the pressure is rising. The owner's lines. */

@@ -67,3 +67,12 @@ export function flatRadius (poly, home, alongM = FLAT.alongM) {
 // the RIGHT mouse button (the left one turns the card) turns it by hand; resumeS s after the last touch the slow turn picks
 // up again from where the player left it, its rate eased in linearly from 0 over easeS s, so it never jerks.
 export const FIRING_CAM = { radius: 16, lift: 2, swing: 0.35, rate: 0.05, resumeS: 3, easeS: 1.5 }
+
+// DEC-821 (owner, 2026-12-22: "I'm all about phone calls to break up long tutorial drives"): the live call on each long
+// drive, by the tutorial's stop (main.js _dayStop) → its cards (data/dialogue.js TUT). It starts startM m out from the
+// leg's start, and only while the road left holds the whole call at kmh plus spareM, so it is over before the stop whatever
+// the pace (DEC-804); a resume further along than that goes without it. All [DEFAULT].
+export const DRIVE_CALLS = { larry: 'tut-callrank', snack: 'tut-calldeeds', joint: 'tut-calltires' }
+export const CALL = { startM: 150, kmh: 90, spareM: 200 }
+/** Is a drive's call due: `goneM` from the leg's start, `leftM` of road to the stop, `callS` the call's length in seconds. */
+export const callDue = (goneM, leftM, callS) => goneM >= CALL.startM && leftM >= callS * CALL.kmh / 3.6 + CALL.spareM
