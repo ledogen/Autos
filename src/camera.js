@@ -1,6 +1,7 @@
 /**
  * Camera module for AUTOS. Chase mode (an orbit about the truck that always looks at it — src/camera-orbit.js,
- * FEAT-353), fixed-offset hood cam, and free-fly dev mode. C key toggles chase/hood; Shift+C enters/exits freecam.
+ * FEAT-353), fixed-offset hood cam, the driver's-eye cockpit cam, and free-fly dev mode. C key cycles
+ * chase → hood → cockpit; Shift+C enters/exits freecam.
  * Does NOT parent camera to car mesh — parenting propagates jitter. See GLOSSARY.md §Named Vectors
  * for quaternion-derived forward direction.
  */
@@ -11,7 +12,10 @@ import { createOrbit, orbitLook, stepOrbit, lookParked, ORBIT_DIST, ORBIT_PHI0, 
 import { ORBIT_HOLD_NEVER } from './settings.js'
 
 // ── Module-level camera state ──────────────────────────────────────────────────
-let cameraMode = 'chase'  // 'chase' | 'hood' | 'freecam'
+let cameraMode = 'chase'  // 'chase' | 'hood' | 'cockpit' | 'freecam'
+// The C key's (and the pad's right-stick click's) cycle. Hood and cockpit are BODY views: body-locked, one shared look.
+export const VIEW_CYCLE = ['chase', 'hood', 'cockpit']
+const _bodyView = () => cameraMode === 'hood' || cameraMode === 'cockpit'
 
 // FEAT-353 (DEC-583): the chase camera is an orbit about the truck (src/camera-orbit.js: yaw, elevation, distance,
 // the speed trail, the reverse flip, the re-centre swing) and always looks AT the truck. It runs every frame whatever
@@ -27,11 +31,24 @@ const _lookQ   = new THREE.Quaternion()
 const _euler   = new THREE.Euler()
 // Hood cam mount, body space — see the hood branch of updateCamera.
 const HOOD_OFFSET_LOCAL = new THREE.Vector3(0, 0.75, -1.0)
+// Cockpit eye, body space (owner 2026-12-22: "i like driving in first person"). From ranger.py's interior, mapped as
+// vehicle-models.js `bed` does (body x = x, body y = Z − 0.651, body z = −Y): the driver's centreline SEAT_X −0.355;
+// Z 1.47 = 0.615 above the cushion (Z_CUSHION 0.855) and 86 mm under the headliner (Z_HEADLINER 1.556); Y −0.24, 0.53 m
+// behind the wheel hub (SW_AT Y 0.291) and ~0.2 m ahead of the headrest. Its sight line to the cluster passes through the
+// wheel's upper opening. Hood and cockpit share the drag/stick look below (same clamps, same re-centre).
+const COCKPIT_EYE_LOCAL = new THREE.Vector3(-0.355, 0.819, 0.24)
+// Resting gaze 12° below the body's horizontal. Level, the 60° frame's bottom edge is 30° down and the cluster (33° down
+// from this eye) and the wheel hub (38°) both fall out of it; at 12° the frame runs to 42° down — rim, hub and cluster in.
+const COCKPIT_PITCH = -0.21
+// Near plane: main.js builds the camera at 0.1. The headliner is 86 mm over the eye, so at 0.1 the top of the near plane
+// cuts it once the look pitches up past ~0.3 rad; at 0.05 its farthest corner reaches 58 mm and never does. Only while
+// the cockpit is drawn, so the other views keep the depth precision they had.
+const NEAR = 0.1, COCKPIT_NEAR = 0.05
 // Hand-off into the chase from another view (hood, freecam, camp / service / firing focus): the camera starts where
 // that view left it, looking where it looked, and both offsets die away at ORBIT_LAG_K (the old spring's glide,
 // ~0.6 s), while the camera still looks at (truck + _handLook). A snapCamera() cuts instead.
 const _handPos = new THREE.Vector3(), _handLook = new THREE.Vector3()
-let _viewWas = null        // last frame's view: 'chase' | 'hood' | 'freecam' | 'focus' (null before the first)
+let _viewWas = null        // last frame's view: 'chase' | 'hood' | 'cockpit' | 'freecam' | 'focus' (null before the first)
 
 // ── Look state ─────────────────────────────────────────────────────────────────
 // The mouse drag, FEAT-61 aim mode (hold F: the orbit goes live with NO mouse button held, so the view can be steered
@@ -148,7 +165,7 @@ document.addEventListener('mousedown', e => {
   // NOT while the menu stage owns the screen (body.stage-on). On a load the menu overlay is gone, so
   // the click DID land on the canvas: this took the pointer lock, which freezes clientX/Y, and the
   // stage's own drag-orbit (src/stage.js, client deltas) died for the whole load (owner, 2026-10-05).
-  if ((e.button === 0 || (e.button === 2 && focusTarget && focusRightDrag)) && !focusViews && (cameraMode === 'chase' || cameraMode === 'hood')
+  if ((e.button === 0 || (e.button === 2 && focusTarget && focusRightDrag)) && !focusViews && (cameraMode === 'chase' || _bodyView())
       && e.target === document.querySelector('canvas')
       && !document.body.classList.contains('stage-on')) {
     isDragging = true
@@ -195,10 +212,10 @@ document.addEventListener('mousemove', e => {
     dragLastY   = e.clientY
   }
 
-  // Hood drag-look — accumulate a yaw/pitch offset around the body forward. Drag right → look
+  // Hood / cockpit drag-look — accumulate a yaw/pitch offset around the body forward. Drag right → look
   // right, drag down → look down (signs chosen so the view follows the cursor). Clamped; eased
   // back to forward on release in updateCamera.
-  if (isDragging && cameraMode === 'hood') {
+  if (isDragging && _bodyView()) {
     const dx = isPointerLocked ? e.movementX : e.clientX - dragLastX
     const dy = isPointerLocked ? e.movementY : e.clientY - dragLastY
     hoodLookYaw   = Math.max(-HOOD_LOOK_YAW_CLAMP,   Math.min(HOOD_LOOK_YAW_CLAMP,   hoodLookYaw   - dx * DRAG_SENSITIVITY))
@@ -270,7 +287,7 @@ document.addEventListener('keyup', e => {
 }, true)
 
 // C-key listener — upgraded from the original single-mode toggle.
-// D-01: Shift+C enters/exits freecam. C alone cycles chase↔hood when not in freecam,
+// D-01: Shift+C enters/exits freecam. C alone cycles VIEW_CYCLE when not in freecam,
 //       or exits freecam when in it.
 document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() !== 'c') return
@@ -284,7 +301,7 @@ document.addEventListener('keydown', e => {
     _seatView((focusViewIdx + 1) % focusViews.length)
   } else {
     if (cameraMode !== 'freecam') {
-      cameraMode = cameraMode === 'chase' ? 'hood' : 'chase'
+      cameraMode = VIEW_CYCLE[(VIEW_CYCLE.indexOf(cameraMode) + 1) % VIEW_CYCLE.length]
     } else {
       _exitFreecam()  // C alone also exits freecam per D-01
     }
@@ -359,7 +376,7 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   if (_stickLook) {
     padLookT = PAD_PARAMS.orbitHold >= ORBIT_HOLD_NEVER ? Infinity : PAD_PARAMS.orbitHold   // DEC-583: "never" = no re-centre
     const r = PAD_PARAMS.orbitRate * dt
-    if (cameraMode === 'hood') {   // stick right / up = look right / up
+    if (_bodyView()) {   // stick right / up = look right / up
       hoodLookYaw   = Math.max(-HOOD_LOOK_YAW_CLAMP,   Math.min(HOOD_LOOK_YAW_CLAMP,   hoodLookYaw   - pad.lookX * r))
       hoodLookPitch = Math.max(-HOOD_LOOK_PITCH_CLAMP, Math.min(HOOD_LOOK_PITCH_CLAMP, hoodLookPitch - pad.lookY * r))
     } else _orbitBy(-pad.lookX * r, pad.lookY * r)   // same signs as a mouse drag in the stick's direction
@@ -378,6 +395,8 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   }, followDt)
   const viewWas = _viewWas
   _viewWas = view
+  const near = view === 'cockpit' ? COCKPIT_NEAR : NEAR
+  if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix() }
 
   if (cameraMode === 'freecam') {
     // ── Freecam branch: WASD fly along look direction, Space/Ctrl vertical, Shift boost ──
@@ -428,12 +447,12 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
     _applyBoom(camera, vehicleState.position, dt, snap)
     camera.lookAt(_lookAt.copy(vehicleState.position).add(_handLook))
   } else {
-    // Hood cam: fixed offset at the rear edge of the hood, just outside the windshield
+    // Hood cam (the cockpit is this branch at COCKPIT_EYE_LOCAL): fixed offset at the rear edge of the hood, just outside the windshield
     // (body space → world space). Body -Z is forward; the hood spans z∈[-2.2,-0.95] with its
     // top surface at y≈0.21, and the windshield/cab front face is at z≈-0.95. Placing the camera
     // at z=-1.0 (a hair ahead of the glass) and y=0.75 (~0.54 above the hood) gives a clean
     // forward view over the hood with no body interior clipping into frame.
-    const hoodOffset = _offset.copy(HOOD_OFFSET_LOCAL).applyQuaternion(vehicleState.quaternion)
+    const hoodOffset = _offset.copy(cameraMode === 'cockpit' ? COCKPIT_EYE_LOCAL : HOOD_OFFSET_LOCAL).applyQuaternion(vehicleState.quaternion)
     camera.position.copy(vehicleState.position).add(hoodOffset)
 
     // Drag-look re-center: when not actively dragging, ease the look offset back to forward so
@@ -451,7 +470,7 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
     // forward/up, so the body quaternion makes the view roll/pitch 1:1 with the truck; the YXZ
     // offset (yaw about local up, then pitch about local right) lets you glance around without
     // introducing roll, relative to the body frame.
-    const lookOffset = _lookQ.setFromEuler(_euler.set(hoodLookPitch, hoodLookYaw, 0, 'YXZ'))
+    const lookOffset = _lookQ.setFromEuler(_euler.set(hoodLookPitch + (cameraMode === 'cockpit' ? COCKPIT_PITCH : 0), hoodLookYaw, 0, 'YXZ'))
     camera.quaternion.copy(vehicleState.quaternion).multiply(lookOffset)
   }
 }
@@ -518,10 +537,15 @@ function _seatView (i) {
 /**
  * Returns the current camera mode string.
  *
- * @returns {'chase'|'hood'|'freecam'}
+ * @returns {'chase'|'hood'|'cockpit'|'freecam'}
  */
 export function getCameraMode () {
   return cameraMode
+}
+
+/** What the last updateCamera drew: a camera mode, or 'focus' while a focus (camp, service) holds the view. */
+export function getDrawnView () {
+  return _viewWas
 }
 
 /**
