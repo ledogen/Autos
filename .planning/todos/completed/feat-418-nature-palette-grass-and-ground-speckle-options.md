@@ -57,6 +57,10 @@ Options to produce: (a) grass nudge only; (b) colour bands on the ground, checke
   the longest line of sight from 3 m (700-920 m) over a grass foreground; the mountain is the steepest skyline 600 m+ out
   standing 200+ m above the eye (19-21°). Candidates per seed are in the finder's stdout and the shot run's spots.json.
 
+- 2026-12-22, polish lane P2 (ship mode, DEC-810): the shards stay sharp (DEC-769, DEC-809) but go quiet. Dirt + rock normal maps carry one flat
+  tilt per shard (they drew a dark saw-toothed outline round each), rock tint ±25 % → ±12 %. Dirt map stays 256, bands off, grass colour untouched.
+- 2026-12-22, polish lane P2: ground near a cut or fill bank loses its grass by the bank's extra slope (terrain.js `_bankSlopeGrid`); flat meadow keeps it.
+
 ## Open questions
 - Which ground option?
 
@@ -67,6 +71,8 @@ the art-pass artifact [link removed] and owed card artpass-5k
 src/terrain*.js · src/materials*.js · ART-STYLE.md
 
 ## Log
+- 2026-12-22, polish lane P2: camo shoulders, blurry slope smudges and lime patches fixed. Same texture taps, sizes and VRAM; ~1.4 ms CPU once per chunk
+  that a road touches. The far bake now centres on the free camera while it flies, and its pebble coverage is averaged, not cut.
 - 2026-12-18: cost run, look 3 vs 0: High +2.2 % / +2.0 % GPU (chase / ground, drift ≤ 1.1 %), Low +0.3 % / −0.9 %:
   not free on High. Added look 5 Sharp rock (rock only at 512) to price; 35c534cc. Shots fixed (__world is ?prof=1 only).
 - 2026-12-18: lane gl1218: DEC-769; test/feat418-cost.mjs (look 0 vs 3, A-B-A-B, active cycles, High + Low, boot bake);
