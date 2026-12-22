@@ -8,8 +8,8 @@
 //   2. The moon keeps its phase's hours: full rises at sunset and is up all night, first quarter
 //      crosses the meridian about six hours after the sun, new moon stays beside the sun.
 //   3. The brightness ladder (FEAT-180, re-pinned round 5 for the land's own eye of round 2): a white
-//      surface at noon reads ~1.7 (landGain 1.5, into ACES at the legacy's exposure 0.5), a sunset ~30 % of
-//      noon (12 % until polish P1's low-sun fill), a moonless night ~3 % (the eye levels out there so the moon still
+//      surface at noon reads ~1.7 (landGain 1.5, into ACES at the legacy's exposure 0.5), a sunset ~12 % of
+//      noon (the steep golden hour), a moonless night ~3 % (the eye levels out there so the moon still
 //      shows), a full moon ~11 % and over 2× the new moon, and the LUT is finite and non-negative at every hour.
 //
 // Pure node: SkySystem gets plain three objects and a stub renderer. The push cost is REPORTED only.
@@ -66,7 +66,7 @@ console.log(`  white surface: noon ${noon.toFixed(3)}  sunset ${sunsetW.toFixed(
 // gave the land its own eye (landEye: landDepth, landTwilight) and its light a gain into ACES (landGain), which the
 // owner signed off by look through rounds 2–4; these pin that ladder, ± about a third.
 check('noon white surface reads ~1.26 (landGain 1.5)', Math.abs(noon - 1.26) < 0.25, noon.toFixed(3))
-check('sunset 20–40 % of noon (polish P1: the land stays readable)', sunsetW > 0.2 * noon && sunsetW < 0.4 * noon, (sunsetW / noon).toFixed(3))
+check('sunset 8–20 % of noon (the steep golden hour)', sunsetW > 0.08 * noon && sunsetW < 0.2 * noon, (sunsetW / noon).toFixed(3))
 check('moonless night dark (1.5–5 % of noon)', newMoon > 0.015 * noon && newMoon < 0.05 * noon, (newMoon / noon).toFixed(4))
 check('full moon brighter than new (6–16 % of noon, > 2× new)', fullMoon > 0.06 * noon && fullMoon < 0.16 * noon && fullMoon > 2 * newMoon,
   (fullMoon / noon).toFixed(4))
@@ -75,16 +75,6 @@ check('full moon brighter than new (6–16 % of noon, > 2× new)', fullMoon > 0.
 let prevW = Infinity, worst = 0, worstH = 0
 for (let h = 18; h <= 21; h += 1 / 30) { const w = at(h, 0.25) * renderer.toneMappingExposure; if (w / prevW > worst) { worst = w / prevW; worstH = h } prevW = w }
 check('the evening land never brightens 18:00 → 21:00 (2-min steps)', worst <= 1.0005, `${hm(worstH)} rose ×${worst.toFixed(4)}`)
-// Polish P1 (2026-12-21): the blue hour is lit and blue, and the low-sun lift is gone by the owner's dark hour (DEC-748).
-const LIFT = { goldFill: 0, duskFill: 0, duskSky: 0, goldSat: 0, duskBlue: 0 }, lifted = { ...SKY_PARAMS }
-const lutSum = () => { const d = sky._skyMat.uniforms.skyLut.value.image.data; let v = 0; for (let i = 0; i < d.length; i++) v += THREE.DataUtils.fromHalfFloat(d[i]); return v }
-const blueHour = at(20.75, 0), fill = ambient.color.clone()
-const lit = [12, 21.31, 21.5, 0.5, 4.5].map(h => [at(h, 0.25), lutSum()])
-Object.assign(SKY_PARAMS, LIFT)
-const duskOff = at(20.75, 0), off = [12, 21.31, 21.5, 0.5, 4.5].map(h => [at(h, 0.25), lutSum()])
-for (const k in LIFT) SKY_PARAMS[k] = lifted[k]
-check('20:45 the land is > 2× its unlifted light, and its fill is blue', blueHour > 2 * duskOff && fill.b > 1.5 * fill.r, `×${(blueHour / duskOff).toFixed(2)}, r ${fill.r.toFixed(4)} b ${fill.b.toFixed(4)}`)
-check('the low-sun lift changes nothing at noon, from 21:18 on, or before 04:33', lit.every((v, i) => v.every((x, j) => Math.abs(x - off[i][j]) <= 1e-6 * off[i][j])))
 // FEAT-180 r5 (owner 11-14: "the yellow green fog is sweet when looking into the sun but jarring when looking away"): at
 // 05:43 and its sunset mirror the horizon row opposite the sun is near gray (chroma = (max − min) / max of the linear LUT
 // texel; 1.0 with duskAway 0, its blue clipped to 0), and the row toward the sun is within 2 % of it (the nearest

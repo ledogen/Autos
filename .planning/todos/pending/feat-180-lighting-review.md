@@ -431,9 +431,3 @@ honestly cant perceive this so keep / put this on main. its way better than what
   ≤ 0.0001 %; pictures wip/feat-180/look/ (perf worktree). Re-bakes: ~17–51 after a clock push, 0 steady. sky-ephemeris
   green, build ok; no smoke on the branch. Harness wip/feat-180/fog-ab.mjs, fog-look.mjs, summ.mjs.
 - 2026-11-16, owner (card feat180-r5-look): "looks right, keep 0.7" (the far-side twilight fog desaturation).
-- 2026-12-22 (polish lane P1, decided under DEC-810): dusk was mud and golden hour was not golden. The land's light fell to 1/5
-  between 20:15 and 20:45 (gray ground 40,32,34 → 11,6,9 on screen) and the fill went brown, because single scattering in three
-  wavelengths leaves the twilight dome reddish. `lowSun()` in `src/sky.js` adds five values, all exactly 0 with the sun over
-  28° and from 21:18 to 04:33 (DEC-748 holds; pinned in `sky-ephemeris`): `goldFill` 0.35, `duskFill` 0.4, `duskSky` 0.7
-  (decades), `goldSat` 0.9, `duskBlue` 0.65. Gray ground now reads 84,80,81 at 19:15, 43,50,72 at 20:45. The sunset pin moved
-  from 8–20 % to 20–40 % of noon. `duskSat`, `even` and `moonAdapt` are untouched (DEC-197, DEC-198, DEC-199). Dawn mirrors it.
