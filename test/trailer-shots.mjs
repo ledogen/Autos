@@ -113,15 +113,20 @@ export const SHOTS = {
   } },
   job2: { seed: 1193926225, story: true, desc: 'the next morning at the firewood yard: the job taken, the bundles drop into the bed one by one', run: async (T, n) => {
     const ready = async () => {
-      await T.js(MODS); const [x, z, h] = await offerUp(T, YARD), f = [-Math.sin(h), -Math.cos(h)]
+      await T.js(`${MODS}; window.__econ.money = 60`)
+      const seat = await T.js(`Promise.all([import('/src/poi.js'), import('/data/vehicle-models.js')]).then(([m, v]) => { const z = m.dropZoneWorld(window.__poi().list().find(q => q.id.startsWith('${YARD}'))), b = v.DEFAULT_VEHICLE_MODEL.bed, k = (b.frontZ + b.tailZ) / 2
+        return [z.x + Math.cos(z.yaw) * k, z.z - Math.sin(z.yaw) * k, z.yaw - Math.PI / 2] })`)   // backed in: the bed over the painted box
+      const [x, z, h] = await offerUp(T, YARD, 0, seat), f = [-Math.sin(h), -Math.cos(h)]
       await T.js(`(e => { e.value = 8; e.dispatchEvent(new Event('input')) })(document.getElementById('mp-count'))`)
-      await T.js(`window.__T.hour(8.3); window.__T.view({ t: 'zoom', g: 1, p: [${x - f[0] * 7 + f[1] * 4.2}, 3.4, ${z - f[1] * 7 - f[0] * 4.2}], at: [${x - f[0] * 1.2 - f[1] * 1.2}, 0.5, ${z - f[1] * 1.2 + f[0] * 1.2}], fov: 50, fov2: 40, over: 6 }); document.body.classList.remove('ui-hidden'); ${cardOnly(1.25, 70, '46%')}`)
-      await T.sleep(1500); await T.settle(12)
+      await T.js(`window.__map2d().hide(); window.__T.hour(9.6); window.__T.view({ t: 'zoom', g: 1, p: [${x - f[0] * 7 + f[1] * 4.2}, 3.4, ${z - f[1] * 7 - f[0] * 4.2}], at: [${x - f[0] * 1.2 - f[1] * 1.2}, 0.5, ${z - f[1] * 1.2 + f[0] * 1.7}], fov: 50, fov2: 40, over: 6 }); document.body.classList.remove('ui-hidden'); ${cardOnly(1.25, 70, '46%')}`)
+      await T.sleep(5000); await T.settle(12)
     }
     await ready()
     await T.filmUI(n, { secs: 6, reset: ready, acts: [[1.2, () => T.js('document.getElementById("mp-accept").click()')]] })
     await T.js(`window.__fs.textContent = ''`)
   } },
+  spill: { ...road, desc: 'firewood in the bed through the twisty descent: a couple of bundles go over the side', pre: 3, secs: 26, prep: `${MODS}; window.__T.bundles(12)`,
+    view: { t: 'side', off: [2.6, 2.4, 6.4], aim: [0, 0.9, 0], fov: 48, tau: 0.35 } },
   // 0-12 s, quiet
   pond: park(3321769050, 2410.5, 235.8, 0.2, -37 * Math.PI / 180, 18, 7, { back: 15, right: 0.5, up: 1.1, fov: 34, aim: 1.2, side: 0.5 }, { desc: 'parked by the pond, low sun' }),
   valley: park(1193926225, 900, 540, 5.89, 1.8, 8.4, 7, { back: 11, right: 3, up: 1.9, fov: 42, side: 1.5 }, { desc: 'the truck in the grass over the valley road' }),

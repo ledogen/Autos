@@ -91,8 +91,8 @@ function PAGE () {
     base(vs, dt, drawn)
     T.each?.(drawn)
     const q = vs.quaternion
-    // telemetry: t, x, y, z, heading, m/s, vy, body-up·y, strut travel ×4 (m), bump-stop force ×4 (N), brake, throttle, steer, the strapped load's health (-1: none)
-    if (T.logOn) T.log.push([drawn, vs.position.x, vs.position.y, vs.position.z, yawOf(q), Math.hypot(vs.velocity.x, vs.velocity.z), vs.velocity.y, 1 - 2 * (q.x * q.x + q.z * q.z), ...(vs.strutComp ?? [0, 0, 0, 0]), ...(vs.bumpForce ?? [0, 0, 0, 0]), vs.brake, vs.throttle, vs.steerAngle, window.__cargo?.().freight?.health ?? -1].map(v => +(+v).toFixed(3)))
+    // telemetry: t, x, y, z, heading, m/s, vy, body-up·y, strut travel ×4 (m), bump-stop force ×4 (N), brake, throttle, steer, the strapped load's health (-1: none), loose bundles aboard
+    if (T.logOn) T.log.push([drawn, vs.position.x, vs.position.y, vs.position.z, yawOf(q), Math.hypot(vs.velocity.x, vs.velocity.z), vs.velocity.y, 1 - 2 * (q.x * q.x + q.z * q.z), ...(vs.strutComp ?? [0, 0, 0, 0]), ...(vs.bumpForce ?? [0, 0, 0, 0]), vs.brake, vs.throttle, vs.steerAngle, window.__cargo?.().freight?.health ?? -1, T.aboard()].map(v => +(+v).toFixed(3)))
     const r = T.rig; if (!r) return
     st ??= { t0: drawn }
     const t = drawn - st.t0, o = RIGS[r.t](r, vs, t, dt, st)
@@ -138,6 +138,17 @@ function PAGE () {
     const d = pts[s.i][2] / 3.6 - v, a = wrap(Math.atan2(p.x - pts[s.i][0], p.z - pts[s.i][1]) - yawOf(vs.quaternion)), L = Math.hypot(pts[s.i][0] - p.x, pts[s.i][1] - p.z)
     return { steer: Math.atan(2 * 2.83 * Math.sin(a) / L) * (1 + v * v / 900), throttle: Math.max(0, Math.min(1, 0.3 + d * 0.5)), brake: Math.max(0, Math.min(0.8, -d * 0.2 - 0.2)) }   // pure pursuit; the v² term makes up the understeer
   })
+  /** `n` firewood bundles laid in the bed, where the yard's own layout puts them (src/debris.js bedDropPoints); loose bodies from then on. T.aboard() counts them. */
+  T.bundles = async n => {
+    const { bedDropPoints } = await import('/src/debris.js'), bed = (await import('/data/vehicle-models.js')).DEFAULT_VEHICLE_MODEL.bed, D = window.__debris, vs = window.__vs
+    if (T._load) D.remove(T._load); T._load = []; T._bed = bed
+    bedDropPoints(n, bed, 'trailer').forEach((d, i) => {
+      const p = V().set(d.x, bed.floorY + 0.19 + 0.34 * Math.floor(i / 6), d.z).applyQuaternion(vs.quaternion).add(vs.position), q = vs.quaternion.clone().set(d.quaternion.x, d.quaternion.y, d.quaternion.z, d.quaternion.w).premultiply(vs.quaternion)
+      const h = D.spawn(d.kind, { x: p.x, y: p.y, z: p.z }, { x: 0, y: 0, z: 0 }, { quaternion: { x: q.x, y: q.y, z: q.z, w: q.w }, pinned: true, noDamage: true })
+      if (!h) throw new Error('bundle model not loaded'); T._load.push(h)
+    })
+  }
+  T.aboard = () => (T._load ?? []).filter(h => { const p = V(), b = T._bed; window.__debris.pose(h, p, cam.quaternion.clone()); p.sub(window.__vs.position).applyQuaternion(window.__vs.quaternion.clone().invert()); return Math.abs(p.x) < 0.95 && p.z > b.frontZ - 0.2 && p.z < b.tailZ + 0.1 && p.y > -0.1 && p.y < 2 }).length
   /** The driving AI, its route draw reset so every pass takes the same road. */
   T.ai = (skill, pace) => { const a = window.__autoDrive; a.setOn(false); Object.assign(a, { skill, pace, _n: 0 }); a.setOn(true) }
   /** One pass: start the driver, wait `pre` sim-seconds, take `secs`. cuts = [[s, view], …], sim-seconds from the driver's start. */
