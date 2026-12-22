@@ -21,6 +21,7 @@ The difference is clearest at the 3D↔billboard swap, which PERF-59's thinner f
 ## Tracker
 - [ ] Headless or browser measurement: the same tree's mean colour as 3D vs billboard at the swap, several sun angles
 - [ ] The differing term(s) named (sun, hemisphere/ambient, shadow, tint, fog, tone mapping)
+- [x] The fill term made one function: the billboards read the sky probe's 9 coefficients through three's own shGetIrradianceAt (FEAT-402 brick 1)
 - [ ] Fixed; the shots show no step at the swap
 
 ## Links
@@ -28,3 +29,6 @@ The difference is clearest at the 3D↔billboard swap, which PERF-59's thinner f
 
 ## Log
 - 2026-12-16: filed from the owner's dive note.
+- 2026-12-18, sk1218 (FEAT-402 brick 1, 74c1b5bb): billboards and 3D trees share the sky probe (same coefficients, same function), so the
+  fill can no longer drift between them. The swap's remaining step (if any) is sun/shadow: the 3D trees receive the shadow map, the
+  billboards do not. Frames: `test/feat402-shots.mjs` (fill-<h>-vista.png, before/after).

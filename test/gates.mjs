@@ -394,6 +394,8 @@ export const GATES = [
     desc: 'FEAT-414: the guidance looks\' shader patches land in this three, ribbons are sane, the look switch never recompiles' },
   { file: 'sky-ephemeris.mjs', subsystem: 'sky', cost: 'fast', extraDeps: [],
     desc: 'Lighting redesign: sunrise, sunset, noon sun elevation and total darkness match the ephemeris' },
+  { file: 'contact-shadow.mjs', subsystem: 'sky', cost: 'fast', extraDeps: [],
+    desc: 'FEAT-402: the truck\'s contact shadow lies on its tire-contact plane, on the heading, and fades as the wheels unload' },
   { file: 'particle-shade.mjs', subsystem: 'sky', cost: 'fast', extraDeps: [],
     desc: 'FEAT-243: particles take the terrain\'s shade via the far shadow map' },
   { file: 'day-clock.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
