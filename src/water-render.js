@@ -32,9 +32,9 @@ let _cobbleTex = null
 // the DIFFUSE color, so it dims at dusk with everything else — no reflection pass).
 export function makeWaterMaterial(opts = {}) {
     const material = new THREE.MeshStandardMaterial({
-        color:       opts.color ?? 0x24505a,
+        color:       opts.color ?? 0x2a5a68,
         transparent: true,
-        opacity:     opts.opacity ?? 0.8,
+        opacity:     opts.opacity ?? 0.78,
         roughness:   opts.roughness ?? 0.3,
         metalness:   opts.metalness ?? 0.0,
         depthWrite:  false,
@@ -431,7 +431,7 @@ export function buildStreamSheet(stream, material, sp, strip, bed, surfaceAt, in
             const at = [[x + nx * row.dL, z + nz * row.dL], [x, z], [x - nx * row.dR, z - nz * row.dR]].map(([px, pz]) => ({ px, pz, g: surfaceAt(px, pz) }))
             const c = at[1].g.h
             const last = d >= reach || c >= level || c < level - stream.waterDepth - 0.3 || at.some(v => v.g.blendW > 0.5)
-            const [L, C, R] = at.map(({ px, pz, g }) => [px, last || g.h < level - stream.waterDepth ? Math.min(level, g.h - 0.35) : level, pz])
+            const [L, C, R] = at.map(({ px, pz, g }) => [px, last || g.h < level - stream.waterDepth ? Math.min(level, g.h - 0.35) : g.h > level ? level - 0.35 : level, pz])
             out.push({ L, C, R })
             if (last) return out
         }
@@ -490,8 +490,8 @@ export class WaterRenderer {
         this.bedMaterial = new THREE.MeshStandardMaterial({
             map: _cobbleTex.map, normalMap: _cobbleTex.normalMap,
             roughness: 0.95, metalness: 0.0,
-            side: THREE.BackSide,   // the ribbon's triangles wind face DOWN: culled front-side, the whole bed was invisible
-        })
+        })   // NOTE: the ribbon's triangles wind face DOWN, so front-side culling hides this bed from above. Turned visible
+             // (side: BackSide) it is a hard-edged dark band on the bank and a stripe under ponds; the bank reads better bare.
         this._meshes = new Map()   // feature key -> mesh (dedup / reuse); bed ribbons keyed "<key>|bed"
         this._winKey = ''          // BUG-32: chunk-quantized clip window of the current stream meshes
         this._surfaceRev = null    // the road-surface revision the stream meshes were built against
