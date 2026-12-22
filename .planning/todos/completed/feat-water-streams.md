@@ -125,3 +125,5 @@ Deferred (FEAT-08 shared span builder, when it happens): real deck/abutment/pier
 driving UNDER a bridge (physics deck fills the under-span), stream-water ribbon clipping at the
 shoulder blend (small water patch can overlap the shoulder at a crossing edge). Also unticketed
 polish: trees can still scatter inside stream channels (only pond water is excluded).
+
+**Polish 2026-12-22 (lane P3, DEC-810).** The drawn stream is now `buildStreamSheet`: edges tuck into the banks, ends run under the road fill, faceted normals, darker color. The FEAT-25 cobble bed was found to be back-face culled (never visible from above); left hidden, it reads as a hard dark band.

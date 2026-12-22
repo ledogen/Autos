@@ -1568,6 +1568,10 @@ const STEPS = [
         // FEAT-394 (DEC-700): a farm with a job up opens on the chooser — two buttons, Jobs carrying the offer count, no shop tabs yet
         check(await js('!!document.querySelector("#svc-screen [data-act=shop]") && /Jobs \\(\\d+\\)/.test(document.querySelector("#svc-screen [data-act=jobs]")?.textContent ?? "") && !document.querySelector("#svc-screen [data-tab]")'),
           'FEAT-394: a place with offers did not open on the Shop / Jobs chooser')
+        // BUG-339: ↓ walks Shop → Jobs → Back on the chooser (the D-pad sends the same arrows). It threw before: no columns there.
+        const navAct = () => js('document.querySelector("#svc-screen .nav-focus")?.dataset.act ?? null')
+        const seen = [await navAct()]; for (let i = 0; i < 3; i++) { await tap('ArrowDown'); seen.push(await navAct()) }   // the card opens with Shop lit
+        check(seen.includes('shop') && seen.includes('jobs'), `BUG-339: the arrows did not move between the chooser's Shop and Jobs buttons (${seen})`)
         await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
         if (await until(() => vis('mp-accept'), 2000)) {
           // BUG-325: shoot the LONGEST offer (largest natural height at Big, 1280x720), not whichever is up, so the old code fails every run
