@@ -8,9 +8,14 @@
 //   3. sane ranges — height uses a real span of [0,1]; albedo modulation averages near ×1.0
 //      (so the palette color survives) and never clips at the packing ceiling
 //   4. normal encoding — z channel always ≥ 0.5 (an upward normal), x/y centered on 0.5
+//   5. a carve's flat feathered edge on a steep dirt hill gets no grass (polish P2: the lime blobs); a flat meadow keeps it
 //
 // Run: node test/terrain-texture.mjs   (exit 0 = pass)
 
+import * as THREE from 'three'
+import { TerrainSystem } from '../src/terrain.js'
+import { CHUNK_SIZE, GRID_SAMPLES } from '../src/terrain-height.js'
+import { RANGER_PARAMS } from '../data/ranger.js'
 import { grassFields, dirtFields, rockFields, makeSurfaceTextures, ALBEDO_PACK } from '../src/terrain-texture.js'
 
 let fails = 0
@@ -81,6 +86,25 @@ console.log('textures')
     ok(Math.abs(xSum / cnt - 127.5) < 6 && Math.abs(ySum / cnt - 127.5) < 6, `${z}: normal xy centred (${(xSum / cnt).toFixed(1)}, ${(ySum / cnt).toFixed(1)})`)
     ok(t[z].map.image.width === SIZE && t[z].normalMap.wrapS === t[z].map.wrapS, `${z}: DataTexture pair built with matching wrap`)
   }
+}
+
+console.log('graded ground')
+{
+  const N = GRID_SAMPLES, cell = CHUNK_SIZE / (N - 1)
+  const grassOn = (rawGrade) => {   // mean grass weight of a dead-flat carved chunk (blend 0.3) cut from a raw hill of this grade
+    const raw = (x) => 10 + rawGrade * x
+    const self = Object.assign(Object.create(TerrainSystem.prototype), { _params: RANGER_PARAMS, rawHeightWorld: raw })
+    const heights = Float32Array.from({ length: N * N }, (_, i) => raw((i % N) * cell))
+    const carve = Float32Array.from({ length: N * N * 2 }, (_, k) => k & 1 ? heights[k >> 1] : 0.3)
+    const geom = new THREE.BufferGeometry()
+    geom.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from({ length: N * N * 3 }, (_, k) => k % 3 === 1 ? 1 : 0), 3))
+    self._writeChunkVertexColors(geom, carve, heights, heights, 0, 0)
+    let sum = 0; for (let i = 0; i < N * N; i++) sum += geom.attributes.aSurf.array[i * 4]
+    return sum / (N * N)
+  }
+  const steep = grassOn(0.8), flat = grassOn(0)
+  ok(steep < 0.01, `flat cut in a steep dirt hill stays dirt (grass ${steep.toFixed(3)})`)
+  ok(flat > 0.6, `the same cut in a flat meadow stays grass (${flat.toFixed(3)})`)
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed')
