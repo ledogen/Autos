@@ -22,7 +22,7 @@ current and wins.** `design-amendments-2026-07-29.md` is a historical provenance
 | Payout continuous on par ratio, base × par | — |
 | The farm is its own POI type, source of produce freight (FEAT-96) | — |
 | Restraint is graded, and zero health fails the job (§3, 2026-10-06) | — |
-| Fragile deeds and letter follow health, as haul's follow the load (FEAT-97) | — |
+| Fragile deeds and letter follow time, as courier's; damage docks the pay (DEC-822, DEC-823) | — |
 | Time trials live in-run | Comparability between players — parked |
 | Main missions = **the expedition camp** (R1 boss, 2026-10-19; was the bridge site); a five-line requisition; beat/labor split | — |
 | **Log drag demoted** to a free-roam toy / one-off scenario (2026-10-12) | Spawning the log reliably on random roads |
@@ -473,7 +473,7 @@ truck and what the truck does to the cargo**.
 > | **Courier** | time vs par | speed | guaranteed | unchanged |
 > | **Haul** | **pieces delivered**, absolute counts per cargo; R1 S = a brimming stock bed (measured; owner expects 22–26 bundles) | speed × amount delivered | per piece delivered | FEAT-138 |
 > | **Freight** | **kg delivered**; R1 S 712 / A 570 / B 428 / C 285 kg (provisional, owner play-tests) | speed × amount delivered | per kg delivered | FEAT-138 |
-> | **Fragile** | remaining health (unchanged) | **speed** | **half guaranteed, half × health** | FEAT-138 |
+> | **Fragile** | time vs par (DEC-822; was remaining health) | speed | guaranteed, then base + tip docked 10 % per condition line (DEC-823) | FEAT-138 |
 > | **Papers** | time; route ends at N; deadline = par × 1.5 (§2) | speed + accuracy money | the fare | FEAT-141 |
 > | One-piece fetch (FEAT-132) | time | speed | guaranteed | FEAT-138 |
 >
@@ -998,7 +998,7 @@ The kg tier is internal and only picks the bonus item; the bonus is earned on de
 letter is shown. Provenance: `design-amendments-2026-10-21-mission-recut.md` §2b.
 
 **2026-10-21 — owner: every mission type ranks on its own axis.** Courier on time, haul on pieces
-delivered, freight on kg delivered (load what you dare), fragile on health, papers on time against a
+delivered, freight on kg delivered (load what you dare), fragile on health (on time since DEC-822), papers on time against a
 deadline over any N customers. Every type tips on speed; fragile's base is half guaranteed. Stock +
 picker, freight units, a per-type HUD strip, giver traits, thresholds per region not per day.
 Provenance: `design-amendments-2026-10-21-mission-recut.md`; FEAT-114, FEAT-138 to FEAT-142.

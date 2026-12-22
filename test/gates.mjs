@@ -208,7 +208,7 @@ export const GATES = [
   { file: 'freight-strap.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-96: a freight load welded in the bed pays and scores as specified' },
   { file: 'fragile-cargo.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
-    desc: 'FEAT-97: a strapped fragile load is scored on the g it feels (BUG-166)' },
+    desc: 'FEAT-97: a strapped fragile load feels its g (BUG-166); it ranks on time and its damage docks the pay (DEC-822, DEC-823)' },
   { file: 'cargo-park.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/firewood-bundle-a.glb', 'assets/models/firewood-bundle-b.glb', 'assets/models/firewood-bundle-c.glb', 'src/main.js'],
     desc: 'BUG-279: parked cargo in the bed freezes with the truck and never explodes out' },
   { file: 'cargo-bed.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/test-rock.glb'],

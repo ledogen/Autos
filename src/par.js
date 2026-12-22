@@ -491,8 +491,8 @@ export const RANK_THRESHOLDS_DEFAULT = { S: 0.652, A: 0.707, B: 0.794, C: 1.00 }
 
 /**
  * FEAT-138: the letter for an AMOUNT, higher is better — haul's pieces delivered, freight's kg
- * delivered, fragile's health (owner, 2026-10-21: every type ranks on its own axis). `t` is that
- * type's `{S, A, B, C}` floors, from economy.js rankTable(). Display only, like every letter (SM-INV-3): money reads the count, the kg or the health,
+ * delivered (owner, 2026-10-21; fragile's health left in DEC-822). `t` is that
+ * type's `{S, A, B, C}` floors, from economy.js rankTable(). Display only, like every letter (SM-INV-3): money reads the count or the kg,
  * never this.
  */
 export function amountGrade (amount, t) {

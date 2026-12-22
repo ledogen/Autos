@@ -262,7 +262,7 @@ Provenance: [design-amendments-2026-10-14.md](design-amendments-2026-10-14.md).
 **Ratification pass 2026-10-21 (project owner) — every mission type ranks on its own axis.** (1)
 **Rank is the career's core skill; the tip is speed**, on every type. Courier letters on time
 (unchanged); **haul on pieces delivered**; **freight on kg delivered**, the player loading what they
-dare; **fragile on remaining health** (unchanged); papers on time against a deadline. (2) Haul and
+dare; ~~**fragile on remaining health** (unchanged)~~ *(DEC-822 / DEC-823, 2026-12-22: fragile now ranks on time; damage docks the whole pay 10 % per condition line.)*; papers on time against a deadline. (2) Haul and
 freight pay per piece / per kg delivered, the tip scaled by the amount; **fragile's base is half
 guaranteed, half × health**, and its tip moves from condition to speed. (3) **The giver has a limited
 stock**; the player picks the load; a bonus gate prints as a count or kg and only rolls when the stock
@@ -518,7 +518,7 @@ These are the load-bearing walls. Cite them in tickets and code comments as `SM-
   > player to B/A until its upgrades. Freight's kg letters step up (R2/R3 S past the stock truck's legal
   > limit; *internal since 2026-10-22 — on freight the step shows as the heavier postings an upgraded
   > truck can accept and the better items they carry, never as a letter*); haul's counts step through each region's cargo (later S past a brimming stock bed — the bet
-  > is to over-fill); fragile steps through more sensitive cargo, never its health letters; courier and
+  > is to over-fill); fragile steps through more sensitive cargo, never its dock lines (DEC-823); courier and
   > papers may tighten slightly per region (tentative). Costs still escalate with the day (Q9A). This
   > is the clause's own logic — *a better car raises payout* — with the region step making the next
   > region hard again. Thresholds never read the player's truck (FEAT-112). Provenance:
@@ -897,7 +897,7 @@ These are the load-bearing walls. Cite them in tickets and code comments as `SM-
 
   > **Amendment [OWNER 2026-10-21] — every type's deeds follow its own letter; two traits move them.**
   > `pointsFor(letter)` (1 at B+, ½ at C) on every type; haul's share bands and fragile's health bands
-  > retire, because each letter now carries its own axis. Two giver traits (FEAT-142) touch deeds:
+  > retire, because each letter now carries its own axis (fragile's is time since DEC-822). Two giver traits (FEAT-142) touch deeds:
   > **Off the books** pays more and gives none; **The right thing to do** pays less and adds **½** on
   > top of the job's own, **only at C or better**, so a deed is still earned by driving. That ½ counts
   > toward FEAT-103's six-deed gate. ~~On freight the letter is chosen at the dock and kept by surviving
@@ -1112,7 +1112,7 @@ therefore the bonus objective — works on any job.
 > | Courier | time vs par | speed | guaranteed |
 > | Haul | pieces delivered (absolute, per cargo; R1 S = a brimming stock bed) | speed × amount delivered | per piece delivered |
 > | Freight | kg delivered (R1 S = 125 % of the rated payload, provisional) — **internal since 2026-10-22, never shown** | speed × amount delivered | per kg delivered |
-> | Fragile | remaining health | **speed** | **half guaranteed, half × health** |
+> | Fragile | time vs par (DEC-822, 2026-12-22; was remaining health) | speed | guaranteed, then base + tip docked 10 % per condition line (DEC-823; was half guaranteed, half × health) |
 > | Papers | time; the route ends at N; deadline = par × 1.5 | speed + accuracy money | the fare |
 >
 > Freight is no longer a margin job: ~~the player loads what they dare from the giver's stock, so the
