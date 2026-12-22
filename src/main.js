@@ -2711,7 +2711,7 @@ const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s
 const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
 /** The POI prompt's text, plus the way off the pad while the truck sits parked there with no window up (park-badge.js
  *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone. */
-const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${s}<br>${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}` : s)
+const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${s}<span class="pp-leave">${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}</span>` : s)
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
 // D-10: passes mutable RANGER_PARAMS ref so sliders write directly to the object physics.js reads.
