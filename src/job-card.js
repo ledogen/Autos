@@ -31,10 +31,11 @@ export const _expand = (html, detail, glyph = '+') => detail ? `<span class="jc-
 /** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */
 export function _jobCardHtml (card, notes = '') {
   const mods = (card.traits ?? []).map(t => _expand(`<b class="jc-mod-name">${_esc(t.split(':')[0].toUpperCase())}</b>`, t, '?'))   // FEAT-405 (row 4): a modifier tag wears '?' and a dotted underline — the hover is invited, not hidden
+  if (card.deedChip) mods.push(`<b class="jc-chip">${_esc(card.deedChip)}</b>`)   // DEC-822: the deed's exception, all the card says about it
   return (card.flavor != null ? `<div class="jc-flavor">&ldquo;${_esc(card.flavor)}&rdquo;</div>` : '')
     + `<div class="jc-sentence">${card.sentence.map(r => r.b ? `<b>${_esc(r.t)}</b>` : _esc(r.t)).join('')}</div>`
     + `<div class="jc-table">${card.rows.map(r => `<div class="jc-row${r.lead ? ' jc-lead' : ''}"><span class="jc-l">${_esc(r.label)}</span>`
-      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}</span></div>`).join('')}</div>`
+      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}${(r.effects ?? []).map(t => `<i class="jc-fx${t[0] === '+' ? '' : ' jc-fx-bad'}">${_esc(t)}</i>`).join('')}</span></div>`).join('')}</div>`
     + notes
     + (mods.length ? `<div class="jc-mod"><span class="jc-l">Modifier</span> ${mods.join(' ')}</div>` : '')
 }

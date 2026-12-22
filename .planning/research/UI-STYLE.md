@@ -248,7 +248,8 @@ The role tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...; §
   colours behind white words (olive, mustard, orange, red; rank S blue). `tapeX` (src/rank-timer.js) places the value; the creep
   toward the next cell is the only warning. The last cell is open-ended and the arrow stops mid-cell. Colour owners:
   `STAGE_COLOR` / `HUNGER_COLOR` / `RANK_COLOR` (src/ui-colors.js). The tape fades out at both edges of its window (a CSS mask, DEC-567). The rank scroller keeps the offer's gold gate mark and the
-  "bonus lost" / "too slow" word.
+  "bonus lost" / "too slow" word. Where the letter earns the deed the bar also draws its rule (DEC-822): a pip and "1 deed" ending on the B line, a half pip
+  and "1/2 deed" on the C line, under the tape; a line gone past strikes its pip.
 - **Rows** (job block): every row is ONE line and never wraps. A dim 13 px label in sentence case and a bold ink 13 px value, in one
   two-column grid (`7ch` label column) shared by `#jb-rows` (Due in, Pays) and `#job-promise` (Clock "S rank - 02:56", Cargo); a value
   that is too long is clipped. **Objective** (no job, a destination on the readout): the same olive band reading OBJECTIVE, the text
@@ -279,7 +280,7 @@ The role tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...; §
   wallet right, line 2 date and time, line 3 energy, line 4 hunger; the side column sits under it. Every scroller's label (Energy, Hunger, Rank) is centred on the WHOLE scroller (window plus its arrow), not on the
   tape. The tutorial's "hold M to skip" prompt is top centre (`#skip-hint`, centred on the screen).
 - **Fragile readout** (DEC-568, style A): two rows in the rows' grammar inside the block: "Cargo 95% [bar]" (the load's condition, olive
-  to red) and "Shock [track marked where one hit costs 1 %, 10 %, 100 %]" (the felt g of the latest hit, held 1 s, log scale,
+  to red; under it "next dock under 90%", then "−10% pay · next dock under 85%", the line marked on the bar, DEC-823) and "Shock [track marked where one hit costs 1 %, 10 %, 100 %]" (the felt g of the latest hit, held 1 s, log scale,
   mustard past the 1 % mark, red at the break). Same nodes as the free-roam tall bars, driven by `--jg-v` / `--jg-pos` / `--jg-h`.
 - **Vehicle diagnostics** (DEC-568, style A): the damage screen's four bands read olive (80-100), mustard (50-80), orange (30-50), red
   (0-30) (`--ds-sound/-worn/-damaged/-failing`, src/damage-screen.js), every part outlined in ink, the legend bar the same four. Whether the

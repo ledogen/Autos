@@ -1053,6 +1053,17 @@
     /* The offer's bonus gate: a gold line through the tape where the bonus lapses. Goes gray once it has gone past. */
     #rank-timer .rt-gate { display: none; position: absolute; top: 0; height: 100%; width: 0; border-left: 2px solid var(--key); box-shadow: 0 0 1px #000; }
     #rank-timer .rt-gate.lost { border-left-color: var(--line-control); }
+    /* DEC-822: the deed rule on the bar. Under the tape, a pip and its worth end on the line they hold to: a whole deed up to the B line, a half
+       up to the C line. main.js sets .rt-deeds where the letter earns the deed, and data-at to the letter now: a line gone past strikes its pip. */
+    #rank-timer .rt-pip { display: none; position: absolute; top: 22px; left: calc(3 * var(--sc-cell)); padding-right: 4px; border-right: 2px solid var(--text);
+      transform: translateX(-100%); font: 700 12px/14px var(--font); white-space: nowrap; color: var(--text); }
+    #rank-timer .rt-half { left: calc(4 * var(--sc-cell)); }
+    #rank-timer .rt-pip::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border: 1px solid var(--text); border-radius: 50%; background: var(--text); }
+    #rank-timer .rt-half::before { background: linear-gradient(90deg, var(--text) 50%, transparent 50%); }
+    #rank-timer.rt-deeds .rt-pip { display: block; }
+    #rank-timer.rt-deeds .sc-v { height: 46px; }
+    #rank-timer.rt-deeds .sc { height: 46px; }
+    #rank-timer:is([data-at=C], [data-at=D]) .rt-pip:not(.rt-half), #rank-timer[data-at=D] .rt-half { opacity: 0.45; text-decoration: line-through; }
     /* The beat: a flash over the view plus a word, played once when the bonus gate or the C/D line goes past. */
     #rank-timer .rt-beat {
       display: none;
@@ -1401,6 +1412,9 @@
     html[data-ui-scale=big] :is(#mp-body, #pp-body) { padding-top: 12px; }
     .jc-l { color: var(--r-dim); }
     .jc-lead .jc-v { font-size: 22px; }
+    .jc-fx { display: block; font-style: normal; font-size: 14px; color: var(--r-olive); }   /* DEC-821: "+ + speed" / "− − damage" under the pay range */
+    .jc-fx-bad { color: var(--r-red); }
+    .jc-chip { padding: 1px 8px; border: 2px solid var(--r-ink); }   /* DEC-822: the deed's exception */
     .jc-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
     #mp-body .mp-rank { display: inline-block; min-width: 36px; padding: 0 8px; font-size: 30px; text-align: center; font-weight: 700; color: var(--r-white); }   /* FEAT-405: the scroller's cell, on the result card */
     .jc-mod-name { padding: 1px 8px; border: 2px dotted var(--r-ink); letter-spacing: 1px; }
@@ -1524,6 +1538,7 @@
     #jb-sheet .jc-row { grid-template-columns: 104px 1fr; padding: 3px 0; }
     #jb-sheet .jc-lead .jc-v { font-size: 13px; }
     #jb-sheet .jc-mod { font-size: 13px; margin-top: 6px; }
+    #jb-sheet .jc-fx { font-size: 12px; }
     #jb-sheet .jc-detail { font-size: 13px; max-width: 250px; }
     #jb-sheet .jb-abandon { margin-top: 6px; color: var(--r-dim); }
     #job-block :is(#rank-timer, #job-promise, #job-g) { background: none; border: 0; border-top: 1px solid var(--r-ink); }
@@ -1537,6 +1552,8 @@
     #job-g .jg-val { grid-column: 2; order: 2; margin: 0; font-size: 13px; font-weight: 700; color: var(--r-ink); }
     #job-g .jg-col:last-child .rt-label { order: 1; }
     #job-g .jg-col:last-child .jg-bar { order: 3; }
+    #job-g .jg-next { grid-column: 2 / -1; order: 3; margin-top: -17px; font-size: 13px; color: var(--r-dim); white-space: nowrap; }   /* DEC-823: "−10% pay · next dock under 85%" */
+    #job-g .jg-next.jg-hit { color: var(--r-red); animation: rt-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
     #job-g .jg-col:first-child .rt-label { order: 4; }
     #job-g .jg-col:first-child .jg-bar { order: 5; margin-bottom: 14px; }
     #job-g .jg-bar { grid-column: 3; width: auto; height: 8px; background: var(--r-sunk, color-mix(in srgb, var(--r-ink) 9%, transparent)); border: 1px solid var(--r-ink); }
@@ -2134,12 +2151,13 @@
   </div>
 
   <!-- FEAT-87: the live rank timer, FEAT-342 (DEC-555): the rank scroller, the same geometry as energy and hunger. The tape is
-       five cells (S..D, painted from RANK_COLOR by main.js) under a fixed arrow; the offer's gold gate mark sits on the tape
+       five cells (S..D, painted from RANK_COLOR by main.js) under a fixed arrow; the offer's gold gate mark sits on the tape,
+       the deed pips under it (DEC-822),
        and #rt-beat is the "bonus lost" / "too slow" word. -->
   <div id="job-stack">
   <div id="rank-timer">
     <div class="sc"><span class="sc-l">Rank</span><div class="sc-v"><i class="sc-arrow"></i>
-      <div class="sc-tape" id="rt-strip"><b id="rt-seg-S">S</b><b id="rt-seg-A">A</b><b id="rt-seg-B">B</b><b id="rt-seg-C">C</b><b id="rt-seg-D">D</b><i class="rt-gate" id="rt-gate"></i></div>
+      <div class="sc-tape" id="rt-strip"><b id="rt-seg-S">S</b><b id="rt-seg-A">A</b><b id="rt-seg-B">B</b><b id="rt-seg-C">C</b><b id="rt-seg-D">D</b><i class="rt-gate" id="rt-gate"></i><i class="rt-pip">1 deed</i><i class="rt-pip rt-half">1/2 deed</i></div>
       <div class="rt-beat" id="rt-beat"></div></div></div>
   </div>
   <!-- R-17/R-28: the promise lines — the load aboard, the job's reward and its deed, restated live in one
@@ -2151,7 +2169,7 @@
        is the condition, full green → empty red, its percent under it. -->
   <div id="job-g">
     <div class="jg-col"><div class="jg-bar"><div class="jg-fill"></div><div class="jg-mark jg-floor"><span>1%</span></div><div class="jg-mark jg-ten"><span>10%</span></div><div class="jg-mark jg-break"><span>100%</span></div></div><span class="rt-label"><span class="jg-f">Damage</span><span class="jg-r">Shock</span></span></div>
-    <div class="jg-col"><div class="jg-bar"><div class="jg-fill jg-health"></div></div><span class="rt-label"><span class="jg-f">Health</span><span class="jg-r">Cargo</span></span><span class="jg-val"></span></div>
+    <div class="jg-col"><div class="jg-bar"><div class="jg-fill jg-health"></div><div class="jg-mark jg-dock"></div></div><span class="rt-label"><span class="jg-f">Health</span><span class="jg-r">Cargo</span></span><span class="jg-val"></span><span class="jg-next"></span></div>
   </div>
   </div>
 

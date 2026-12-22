@@ -33,12 +33,18 @@
 export const RANK_ORDER = ['S', 'A', 'B', 'C', 'D']
 
 /**
- * Which bar a job gets (QUAL-36 DEC-399/DEC-181; FEAT-361 DEC-626, DEC-628): 'full' = hurried job, bar with the deed
- * gate mark; 'tip' = calm job (fragile, haul, freight — always, whoever the giver), the clock decides the tip, no gate
- * mark (the deed is the count / condition / kg). Every job has a bar.
+ * Which bar a job gets (QUAL-36 DEC-399/DEC-181; FEAT-361 DEC-626, DEC-628): 'full' = the clock is the letter, bar with the
+ * item's gate mark and the deed pips; 'tip' = haul and freight (always, whoever the giver), the clock decides the tip, no
+ * marks (the deed is the count / kg). Fragile is 'full' since DEC-822: it ranks on time as a courier job does (it is
+ * strapped, so it has a cargoKg too: test it first). Every job has a bar.
  */
 export function rankBarMode (job) {
-    return job.fragile || job.bundles || job.cargoKg ? 'tip' : 'full'
+    return !job.fragile && (job.bundles || job.cargoKg) ? 'tip' : 'full'
+}
+/** DEC-822: does this job's bar carry the deed pips (1 at the B line, 1/2 at the C line)? Only where the letter on the bar
+ *  earns the deed: not haul / freight, not an off-the-books job, a requisition line or an unpaid test job. */
+export function deedPips (job) {
+    return rankBarMode(job) === 'full' && job.deeds !== 'none' && !job.line && !!job.fromPoi
 }
 
 export const RANK_TIMER_PARAMS = {
