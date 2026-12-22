@@ -6,7 +6,7 @@
  * road / streaming code that also lives in main.js.
  *
  * Public surface:
- *   createVehicleModel(scene, params) -> { carGroup, wheelMeshes, syncMeshesToState, setBodyColor,
+ *   createVehicleModel(scene, params) -> { carGroup, wheelMeshes, syncMeshesToState, syncDashCluster, setBodyColor,
  *     addLightGui, setNightFactor, setHeadlightMode, prewarmLightPrograms }
  *
  *   - carGroup            parent Object3D; position/quaternion driven each frame
