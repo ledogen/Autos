@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <!-- FEAT-129: the favicon. A pickup in profile, faceted like the models: octagon wheels, no curves. FEAT-365 (DEC-635):
-       the paper palette (UI-STYLE.md section 8: --r-paper tile, --r-olive body and hubs, --r-ink window and tires), was green on black. -->
+       the paper palette (UI-STYLE.md section 8: the r-paper tile, r-olive body and hubs, r-ink window and tires), was green on black. -->
   <rect width="32" height="32" rx="6" fill="#F4ECD6"/>
   <polygon points="2.5,21.5 2.5,16 3.5,14.5 10,13.6 13,9 18,9 18.6,14 29.5,14 29.5,21.5" fill="#556B1C"/>
   <polygon points="11.4,13.5 13.9,10.3 16.9,10.3 17.3,13.5" fill="#2B2620"/>
