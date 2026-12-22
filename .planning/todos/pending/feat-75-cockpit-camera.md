@@ -22,11 +22,11 @@ while the cockpit view is on.
 
 ## Description
 ### Eye (body space: x right, y up, −z forward; ranger.py → body is x = x, y = Z − 0.651, z = −Y)
-- **(−0.355, 0.819, 0.24)**, that is ranger.py (−0.355, −0.24, 1.47). It sits on the driver's centreline (SEAT_X).
-  It is 0.615 m above the cushion (Z_CUSHION 0.855) and 86 mm under the headliner (Z_HEADLINER 1.556). It is 0.53 m
-  behind the wheel hub (SW_AT Y 0.291) and ~0.2 m ahead of the headrest.
-- The resting gaze is pitched **12° down** (−0.21 rad). Level, the 60° vertical frame ends 30° down, so the cluster
-  (33° down from the eye) and the hub (38°) fall out of it. At 12° down the frame runs to 42°.
+- **(−0.355, 0.749, 0.32)**, that is ranger.py (−0.355, −0.32, 1.40), on the driver's centreline (SEAT_X), 0.545 m above
+  the cushion and 0.58 m behind the wheel hub (SW_AT Y 0.261). (First pass: 0.819, 0.24; the visors cut the road.)
+- The resting gaze is pitched **4.6° down** (−0.08 rad): the 60° frame runs to 34.6° down, the cluster's bottom edge is at 33°.
+- ranger.py: the wheel hub moved 30 mm down and 30 mm back, smaller, so the dials read through the rim's upper opening;
+  the rim has 16 segments; the A-pillars' inner faces are dark trim.
 - **FOV 60° vertical** (the game camera's, unchanged). **Near plane 0.05 m only in the cockpit view** (0.1 in every
   other view). At 0.1, the top of the near plane cuts the headliner once the look pitches up past ~0.3 rad. At 0.05,
   the near plane's farthest corner is 58 mm from the eye, short of the headliner's 86 mm.
