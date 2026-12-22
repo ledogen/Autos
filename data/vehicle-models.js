@@ -63,9 +63,11 @@ export const VEHICLE_MODELS = {
     // the truck would have sat 38 mm high.  Anything that changes what hangs lowest
     // changes this: re-run the generator and copy its printout.
     shiftDown: -0.045,
-    // ranger.py build_interior: "Cluster face, recessed under the hood" — box x -0.540..-0.170, Z 0.995..1.128, its
-    // driver-facing side at Y_DASH - 0.044 = 0.383. z sits 3 mm proud of that face (toward the driver, +z here).
-    cluster: { x0: -0.540, x1: -0.170, y0: 0.995, y1: 1.128, z: -0.380 },
+    // ranger.py build_interior's instrument binnacle: its driver-facing side, x -0.566..-0.144, Z 0.965..1.152, at
+    // Y_DASH - 0.086 = 0.341 (bottom) leaning to 0.361 (top). The modelled "cluster face" box (Y 0.383) sits INSIDE that
+    // solid and never shows, so the live cluster goes on the binnacle's face instead: 6 mm proud of its bottom edge
+    // (z -0.335, toward the driver), 1 cm in from each edge.
+    cluster: { x0: -0.552, x1: -0.158, y0: 0.975, y1: 1.142, z: -0.335 },
     // SteeringWheel turn per front-wheel steer angle. [DEFAULT] ~17:1, a typical early-2000s power rack (data/ranger.js
     // has no ratio; physics never needs one): maxSteerAngle 0.52 rad at the wheels = 8.8 rad = 1.4 turns at the rim.
     steeringRatio: 17,
