@@ -55,7 +55,7 @@ try {
   if (await openOffer('delivery')) { await shot('offer-courier'); console.log('COURIER OFFER', await text('mp-body')); await tap('Escape'); await sleep(500) }
 
   // [name, elapsed / par, condition on arrival]
-  for (const [name, ratio, health] of [['dock', 0.70, 0.78], ['nodock', 0.5, 0.99]]) {
+  for (const [name, ratio, health] of [['dock', 0.68, 0.78], ['nodock', 0.5, 0.99]]) {
     if (!await openOffer('fragile')) { console.log(`${name}: no fragile offer left`); continue }
     await shot(`offer-fragile-${name}`); console.log(`\n${name} OFFER`, await text('mp-body'))
     await js('document.getElementById("mp-accept").click()')
