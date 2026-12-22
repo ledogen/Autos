@@ -96,8 +96,8 @@ export const FLORA_PARAMS = {
       reach:         26,        // m past the pad edge
       trees:         [9, 14],   // candidates on the ring (steep ground, roads and water reject some)
       treeBand:      [10, 21],  // m past the pad
-      bushes:        [10, 16],
-      coverAttempts: 620,       // x cover.density
+      bushes:        [14, 22],
+      coverAttempts: 950,       // x cover.density
       coverGap:      2,         // m of bare ground kept round the pad: models hang up to 1.6 m past it
       coverSlopeMax: 0.42,      // the cuts run to ~0.45 (measured on 26 pads); cover.slopeMax stops at 0.30
       tallFrac:      0.4,       // sage and rye; the rest small grass
