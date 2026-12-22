@@ -19,12 +19,12 @@ const CUT = [
   ['valley', 0, 8, 12, { fade: 0.6 }],
   ['strap', 0, 4, 8], ['card', 0, 2, 14], ['strap', 2.1, 3, 8], ['map', 0.4, 2, 14],
   ['piano', 0.6, 7], ['piano2', 3.1, 3],
-  ['paid', 7.3, 3], ['result', 8, 2],
+  ['paid', 8.4, 3], ['result', 8.2, 2],
   ['bay', 0.6, 8, 10],
   ['camp', 0.6, 7, 8],
   ['job2', 0.4, 3, 6], ['job2', 8, 3, 6],
   ['haul', 0.3, 4], ['road2', 2.6, 2], ['haul', 15.4, 3], ['haul2', 3.7, 3], ['spill', 0.9, 6],
-  ['wreck', 1.9, 6], ['wreck', 5.5, 6, 0, { black: true }],
+  ['wreck', 1.9, 2.5], ['wreck', 3.4, 3.5, 6], ['wreck', 5.5, 6, 5, { black: true }],   // one take; the skid is lifted 6 dB, since the throttle is shut there
 ]
 const TITLE = 10   // beats
 // [text, first beat, beats on screen, look]

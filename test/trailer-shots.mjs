@@ -1,6 +1,6 @@
 /**
  * test/trailer-shots.mjs: the trailer's shot table, filmed by test/trailer-film.mjs (its header has the rigs and the usage).
- * Every shot is a real drive: the driving AI or a held throttle on a heading, on the unmodified physics.
+ * Every drive is the driving AI or scripted hands on its controls, on a road, on the unmodified physics.
  * cuts = [[seconds from the driver's start, camera], …]; one take can hold several angles, picked apart in the edit.
  */
 import { parkAtAutoShop } from './lib/story-boot.mjs'
