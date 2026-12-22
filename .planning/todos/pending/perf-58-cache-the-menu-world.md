@@ -67,6 +67,6 @@ looks at the cream backdrop while it builds.
   show's 0.46 m raise, plus the seat standing the truck on the road top over a shoulder ~0.18 m lower. Same gate on every
   menu seat (a return from a run reseats, which clears the latch). test/menu-load-probe.mjs --frames=DIR saves the reveal's
   frames and the truck's motion. Built app, 3 cold runs each, machine at load ~14-25: before shown 3.56 s median (first frame
-  the void, truck dropping at up to 3.1 m/s); after 3.14 s median (one 35.5 s outlier: the shader prewarm under load), first
-  frame the finished scene, truck still (0.001 m/s for the first second; the bed rocks later move it 2 cm, by design).
-  Frames: wip/menu-load/{before,after}/.
+  the void, truck dropping at up to 3.1 m/s); after (merged with main e8984ae5) 3.31 s median (2.76-3.33; an earlier
+  run had one 35.5 s outlier, the shader prewarm under load), first frame the finished scene, truck still (0.001 m/s for the first second; the bed rocks later move it 2 cm, by design).
+  Frames: wip/menu-load/{before,after}/. Gates 19/19 green, cdp-smoke PASS (50 steps) on the merged tree.
