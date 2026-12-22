@@ -1,7 +1,7 @@
 ---
 id: FEAT-167
 type: feature
-status: open
+status: closed
 severity: major
 opened: 2026-11-05
 source: owner, 2026-11-05 — six inbox items from a play session (quoted under What)
@@ -122,3 +122,13 @@ line their text column is wider.
 screenshots are in `wip/feat-167/`. They showed "gone in 12 min" wrapping as "12 / min"; that phrase is now
 kept on one line (f0f30257). Owed: the owner's look.
 - 2026-11-16: DEC-343: the main character is Billy (no change to this ticket; the shop speaks to the player). Docs only.
+- 2026-12-22 (lane W): the long descriptions are cut. They are in `data/parts.js` and `data/items.js`, and each now says what the item does in at most two lines of 33 characters; the front and rear pairs in the table above had
+  since merged into one part each. The owner's own lines ("More stopping power.", "Good grip on road. Worse off road.", the
+  flavor lines) are untouched.
+
+## Decisions
+- 2026-12-22 (agent, DEC-810): the owner's "the owner writes the rest" is lifted by ship mode, so an agent wrote these.
+  SM-INV-10 (no number on a part, ever; the `parts` and `inventory` gates fail on a digit) means the effect is said in words.
+
+## Resolution
+Closed under ship mode (DEC-810): the UI pass was built in November and the descriptions were the last open item.
