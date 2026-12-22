@@ -8,6 +8,7 @@
 //             1 m ground there — so no sky shows through the seam;
 //   covers    no ring triangle reaches into the hole (the near chunks' built square); skirts lie on its edge;
 //   reach     the ring reaches E in every direction (the fog closes inside it), surface normals point up.
+// Part 3, the far roads: the ribbon runs unbroken from the near square to the fog, faces up, skips tunnels, no far land covers it.
 // Part 2, the swap rule (TerrainSystem with a stub Worker pool): a ring is requested only when the whole square
 //   around the stream chunk is built; the old ring stays while the new row builds; after the swap the kept band
 //   behind is hidden; a fast run keeps the old ring and its hole until a new square is built, following the build
@@ -172,6 +173,54 @@ console.log('Part 2: the swap rule')
   check(vis(0, 0) === false && (!ts._far.mesh || ts._far.mesh.visible === false), 'setChunksVisible(false) left land drawn')
   ts.setChunksVisible(true)
   check(vis(0, 0) === true, 'setChunksVisible(true) left the hole hidden')
+}
+
+console.log('Part 3: the far roads')
+for (const [tier, [ring, warm, rho]] of Object.entries(TIERS)) {
+  const k = ring + warm, R = Math.max(k * C - 8, Math.min(990, FAR_HAZE_K / rho)), E = R + C, s = farSpacing(k), W = (2 * k + 1) * C
+  const seed = SEEDS[1], n = makeTerrainNoise(seed), h = (x, z) => height(x, z, n.noiseCoarse, n.noiseFine, n.noiseRegional, P)
+  // A winding run through the hole centre, 1.6 km each way, deck = the ground averaged over ±60 m (real cuts and fills), one tunnel.
+  const xy = (a) => [32 + 40 * Math.sin(a / 90), 32 + a], pts = []
+  for (let a = -1600; a <= 1600; a += 4) {
+    const [x, z] = xy(a), [x1, z1] = xy(a + 1), L = Math.hypot(x1 - x, z1 - z)
+    let y = 0
+    for (let q = -60; q <= 60; q += 10) y += h(...xy(a + q)) / 13
+    pts.push(x, y, z, a, (x1 - x) / L, (z1 - z) / L)
+  }
+  const spans = [{ s0: W / 2 + 40, s1: W / 2 + 80 }], half = P.roadHalfWidth
+  const g = buildFarRing(h, { hx: 0, hz: 0, k, E, s, seed, look: farLook(P), roads: { half, dirt: P.roadDirtColor, runs: [{ key: 'r', spans, pts: Float32Array.from(pts) }] } })
+  const land = new Map()
+  for (let v = 0; v < g.pos.length / 3; v++) { const q = `${g.pos[v * 3] / s},${g.pos[v * 3 + 2] / s}`; if (!land.has(q)) land.set(q, g.pos[v * 3 + 1]) }   // surface vertices come before the skirt's
+  const landAt = (x, z) => {
+    const i = Math.floor(x / s), j = Math.floor(z / s), u = x / s - i, w = z / s - j
+    const [a, b, c, d] = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].map(([p, q]) => land.get(`${p},${q}`))
+    return u + w <= 1 ? a + (b - a) * u + (c - a) * w : d + (c - d) * (1 - u) + (b - d) * (1 - w)
+  }
+  const { pos, mark, idx } = g.road, arcs = []
+  let buried = 0, down = 0, inside = 0
+  for (let t = 6; t < idx.length; t += 18) {   // a section's middle quad: the pavement, left/right x here/next
+    const l0 = idx[t], l1 = idx[t + 1], r0 = idx[t + 2], r1 = idx[t + 5]
+    arcs.push([mark[l0 * 4 + 1], mark[l1 * 4 + 1]])
+    for (let u = 0; u <= 4; u++) for (let w = 0; w <= 4; w++) {
+      const at = (c) => ((pos[l0 * 3 + c] * (4 - u) + pos[r0 * 3 + c] * u) * (4 - w) + (pos[l1 * 3 + c] * (4 - u) + pos[r1 * 3 + c] * u) * w) / 16
+      const x = at(0), z = at(2)
+      if (x > 0 && x < W && z > 0 && z < W) inside++
+      else if (landAt(x, z) > at(1)) buried++
+    }
+    const e = (p, q, c) => pos[q * 3 + c] - pos[p * 3 + c]
+    if (e(l0, l1, 2) * e(l0, r0, 0) - e(l0, l1, 0) * e(l0, r0, 2) <= 0) down++
+  }
+  check(down === 0, `${tier}: ${down} road quads face down`)
+  check(buried === 0, `${tier}: the far land covers the pavement at ${buried} points`)
+  check(inside <= 2 * 25, `${tier}: the far road runs ${inside} points into the near square`)
+  let gap = 0
+  for (let a = Math.ceil(W / 2); a < R; a++) for (const q of [a, -a]) {
+    const covered = arcs.some(([a0, a1]) => q >= a0 && q <= a1)
+    if (!covered && !(q > spans[0].s0 - 8 && q < spans[0].s1 + 8)) gap++
+    if (covered && q > spans[0].s0 + 8 && q < spans[0].s1 - 8) gap++
+  }
+  check(gap === 0, `${tier}: ${gap} m of road missing between the near tiles and the fog (or drawn through the tunnel)`)
+  console.log(`  ${tier.padEnd(6)} road ${arcs.length} sections out to ${Math.round(R)} m, ${idx.length / 3} tris`)
 }
 
 console.log(fails ? `FAIL: ${fails} check(s)` : 'PASS: far ring heights, seam, coverage and swap rule')

@@ -138,7 +138,6 @@ export class RoadMeshSystem {
         // camera in depth so it renders over coplanar terrain without z-fighting.
         this._material = new THREE.MeshPhongMaterial({
             vertexColors: true,
-            alphaToCoverage: true,   // the built-edge dissolve (sky.js)
             side: THREE.FrontSide,
             // QUAL-32: asphalt keeps a faint sheen, the dirt shoulder none (terrain is matte too).
             specular: new THREE.Color(params.roadSpecular ?? 0x0a0a0a),
@@ -147,6 +146,10 @@ export class RoadMeshSystem {
             polygonOffsetFactor: params.roadPolygonOffsetFactor ?? -1,
             polygonOffsetUnits:  params.roadPolygonOffsetUnits  ?? -1,
         })
+
+        // PERF-59 far roads: the road never takes the built-edge dissolve (sky.js); past the last tile the far ring's ribbon
+        // carries it on in this same material (terrain-far.js farRoadRibbon).
+        this._material.defines = { NO_EDGE_DISSOLVE: '' }
 
         // FEAT-05: procedural gravel bump on the DIRT SHOULDER only. The shoulder skirt verts
         // are warm dirt-brown (roadDirtColor) and the paved surface is neutral gray — markings
@@ -633,6 +636,9 @@ export class RoadMeshSystem {
         this._pendingSet.delete(key)
         this._physicsHook?.disposeTile(key)   // FEAT-48: drop the engine trimesh with the visuals
     }
+
+    /** The ribbon material, for the far ring's road (TerrainSystem.farRoadMaterial). */
+    get material() { return this._material }
 
     /** Remove a tile entry's meshes from the scene and free their geometry (T-06-03). */
     _releaseEntry(entry) {
@@ -1454,6 +1460,7 @@ export class RoadMeshSystem {
     _getJunctionMaterial() {
         if (!this._junctionMaterial) {
             const m = this._material.clone()
+            m.defines = this._material.defines   // Material.copy drops them (PERF-59 far roads)
             m.polygonOffsetFactor = -4
             m.polygonOffsetUnits  = -4
             // THREE.Material.copy() copies a fixed property list and does NOT carry onBeforeCompile,
