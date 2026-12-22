@@ -619,6 +619,10 @@
       margin-bottom: 8px;
     }
     .dlg-text { line-height: 1.7; }
+    /* A sound cue (src/dialogue.js soundCue: the phone's <click>) is a stage direction: italic, dim, no speaker.
+       visibility, not display, so the card keeps its height and the name stays in the DOM for the smoke. */
+    #dialogue-panel.dlg-cue .dlg-speaker { visibility: hidden; }
+    .dlg-text .dlg-cue { color: var(--text-dim); }
     /* The control-glyph color. This class IS the markup mechanism (src/dialogue.js) — authored
        cards wrap a key in it, and nothing parses anything. Yellow because that is the game's
        "press this" color (--key). */

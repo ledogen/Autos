@@ -22,7 +22,7 @@ import { BINDINGS } from '../src/gamepad.js'
 import { LOCKED, ICON_ACT, ZONES, BETWEEN, isSelector, allows, allowsEl, stepFor } from '../src/tut-gate.js'
 import * as DLG from '../data/dialogue.js'
 import { ITEMS } from '../data/items.js'
-import { DialogueSystem, cardSlide } from '../src/dialogue.js'
+import { DialogueSystem, cardSlide, soundCue } from '../src/dialogue.js'
 
 let fails = 0
 const ok = (c, msg) => { if (!c) { fails++; console.log('  FAIL ' + msg) } }
@@ -187,7 +187,12 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
         `P8: ${f[i - 1].speaker} → ${f[i].speaker} (${same ? 'cycle' : 'slide'}): ${JSON.stringify(m[i])}`)
     }
   }
-  ok(changes >= 5, `P8 (FEAT-403: the firing and her first call lost one each): the scripts hold ${changes} changes of speaker (the ring card → the caller counts)`) }
+  ok(changes >= 5, `P8 (FEAT-403: the firing and her first call lost one each): the scripts hold ${changes} changes of speaker (the ring card → the caller counts)`)
+  // DEC-354's <click> is drawn as a stage direction (dialogue-view.js), never as the literal "<click>" line
+  const click = dlg._frame(DLG.MOM_CALL).find(c => c.call === 'click')
+  ok(soundCue(click?.text) === 'click' && soundCue('<i>greasebeard</i> let you go') === null && soundCue('Ring ring ring') === null,
+    `the phone's <click> is a sound cue, a line is not: ${JSON.stringify(click)}`)
+  ok(/tx\.innerHTML = cue \? `<i class="dlg-cue">\$\{cue\}<\/i>` : card\.text/.test(dlgView), 'the view draws a sound cue as an italic stage direction') }
 
 // ── 6. FEAT-305 (tutorial round 5) ──
 { const nav = readFileSync(new URL('../src/menu-nav.js', import.meta.url), 'utf8'), hud = readFileSync(new URL('../src/hud-menu.js', import.meta.url), 'utf8')
