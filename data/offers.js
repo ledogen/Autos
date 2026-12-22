@@ -595,7 +595,7 @@ export const GIVER_LINES = {
         spareTire: ["My tire blew out and I just checked the spare. It's flat!"],
         milkBottles: ['these milk bottles are delicate but i need them delivered to [name] and havent got the time'],
         propaneFull: ['got an order. [name] needs a bottle of propane right away. Think ya can help?'],
-        propaneEmpty: ['fresh outta gas do ya think you could drop this off for me?'],
+        propaneEmpty: ['fresh outta gas. do ya think you could drop this off for me?'],
         // [DEFAULT] an agent's (2026-12-22, DEC-810), in the voice of the ones above. A thing a tackle shop FETCHES
         // (`fetchBy`) is asked for by the shop that wants it too, so its line fits either end.
         casserole: ["Don't lift the lid. It's better as a surprise."],

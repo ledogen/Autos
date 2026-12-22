@@ -31,7 +31,7 @@
 
 import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP, SEIZED_REPAIR_X, REPAIR_CAP, REPAIR_STEP, PATCH, OIL_CHANGE, BEAD, HUB, SELL_FRACTION, socketsFor, takes } from '../data/parts.js'
 import { TRACKS, TIRE_IDS, WHEEL_IDS } from './damage.js'
-import { shelfPrice } from './shop-stock.js'
+import { shelfPrice, onSale } from './shop-stock.js'
 import { ITEMS } from '../data/items.js'   // FEAT-232: a shelf meal's eatIn / eatH / hold
 import { swapCorners } from './recovery.js'
 import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
@@ -66,6 +66,9 @@ export function goalOf (m, id) {
     if (!['buyAndFit', 'exchange', 'fitFromInventory', 'swapPair'].includes(m) || !p || p.family === 'oem' || p.family === 'old') return null
     return p.slot === 'tire' ? 'tires' : 'truck'
 }
+/** The cheapest shelf price now ($, before the day tier) that would tick goal `k`: the HUD list's "from $N". */
+export const goalFrom = (k, nowH) => Math.min(...onSale(nowH)
+    .filter(e => goalOf('buyToInventory', e.id) === k || goalOf('buyAndFit', e.id) === k).map(shelfPrice))
 /** An inventory row as what it is, not where it is. */
 const rowKey = (r) => { if (!r) return null; const { index, key, ...rest } = r; return JSON.stringify(rest) }
 
