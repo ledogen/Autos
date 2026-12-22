@@ -8759,7 +8759,7 @@ function _renderMissionUI () {
           // FEAT-406 / DEC-785: "[distance] - [place]" while driving there; within ARRIVED_M of a stop that has an action, that
           // action alone is the line. Mom's, home and the ranch have no action. The task words are an agent's.
           const task = { joint: 'collect your last paycheck', pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
-            snack: 'buy peanuts', pump: 'pump gas', camp: 'camp for the night' }[_dayStop()]
+            snack: 'buy peanuts', pump: 'pump gas', camp: 'make camp' }[_dayStop()]
           _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch')   // DEC-345's guiding place
             : task && leftM < 30 ? _objectiveHtml(null, task) : _objectiveHtml(left, place))
         }
