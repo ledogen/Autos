@@ -37,8 +37,9 @@ Landed 12-22 (night): P2 ground (lime patches gone, ground maps softened) 56c8e3
 dressing + aspens · P5 cockpit reads as a cab, brake pool fades by day, zone strands fade near the camera 69665fd5 · P6 the
 drive-off prompt restyled c93ee559 · the owner's 12-22 notes (DEC-816): pad steering 4.8 → 2.0 rad/s, screech from 2.5 m/s of
 slip, BUG-339 D-pad on the Shop / Jobs chooser 7dc71890.
-Still running: P1 the dither dots on boulders and trees + FEAT-421 the road drawn out to the fog (its dusk retune is DROPPED:
-DEC-814) · P7 FEAT-422 far billboards for rocks and bushes.
+P1 the built edge fades by alpha, not dots, and FEAT-421 the road drawn out to the fog (454-490 m, was ~175 m) ec2e32eb · P7 FEAT-422
+far billboards for rocks and bushes out to 450 m 49782757. Every polish lane has landed.
+Running: lane W (FEAT-167 shop descriptions, FEAT-148 empty giver lines).
 Owner's 12-22 try-out: parked view good, truck front good, pad prompt loved; the menu still shows cream for a while on a
 loaded PC (re-evaluate; if the cream is long on a quiet machine, shorten the shader warm-up or bake the terrain ring). Left alone by owner ruling: the empty portrait box (DEC-745), the
 far fog (DEC-807), the menu spot (DEC-711).
