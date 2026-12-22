@@ -1264,7 +1264,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   // Backtick toggle listener — toggles gui panel, plotCanvas, travelCanvas, AND slipCanvas in lockstep,
   // and flips the collider wireframes (R-13: one gate for both — they used to follow story mode while
   // the panel followed the lockout). Only ONE backtick listener in this file. Inert while the debug
-  // lockout is held (FEAT-43; scenarios hold it, story mode currently does not).
+  // lockout is held (FEAT-43: story mode and scenarios hold it).
   document.addEventListener('keydown', e => {
     if (e.key === '`' && !_debugLockout) {
       const hidden = gui.domElement.style.display === 'none'

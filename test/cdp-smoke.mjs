@@ -1476,11 +1476,22 @@ const STEPS = [
   ['backtick', async () => {
     // R-13: one gate for the panel and the wireframes — they flip together, and flip back.
     const st = () => js('[document.querySelector(".lil-gui.root").style.display === "none", window.__physWireframes.enabled]')
+    // FEAT-43 (DEC-810): inside a story run the lockout holds — the backtick must be inert. Then lift it through the
+    // story's own seam to prove the flip, and put it back. (Free roam, SMOKE_STEPS=boot,backtick: the flip alone.)
+    const story = await js('window.__story().isActive()')
+    const lock = (on) => story && js(`window.__story()._d.setDebugLockout(${on})`)
+    if (story) {
+      const [hs, ws] = await st()
+      await tap('`'); const [hs1, ws1] = await st()
+      check(hs && hs1 && ws1 === ws, `story mode's lockout let the backtick through: panel hidden ${hs}→${hs1}, wireframes ${ws}→${ws1}`)
+    }
+    await lock(false)
     const [h0, w0] = await st()
     await tap('`'); const [h1, w1] = await st()
     await tap('`'); const [h2, w2] = await st()
     check(h1 !== h0 && w1 !== w0, `backtick flipped panel ${h0}→${h1}, wireframes ${w0}→${w1} (must flip both)`)
     check(h2 === h0 && w2 === w0, 'second backtick did not restore the panel and wireframes')
+    await lock(true)
   }],
   ['uibatch', async () => {
     // FEAT-216 / FEAT-237 / BUG-188 pictures + checks. Runs after story: SMOKE_STEPS=boot,story,uibatch. Pictures: wip/ui-batch/.

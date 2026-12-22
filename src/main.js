@@ -1372,12 +1372,11 @@ function _reseatOnRegionGround () {
 // ── Gameplay mode gate (feature/teleport) ─────────────────────────────────────────────────
 // Teleport controls (map double-click, free-cam button, Shift+R) are ENABLED per mode here.
 //
-// FEAT-43 (owner decision 2026-07-26): story mode keeps them ON **for now**. Shipping story mode
-// eventually takes them away — teleporting past the region wall is exactly the kind of thing the
-// wall exists to prevent — but while the mode is a sandbox under construction, being able to jump
-// to a spot and inspect it is worth more than the fiction. Drop 'story' from this list to close it.
-// The wall itself still applies: story.js clamps the truck back inside on the next tick, so a
-// teleport outside the region is a look, not a move.
+// FEAT-43: free roam only. Story mode had them while it was a sandbox under construction (owner
+// decision 2026-07-26); closed for the alpha (FEAT-407, DEC-810) with story.js's DEBUG_LOCKOUT —
+// teleporting past the region wall is exactly what the wall exists to prevent. Harnesses seat
+// through window.__teleport, which never asks this gate. DEC-045: hidden, not deleted — ?debug=1 is
+// the debug mode that gives a story run its teleport and debug panel back (_DEBUG_MODE).
 let _gameMode = 'freeroam'   // 'freeroam' | 'story' | 'scenario' | 'lab'
 // FEAT-62: the pause menu is up. Up here, not with the scenario block, because _hidePauseMenu writes
 // it and is reachable long before the module body gets that far.
@@ -1397,7 +1396,8 @@ let _cardHold = false
 // fresh, never written to the player's save slot, never discards it, and leaves for the main menu (_startPaperScenario).
 let _paperScenario = null
 function _heldPause () { return _seatsPending > 0 || _resumeHold || _runEndOpen || _tutCardOpen || (_pauseOpen && scenarioSystem.isActive()) || (_cardHold && dialogueSystem.holding) || film.replayOn }   // FEAT-391: a playing take holds the sim
-function isTeleportEnabled () { return _gameMode === 'freeroam' || _gameMode === 'story' }
+const _DEBUG_MODE = _urlParams.get('debug') === '1'
+function isTeleportEnabled () { return _gameMode === 'freeroam' || (_DEBUG_MODE && _gameMode === 'story') }
 window.__setGameMode = (m) => { _gameMode = m }
 
 // BUG-183 (owner, 2026-11-16: a tutorial skip mid-pump landed at the burger joint with the pump still open): THE MENU LIST.
@@ -2510,7 +2510,7 @@ const map2d = new Map2D({
     _mapFwd.set(0, 0, -1).applyQuaternion(vehicleState.quaternion)
     return { x: vehicleState.position.x, z: vehicleState.position.z, fx: _mapFwd.x, fz: _mapFwd.z }
   },
-  // Double-click teleport (free roam and story — isTeleportEnabled). The map snaps to the nearest road and hands us the
+  // Double-click teleport (free roam only — isTeleportEnabled). The map snaps to the nearest road and hands us the
   // road-top Y; we drop the truck 0.5 m above it (or on terrain when off-road) and set the spawn.
   canTeleport: isTeleportEnabled,
   // FEAT-61: the paper route draws as a mission route, because that is what it is — one line, in
@@ -10063,7 +10063,7 @@ const storySystem = new StorySystem({
   // so without this, entering story mode seats the truck wherever you last teleported and the region
   // centre (and therefore every POI) follows the player instead of the seed. See _spawnOverride.
   clearSpawnOverride: () => { _spawnOverride = null },
-  setDebugLockout,
+  setDebugLockout: (locked) => setDebugLockout(locked && !_DEBUG_MODE),   // DEC-045: ?debug=1 keeps a story run's panel
   // BUG-56 workstream C: is the seed the player typed actually playable on the parameters that are
   // loaded? story.js owns WHEN (after the region warm — you have to route it to know) and WHAT TO DO
   // (the disclaimer); main.js owns the road system, so it answers. The check itself is
@@ -11199,7 +11199,7 @@ document.getElementById('pm-story')?.addEventListener('click', () => {
 // ── Free-cam "teleport here" button (feature/teleport) ────────────────────────────────────
 // Drops the truck at the EXACT free-cam position (off-road / floating allowed) facing the camera
 // heading, and sets that as the spawn. The button's visibility is driven by the render loop
-// (shown only in free-cam, in free roam or story — isTeleportEnabled). T fires the same action while flying (pointer-lock hides
+// (shown only in free-cam, in free roam — isTeleportEnabled). T fires the same action while flying (pointer-lock hides
 // the cursor, so the on-screen button is only clickable after releasing lock with Esc).
 let _tpBtnShown = false   // tracks the teleport button's DOM display state (toggled on change in loop)
 function _teleportToFreecam () {
