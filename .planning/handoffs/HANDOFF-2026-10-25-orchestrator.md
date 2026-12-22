@@ -47,6 +47,17 @@ menu shows cream for a while on a loaded PC (re-evaluate on a quiet one). Steeri
 **Frames (main checkout, git-ignored):** `wip/polish/p1` .. `p7`, `wip/cockpit`, `wip/menu-rock`, the audit in
 `wip/visual-audit/2026-12-22/`. The before/after page's link is in `.planning/local-links.md` (key `night-1222-sheet`).
 
+**12-22, 08:00 to 11:30 (the owner awake, workshopping).** Everything below is on main; the list with shas is `SHIP.md` § 1c.
+Owner rulings recorded: DEC-818 (trailer banners), DEC-819 (Steam, small wrapper), DEC-820 (piano sound), DEC-821 (playtest
+answers), DEC-822 + DEC-823 (a fragile job ranks on time; damage docks 10 % of the pay per condition line), DEC-824 (trailer v3).
+Still to do when this was written: (1) trailer v3 is filming in a lane (worktree branch `worktree-agent-a5775dd3dbd3e3241`);
+on hand-back view its contact sheet, land the kit, send the 720p copy to the owner. (2) One full `cdp-smoke` + `pad-e2e` on the
+final main, from the spare checkout `../CarGame-play` (detached at main, Vite :3940). (3) `tools/pc-test.sh main`, then ask the PC
+session for one playtest: it proves the 13 bot fixes, the new fragile cards and the phone calls; review it only if the tutorial
+ends on its own. (4) The wrapper's automatic check on the PC waits for the owner's yes in the PC session. (5) The owner edits the
+phone-call lines and Katie's picnic line. (6) Another lane saw the Mac's audio clock stalled at about 10:20 (owner-only reset):
+check any footage filmed with sound.
+
 **After the morning summary (12-22, 06:45 to 08:00), all on main. Checked at d1f1d704 on a quiet Mac: `cdp-smoke` PASS, 51 steps, zero console errors (it now holds BUG-340's check in `opening`); `pad-e2e` ALL OK. The PC's 233-gate run is at 7e2029c2; the two fixes since passed their affected gates (19 and 5).**
 - Trailer rough cut v1 (lane T, f515cf22): `wip/trailer/roamer-rough-v1.mp4` (45 s, 1080p60, game sound only), a 720p watch
   copy beside it, `SHOTS.md` (shot list, the guitar's timing map, re-film commands). Weakest shots: the roll at 39.0 s, the
