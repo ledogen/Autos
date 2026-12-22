@@ -13,7 +13,7 @@ lane: cockpit lane (branch worktree-agent-a0b495fb5e1e5dc0e)
 # FEAT-75: Cockpit camera
 
 ## Next steps
-Owner: drive it in first person and judge the seat (eye height, rest pitch, FOV). Then land the branch.
+Built; under DEC-810 the owner drive is feedback, not a gate. Close once the P5 branch lands.
 
 ## Summary
 A third view on the view key, chase → hood → cockpit, at the driver's eye. The `SteeringWheel` node turns with
@@ -78,3 +78,6 @@ None. (A parked drag holds in the hood and cockpit views since FEAT-420, 44a1871
   (−0.355, 0.397, −0.291), exactly ranger.py's SW_AT through the mapping. The dash quad is at (−0.355, 0.408,
   −0.335). Shots: wip/cockpit/. The gate camera-follow-clock now presses the view key: chase → hood → cockpit →
   chase, and checks the near plane goes 0.05 → 0.1.
+- 2026-12-22, lane P5: the cab reads in daylight (`cabin` colors, eye, wheel, A-pillar trim; the sun leak along the windshield's
+  foot is gone but for a thin line). In the browser: a parked drag held 0.80 rad for 3 s and re-centred on throttle. Same lane,
+  truck lights: the red tail pool now scales with darkness from zero, so none at noon; the night pool (DEC-748) is unchanged.
