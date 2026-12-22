@@ -12406,6 +12406,7 @@ function loop (t) {
   const _ringGlow = RING_GLOW * (0.2126 * _particleLight.r + 0.7152 * _particleLight.g + 0.0722 * _particleLight.b)
   for (const m of _ringMats) m.emissiveIntensity = _ringGlow
   WIND.uTime.value += frameTime   // FEAT-414: the wind look's comets (arrows and curtains)
+  WIND.uTruck.value.copy(carGroup.position)   // the curtains clear the view of the truck
   for (const m of _signFaceMats) m.emissiveIntensity = _ringGlow * (SIGN_SKY / RING_GLOW)   // FEAT-72: the sky's share
 
   // FEAT-39: GPS overlay. Early-outs to nothing when no mission is live, so free roam pays a

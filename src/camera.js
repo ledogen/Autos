@@ -36,10 +36,10 @@ const HOOD_OFFSET_LOCAL = new THREE.Vector3(0, 0.75, -1.0)
 // Z 1.47 = 0.615 above the cushion (Z_CUSHION 0.855) and 86 mm under the headliner (Z_HEADLINER 1.556); Y −0.24, 0.53 m
 // behind the wheel hub (SW_AT Y 0.291) and ~0.2 m ahead of the headrest. Its sight line to the cluster passes through the
 // wheel's upper opening. Hood and cockpit share the drag/stick look below (same clamps, same re-centre).
-const COCKPIT_EYE_LOCAL = new THREE.Vector3(-0.355, 0.819, 0.24)
+const COCKPIT_EYE_LOCAL = new THREE.Vector3(-0.355, 0.819, 0.32)
 // Resting gaze 12° below the body's horizontal. Level, the 60° frame's bottom edge is 30° down and the cluster (33° down
 // from this eye) and the wheel hub (38°) both fall out of it; at 12° the frame runs to 42° down — rim, hub and cluster in.
-const COCKPIT_PITCH = -0.21
+const COCKPIT_PITCH = -0.14
 // Near plane: main.js builds the camera at 0.1. The headliner is 86 mm over the eye, so at 0.1 the top of the near plane
 // cuts it once the look pitches up past ~0.3 rad; at 0.05 its farthest corner reaches 58 mm and never does. Only while
 // the cockpit is drawn, so the other views keep the depth precision they had.
