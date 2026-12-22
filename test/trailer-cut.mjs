@@ -18,20 +18,20 @@ const FF = process.env.FFMPEG ?? 'ffmpeg', B = 0.6
 const CUT = [
   ['valley', 0, 8, 12, { fade: 0.6 }],
   ['job', 0.6, 7],
-  ['piano', 1.6, 6], ['piano', 6.4, 4],
+  ['piano', 1.47, 6], ['piano', 6.4, 4],
   ['paid', 7.3, 6],
   ['lift', 0, 5, 10], ['dyno', 0.3, 3, 14], ['bay', 1.15, 3, 10],
-  ['camp', 0.6, 7],
-  ['job2', 0.3, 7],
+  ['camp', 0.6, 7, 8],
+  ['job2', 0.3, 7, 6],
   ['haul', 0, 3], ['haul', 10, 3], ['road2', 3.6, 2], ['haul2', 2.9, 3], ['spill', 2.6, 5], ['haul', 22.2, 3],
   ['wreck', 1.7, 4], ['wreck', 4.1, 3],
-  ['wreck', 5.9, 5, 0, { black: true }],
+  ['screech', 0.7, 2, 4, { black: true }], ['wreck', 5.9, 5, 0, { black: true }],
 ]
 const TITLE = 10   // beats
 // [text, first beat, beats on screen, look]
 const BANNERS = [
-  ['TAKE A JOB', 9, 5], ['MAKE A DELIVERY', 16, 5], ['GET PAID', 27, 4], ['UPGRADE THE RIG', 33, 6], ['GO CAMPING', 44, 5], ['TAKE ANOTHER JOB', 51, 5],
-  ['KEEP IT TOGETHER', 58, 5], ["DON'T WRECK", 76, 5],
+  ['TAKE A JOB', 9, 5], ['MAKE A DELIVERY', 16, 5], ['GET PAID', 26, 5], ['UPGRADE THE RIG', 32, 6], ['GO CAMPING', 43, 5], ['TAKE ANOTHER JOB', 50, 5],
+  ['KEEP IT TOGETHER', 57, 5], ["DON'T WRECK", 76, 5],
 ]
 /** Banner looks: css on the 1920 x 1080 frame. `lower` = the plate at bottom left; `card` = the words alone on a full paper frame. */
 const LOOKS = {
@@ -48,10 +48,11 @@ CUT.forEach(([c, i, beats, db = 0, { fade = 0.03, black } = {}], n) => {
   args.push('-i', join(clips, c + '.mp4'))
   const d = beats * B, a = Math.round(i * 60), N = Math.round(d * 60)
   const joinIn = n && CUT[n - 1][0] === c && Math.abs(CUT[n - 1][1] + CUT[n - 1][2] * B - i) < 0.02   // the same clip running on: no dip in its sound
+  const out_ = black && CUT[n + 1]?.[4]?.black !== true ? 0.8 : fade   // the last sound over black dies away
   const joinOut = CUT[n + 1]?.[0] === c && Math.abs(i + d - CUT[n + 1][1]) < 0.02
   f.push(black ? `color=black:s=1920x1080:r=60:d=${d},format=yuv420p[v${n}]`
     : `[${n}:v]fps=60,trim=start_frame=${a}:end_frame=${a + N},setpts=PTS-STARTPTS,format=yuv420p${n ? '' : ',fade=in:d=1.2'}[v${n}]`)
-  f.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=${i}:${i + d},asetpts=PTS-STARTPTS,apad=whole_dur=${d},volume=${db}dB${joinIn ? '' : `,afade=in:d=${n ? fade : 1.2}`}${joinOut ? '' : `,afade=out:st=${d - (black ? 0.8 : fade)}:d=${black ? 0.8 : fade}`}[a${n}]`)
+  f.push(`[${n}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=${i}:${i + d},asetpts=PTS-STARTPTS,apad=whole_dur=${d},volume=${db}dB${joinIn ? '' : `,afade=in:d=${n ? fade : 1.2}`}${joinOut ? '' : `,afade=out:st=${d - out_}:d=${out_}`}[a${n}]`)
 })
 const n = CUT.length, all = [...Array(n + 1).keys()]
 args.push('-loop', '1', '-framerate', '60', '-t', `${TITLE * B}`, '-i', join(clips, 'title.png'))

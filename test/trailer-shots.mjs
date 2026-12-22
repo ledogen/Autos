@@ -92,8 +92,8 @@ export const SHOTS = {
     const P = lane([[741, 690], [739, 675], [737, 660], [735, 645], [734, 637]], 1.6), S = [738.5, 700, 0.1]
     const ready = async () => {
       await T.js(`${BLUE}; ${STOCK}`); await offerUp(T, STORE, 4); await T.js('document.getElementById("mp-accept").click()'); await T.until(() => T.js('window.__cargo().freight?.key'), 8000)
-      await T.js(`window.__T.seat(${S}); window.__T.hour(16)`); await T.sleep(2500)
-      await T.js(`window.__T.view({ t: 'dolly', p: [726.8, window.terrain(727, 616) + 1.7, 616], p2: [727.4, window.terrain(727, 616) + 1.6, 617.5], over: 11, at: [732.4, window.terrain(733, 634) + 1, 635], fov: 44 }); document.body.classList.remove('ui-hidden'); ${cardOnly(1.45, 60, '44%')}`)
+      await T.js(`window.__T.seat(${S}); window.__T.hour(14.5)`); await T.sleep(2500)
+      await T.js(`window.__T.view({ t: 'dolly', p: [727.4, window.terrain(727, 623) + 1.7, 623], p2: [728, window.terrain(727, 623) + 1.6, 624.5], over: 11, at: [732.8, window.terrain(733, 640) + 1, 642], fov: 46 }); document.body.classList.remove('ui-hidden'); ${cardOnly(1.45, 60, '44%')}`)
       await T.settle(12)
     }
     await ready()
@@ -108,7 +108,7 @@ export const SHOTS = {
     await T.js(`window.__T.seat(${tx}, ${tz}, ${Math.atan2(tx - ax, tz - az)}, 0.4)`); await T.sleep(3000)
     await T.js(`[...document.querySelectorAll('.lil-gui .controller')].find(c => c.textContent.trim() === 'skip to camp dialogue').querySelector('button').click(); window.__vs.ignition.state = 'off'`); await T.sleep(1500); await T.tap('l')
     const cam = (a, d) => { const c = at(2.4 + Math.sin(a) * d, Math.cos(a) * d); return [+c[0].toFixed(2), 2.3, +c[1].toFixed(2)] }, c = at(2.2, 0)
-    await T.film(n, { secs: 9, hour: 19.0, prep: `window.__dress = ids => { const g = window.__campGear, l = g._last; g.show(l.pad, ids, l.groundAt) }; __dress(['bedroll', 'tent', 'cookingKit']); setTimeout(() => __dress([]), 1500)`,
+    await T.film(n, { secs: 9, hour: 18.7, prep: `window.__dress = ids => { const g = window.__campGear, l = g._last; g.show(l.pad, ids, l.groundAt) }; __dress(['bedroll', 'tent', 'cookingKit']); setTimeout(() => __dress([]), 1500)`,
       drive: `window.__T.hands((vs, t, s) => { s.n ??= 0; if (s.n < 3 && t > 1.2 * (s.n + 1)) window.__dress(['bedroll', 'tent', 'cookingKit'].slice(0, ++s.n)); return { hand: true } })`,
       view: { t: 'dolly', g: 1, p: cam(4.25, 8.4), p2: cam(3.8, 7.6), over: 9, at: [c[0], -0.1, c[1]], fov: 48 } })
     await T.tap('l'); await T.js(`document.getElementById('cp-break').click(); delete window.__campSys().evaluate`)
@@ -133,6 +133,8 @@ export const SHOTS = {
     cuts: [[0, { t: 'side', off: [2.6, 2.4, 6.4], aim: [0, 0.9, 0], fov: 48, tau: 0.35 }], [11.6, pan(-378.2, -133.8)], [15.3, side(3.6, 1.5, 2.6, -0.6)], [24, pan(-521, -240)]] },
   haul2: { ...dip, desc: 'the road compression with the firewood aboard', prep: `${MODS}; window.__T.bundles(12)`, view: pan(-526, -574, 0.5) },
   wreck: { ...wood(55), secs: 9, desc: 'the same load at 55 km/h: off the bank, on the nose, over', cuts: [[0, { t: 'side', off: [4.6, 1.1, -3.4], aim: [0, 0.6, 0.3], fov: 50, tau: 0.3 }], [7.1, pan(-193.5, -511, 0.9, 25, { fov2: 50, over: 1.6 })]] },
+  screech: { ...road, at: [-1015.2, 163.5, 2.79], desc: 'for its sound: full handbrake and lock from 80 km/h on dry asphalt', pre: 7, secs: 6, prep: MODS, view: 'chase',
+    drive: `window.__T.follow([[-1016,167,37],[-1016,181,48],[-1013,195,61],[-1010,209,72],[-1008,223,80],[-1006,237,85],[-1004,251,85]], { hand: true, steer: 0.4, brake: 0.5 })` },
   // 0-12 s, quiet
   pond: park(3321769050, 2410.5, 235.8, 0.2, -37 * Math.PI / 180, 18, 7, { back: 15, right: 0.5, up: 1.1, fov: 34, aim: 1.2, side: 0.5 }, { desc: 'parked by the pond, low sun' }),
   valley: park(1193926225, 900, 540, 5.89, 1.8, 8.4, 7, { back: 11, right: 3, up: 1.9, fov: 42, side: 1.5 }, { desc: 'the truck in the grass over the valley road' }),
