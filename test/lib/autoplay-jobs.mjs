@@ -2,14 +2,15 @@
 // logs them. PURE: no browser, no files, no Node imports, so test/autoplay.mjs loads it in Node (the recorder) and in the page
 // (pickJob, via Vite) alike. `node test/lib/autoplay-jobs.mjs` runs the self-check.
 
-/** Knobs, not rulings. v1 takes plain deliveries only: no pickup park (fetch), no load/strap, no site, no haul stock, no paper tour. */
+/** Knobs, not rulings. No pickup park (fetch), no haul stock, no paper tour. */
 export const JOB = {
-  // Run 2 fixes 9: fragile (its load is handed over strapped at accept: main.js, no page action) and demolition (the site stands from accept, the job
-  // ends roadside like a delivery) ride the same flow. Freight, haul and fetch still need a load / strap / pickup park the harness does not drive.
-  // TODO(run 3 fix 7): demolition is NOT taken (0 of 11 targets, six minutes of "Wrong way"). Taking it needs the bot to AIM: read the targets'
-  // positions (noRing: true, no mark on them), drive to within throwing / ramming range, and face the truck at each one until it breaks.
-  families: ['delivery', 'fragile'],
-  variety: ['fragile', 'passenger'],   // a KIND (jobKind) of these not yet taken is taken first, so the readers see each played once (run 5b fix 3). Not done, the harness cannot: fetch (the park at the pickup), freight/haul (load, strap), papers (the tour), demolition (aiming). Only a kind on THIS board is preferred: never a hunt for one.
+  // Freight and fragile loads are handed over strapped at accept (main.js _loadFreight), so they ride the delivery flow. Demolition (12-22 fix 7) is driven to its site like
+  // a delivery, then rammed: ramLine below bends the line through the targets, pass after pass, until the last one falls and the game settles it.
+  families: ['delivery', 'fragile', 'freight', 'demolition'],
+  must: ['freight', 'demolition'],     // 12-22 fix 7: one of each a run whenever a board offers it (three were skipped), before everything else, deed or no deed
+  variety: ['fragile', 'passenger'],   // a KIND (jobKind) of these not yet taken is taken next, so the readers see each played once (run 5b fix 3). Only a kind on THIS board is preferred.
+  ramPasses: 6,      // drives along a demolition site before the job is given up
+  ramFromM: 150,     // m before the first target where the ram line takes over from the job's route
   minKm: 0.4,        // a shorter job pays less than the card and the park cost
   maxKm: 10,         // a longer one risks the deadline and the AI's own trouble rate on the way (FEAT-400: 6 left Bonnie's 7.05 km job untaken for 16 min)
   nextGiverS: 2,     // run 2 fix 8: after a skipped giver with another one left, that one is read at once
@@ -28,7 +29,8 @@ export const jobKind = c => c.passenger ? 'passenger' : c.family
 export const ruleOk = (c, th = JOB) => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm
 export function pickJob (cands, th = JOB, taken = new Set()) {
   const all = cands.filter(c => ruleOk(c, th))
-  const deeds = all.some(c => !c.noDeed) ? all.filter(c => !c.noDeed) : all
+  const must = all.filter(c => th.must.includes(jobKind(c)) && !taken.has(jobKind(c)))   // 12-22 fix 7
+  const deeds = must.length ? must : all.some(c => !c.noDeed) ? all.filter(c => !c.noDeed) : all
   const fresh = deeds.filter(c => th.variety.includes(jobKind(c)) && !taken.has(jobKind(c)))   // run 2 fix 9
   const ok = fresh.length ? fresh : deeds
   const score = c => c.payBase != null ? c.payBase / c.km : -c.km * 1e-3
@@ -37,14 +39,53 @@ export function pickJob (cands, th = JOB, taken = new Set()) {
 
 /** Run 2 fix 10: a pick that earns no deed waits while another giver is still unread this round (`seen`: giver ids read since the last take). */
 export function holdForDeed (pick, giverId, otherIds, seen) {
-  if (!pick || !pick.noDeed) return false
+  if (!pick || !pick.noDeed || JOB.must.includes(jobKind(pick))) return false
   seen.add(giverId)
   return otherIds.some(id => !seen.has(id))
 }
 
-/** The giver to read now: the nearest of `list` ([{ id, d }]) not skipped. `skip` is a Map id → wall ms it is skipped until. */
-export function pickGiver (list, skip, now) {
-  return list.filter(q => !((skip.get(q.id) ?? 0) > now)).reduce((b, q) => !b || q.d < b.d ? q : b, null)
+/** The giver to read now, of `list` ([{ id, d, want }]) not skipped (`skip`: id → wall ms it is skipped until). 12-22 fix 8: one not yet visited before a visited one (always the
+ *  nearest was the same two roads all hour), one that offers a kind still to play (`want`) first of those, then the nearest. */
+export function pickGiver (list, skip, now, visited = new Set()) {
+  const rank = q => visited.has(q.id) ? 0 : q.want ? 2 : 1
+  return list.filter(q => !((skip.get(q.id) ?? 0) > now)).reduce((b, q) => !b || rank(q) > rank(b) || (rank(q) === rank(b) && q.d < b.d) ? q : b, null)
+}
+
+// ── 12-22 fix 7: the demolition drive ──
+/** The driver on the ram line: slow, on the line itself (no lane of its own). The drivers' other settings do not apply. */
+export const RAM_DRIVER = { vMax: 9, kLat: 0.35, kBrake: 0.3, keepRight: false }
+const cum = poly => { const s = [0]; for (let i = 1; i < poly.length; i++) s.push(s[i - 1] + Math.hypot(poly[i].x - poly[i - 1].x, poly[i].z - poly[i - 1].z)); return s }
+/** Where (x, z) sits on a line: { s: arc of the nearest point, lat: m to its right, len: the line's length }. */
+export function onLine (poly, x, z) {
+  const S = cum(poly); let best = { d: Infinity }
+  for (let i = 0; i < poly.length - 1; i++) {
+    const a = poly[i], dx = poly[i + 1].x - a.x, dz = poly[i + 1].z - a.z, l = Math.hypot(dx, dz); if (!l) continue
+    const u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (l * l))), ex = x - a.x - u * dx, ez = z - a.z - u * dz, d = Math.hypot(ex, ez)
+    if (d < best.d) best = { d, s: S[i] + u * l, lat: (-ex * dz + ez * dx) / l }
+  }
+  return { s: best.s, lat: best.lat, len: S.at(-1) }
+}
+const RAM = { rampM: 32, inM: 0.6, padM: 200, outM: 40 }   // m over which the line leaves the road and comes back; m short of a target's middle the truck's own middle passes (its wheels stay on the shoulder); m of line before and after
+/** One pass along the site: the road's centreline `base` ([{ x, y, z }]) bent through the standing targets ([{ x, z }]), backward for dir −1. A target on the other shoulder
+ *  too close after the last one aimed at (the truck cannot cross in time) is left for the next pass. → { line, aimed } */
+export function ramLine (base, targets, dir = 1) {
+  const S = cum(base), T = targets.map(q => onLine(base, q.x, q.z)).sort((a, b) => dir * (a.s - b.s)), aim = []
+  for (const q of T) { const p = aim.at(-1); if (!p || Math.sign(p.lat) === Math.sign(q.lat) || Math.abs(q.s - p.s) >= 2 * RAM.rampM) aim.push(q) }
+  if (!aim.length) return { line: [], aimed: 0 }
+  const lo = Math.min(...aim.map(q => q.s)) - (dir > 0 ? RAM.padM : RAM.outM), hi = Math.max(...aim.map(q => q.s)) + (dir > 0 ? RAM.outM : RAM.padM)
+  const off = s => { let o = 0; for (const q of aim) { const u = Math.max(0, 1 - Math.abs(s - q.s) / RAM.rampM), v = Math.sign(q.lat) * Math.max(0, Math.abs(q.lat) - RAM.inM) * u * u * (3 - 2 * u); if (Math.abs(v) > Math.abs(o)) o = v } return o }
+  const line = base.flatMap((p, i) => {
+    if (S[i] < lo || S[i] > hi) return []
+    const a = base[Math.max(0, i - 1)], b = base[Math.min(base.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, o = off(S[i])
+    return [{ x: p.x - (b.z - a.z) / l * o, y: p.y, z: p.z + (b.x - a.x) / l * o }]
+  })
+  return { line: dir > 0 ? line : line.reverse(), aimed: aim.length }
+}
+/** When the next pass starts: before the first one, ramFromM short of the nearest target along the job's route; after it, at the pass's own end, or stopped within 30 m of it (the Driving AI stops up to 25 m short of a line's end, then turns round). `pos` { x, z, v }. */
+export function ramDue (job, line, targets, pos, th = JOB) {
+  if (!targets.length) return false
+  const me = onLine(line, pos.x, pos.z)
+  return job.pass ? me.s > me.len - (pos.v < 1.5 ? 30 : 15) : me.s > Math.min(...targets.map(q => onLine(line, q.x, q.z).s)) - th.ramFromM
 }
 
 /** The jobs recorder. take() when one is accepted, done() on its result card, fail() on anything else; summary() reads it back.
@@ -132,8 +173,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   const seen = new Set(), nd = c({ noDeed: true }), h1 = holdForDeed(nd, 'g1', ['g2'], seen), h2 = holdForDeed(nd, 'g2', ['g1'], seen), h3 = holdForDeed(c({}), 'g1', ['g2'], new Set())
   const pk = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'ride', passenger: true, payBase: 5 })], JOB, new Set(['fragile'])), pk2 = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'ride', passenger: true, payBase: 5 })], JOB, new Set(['fragile', 'passenger'])), pk3 = pickJob([c({ id: 'p', payBase: 50 })], JOB, new Set())
   const ok = pk?.id === 'ride' && pk2?.id === 'p' && pk3?.id === 'p' &&   // run 5b fix 3: a ride on the board is taken once; none on it never blocks the pick; taken, it is no longer preferred
-     tk?.id === 'p' &&   // run 3 fix 7: a demolition offer (even the best-paid per km) is never the pick
-     tk2?.id === 'p' && h1 && !h2 && !h3 && JOB.nextGiverS < 10 && pickJob([c({ family: 'freight' })]) === null && dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
+     tk?.id === 'dm' &&   // 12-22 fix 7: a demolition offer is taken once, whatever it pays
+     tk2?.id === 'p' && h1 && !h2 && !h3 && JOB.nextGiverS < 10 && dd?.id === 'b' && onlyNoDeed?.id === 'a' && far?.id === 'bonnie' && g1 === 'far' && g2 === 'near' && g3 === null && best?.id === 'b' && noPay?.id === 'b' && pickJob([c({ family: 'haul' })]) === null &&
     s.taken === 3 && s.delivered === 1 && s.failed === 2 && s.failWhy.expired === 1 && s.failWhy['no card'] === 1 && s.payout === 11 && s.km === 2 && s.payPerKm === 5.5 &&
     s.medianRatio === 0.83 && s.grades.A === 1 && s.board.reads === 3 && s.board.empty === 1 && s.board.nothingTakeable === 1 && ev.length === 6 && ev.filter(e => e.kind === 'fail').length === 2
   // run 4 fixes 8, 9, 11, each against its own failure mode
@@ -143,7 +184,22 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   const okEnd = jobEndWhy(run) === undefined && /cargo destroyed/.test(jobEndWhy({ ...run, mission: { failed: true } })) && jobEndWhy({ ...run, state: 'done', result: {} }) === null && jobEndWhy({ ...run, state: 'done', result: { expired: true } }) === 'expired' && jobEndWhy({ ...run, towed: true }) === 'towed' && jobEndWhy({ ...run, ageMs: 26 * 60000 }) !== undefined
   const poly = [{ x: 0, z: 0 }, { x: 0, z: -3 }, { x: 0, z: -12 }, { x: 0, z: -30 }, { x: 20, z: -30 }], sp = seatOn(poly)
   const okSeat = sp.z === -12 && Math.abs(sp.h) < 1e-9 && seatOn([{ x: 0, z: 0 }, { x: 5, z: 0 }]).x === 5   // 10 m on, nose along -Z (heading 0); a short line still seats
-  const okRule = ruleOk(c()) && !ruleOk(c({ fetch: true })) && !ruleOk(c({ km: 12 })) && !ruleOk(c({ family: 'freight' })) && pickJob([c({ fetch: true })]) === null   // run 5j item 12
-  if (!(okFast && okEnd && okSeat && okGrades && okPlain && okRule)) { console.log('FAIL', { okFast, okEnd, okSeat, okGrades, okPlain, okRule }); process.exit(1) }
+  const okRule = ruleOk(c()) && !ruleOk(c({ fetch: true })) && !ruleOk(c({ km: 12 })) && ruleOk(c({ family: 'freight' })) && ruleOk(c({ family: 'demolition' })) && !ruleOk(c({ family: 'haul' })) && pickJob([c({ fetch: true })]) === null   // run 5j item 12
+  // 12-22 fix 7: freight and demolition once each, over a richer courier and over the deed rule; taken, the courier is back; a no-deed freight job is not held for another giver
+  const mb = [c({ id: 'p', payBase: 50 }), c({ id: 'f', family: 'freight', payBase: 5, noDeed: true })]
+  const okMust = pickJob(mb)?.id === 'f' && pickJob(mb, JOB, new Set(['freight']))?.id === 'p' && !holdForDeed(mb[1], 'g1', ['g2'], new Set())
+  // 12-22 fix 8: unvisited before nearest, a wanted kind before both; all visited: the nearest
+  const gv = [{ id: 'near', d: 100 }, { id: 'new', d: 900 }, { id: 'want', d: 2000, want: true }], pg = v => pickGiver(gv, new Map(), 0, new Set(v))?.id
+  const okGiver = pg(['near']) === 'want' && pg(['near', 'want']) === 'new' && pg(['near', 'want', 'new']) === 'near' && pickGiver(gv, new Map([['want', 9]]), 0, new Set(['near'])).id === 'new'
+  // 12-22 fix 7: the ram line passes within the truck's half width (0.8 m) of each target it aims at, never leaves the road's edge by more than the target, holds R > 15 m, starts and ends on the road;
+  // the opposite shoulder 20 m on waits for the next pass; backward it runs the other way
+  const rd = Array.from({ length: 251 }, (_, i) => ({ x: i * 4, y: 0, z: 0 })), tg = [{ x: 500, z: 6.25 }, { x: 502, z: 6.25 }, { x: 520, z: -6.25 }, { x: 700, z: -6.25 }]
+  const f1 = ramLine(rd, tg), b1 = ramLine(rd, tg, -1), nr = (L, q) => Math.min(...L.map(p => Math.hypot(p.x - q.x, p.z - q.z)))
+  const rad = f1.line.slice(1, -1).map((p, i) => { const a = f1.line[i], b = f1.line[i + 2], k = Math.abs(a.z - 2 * p.z + b.z) / 16; return k ? 1 / k : Infinity })
+  const okRam = f1.aimed === 3 && nr(f1.line, tg[0]) < 0.8 && nr(f1.line, tg[3]) < 0.8 && nr(f1.line, tg[2]) > 5 && Math.max(...f1.line.map(p => Math.abs(p.z))) < 6.25 && Math.min(...rad) > 15 && f1.line[0].x === 300 && f1.line[0].z === 0 && f1.line.at(-1).x === 740 && f1.line.at(-1).z === 0 &&
+    b1.line[0].x > b1.line.at(-1).x && nr(b1.line, tg[2]) < 0.8 && ramLine(rd, []).line.length === 0 && onLine(rd, 10, 3).lat === 3 && onLine(rd, 10, 3).s === 10
+  const okDue = !ramDue({ pass: 0 }, rd, tg, { x: 340, z: 0 }) && ramDue({ pass: 0 }, rd, tg, { x: 360, z: 0 }) && !ramDue({ pass: 1 }, f1.line, tg, { x: 700, z: 0 }) && ramDue({ pass: 1 }, f1.line, tg, { x: 730, z: 0 }) && ramDue({ pass: 1 }, f1.line, tg, { x: 715, z: 0, v: 0.5 }) && !ramDue({ pass: 1 }, f1.line, tg, { x: 715, z: 0, v: 8 }) && !ramDue({ pass: 1 }, f1.line, [], { x: 730, z: 0 })
+  const oks = { okFast, okEnd, okSeat, okGrades, okPlain, okRule, okMust, okGiver, okRam, okDue }
+  if (Object.values(oks).some(v => !v)) { console.log('FAIL', oks); process.exit(1) }
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }

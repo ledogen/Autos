@@ -9,6 +9,10 @@ export const NEED = {
   energyH: 3,       // sleep at or below this energy (DAY_PARAMS.sleepyAtH is 4, tiredAtH 2: sleep before TIRED)
   minMeal$: 2,      // less money than this and no food aboard: the meal cannot be bought (a finding, not a chore)
   minFuel$: 3,      // likewise for a pump
+  minWear$: 10,     // 12-22 fix 9: a worn tire (about $7), a filter or an oil change is mended from this wallet up
+  upgrade$: 40,     // 12-22 fix 9: one upgrade a run, bought between jobs once the wallet holds this...
+  upgradeKeep$: 20, // ...and leaves this much (a tank, a day's food)
+  upgradeAgainMs: 1200000, // a shelf with no upgrade in reach: looked at again after this
   minService$: 20,  // an oil change costs a few dollars: below this the visit is not tried
   jobFedLeftH: 2,   // run 5a fix 2 made this 0 (a mid-job stop runs the rank clock: seven of them in run 5a); run 5j item 2: 2 again, the bag opens while rolling, and 0 ate at 0.04 h left with the HUD red "hungry"
   preJobFedH: 2,    // run 5a fix 2 (7), run 5g fix 11 (2: peckish): BETWEEN jobs (jobs mode) eat under this many hours left; the meal then fills to preJobFillH, so a whole job still fits
@@ -61,6 +65,8 @@ export const strayHunt = ({ row, on, panel }) => !!row && !!on && !panel
 export const rowNeedsOpen = (openSlot, slot) => openSlot == null || openSlot !== slot
 /** Run 5d fix 2: the shop rows ({ price, text }) that could mend a worn part, cheapest first, within the budget. The caller opens each until one has a fit button. */
 export const wearRows = (rows, id, budget) => rows.filter(r => (id === 'airFilter' ? /filter/i : /tire/i).test(r.text) && r.price <= budget).sort((a, b) => a.price - b.price)
+/** 12-22 fix 9: the shelf rows ({ id, price }) that are an upgrade (a sport part; never one odd tire or wheel) the wallet can take, the dearest first. PARTS: data/parts.js. */
+export const upgradeRows = (rows, PARTS, money, th = NEED) => rows.filter(r => { const p = PARTS[r.id]; return p && !p.stock && p.family === 'sport' && !['tire', 'wheel'].includes(p.slot) && r.price <= money - th.upgradeKeep$ }).sort((a, b) => b.price - a.price)
 /** Run 5d fix 2: a visit worked when any part it came for is no longer worn (not when the COUNT fell: two other tires stayed worn and a real fit read FAILED). */
 export const mended = (ids, left) => ids.some(i => !left.includes(i))
 
@@ -77,13 +83,14 @@ export function needPlan (s, th = NEED) {
   const on = k => !s.benched?.includes(k)   // run 3 fix 8: a chore that failed twice in a row sits out (benchedMs), so jobs and the other needs go through
   const pre = !s.job && s.jobs   // between jobs, in jobs mode: top up now so no job needs a stop
   if (s.fuelFrac < (s.job ? th.jobFuelFrac : pre ? th.preJobFuelFrac : th.fuelFrac) && s.money >= th.minFuel$ && on('fuel')) return 'fuel'
-  if (s.fedLeftH < (s.job ? th.jobFedLeftH : pre ? th.preJobFedH : th.fedLeftH) && (s.hasFood || s.money >= th.minMeal$) && on('eat')) return 'eat'
+  if (s.fedLeftH < (s.job ? th.jobFedLeftH : pre ? th.preJobFedH : th.fedLeftH) && (s.hasFood || (!s.job && s.money >= th.minMeal$)) && on('eat')) return 'eat'   // 12-22 fix 2: with a job in hand only from the bag, where the truck stands: no stop, no shop seat
   if (sleepWaits(s, th)) return null   // (the rules below, but the meal and fuel, need no job)
   if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH) && on('sleep')) return 'sleep'
   if (!s.job && s.sleepFirst && s.energyH < th.fullEnergyH - 1 && on('sleep')) return 'sleep'   // run 5a fix 6: a job did not fit the energy left
   if (!s.job && s.energyH <= th.duskEnergyH && isDusk(s.clockH, th) && on('sleep')) return 'sleep'
-  if (!s.job && s.wear?.length && s.money >= th.minService$ && on('service')) return 'service'   // run 5b fix 4: a wear toast is answered at the auto shop BETWEEN jobs, never mid-job
-  if (!s.serviced && on('service') && ((!s.job && s.oil != null && s.oil < th.serviceOil && s.money >= th.minService$) || s.look)) return 'service'   // look (run 3 fix 16): the Power mods tab is opened once REGARDLESS of job and money (the sim fan's best screen was missed)   // look: run 2 fix 20, the shop's Power mods tab is opened once
+  if (!s.job && s.wear?.length && s.money >= th.minWear$ && on('service')) return 'service'   // run 5b fix 4: a wear toast is answered at the auto shop BETWEEN jobs, never mid-job
+  if (!s.job && s.upgrade && s.money >= th.upgrade$ && on('service')) return 'service'   // 12-22 fix 9
+  if (!s.job && on('service') && (s.look || (!s.serviced && s.oil != null && s.oil < th.serviceOil && s.money >= th.minService$))) return 'service'   // look (run 2 fix 20, run 3 fix 16): the shop's Power mods tab is opened once, whatever the money; 12-22 fix 1: between jobs, no seat with cargo aboard for it
   return null
 }
 
@@ -207,6 +214,12 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const cond = { oil: 0.9, airFilter: 0.45, tireFL: 0.5, tireRR: 0.3 }, w1 = wornParts(cond, {}, 0), w2 = wornParts(cond, { airFilter: 600000 }, 1000)
   const okWear = w1.join() === 'airFilter,tireRR' && w2.join() === 'tireRR' && wornParts(cond, { airFilter: 500, tireRR: 500 }, 1000).join() === 'airFilter,tireRR' &&
     plan({ wear: w1 }) === 'service' && plan({ wear: w1, job: true }) === null && plan({ wear: w1, money: 5 }) === null && plan({ wear: [] }) === null && plan({ wear: w1, benched: ['service'] }) === null && plan({ wear: w1, energyH: 2 }) === 'sleep'
+  // 12-22 fixes 2, 3, 9: with a job in hand no shop seat for a meal and no pump above 6 %; before one, the pump at 40 %; one upgrade between jobs with the wallet for it
+  const PT = { a: { family: 'sport', slot: 'exhaust' }, b: { family: 'sport', slot: 'brakesFront' }, t: { family: 'sport', slot: 'tire' }, s: { family: 'oem', slot: 'exhaust', stock: true } }
+  const ok1222 = plan({ job: true, fedLeftH: 0.5 }) === null && plan({ job: true, fedLeftH: 0.5, hasFood: true }) === 'eat' && plan({ jobs: true, fuelFrac: 0.35 }) === 'fuel' && plan({ jobs: true, job: true, fuelFrac: 0.1 }) === null &&
+    plan({ upgrade: true, money: 69 }) === 'service' && plan({ upgrade: true, money: 30 }) === null && plan({ upgrade: true, money: 69, job: true }) === null && plan({ upgrade: false, money: 69 }) === null && plan({ wear: ['tireRR'], money: 12 }) === 'service' &&
+    upgradeRows([{ id: 'b', price: 8 }, { id: 'a', price: 15 }, { id: 't', price: 15 }, { id: 's', price: 1 }, { id: 'a', price: 60 }, { id: 'x', price: 2 }], PT, 69).map(r => r.price).join() === '15,8'
+  if (!ok1222) console.log('FAIL\n  12-22 fixes 2, 3, 9')
   // pressUntil: a key that only lands on the 3rd press (a poll behind it), one that never lands, one already satisfied
   let presses = 0, up = false
   const fast = () => Promise.resolve()
@@ -215,7 +228,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   let p2 = 0; const c = await pressUntil(() => { p2++ }, () => false, { tries: 4, gapMs: 100 }, fast)
   let p3 = 0; const d = await pressUntil(() => { p3++ }, () => true, {}, fast)
   // FEAT-400 fixes 1 and 6: a job in hand waits (meal and sleep only at the last step); dusk with no job sleeps to the morning
-  const jb = o => plan({ job: true, ...o })
+  const jb = o => plan({ job: true, hasFood: true, ...o })
   const ok3 = jb({ fedLeftH: 2.5 }) === null && jb({ fedLeftH: 1.9 }) === 'eat' && jb({ fedLeftH: -0.1 }) === 'eat' && jb({ energyH: 2.5 }) === null && jb({ energyH: 1 }) === 'sleep' &&
     jb({ fuelFrac: 0.1 }) === null && jb({ fuelFrac: 0.05 }) === 'fuel' && jb({ clockH: 21, energyH: 8 }) === null &&
     plan({ clockH: 21, energyH: 8 }) === 'sleep' && plan({ clockH: 21, energyH: 14 }) === null && plan({ clockH: 12, energyH: 8 }) === null &&
@@ -240,7 +253,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const near = o => jb({ energyH: 0.8, clockH: 14, ...o })   // run 2 fix 4
   const ok5 = near({}) === 'sleep' && near({ dropM: 120 }) === null && near({ dropM: 1900 }) === null && near({ dropM: 2100 }) === 'sleep' && near({ dueH: 16 }) === null && near({ dueH: 40 }) === 'sleep' &&
     near({ dropM: 120, energyH: 0.2 }) === 'sleep' && plan({ energyH: 2, dropM: 100, dueH: 15, clockH: 14 }) === 'sleep'
-  const ok6 = plan({ look: true }) === 'service' && plan({ look: true, serviced: true }) === null && jb({ look: true }) === 'service' && plan({ look: true, money: 5 }) === 'service'
+  const ok6 = plan({ look: true }) === 'service' && jb({ look: true }) === null && plan({ look: true, money: 5 }) === 'service'
   const ok4 = ok6 && plan({ oil: 0.4 }) === 'service' && plan({ oil: 0.76 }) === null && plan({ oil: 0.4, serviced: true }) === null && jb({ oil: 0.4 }) === null &&
     plan({ oil: 0.4, money: 5 }) === null && plan({ oil: 0.4, energyH: 2 }) === 'sleep'
   // fix 9: a slot click toggles: selected already + button hidden (a click would deselect) ends with the button up after the retry
@@ -266,6 +279,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const { readFileSync } = await import('node:fs'), here = new URL('../', import.meta.url)
   const lint = ['autoplay.mjs', 'lib/playtest.mjs'].flatMap(f => readFileSync(new URL(f, here), 'utf8').split('\n').map((l, i) => [f + ':' + (i + 1), l]))
     .filter(([, l]) => /\/\/[^\n]*(\.sort\(|\)\[0\])/.test(l.replace(/'[^'\n]*'|"[^"\n]*"|`[^`\n]*`/g, '')))
+  // the page scripts are template strings, so node --check never parses them: each is parsed here, its ${…} parts blanked
+  { const whole = readFileSync(new URL('autoplay.mjs', here), 'utf8')
+    for (const m of whole.matchAll(/^const (PAGE|PT_PAGE) = [^\n]*?String\.raw`([^`]*)`/gm)) try { new Function(m[2].replace(/\$\{[^}]*\}/g, '0')) } catch (e) { lint.push([m[1] + ' does not parse: ' + e.message]) }
+    if ([...whole.matchAll(/^const (PAGE|PT_PAGE) = /gm)].length !== 2) lint.push(['PAGE / PT_PAGE not found']) }
   if (lint.length) console.log('LINT: code inside a // comment:', lint.map(x => x[0]).join(' '))
   // run 5a: the in-page fixes cannot run here, so each is pinned in the source: a revert of any one fails this
   const src = readFileSync(new URL('autoplay.mjs', here), 'utf8'), has = r => r.test(src)
@@ -277,16 +294,16 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['5g fix 10: the camp is the best vibe of the first 6 flat sites, and the made camp is framed', has(/found < 6/) && has(/if \(g\.vibe > best\) \{ best = g\.vibe; site = q \}/) && has(/frame\('the camp made', 1500\)/)],
     ['5g fix 9: each offer card framed once, every new modifier opened (a style rule) on film', has(/framedOffers\.add\(cd\.id\)/) && has(/!modSeen\.has\(x\.textContent\)/) && has(/\.jc-detail \{ display: inline-block !important/) && has(/frame\('a modifier opened: '/)],
     ['5g fix 15: the fast job is a plain courier', has(/JB\.plainForFast\(pick, /) && has(/ts: sp\?\.thresholdScale \?\? 1/)],
-    ['5g fixes 13, 14, 19: the toast frame waits 300 ms, a frame waits 2.5 s after a seat, a hidden-knowledge frame waits out a typing card', has(/if \(why === 'toast'\) await sleep\(300\)/) && has(/Date\.now\(\) - \(window\.__ptSeatAt \?\? 0\) < 2500; t \+= 100\) await wait\(100\)/) && has(/i < 8 && S && frameWaits\(S\)/)],
+    ['5g fixes 13, 14, 19: the toast frame waits 300 ms, a frame waits 2.5 s after a seat, a hidden-knowledge frame waits out a typing card', has(/if \(why === 'toast'\) await sleep\(300\)/) && has(/\(Date\.now\(\) - \(window\.__ptSeatAt \?\? 0\) < 2500 \|\| /) && has(/i < 8 && S && frameWaits\(S\)/)],
     ['12-20T23 fix 3: a key the screen named earlier stays named', has(/keyNamed\(label, S, seen\)/) && has(/noteSeen\(seen, S\)/)],
     ['5g fix 20: the card after an arrival is framed once the seat window has passed', has(/the first card after the arrival #/)],
     ['5h fix 6: no "screens" frame on the result card\'s first frame', has(/why === 'screens' && S\.result\) \{ prev = S; return \}/)],
     ['5h fix 1: a reseat only on a driving stall', has(/stallAction\(S\.gps, stallReseats, 4, !drivingStall\(S\)\)/)],
-    ['5g fixes 2 to 5: heldFrame (handbrake) on both result cards, the tow framed twice, no restore under --playtest, the wear row looks before it opens and skips a disabled buy', has(/heldFrame\('the result card', 2000\); await resultGo\(\); await wait\(600\)/) && has(/heldFrame\('the result card', 2000\); await resultGo\(\); await wait\(500\)/) && has(/frame\('the Recovery card, before the choice'/) && has(/frame\('the tow confirm/) && has(/if \(!PT\) restore\(\)/) && has(/\[data-act=buy\]:not\(\[disabled\]\)\[data-slot=/) && has(/if \(!q\('\[data-act=checkout\]:not\(\[disabled\]\)'\)\) continue/)],
+    ['5g fixes 2 to 5: heldFrame (handbrake) on both result cards, the tow framed twice, no restore under --playtest, the wear row looks before it opens and skips a disabled buy', has(/heldFrame\('the result card', 2000\); await resultGo\(\); await wait\(600\)/) && has(/heldFrame\('the result card', 2000\); await resultGo\(\); await wait\(500\)/) && has(/frame\('the Recovery card, before the choice'/) && has(/frame\('the tow confirm/) && has(/if \(!PT\) restore\(\)/) && has(/\[data-act=buy\]:not\(\[disabled\]\)\[data-slot=/) && has(/if \(svQ\('\[data-act=checkout\]:not\(\[disabled\]\)'\)\) return true/)],
     ['5g fix 7: every seat writes its cut onto the timeline and waits out the spawn-point toast', has(/A\.tl\.push\('cut: the drive to the '/) && has(/!\/spawn point\/i\.test\(document\.body\.innerText\)/) && has(/for \(const w of d\.tl \?\? \[\]\)/)],
     ['5g fix 8: with no job taken the truck waits parked (idle), the Driving AI does not roam', has(/const idle = PT && !A\.job && !r\.dark && !r\.more/) && has(/\(r\.dark && !A\.job\) \|\| idle/) && has(/A\.job \|\| r\.dark \|\| idle \? 0/)],
     ['5g item 0: the page reports S.picking', has(/S\.picking = !!document\.querySelector\('#dmg-screen\.picking'\)/)],
-    ['5g fixes 12, 16: the first dinner is taken under --playtest; the service words do not say "changed the oil"', has(/!A\.dinner1\) \{ c = 'accept'/) && !has(/engine row, changed the oil, checked out/)],
+    ['5g fix 12: the first dinner is taken under --playtest', has(/!A\.dinner1\) \{ c = 'accept'/)],
     ['5g fix 6: the drive presses a key-only card once', has(/keyToPress\(S\.dlg\?\.live \? null : S\.dlg, drive\.pressed \?\?= new Set\(\)\)/)],
     ['5g fix 1: slowAI / halt pass rollingBack + the handbrake to the stop (a truck rolling backward is never footbraked)', has(/HL\.slowStop\(\{[^}]*back: rollingBack, hand: handKey/) && has(/HL\.halt\(\{[^}]*back: rollingBack/)],
     ['5c fix 1: halt brakes on the foot brake first (HL.halt: Space only under HAND_MAX), never a teleport; chore / startJob / endJob stop the AI through stopAI', /HL\.halt/.test(halt) && !/__teleport/.test(halt) && has(/const stopAI = async \(\) => \{ await slowAI\(\); AD\.setOn\(false\)/) && !has(/A\.mode = 'chore'; AD\.setOn\(false\)/) && has(/A\.slow\) \{ c\.throttle = 0; c\.brake = 1/)],
@@ -307,17 +324,28 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['5c fixes 3 to 6: food-aware fit, fill to the job, the near-drop sleep, eat order, fresh rows', has(/NP\.NEED, foodH\)/) && has(/NEED\.preJobFillH : NP\.NEED\.fedLeftH/) && has(/A\.job && \(needState\(\)\.dropM \?\? 1e9\) < NP\.NEED\.bedM \? 1/) && has(/\.sort\(NP\.eatOrder\)/) && has(/NP\.NEED\.minFreshH\)/)],
     ['5c fixes 10, 11: the click is repeated once, a key-only card does not stop the drive', has(/clickAgain\(S\.sig, S2\.sig, a\.i, clickSeen\)/) && has(/cardStopsDrive\(S\.dlg\?\.live \? null : S\.dlg\)/)],
     ['5i fixes 1 to 3: screens closed and POIs avoided before the camp search; a job drive is labelled; every board left says why', has(/await closeCards\(\)   \/\/ run 5i fix 1/) && has(/NP\.clearOfPois\(q\.point, pois, NP\.NEED\.poiReachM\)/) && has(/the AI driving the job route \(/) && has(/board: ' \+ \(cands\.length \? 'none of its '/) && has(/board: nothing takeable and it is dark/) && has(/board: a deed here is held/) && has(/board: a job is there but its par/) && has(/'wear visit: ' \+ ids\.map/) && has(/the camp key was not offered here/) && !has(/'no tent \(camp row hidden\)'/)],
+    ['12-22 fix 1: the tutorial\'s seats are drop 0 too', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) => \{ window\.__ptSeatAt/)],
+    ['12-22 fix 4: a drive closes the stall it ends', has(/if \(drive\) \{[^\n]*\n\s*endStall\(S\)/)],
+    ['12-22 fix 5: the cards are turned before the Driving AI is let go and in the brake\'s hold, which keeps taking frames', has(/await turnCards\(\)\n\s*await js\('window\.__pt\.lineStop\(\)'\)/) && has(/holdUntil\('S'/) && has(/holdUntil\('Space'/) && has(/if \(cardTurns\(S2\?\.dlg\)\)/)],
+    ['12-22 fix 6: the chores say what they did', has(/choreWords\(c\)/) && has(/did: A\.did/) && !has(/CHORE_WORDS/)],
+    ['12-22 fix 7: the ram line drives a demolition site', has(/if \(A\.job\.site && JB\.ramDue\(/) && has(/A\.job\?\.pass \? JB\.RAM_DRIVER/) && has(/A\.job && !A\.job\.pass && A\.mode === 'drive'/)],
+    ['12-22 fix 8: the giver pick knows the visited ones', has(/JB\.pickGiver\([^\n]*visitedGivers\)/) && has(/visitedGivers\.add\(q\.id\)/)],
+    ['12-22 fix 9: one upgrade a run', has(/NP\.upgradeRows\(/) && has(/A\.upgraded = /) && has(/upgrade: PT && !A\.upgraded/)],
+    ['12-22 fix 10: a playtest drives one courier with the touge preset by default', has(/arg\('fastjob', PLAYTEST \? 'touge' : null\)/)],
+    ['12-22 fix 11: a frame waits for the ground after a seat', has(/!window\.__pt\.ground\(\)/) && has(/S\.seated = [^\n]*!pt\.ground\(\)/)],
+    ['12-22 fix 12: a flat frame is taken again once and the timeline says whether it stayed flat', has(/flatFrame\(buf\.length\)/) && has(/extra\.flat = /)],
+    ['12-22 blind spot 12: the seats\' "spawn point set" toast is not shown', has(/#spawn-toast \{ display: none !important \}/)],
     ['5j item 3: the run log is saved on a timer too', has(/tDrain - logAt > RUNLOG_EVERY_MS\) \{ logAt = tDrain; await saveRunLog\(\)/)],
     ['5j item 4: a wall-clock jump or a boot failed after frames ends a playtest; a sleep is not a hang', has(/PLAYTEST && napped\.n > nap0\) \{ why = 'the machine slept'; over = true/) && has(/if \(!slept\) status\.hung\+\+/) && has(/\(slept \|\| pt\.tl\.frames > 0\)\) over = true/) && has(/!over\) \{\n    boots\+\+/)],
     ['5j item 14: the tutorial ends when it is decided, its seats are counted', has(/pt\.tally\.tutEndMs \?\?= Date\.now\(\)/) && has(/\(pt\.tally\.tutEndMs \?\? Date\.now\(\) - tutT0\)|\(\(pt\.tally\.tutEndMs \?\? Date\.now\(\)\) - tutT0\)/) && has(/sum\.tutorialSeats = pt\.tally\.seats/)],
     ['5j item 9: the tutorial return waits 3 s for the tent row, the free-roam tick takes it on', has(/DISARM_WAIT_MS = 3000/) && has(/Date\.now\(\) - t0d < DISARM_WAIT_MS/)],
     ['5j item 11: the polls after a seat are tallied apart from driving', has(/postSeat: Date\.now\(\) - \(window\.__ptSeatAt \?\? 0\) < \$\{SEAT_PERF_MS\}/) && has(/const T0 = p\.postSeat \? seatTot : perfTot/) && has(/postSeat: \{ note:/)],
-    ['5j item 12: an offer the rule does not take is remembered and its giver is not seated at again', has(/if \(!JB\.ruleOk\(cd\)\) ruleSkipped\.add\(cd\.id\)/) && has(/!ruleSkipped\.has\(o\.id\)\)\) \}/)],
+    ['5j item 12: an offer the rule does not take is remembered and its giver is not seated at again', has(/if \(!JB\.ruleOk\(cd\)\) ruleSkipped\.add\(cd\.id\)/) && has(/filter\(o => !ruleSkipped\.has\(o\.id\)\)/)],
     ['5j: the stray camp hunt is switched off whether or not the map was opened', has(/if \(!PT \|\| A\.mode !== 'drive' \|\| n % 10 !== 1\) return/)],
     ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
   const okPoi = clearOfPois({ x: 100, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && !clearOfPois({ x: 30, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && clearOfPois({ x: 1, z: 1 }, [], 60)   // run 5i fix 1
-  const ok2 = okPoi && okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = ok1222 && okPoi && okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }

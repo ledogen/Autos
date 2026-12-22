@@ -59,7 +59,19 @@ export function keyPlan (text, labels) {
  *  stop / park / handbrake, or names a button, still does. ponytail: a key the lesson needs is then pressed at the line's end (arrived), not on the spot. */
 /** Run 5e fix 5: does a card stop the drive? A card still typing out has no keys on screen yet (keyOnlyCard read it as "not key-only" and stopped the drive for
  *  the 2 s it took to type "Press N to see the job again"): it stops only when the words so far say stop / park / handbrake. */
-export const cardStopsDrive = d => !!d && (d.typed ? !keyOnlyCard(d) : /\bstop\b|handbrake|\bpark\b/i.test(d.text ?? ''))
+/** 12-22 fix 5: nor does a card that turns on any key (the phone's ring): it is turned while the Driving AI still steers. Stopping for it switched the AI off, the held brake
+ *  key only turned the card, and the truck coasted for 33 s. */
+export const cardTurns = d => !!d && !!d.any && !d.waits && !d.live
+export const cardStopsDrive = d => !!d && (!d.typed || cardTurns(d) ? /\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '') : !keyOnlyCard(d))
+/** 12-22 fix 12: is a JPEG frame near uniform (all black, all one colour)? Read off its size: a flat frame has nothing to compress. Quality 70: the six black 960 x 600 frames
+ *  of 12-22 were 4177 bytes each, the emptiest real one (the title, still loading) 18892. */
+export const flatFrame = (bytes, w = 960, h = 600) => bytes / (w * h) < 0.014
+/** 12-22 fix 6: a chore in words. `did` is what it really did (the page says); the auto shop never claims a purchase nobody made. */
+export const choreWords = c => ({ fuel: 'went to the nearest pump [travel-free], parked, held F until it stopped, released the handbrake to pay',
+  eat: 'ate from the bag where the truck stood (Tab, a slot, use), buying food at the nearest store first if there was none and no job in hand [travel-free]',
+  stock: 'went to the nearest general store [travel-free], parked, bought the day\'s food, checked out',
+  sleep: 'went to a flat camp within 600 m of the road if one was there, else 9 m off it [travel-free], pressed Z, parked, slept (to the morning at dusk)',
+  service: `went to the nearest auto shop [travel-free], parked, opened Service & parts: ${c.did ?? 'looked, bought nothing'}` })[c.kind] ?? c.kind
 export const keyOnlyCard = d => !!d && !!d.waits && !!d.typed && (d.keys?.length ?? 0) > 0 && d.keys.every(k => keyOf(k)) && !/\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '')
 /** Run 5g fix 6: a key-only card ("Press N to see the job again") on the drive is answered: its key is pressed ONCE per card text (it covered the rank meter for 3 min 38 s). */
 export const keyToPress = (d, pressed) => !d || pressed.has(d.text) ? null : keyOnlyCard(d) ? d.keys[0] : d.any && !/\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '') ? 'Enter' : null   // run 5h fix 12: a "press any key" card (a ringing phone sat 45 s over the drive) is answered with Enter, once
@@ -568,6 +580,11 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   { const t = { stuckS: 0 }; closeStall(t, 0, 120000); closeStall(t, 130000, 145000); ok(t.stuckS === 135, 'fix 13 (run 4): a 120 s stall counts whole, and the next adds') }
   ok(/SKIPPED/.test(tutorialWords({ tutorialHow: 'skipped', tutorialS: 2400 })) && !/SKIPPED/.test(tutorialWords({ tutorialHow: 'free', tutorialS: 5 })), 'fix 13 (run 4): a skip is reported as a skip')
   ok(keyToPress({ any: true, text: 'Ring ring ring' }, new Set()) === 'Enter' && keyToPress({ any: true, text: 'Ring ring ring' }, new Set(['Ring ring ring'])) === null && keyToPress({ any: true, text: 'Stop here' }, new Set()) === null, 'run 5h fix 12: a press-any-key card is answered once on the drive')
+  { const ring = { typed: true, waits: false, any: true, text: 'Ring ring ring' }   // 12-22 fixes 5, 6, 12
+    ok(cardTurns(ring) && !cardTurns({ ...ring, live: true }) && !cardTurns({ ...ring, waits: true }) && !cardTurns(null), 'fix 5 (12-22): cardTurns')
+    ok(!cardStopsDrive(ring) && cardStopsDrive({ ...ring, text: 'Now stop the truck' }) && keyToPress(ring, new Set()) === 'Enter', 'fix 5 (12-22): the phone\'s ring is turned on the drive, it does not stop it')
+    ok(flatFrame(4177) && !flatFrame(18892) && !flatFrame(36624), 'fix 12 (12-22): the black frames of 12-22 are flat, the emptiest real one is not')
+    ok(/looked, bought nothing/.test(choreWords({ kind: 'service' })) && !/oil/.test(choreWords({ kind: 'service' })) && /changed the oil/.test(choreWords({ kind: 'service', did: 'changed the oil' })) && /general store/.test(choreWords({ kind: 'stock' })), 'fix 6 (12-22): the service words say what was done') }
   ok(frameWaits({ dlg: { typed: false } }) && !frameWaits({ dlg: { typed: true } }) && !frameWaits({ dlg: null }) && !frameWaits({}), 'fix 14 (run 4): a typing card is not framed')
   ok(seatAtLineEnd(9.1) && seatAtLineEnd(30) && !seatAtLineEnd(31) && !seatAtLineEnd(null), 'fix 1 (run 5b): at the line end, objective within 30 m seats; none or far does not')
   ok(preSkipStep({ campRow: true, campOn: true }, false, false) === 'z' && preSkipStep({ campRow: true, campOn: true }, true, false) === 'esc' && preSkipStep({ campRow: false, campOn: true }, false, false) === 'esc' && preSkipStep({}, false, true) === 'skip', 'run 5g fixes 17/21: before the skip Z (hunt lit), then Esc, then the skip')
