@@ -982,6 +982,7 @@ function applyWorldSeed (v) {
   _spawnOverride = null
   _labSavedSpawn = null   // QUAL-41 MAIN-03: a spawn point saved by the lab is the OLD world's; exitLab must not restore it
   _menuWorld = false   // FEAT-365: whatever the menu showed is going
+  _menuBuilt = false   // PERF-58: the next menu world waits for its own scene
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
@@ -1107,7 +1108,14 @@ let _spawnOverride = null
 let _menuOpen = !_urlParams.has('nomenu')   // the main menu is up (not a load caption, not the world)
 let _menuWorld = false
 let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rocks, t, acc, x0, z0 (where it found the truck) }
-const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit
+// PERF-58 (owner, 2026-12-21: "It's jank the way it loads into the void and then drops the truck again in a scene. It needs to
+// load straight into nature"): the stage stays up until the scene around the seated truck is BUILT: the visible terrain ring
+// carved against the adopted network, the far ring, the road tiles and the prop scatter all drained. Latched, so a later
+// re-carve (a quality change on the settings page) never drops the menu back to the stage; every seat and reseed clears it.
+let _menuBuilt = false
+const _menuSceneBuilt = () => (!terrainSystem || (terrainSystem.isRingSettled() && (!terrainSystem._far.R || !!terrainSystem._far.mesh)))
+  && !propSystem?.isFilling() && !roadMeshSystem?.isFilling()
+const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit && (_menuBuilt ||= _menuSceneBuilt())
 const _heldEl = document.getElementById('menu-held')   // PERF-58: the menu world's last frame over a load (_holdMenuFrame)
 let _held = false
 function _menuSeat () {
@@ -1346,6 +1354,7 @@ async function _reseatTruckAtSpawnInner () {
   // out from under the show's fixed camera and handed it back fresh (engine running, handbrake off: the held show never
   // runs updateVehicle), so it crept off at ~1 m/s (smoke menuWin, seed 3536081374: 10.3 m in 10 s).
   _menuWorld = !!ov?.menu && ov === _spawnOverride
+  _menuBuilt = false   // PERF-58: shown only once the ground around THIS seat is built (_menuWorldShown)
 }
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
@@ -11436,8 +11445,8 @@ const _frameDue = createFrameCap()   // src/frame-cap.js
 
 // FEAT-365 (DEC-637): the show on the menu world — the stage's beats (src/stage.js dropBedRock, SHOW) played by the REAL truck
 // in the real physics world. On its first frame: the shot's lens and the place's sky clock; the camera fixed once from the seat
-// (data/menu-places.js MENU_CAM, so it frames the truck the way the stage frames its own); the truck raised SHOW.dropH, parked,
-// engine off. DEC-710: NO lift rock here (the paper stage keeps its own): all four wheels land on the shoulder, level with it.
+// (data/menu-places.js MENU_CAM, so it frames the truck the way the stage frames its own); the truck parked where the seat put it,
+// engine off: already at rest on its struts, no drop (PERF-58, owner 2026-12-21: the world must not drop the truck again). DEC-710: NO lift rock here (the paper stage keeps its own): all four wheels land on the shoulder, level with it.
 // Each frame the world sim stays HELD (no input, no game systems): this steps the truck alone, like the stage, on the world's
 // wheel contacts, and drops the bed rocks on the stage's clock. Off (a load or the world takes the screen): the bed rocks are
 // removed, the lens and clock put back; the truck is the next seat's to place (every game start reseats it).
@@ -11461,7 +11470,6 @@ function _menuShow (on, dt) {
     _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rocks: [], t: 0, acc: 0, x0: p.x, z0: p.z }
     camera.fov = MENU_CAM.fov
     skySystem.setTimeOfDay(MENU_PLACE.hour)
-    p.y += SHOW.dropH
     vehicleState.velocity.set(0, 0, 0); vehicleState.angularVelocity.set(0, 0, 0)
     vehicleState.ignition = makeIgnitionState(IGN_OFF); vehicleState.drivetrain.engineRPM = 0   // a truck that has been sitting (stage.js reset)
     vehicleState.handbrake = true; vehicleState.parked = true; vehicleState.throttle = 0; vehicleState.brake = 0; vehicleState.steerAngle = 0
