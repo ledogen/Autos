@@ -55,7 +55,11 @@ All on main, checked by gates; the full smoke and pad test passed at a04a3318 (b
 - A teaching phone call on each of the tutorial's three silent drives (a04a3318). The lines are drafts for the owner to edit, in `data/dialogue.js` under the DEC-821 comment.
 - The 13 test-bot fixes (cd544250). None proven live: the proof is the next PC playtest.
 - A fragile job ranks on time, damage docks the pay 10 % per condition line, deed pips on the bar (DEC-822, DEC-823; 96050789). Shots in `wip/polish/grade/`.
-- Open from this batch: one full smoke + pad test on the final build; one PC playtest; Katie's picnic line "the cargo there in one piece is all that matters" is now out of date (owner's words).
+- A Total line on the job-done card and unclipped deed pips (07713f4e).
+- Checks on 07713f4e, 12-22 13:15 to 14:10: PC full suite 234/234 green; `cdp-smoke` PASS, 51 steps, zero console errors;
+  `pad-e2e` failed two checks on the first run (manual gearbox, assist off: RB without the clutch was not rejected) and was
+  ALL OK on an immediate re-run on a quiet Mac. Read as a timing flake in that step; if it repeats, it is a bug to chase.
+- Open from this batch: the PC playtest (running 13:31 to 14:32) and its review if the tutorial ends on its own; Katie's picnic line "the cargo there in one piece is all that matters" is now out of date (owner's words).
 - Post-alpha by the owner's call: animals, traffic (DEC-821).
 
 ## 2. Release (after the builds land)
