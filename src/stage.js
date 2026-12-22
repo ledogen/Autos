@@ -186,10 +186,11 @@ function _uniquePoints (arr) {
 }
 
 /**
- * The lift rock (see MenuStage._buildRock's note), set part-buried in ground at `groundY` under (x, z). The paper stage's only:
- * the menu world (main.js, FEAT-365) runs the show with no rock, the truck level on the shoulder (DEC-710). Returns { mesh, body }.
+ * The lift rock (see MenuStage._buildRock's note), set part-buried in ground at `groundY` under (x, z) — shared with the
+ * menu world (main.js _menuSettle, DEC-817), which stands the real truck's camera-side front wheel on it. Returns
+ * { mesh, body, proud }; the caller removes mesh and body. `proud` is how far the rock stands above groundY.
  */
-function buildLiftRock (engine, scene, x, groundY, z) {
+export function buildLiftRock (engine, scene, x, groundY, z) {
   // Icosahedron, one subdivision: 80 flat faces, the right density for a faceted low-poly rock
   // (ART-STYLE.md — detail as geometry, never smooth-shaded). Non-indexed, so vertices are
   // duplicated per face: the perturbation is a function of DIRECTION, not of vertex index, or the
@@ -223,7 +224,7 @@ function buildLiftRock (engine, scene, x, groundY, z) {
   // it: shallow overlaps, which is every overlap a tire rolling onto a rock has, came back empty
   // and the truck settled straight through it. Deduped it is the same solid, described honestly.
   engine.addHull(body, _uniquePoints(pos.array), { friction: 0.95, group: GROUP_STATIC })
-  return { mesh, body }
+  return { mesh, body, proud: ROCK_PROUD }
 }
 
 /**

@@ -1,6 +1,6 @@
 ---
 id: DEC-710
-status: standing
+status: superseded
 decided: 2026-12-13
 area: world
 governs: BUG-326, DEC-706, DEC-693, data/menu-places.js, src/stage.js, menu

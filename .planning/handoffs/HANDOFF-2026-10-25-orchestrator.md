@@ -11,35 +11,61 @@ land their work on main, and keep the tracker page current. Read this file, then
 with the owner" (an engineer, not a programmer: gloss code and platform terms inline, never physics, maths,
 git or design). Resume word: `orchestrator`. Window title `CarGame  :8000`.
 
-## SHIP MODE state, 2026-12-22 (read this first; DEC-810)
+## SHIP MODE state, 2026-12-22 morning (read this first; DEC-810)
 
-The live list is `.planning/SHIP.md`. Owed pile: empty. The name is **The Roamer** (DEC-812). Owner-only work left:
-Steamworks, a domain, social handles, the go/no-go drive.
-- **On main today:** FEAT-397 exhaust ladder (e43ddf58), FEAT-402 contact shadow without the probe (44f158e8, DEC-811), the
-  hero truck's grille and bumper strip (6fc62a50), the POI drive-off prompt (7d7befa7), the phone click cue (d1a2543e), 60
-  tickets closed and 17 cut (16fba2fc).
-- **Lanes in flight** (each in `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`, WIP committed; a session restart
-  kills the agent but keeps the branch: read its `git log main..<branch>`, merge main in, finish or land):
-  A `aabb4f13bf39db0cd` story run closed to debug cheats and map teleport (FEAT-43/407/41) ·
-  D `a458460aaf2d53590` the menu loads straight into nature, no void, no truck drop (PERF-58) ·
-  G `ac8072aed74f1725a` the dragged view holds while parked (FEAT-420 redo: suspect brake counts as a pedal) ·
-  H `a0b495fb5e1e5dc0e` cockpit camera + the steering wheel turns (+ the cluster on the dash if cheap) ·
-  audit `a77af34ab42785e79` visual audit: ~50 frames on 3 random seeds, top-15 polish list, into `wip/visual-audit/2026-12-22/`.
+The live list is `.planning/SHIP.md`. The name is **The Roamer** (DEC-812). Nothing is pushed (DEC-092).
+
+### Morning summary: the night of 12-21 to 12-22 (owner asleep, "you're on your own")
+
+**Landed on main, each with its gates green on the merge:**
+- Lane A, a story run locks the debug panel and the map teleport out; `?debug=1` lifts both (a7d87666).
+- Lane D, the menu loads straight into the finished scene, no void, no drop (7cac8d30). Lane G, a dragged view holds while
+  parked (44a1871d). Lane H, the cockpit view, the wheel turns 17:1, the live cluster (1e02e3c0).
+- Owner's notes from the try-out (DEC-816, 7dc71890): BUG-339 the D-pad walks the Shop / Jobs chooser; pad steering
+  4.8 -> 2.0 rad/s at the road wheel; the screech starts at 2.5 m/s of slip and is full at 8.
+- Polish P1 the road drawn to the fog (FEAT-421: 454-490 m, was ~175 m) and the built edge fades by alpha, not dots
+  (ec2e32eb). P2 ground (56c8e317). P3 stream water (029fb3a7). P4 place pads planted, aspens varied (5b7b3eb0). P5 cockpit
+  cab, brake pool by day, strands (69665fd5). P6 the drive-off prompt per UI-STYLE (c93ee559). P7 far billboards for rocks
+  and bushes (FEAT-422, 49782757).
+- Lane W, 33 shop descriptions cut to two lines (FEAT-167 closed); the job givers speak: the owner's 18 item lines and
+  openers word for word, 76 more written; the offer board fills `[name]` (df11ba49).
+- The lift rock is back under the menu truck's camera-side front tire (owner's inbox note; DEC-817 supersedes DEC-710).
+
+**Rejected or dropped, and why:** P1's dusk retune (owner: dusk stands, DEC-814). Nothing else was rejected. Lane A's
+two-hour full-smoke retry loop under load 30-58 was stopped: a lane runs only its own smoke steps.
+
+**Checks on the final build:** PC full suite 233/233 green twice (bd9f635a, 6dd18ca0). On a quiet Mac: `cdp-smoke` PASS, 51
+steps, zero console errors; `pad-e2e` ALL OK. An earlier pad run failed 2 checks (DBL layout, clutch assist off) while gate
+runs shared the machine; the same code passed alone, so it is load, not a regression.
+
+**Known leftovers (none blocks the alpha):** free roam on Normal can still end a road before the fog (network radius 320 m);
+a few opaque materials keep the dot fade; P3 a ~4 m dark patch at some pond mouths; P5 the road is ~40 % of the cockpit frame;
+P6 not seen against a tutorial card; P7 the stand-in swap not watched in motion, cost from one invalid bench drive (150 vs
+137 draw calls median), High/Ultra unmeasured; P4 fps unmeasured; the new shop and giver text not yet seen on screen; the
+menu shows cream for a while on a loaded PC (re-evaluate on a quiet one). Steering can be nudged: 1.6 = one third, 2.4 = half.
+
+**Frames (main checkout, git-ignored):** `wip/polish/p1` .. `p7`, `wip/cockpit`, `wip/menu-rock`, the audit in
+`wip/visual-audit/2026-12-22/`. The before/after page's link is in `.planning/local-links.md` (key `night-1222-sheet`).
+
+**Running when this was written:** lane T, the trailer rough cut (DEC-815) into `wip/trailer/` (`roamer-rough-v1.mp4`,
+`SHOTS.md`, `clips/`). The PC: full suite on main@7e2029c2, then ONE 60-minute `--playtest` capture; it Taildrops the
+package (`tailscale file get <dir>`). Review it with the `playtest-review` skill only if the tutorial ended on its own
+(DEC-728), readers on Opus (DEC-730).
+
+**Owner-only work left:** Steamworks signup (not started), a domain, social handles, the trailer's music (a friend records
+dry blues/bluegrass guitar; the timing grid is in `wip/trailer/SHOTS.md`) and final cut, store copy, the go/no-go drive.
+One owed card: `claude-projects-migration` (the plan: `PLAN-2026-12-22-claude-projects-migration.md`).
+
+**Standing notes:**
 - **Trap:** Agent `isolation: "worktree"` branches from `origin/main` (stale, 12-11: pushes are owner-only). Every lane brief
-  starts with `git merge main` (or `git reset --hard main` on a fresh worktree). Lanes B and C hit it; A, D, G, H were told.
-- **Owed checks:** the PC runs the full gate suite on main@586000d0 at 02:05 (collect: `tools/pc-test.sh --get`). ONE full
-  `cdp-smoke` + `pad-e2e` on main on a quiet Mac after the lanes land (lane smokes ran on the stale base; `lab` "truck under
-  the world" and `uibatch` failed there under load ~45: recheck). Then one autoplay run.
-- **Next after the lanes:** polish lanes from the audit (look-only changes check by screenshots, DEC-097; one smoke per batch),
-  FEAT-167's 16 shop descriptions and FEAT-148's empty giver lines (agent writes), then SHIP.md section 2 (trailer rough cut
-  from the FEAT-391 replay cameras, Steam capsule + store copy).
-- **Owner's play server (12-22):** worktree `~/CodeShit/CarGame-play`, DETACHED at main, Vite on the tailnet address port 3940
-  (`node node_modules/.bin/vite --host <tailnet ip> --port 3940 --strictPort`; needs a copy of `.planning/local.json` for
-  the allowed host names). It is a snapshot so a landing never reloads the owner mid-drive: after each landing batch run
-  `git -C ../CarGame-play checkout --detach main` and tell the owner to reload.
-- **Models (DEC-813):** the ORCHESTRATOR is **Fable** (`model: fable` in this checkout's git-ignored local settings); lanes on **Opus 5.6** (`claude-opus-5-6`). `ANTHROPIC_DEFAULT_OPUS_MODEL` is set in the user
-  settings and a `lane` agent type pinned to 5.6 sits in the user agents folder; the `lane` type loaded mid-session and reports claude-opus-5-6 (use `subagent_type: lane` for every lane);
-  the env pin needs a session restart (`model: opus` still gave 5.5 on 12-22). Never leave the model unset (the orchestrator may be on Fable; DEC-730 keeps repeated work off Fable).
+  starts with `git reset --hard main`, a `node_modules` symlink and a copy of `.planning/local.json`.
+- **Browser jobs** go through `tools/chrome-slot.sh env CHROME_SLOTS=1 <cmd>`, one at a time, never while gates run.
+- **Owner's play server:** worktree `~/CodeShit/CarGame-play`, DETACHED at main, Vite on the tailnet address port 3940
+  (`node node_modules/.bin/vite --host <tailnet ip> --port 3940 --strictPort`; needs a copy of `.planning/local.json`). A
+  snapshot, so a landing never reloads the owner mid-drive: after each landing batch run
+  `git -C ../CarGame-play checkout --detach main` (not while a browser job runs from it) and tell the owner to reload.
+- **Models (DEC-813):** the ORCHESTRATOR is **Fable**; every lane is **Opus 5.6** via `subagent_type: lane`. Never leave
+  the model unset.
 
 ## Lanes are YOUR subagents (owner, 2026-11-09)
 The owner no longer talks to lanes, pastes their prompts or clears them. **You run each lane as a background
@@ -193,37 +219,15 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `bash ~/.claude/skills/window-title/scripts/title.sh <path>`.
 - Owner rules: n = 1 is not a calibration signal; a visual regression → revert first; fix the root, not the symptom.
 
-## Current state (2026-12-21 ~22:05; REWRITE this block, never append)
+## Current state (2026-12-22 morning; REWRITE this block, never append)
 
-**Landed 12-19..21 (each with gates + smoke + pad green):** FEAT-407 new-game words (DEC-794), FEAT-391 replay, FEAT-406 objective
-words, headlights row (DEC-806 supersedes DEC-771), free look holds while parked (DEC-796), FEAT-398 squeal (DEC-797), PERF-59 fog
-round 2 + Fog sliders (DEC-807), FEAT-405 card answers (DEC-790..793), FEAT-403 tutorial round 2 (DEC-799..805), FEAT-411 dyno key
-(DEC-798), FEAT-403 slice 12 goals (c0125493), FEAT-418 nature (6a3ce86d, DEC-809), playtest harness round 2 walk (6d0e95b3) and the
-run-12-20 harness fixes (b10c7e0d), FEAT-403 slice 8 card placement (c1d35c70: card-shots 34/45 -> 11/65 overlapping), squeal render
-Windows path fix (d7eab11a).
+The state is the morning summary at the top of this file. The 12-21 block that stood here (cards waiting on the owner,
+branches held for a look) was overtaken by ship mode: those branches landed or were cut (16fba2fc), and the owed pile holds
+one card. To read it: `git show 7e2029c2:.planning/handoffs/HANDOFF-2026-10-25-orchestrator.md`.
 
-**In flight:**
-- Blind review of the PC's 60-min run (tutorial ended on its own at 1969 s), package
-  wip/playtest/pc-2026-12-20T23-53-12/2026-12-20T23-53-12 (main checkout, git-ignored): readers + SYNTHESIS.md done, page PUBLISHED
-  (local-links key playtest-run-pc1220). STILL TO DO, skill steps 6-7, a Sonnet bookkeeping agent: merge its GAME findings into
-  .planning/dives/FEAT-400-playtest-game-findings.html (same problem = bump the run count), put its harness fixes (SYNTHESIS § 9, items
-  1-9: teleports may damage cargo, nearest-giver repetition, stuck-time miscount, no frames during parkNow) in one autoplay-lane brief,
-  log the run on the FEAT-400 ticket. Note: the code and seed matched run 12-20 (53aff37e == 6d0e95b3); the shop-loop fix (12f08bf3)
-  came after it.
-- Long browser jobs run ALONE (export CHROME_SLOTS=1) from a spare worktree, never the main checkout.
+**PC overflow (DEC-761):** online, and its session answers within minutes. `tools/pc-test.sh main` Taildrops a bundle,
+`tools/pc-test.sh --get` collects the log into `wip/pc-test/results/`. Received files wait in the Mac's Taildrop inbox until
+`tailscale file get <dir>`. The PC is the owner's from 18:00 to 02:00.
 
-**Follow-ups not yet dispatched:** slice-8 leftovers (camp panel slivers at Big, #13 job block at big-1280, hint toast under the skip
-badge), BUG-325 (job offer taller than 1280x720 at Big), BUG-338 (Big UI shop screen leaves 1280x720).
-
-**Built, waiting on an owner card (do not land before the answer):**
-- land/feat-402-drop-probe / land/feat-402-sky-probe (CarGame-land-sky, :3902): card feat402-brick1-keep. The `--cost` A/B never ran.
-- land/feat-397-distortion (CarGame-b326, :3899): card feat397-ladder-listen.
-
-**Other open cards:** feat403-s8-top-spot (new), feat418-bands-wide-look, feat403-round2-defaults, feat391-replay-try, perf59-fog2-look
-(its numbers become a new record that supersedes DEC-759 AND DEC-807 whole), feat411-dyno-key-look, feat403-larry-park-cue,
-feat403-live-card-look, playtest-game-findings-1220, feat120-clips, feat167-descs, givers-lines. Owed cards use {kind, tk, text, ...};
-title/body render blank.
-
-**PC overflow (DEC-761):** online. PC -> Mac Taildrop fixed 12-21: ProtonVPN's kill switch blocked tailnet TCP. Now the PC excludes
-the Tailscale app + 100.64.0.0/10, the Mac excludes the app; tested with Proton on at both ends. Received files wait in the Mac inbox
-until `tailscale file get <dir>`. The PC still runs main @ an older bundle: send d7eab11a+ so its run-all clears the squeal test.
+**Housekeeping not done:** `land/feat-390-autoplay` to archive, stale branches and ~80 worktrees (copy each `wip/` out
+before `git worktree remove`), `CarGame-f180-preview` holds an uncommitted `src/sky.js` (the owner's call).

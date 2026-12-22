@@ -33,7 +33,7 @@ import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
 import { makeQueryContacts, _triContacts } from './world-contacts.js'   // the wheels' and body's contact query (FEAT-70 tire cylinder inside)
 import { makeFuelState } from './fuel.js'
 import { makeVehicleState } from './vehicle-state.js'   // FEAT-41: the canonical vehicleState shape, shared with the menu stage
-import { MenuStage, dropBedRock, SHOW, createMenuOrbit, showSteps } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
+import { MenuStage, buildLiftRock, dropBedRock, SHOW, createMenuOrbit, showSteps } from './stage.js'                  // FEAT-41: the live 3D scene behind the menu AND every load
 import { DamageModel, DAMAGE_PARAMS, WHEEL_IDS, TIRE_IDS, TRACK_IDS, fatalMph } from './damage.js'    // SM-3: component condition model
 import { truckConfig, loadVerdict, tireCondCap, massLimits } from './load-verdict.js'   // FEAT-112: fits / warning / overload
 import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnostic condition readout (debug panel)
@@ -11460,7 +11460,8 @@ const _frameDue = createFrameCap()   // src/frame-cap.js
 // FEAT-365 (DEC-637): the show on the menu world — the stage's beats (src/stage.js dropBedRock, SHOW) played by the REAL truck
 // in the real physics world. On its first frame: the shot's lens and the place's sky clock; the camera fixed once from the seat
 // (data/menu-places.js MENU_CAM, so it frames the truck the way the stage frames its own); the truck parked where the seat put it,
-// engine off: already at rest on its struts, no drop (PERF-58, owner 2026-12-21: the world must not drop the truck again). DEC-710: NO lift rock here (the paper stage keeps its own): all four wheels land on the shoulder, level with it.
+// engine off: already at rest on its struts, no drop (PERF-58, owner 2026-12-21: the world must not drop the truck again). DEC-817 (owner, 2026-12-22: "put the rock back under the tire … on the camera side"): the stage's lift rock sits in the shoulder under
+// the front-left wheel (the camera's side: MENU_CAM looks at that wheel), built and settled onto behind the stage, so there is still no drop.
 // Each frame the world sim stays HELD (no input, no game systems): this steps the truck alone, like the stage, on the world's
 // wheel contacts, and drops the bed rocks on the stage's clock. Off (a load or the world takes the screen): the bed rocks are
 // removed, the lens and clock put back; the truck is the next seat's to place (every game start reseats it).
@@ -11474,16 +11475,29 @@ const _drag = createMenuOrbit(() => !!_show)
 // the next frame. Called after the frame's render, so a frame never flips from stage to world half way (the old first frame
 // drew the world before _menuShow had placed the camera: a sky-and-tree-trunks view from under the ground).
 const SETTLE_V = 0.01, SETTLE_N = 30, SETTLE_MAX = 600   // m/s and rad/s held for 0.5 s; at most 10 s of sim
+let _liftRock = null   // DEC-817: the menu world's lift rock { mesh, body, proud } while the menu shows; _menuShow(false) removes it
+const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's wheel contacts + the lift rock (a static body: queryContacts cannot see it)
+  const hits = queryContacts(cx, cy, cz, r, footprint, axle)
+  for (const h of physicsEngine.contactSphere({ x: cx, y: cy, z: cz }, r, { collidesWith: GROUP_STATIC })) {
+    if (h.body === _liftRock?.body) hits.push({ normal: h.normal, depth: h.depth, contactPoint: h.contactPoint, sizeR: h.sizeR })
+  }
+  return hits
+}
 function _menuSettle () {
   if (_menuBuilt || !_menuWorld || !_menuOpen || !_worldInit || !_menuSceneBuilt()) return
   const vs = vehicleState
+  if (!_liftRock) {
+    const fl = new THREE.Vector3(_mcLocal.target.x, 0, _mcLocal.target.z).applyQuaternion(vs.quaternion).add(vs.position)
+    _liftRock = buildLiftRock(physicsEngine, scene, fl.x, terrainSystem.analyticHeight(fl.x, fl.z, _qcHintAt(fl.x, fl.z)), fl.z)
+    vs.position.y += _liftRock.proud   // start clear of the rock; the settle below lowers the truck onto it, unseen
+  }
   vs.velocity.set(0, 0, 0); vs.angularVelocity.set(0, 0, 0)
   vs.ignition = makeIgnitionState(IGN_OFF); vs.drivetrain.engineRPM = 0   // a truck that has been sitting (stage.js reset)
   vs.handbrake = true; vs.parked = true; vs.throttle = 0; vs.brake = 0; vs.steerAngle = 0
   let n = 0, still = 0
   while (still < SETTLE_N && n < SETTLE_MAX) {
     debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
-    stepPhysics(vs, RANGER_PARAMS, PHYSICS_DT, queryContacts, engineCtx)
+    stepPhysics(vs, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
     n++
     still = vs.velocity.length() < SETTLE_V && vs.angularVelocity.length() < SETTLE_V ? still + 1 : 0
   }
@@ -11502,6 +11516,10 @@ function _showBegin () {
 function _menuShow (on, dt) {
   if (!on) {
     _drag.reset()
+    if (_liftRock) {
+      scene.remove(_liftRock.mesh); _liftRock.mesh.geometry.dispose(); _liftRock.mesh.material.dispose()
+      physicsEngine.destroyBody(_liftRock.body); _liftRock = null
+    }
     if (!_show) return
     debrisSystem.remove(_show.rocks)
     camera.fov = _show.fov; camera.filmOffset = 0; camera.updateProjectionMatrix(); skySystem.setTimeOfDay(_show.hour)
@@ -11512,7 +11530,7 @@ function _menuShow (on, dt) {
   // The stage's catch-up policy: at most 4 steps a frame, the rest dropped (slow motion, never a burst).
   _show.acc = showSteps(_show.acc, dt, () => {
     debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
-    stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, queryContacts, engineCtx)
+    stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, _showContacts, engineCtx)
     _show.t += PHYSICS_DT
     const i = _show.rocks.length
     // BUG-318: no rocks onto a strapped load (the boss's kit after a win; owner: "We don't need the rocks"). They land on
