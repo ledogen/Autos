@@ -17,7 +17,7 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 | B | Parked on a POI pad, engine off: the prompt says how to start and drive off (playtest soft-lock loop) | building |
 | C | Phone calls' `<click>` card draws as a sound cue, not a spoken line | building |
 | D | Menu loads straight into nature: no void, no truck drop (owner 12-21; PERF-58) | building |
-| E | Hero truck: grille gaps closed, body-coloured strip under the front bumper trimmed (owner inbox 12-22) | building |
+| E | Hero truck: grille gaps closed, body-coloured strip under the front bumper trimmed (owner inbox 12-22) | ✅ landed 6fc62a50 |
 | — | FEAT-397 exhaust ladder + FEAT-379 rock-slide sounds | ✅ landed e43ddf58 |
 | — | FEAT-402 contact shadow, no sky probe (DEC-811) | ✅ landed 44f158e8 |
 | F | Tracker bookkeeping: ~45 built tickets closed, the cuts listed under Later in MILESTONES.md | running |
