@@ -17,6 +17,8 @@
 //      corner and the centroid of each drawn triangle is tested against the composed surface there.
 //      Pre-fix the owner's capture (seed 2879661543, a stream running under its causeway) hung bed
 //      triangles up to 1.19 m over the pavement. Checked on the capture and on random seeds.
+//   5. SHORELINE — the drawn sheet's outline is in the ground: its edges tuck into the banks and its ends run
+//      under the road fill / the source and mouth bowls. The bare strip hung 0.6 m over the lip all round.
 //
 // Run: node test/stream-bed-drape.mjs   (exit 0 = pass)
 
@@ -25,7 +27,7 @@ import { TerrainSystem } from '../src/terrain.js'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { WaterSystem } from '../src/water.js'
-import { buildStreamBedMesh, buildStreamMesh, computeStreamSpans, streamSpans, streamWindowSig, WaterRenderer } from '../src/water-render.js'
+import { buildStreamBedMesh, buildStreamMesh, buildStreamSheet, computeStreamSpans, streamSpans, streamWindowSig, WaterRenderer } from '../src/water-render.js'
 import { makeTerrainHeadless, makeNoise } from './lib/terrain-headless.mjs'
 
 const SEED = 6
@@ -97,6 +99,36 @@ const dryPct = rows ? (100 * dryRows / rows) : 0
 log(dryPct >= 60, 'DRY-SHOULDER', `${dryPct.toFixed(1)}% of rows show cobble shoulder above the waterline (need ≥60%; flat first-cut = 0%)`)
 const wetPct = rows ? (100 * wetRows / rows) : 0
 log(wetPct >= 85, 'WET-BED', `${wetPct.toFixed(1)}% of rows keep the ribbon center at/under the water surface (need ≥85%)`)
+
+// ── The drawn water's outline is in the ground ──────────────────────────────────────────────────
+{
+    // Share of outline vertices (an edge used by one triangle only) at most 5 cm above the composed ground, inside the window.
+    const tucked = (pos, idx) => {
+        const key = (i) => [0, 1, 2].map(a => pos[i * 3 + a].toFixed(3)).join(), edges = new Map(), at = new Map()
+        for (let t = 0; t < idx.length; t += 3) for (let k = 0; k < 3; k++) {
+            const a = key(idx[t + k]), b = key(idx[t + (k + 1) % 3]), e = a < b ? `${a}|${b}` : `${b}|${a}`
+            edges.set(e, (edges.get(e) ?? 0) + 1); at.set(a, idx[t + k])
+        }
+        const rim = new Set([...edges].filter(([, n]) => n === 1).flatMap(([e]) => e.split('|')))
+        let n = 0, ok = 0
+        for (const k of rim) {
+            const [x, y, z] = [0, 1, 2].map(a => pos[at.get(k) * 3 + a])
+            if (Math.abs(x - CENTER.x) > 480 || Math.abs(z - CENTER.z) > 480) continue
+            n++; if (y <= surfaceAt(x, z).h + 0.05) ok++
+        }
+        return { n, ok }
+    }
+    const sum = [0, 0, 0, 0]; let tris = 0, stripTris = 0
+    for (const st of streams) {
+        const sp = streamSpans(st, bbox, surfaceAt); if (!sp) continue
+        const strip = buildStreamMesh(st, null, bbox, surfaceAt, sp), bed = buildStreamBedMesh(st, null, bbox, surfaceAt, sp)
+        const p = buildStreamSheet(st, null, sp, strip, bed, surfaceAt).geometry.attributes.position.array
+        const a = tucked(p, Array.from({ length: p.length / 3 }, (_, i) => i)), b = tucked(strip.geometry.attributes.position.array, strip.geometry.index.array)
+        sum[0] += a.ok; sum[1] += a.n; sum[2] += b.ok; sum[3] += b.n; tris += p.length / 9; stripTris += strip.geometry.index.count / 3
+    }
+    const pct = 100 * sum[0] / sum[1]
+    log(pct >= 90, 'SHORELINE', `${pct.toFixed(1)}% of the drawn sheet's ${sum[1]} outline points sit in the ground (need ≥90%; bare strip ${(100 * sum[2] / sum[3]).toFixed(1)}%); ${tris} triangles, strip ${stripTris}`)
+}
 
 // ── Determinism ─────────────────────────────────────────────────────────────────────────────────
 {
@@ -197,9 +229,10 @@ function overDeck(w, bb, sAt) {
     for (const st of w.streamsInBBox(bb.minX, bb.minZ, bb.maxX, bb.maxZ)) {
         const sp = streamSpans(st, bb, sAt)
         let touchesRoad = false
-        for (const m of [buildStreamBedMesh(st, null, bb, sAt, sp), buildStreamMesh(st, null, bb, sAt, sp)]) {
+        const bed = buildStreamBedMesh(st, null, bb, sAt, sp), strip = buildStreamMesh(st, null, bb, sAt, sp)
+        for (const m of [bed, strip, strip && buildStreamSheet(st, null, sp, strip, bed, sAt)]) {
             if (!m) continue
-            const pos = m.geometry.attributes.position.array, idx = m.geometry.index.array
+            const pos = m.geometry.attributes.position.array, idx = m.geometry.index?.array ?? Array.from({ length: pos.length / 3 }, (_, i) => i)
             for (let t = 0; t < idx.length; t += 3) {
                 tris++
                 const P = [0, 1, 2].map(k => idx[t + k] * 3)
