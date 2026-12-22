@@ -83,10 +83,10 @@ export const SHOTS = {
   } },
   piano: { seed: 1193926225, story: true, desc: 'the piano on the road to its new house, unhurried', run: async (T, n) => {
     await T.js(`${BLUE}; ${STOCK}`); await pianoAboard(T)
-    const P = lane([[-643, -1035], [-640, -1051], [-635, -1066], [-628, -1080], [-619, -1094], [-610, -1107], [-600, -1119], [-589, -1131], [-577, -1141], [-563, -1150], [-549, -1158], [-535, -1164], [-520, -1169], [-504, -1173], [-490, -1180], [-477, -1189], [-466, -1201], [-458, -1214], [-453, -1230], [-451, -1245]].reverse(), 1.9)
-    await T.film(n, { secs: 13, hour: 15.5, at: at0(P), pre: 3, drive: `window.__T.follow(${JSON.stringify(P.slice(1).map(p => [...p, 50]))}, { throttle: 0.2 })`,
-      cuts: [[0, { t: 'side', off: [-3.4, 2.7, 4.6], off2: [-3.0, 2.4, 4.0], over: 6, aim: [0, 1.0, -0.6], fov: 46, tau: 0.5 }],
-        [9.5, { t: 'dolly', g: 1, p: [-549.2, 1.5, -1146.6], p2: [-566.4, 1.5, -1136.2], over: 5, up: 0.5, fov: 32 }]] })
+    // The bump: a real step in the road at (-180, -1084). At about 75 km/h the piano feels about 1.1 g there (one plink, no damage: its floor is 1.3 g).
+    await T.film(n, { secs: 12, hour: 13, at: [-281, -1147, -2.12], pre: 8.2, drive: `window.__T.ai(0.75, ${process.env.PACE ?? 0.8})`,
+      cuts: [[0, { t: 'side', off: [-3.4, 2.7, 4.6], off2: [-3.0, 2.4, 4.0], over: 14, aim: [0, 1.0, -0.6], fov: 46, tau: 0.5 }],
+        [14.6, { t: 'dolly', g: 1, p: [-122, 1.6, -1019], p2: [-117.5, 1.6, -1011], over: 5, up: 0.7, fov: 42 }]] })
   } },
   paid: { seed: 1193926225, story: true, desc: 'the piano handed over: the result card, the money counting up', run: async (T, n) => {
     const P = lane([[741, 690], [739, 675], [737, 660], [735, 645], [734, 637]], 1.6), S = [738.5, 700, 0.1]
@@ -129,7 +129,10 @@ export const SHOTS = {
   } },
   spill: { ...wood(45), secs: 7, desc: 'firewood in the bed off the crest at 45 km/h: three or four bundles go over the side',
     view: { t: 'side', off: [5.2, 2.3, 3], aim: [0, 0.7, 0.9], fov: 50, tau: 0.3 } },
-  wreck: { ...wood(55), secs: 9, desc: 'the same load at 55 km/h: off the bank, on the nose, over', cuts: [[0, { t: 'side', off: [4.6, 1.1, -3.4], aim: [0, 0.6, 0.3], fov: 50, tau: 0.3 }], [7.4, pan(-193.5, -511, 0.9, 25, { fov2: 50, over: 1.6 })]] },
+  haul: { ...road, desc: 'the road drive again with the firewood aboard: from behind, the roadside pass, the hairpin', pre: 3, secs: 26, prep: `${MODS}; window.__T.bundles(12)`,
+    cuts: [[0, { t: 'side', off: [2.6, 2.4, 6.4], aim: [0, 0.9, 0], fov: 48, tau: 0.35 }], [11.6, pan(-378.2, -133.8)], [15.3, side(3.6, 1.5, 2.6, -0.6)], [24, pan(-521, -240)]] },
+  haul2: { ...dip, desc: 'the road compression with the firewood aboard', prep: `${MODS}; window.__T.bundles(12)`, view: pan(-526, -574, 0.5) },
+  wreck: { ...wood(55), secs: 9, desc: 'the same load at 55 km/h: off the bank, on the nose, over', cuts: [[0, { t: 'side', off: [4.6, 1.1, -3.4], aim: [0, 0.6, 0.3], fov: 50, tau: 0.3 }], [7.1, pan(-193.5, -511, 0.9, 25, { fov2: 50, over: 1.6 })]] },
   // 0-12 s, quiet
   pond: park(3321769050, 2410.5, 235.8, 0.2, -37 * Math.PI / 180, 18, 7, { back: 15, right: 0.5, up: 1.1, fov: 34, aim: 1.2, side: 0.5 }, { desc: 'parked by the pond, low sun' }),
   valley: park(1193926225, 900, 540, 5.89, 1.8, 8.4, 7, { back: 11, right: 3, up: 1.9, fov: 42, side: 1.5 }, { desc: 'the truck in the grass over the valley road' }),
