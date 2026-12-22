@@ -147,6 +147,10 @@ export class RoadMeshSystem {
             polygonOffsetUnits:  params.roadPolygonOffsetUnits  ?? -1,
         })
 
+        // PERF-59 far roads: the road never takes the built-edge dissolve (sky.js); past the last tile the far ring's ribbon
+        // carries it on in this same material (terrain-far.js farRoadRibbon).
+        this._material.defines = { NO_EDGE_DISSOLVE: '' }
+
         // FEAT-05: procedural gravel bump on the DIRT SHOULDER only. The shoulder skirt verts
         // are warm dirt-brown (roadDirtColor) and the paved surface is neutral gray — markings
         // are now per-fragment (BUG-28), so they never tint vColor — so (vColor.r - vColor.b)
@@ -188,7 +192,7 @@ export class RoadMeshSystem {
                      float w  = max(fwidth(s), 1e-4);
                      float rise = smoothstep(-w, w, ph);
                      float fall = 1.0 - smoothstep(onLen - w, onLen + w, ph);
-                     return clamp(rise * fall, 0.0, 1.0);
+                     return mix(clamp(rise * fall, 0.0, 1.0), onLen / period, smoothstep(0.5, 1.0, w / period));   // PERF-59: finer than a pixel → its mean
                  }\n` +
                 shader.fragmentShader
 
@@ -228,6 +232,9 @@ export class RoadMeshSystem {
                     float centerSpatial = 1.0 - smoothstep(RS_CENTER_HALF - aaL, RS_CENTER_HALF + aaL, abs(uLat));
                     float distEdge      = uRoadHalf - abs(uLat);
                     float edgeSpatial   = 1.0 - smoothstep(RS_EDGE_HALF - aaL, RS_EDGE_HALF + aaL, distEdge);
+                    // PERF-59 far roads: a stripe thinner than a pixel covers only its share of it (or a road far off reads white).
+                    centerSpatial *= min(1.0, 2.0 * RS_CENTER_HALF / aaL);
+                    edgeSpatial   *= min(1.0, 2.0 * RS_EDGE_HALF / aaL);
                     // Tier brightness + dash gating (matches roadQuality tiers).
                     // BUG-112: in a bore the asphalt's vertex colour carries the bore shade (base green 0.15);
                     // the paint takes the same factor, or the stripes glow down a dark tube.
@@ -632,6 +639,9 @@ export class RoadMeshSystem {
         this._pendingSet.delete(key)
         this._physicsHook?.disposeTile(key)   // FEAT-48: drop the engine trimesh with the visuals
     }
+
+    /** The ribbon material, for the far ring's road (TerrainSystem.farRoadMaterial). */
+    get material() { return this._material }
 
     /** Remove a tile entry's meshes from the scene and free their geometry (T-06-03). */
     _releaseEntry(entry) {
@@ -1453,6 +1463,7 @@ export class RoadMeshSystem {
     _getJunctionMaterial() {
         if (!this._junctionMaterial) {
             const m = this._material.clone()
+            m.defines = this._material.defines   // Material.copy drops them (PERF-59 far roads)
             m.polygonOffsetFactor = -4
             m.polygonOffsetUnits  = -4
             // THREE.Material.copy() copies a fixed property list and does NOT carry onBeforeCompile,

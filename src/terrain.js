@@ -602,7 +602,9 @@ export class TerrainSystem {
         // closes, built in the Worker pool from the same height() (src/terrain-far.js), swapped in whole.
         // Vertex colour, flat-shaded (ART-STYLE: faceted), no shadows, no physics, LAND to the fog. The polygon
         // offset pushes it behind the near chunks where both draw (a new row built before the ring re-centres).
-        this._far = { R: 0, mesh: null, hx: 0, hz: 0, key: '', epoch: -1, look: 0, wantKey: '', wantLook: 0, pending: false, seq: 0, ms: 0 }
+        // farRoadMaterial (set by main.js) is the road tiles' own: the far road's strip rides the ring as a child mesh (_farRoads).
+        this.farRoadMaterial = null
+        this._far = { R: 0, mesh: null, hx: 0, hz: 0, key: '', epoch: -1, look: 0, wantKey: '', wantLook: 0, road: null, roadRev: -1, pending: false, seq: 0, ms: 0 }
         this._chunksHidden = false   // setChunksVisible(false) (the lab) — wins over the far ring's visibility rule
         this._farTreeCb = new Map()  // PERF-59 F: requestFarTrees seq → callback
         this._farTreeSeq = 0
@@ -778,6 +780,8 @@ export class TerrainSystem {
         const E = f.R + CHUNK_SIZE   // past the fog's close: the camera sits up to ~a chunk off the hole centre
         const want = f.R > (k + 0.5) * CHUNK_SIZE && this._workers.length > 0
         this._farShellU.uNoShell.value.set((ccx - k) * CHUNK_SIZE, (ccz - k) * CHUNK_SIZE, (ccx + k + 1) * CHUNK_SIZE, (ccz + k + 1) * CHUNK_SIZE)
+        const rs = this._roadSystem   // the network arrived or changed: re-request, as a re-colour does
+        if (rs && (f.road !== rs || f.roadRev !== rs._networkRev)) { f.road = rs; f.roadRev = rs._networkRev; f.wantLook++ }
         f.wantKey = want ? `${k}|${E}` : ''
         if (f.mesh && (f.key !== f.wantKey || f.epoch !== this._epoch)) this._setFar(null)
         if (!want || f.pending) return
@@ -798,7 +802,32 @@ export class TerrainSystem {
         const w = this._workers[this._rrCursor]
         this._rrCursor = (this._rrCursor + 1) % this._workers.length
         w.postMessage({ type: 'far', seq: ++f.seq, epoch: this._epoch, key: f.wantKey, look: farLook(this._params),
-            hx, hz, k, E, s: farSpacing(k) })
+            hx, hz, k, E, s: farSpacing(k), roads: this._farRoads((hx + 0.5) * CHUNK_SIZE, (hz + 0.5) * CHUNK_SIZE, E) })
+    }
+
+    /**
+     * PERF-59 far roads: the network's runs within E m of (x, z), for the Worker (terrain-far.js farRoadRibbon's `roads`).
+     * Deck heights are the run profile's (cached per run), the ones the road tiles and the carve read.
+     * @private
+     */
+    _farRoads(x, z, E) {
+        const rs = this._roadSystem, runs = [], at = { gradeY: 0, tx: 1, tz: 0 }
+        if (!this.farRoadMaterial) return null
+        for (const [key, e] of rs?._network ?? []) {
+            const near = (p) => Math.abs(p.x - x) < E && Math.abs(p.z - z) < E
+            let i0 = e.points.findIndex(near)
+            if (i0 < 0) continue
+            const i1 = Math.min(e.points.length, e.points.findLastIndex(near) + 3)   // a section past the edge each way
+            i0 = Math.max(0, i0 - 2)
+            const pts = new Float32Array((i1 - i0) * 6), arc0 = e.arcOrigin ?? 0
+            for (let i = i0; i < i1; i++) {
+                const p = e.points[i], arc = e.polyCum[i] - arc0
+                rs.runProfile(arc, key, at)
+                pts.set([p.x, at.gradeY, p.z, arc, at.tx, at.tz], (i - i0) * 6)
+            }
+            runs.push({ key, spans: e.tunnelSpans ?? null, pts })
+        }
+        return { half: this._params.roadHalfWidth, dirt: this._params.roadDirtColor, runs }
     }
 
     /** PERF-59: is every chunk of the (2k+1)² square around (cx, cz) built? @private */
@@ -853,6 +882,7 @@ export class TerrainSystem {
         const f = this._far
         if (f.mesh) {
             this._scene.remove(f.mesh)
+            for (const c of f.mesh.children) c.geometry.dispose()
             f.mesh.geometry.dispose()   // a fresh geometry each swap: dispose frees its GPU buffers (BUG-72)
             f.mesh = null
         }
@@ -860,6 +890,14 @@ export class TerrainSystem {
             const m = new THREE.Mesh(geom, this._farMaterial)
             m.position.set(d.ox, 0, d.oz)
             m.visible = !this._chunksHidden
+            if (d.road?.idx.length && this.farRoadMaterial) {
+                const rg = new THREE.BufferGeometry()
+                for (const [name, a, n] of [['position', d.road.pos, 3], ['normal', d.road.nor, 3], ['color', d.road.col, 3], ['aMark', d.road.mark, 4]]) rg.setAttribute(name, new THREE.BufferAttribute(a, n))
+                rg.setIndex(new THREE.BufferAttribute(d.road.idx, 1))
+                const rm = new THREE.Mesh(rg, this.farRoadMaterial)
+                rm.receiveShadow = true   // as the road tiles: the same shader program
+                m.add(rm)
+            }
             this._scene.add(m)
             f.mesh = m
             f.hx = d.hx; f.hz = d.hz; f.key = d.key; f.epoch = d.epoch

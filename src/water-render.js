@@ -492,6 +492,7 @@ export class WaterRenderer {
         this.bedMaterial = new THREE.MeshStandardMaterial({
             map: _cobbleTex.map, normalMap: _cobbleTex.normalMap,
             roughness: 0.95, metalness: 0.0,
+            alphaToCoverage: true,   // the built-edge dissolve (sky.js)
         })   // NOTE: the ribbon's triangles wind face DOWN, so front-side culling hides this bed from above. Turned visible
              // (side: BackSide) it is a hard-edged dark band on the bank and a stripe under ponds; the bank reads better bare.
         this._meshes = new Map()   // feature key -> mesh (dedup / reuse); bed ribbons keyed "<key>|bed"

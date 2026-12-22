@@ -581,13 +581,30 @@ if (skyGlare.w > 0.5) {
   vec3 fogW = vFogView * mat3(viewMatrix);   // view → world (the rotation's transpose)
   #if defined(TREE_EDGE)
   // PERF-59 F (DEC-732, DEC-733): the trees end at their OWN edge — where the far billboards hand off to the far ring's
-  // canopy shell (setTreeEdge), not at the built edge; same screen-door dissolve.
-  if (skyTreeEdge.y > skyTreeEdge.x && smoothstep(skyTreeEdge.x, skyTreeEdge.y, length(fogW.xz)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  // canopy shell (setTreeEdge), not at the built edge; same dissolve.
+  float edgeK = skyTreeEdge.y > skyTreeEdge.x ? 1.0 - smoothstep(skyTreeEdge.x, skyTreeEdge.y, length(fogW.xz)) : 1.0;
   #elif !defined(FOG_LAND) && !defined(NO_EDGE_DISSOLVE)   // NO_EDGE_DISSOLVE: ground cover + litter, which end inside the band (prop-palette.js)
   // PERF-59 THE BUILT EDGE: the land (FOG_LAND: chunks, far ring) runs on to the fog's close; everything that
-  // stands on the built chunks (trees, POIs, road tiles, water…) ends at the built edge, dissolving over its last
-  // stretch (screen-door: interleaved gradient noise against the ramp) so it fades in rather than pops.
-  if (skyEdge.y > skyEdge.x && smoothstep(skyEdge.x, skyEdge.y, length(fogW.xz)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  // stands on the built chunks (rocks, POIs, water…; not the road, which the far ring carries on) ends at the built edge, dissolving over its last
+  // stretch so it fades in rather than pops.
+  float edgeK = skyEdge.y > skyEdge.x ? 1.0 - smoothstep(skyEdge.x, skyEdge.y, length(fogW.xz)) : 1.0;
+  #else
+  #define NO_EDGE_K
+  #endif
+  #ifndef NO_EDGE_K
+  // HOW IT DISSOLVES (polish P1): through alpha, so it reads as translucent, not as a dot screen. A transparent material
+  // blends; an opaque one with alphaToCoverage hands alpha to the MSAA (the hardware keeps that share of the pixel's 4
+  // samples; it is snapped to those 1/4 steps because Apple's hardware dots between them). Everything big carries that
+  // flag (props, stream bed, models); any other opaque material falls back to the 1-pixel screen door.
+  #ifdef OPAQUE
+  if (edgeK < 1.0 && edgeK <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+  #else
+  #ifdef ALPHA_TO_COVERAGE
+  edgeK = floor(edgeK * 4.0 + 0.5) * 0.25;
+  #endif
+  if (edgeK <= 0.0) discard;
+  gl_FragColor.a *= edgeK;
+  #endif
   #endif
   #ifdef FOG_EXP2
   // DEC-807 THE CURVE: extinction σ(u) = near + (far − near)·u^p at u = distance / reach, integrated to the optical depth
@@ -605,6 +622,9 @@ if (skyGlare.w > 0.5) {
 }
 #endif
 `
+// An alphaToCoverage lit material is still opaque inside: alpha 1 (never a texture's or a glTF factor's), so only the edge
+// dissolve above thins it. (The billboards, the other user, write their own alpha in their own shader.)
+THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace('#ifdef OPAQUE', '#if defined( OPAQUE ) || defined( ALPHA_TO_COVERAGE )')
 // THE FOG CUBE's face shader: what the fog fades to in this direction, graded, not yet encoded.
 const FOG_BAKE_FRAG = /* glsl */`
 ${HAZE_GLSL}${GRADE_GLSL}

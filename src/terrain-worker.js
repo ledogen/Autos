@@ -9,8 +9,8 @@
  *   in  { type: 'init', worldSeed, params }       — (re)seed the three noise layers
  *   in  { type: 'generate', cx, cz, key, epoch }  — build one 65×65 heightmap
  *   out { key, cx, cz, heights, epoch }           — heights.buffer transferred (zero-copy)
- *   in  { type: 'far', seq, epoch, key, hx, hz, k, E, s, look }  — PERF-59: build the far ring (terrain-far.js)
- *   out { type: 'far', seq, epoch, key, hx, hz, k, pos, col, can, idx, ox, oz, ms }  — buffers transferred
+ *   in  { type: 'far', seq, epoch, key, hx, hz, k, E, s, look, roads }  — PERF-59: build the far ring (terrain-far.js)
+ *   out { type: 'far', seq, epoch, key, hx, hz, k, pos, col, can, idx, ox, oz, road, ms }  — buffers transferred
  *   in  { type: 'farTrees', seq, chunks, params, s }   — PERF-59 F: the far forest (terrain-far.js farTreesOfChunk)
  *   out { type: 'farTrees', seq, chunks, offs, data, ms } — chunk c's records are data[offs[c] .. offs[c + 1]]
  *
@@ -39,9 +39,9 @@ self.onmessage = function (e) {
         const t0 = performance.now()
         const d = e.data
         const r = buildFarRing((x, z) => height(x, z, noise.noiseCoarse, noise.noiseFine, noise.noiseRegional, params),
-            { hx: d.hx, hz: d.hz, k: d.k, E: d.E, s: d.s, seed: worldSeed, look: d.look })
+            { hx: d.hx, hz: d.hz, k: d.k, E: d.E, s: d.s, seed: worldSeed, look: d.look, roads: d.roads })
         self.postMessage({ type: 'far', seq: d.seq, epoch: d.epoch, key: d.key, hx: d.hx, hz: d.hz, k: d.k, ...r, ms: performance.now() - t0 },
-            [r.pos.buffer, r.col.buffer, r.can.buffer, r.idx.buffer])
+            [r, r.road ?? {}].flatMap((g) => Object.values(g)).filter(ArrayBuffer.isView).map((a) => a.buffer))
         return
     }
     if (e.data.type === 'farTrees' && noise) {

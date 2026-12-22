@@ -27,6 +27,7 @@ import { smooth01, hash2 } from './seed.js'
 import { biomeAt, BIOME } from './biome.js'
 import { BIOME_PARAMS } from '../data/biomes.js'
 import { scatterChunkGen, scatterLitterGen } from './props/prop-scatter.js'
+import { roadQuality } from './road-quality.js'
 
 // FEAT-05/FEAT-85: the vegetation share of a ground sample — flat enough (below grassSlopeMax,
 // feathered from half of it) AND below the treeline (feathered lo→hi). One definition, three
@@ -76,12 +77,14 @@ const BIOME_STEP = 64         // m between forest-vs-meadow samples, bilinear be
  * @param {number} o.seed      world seed (biomeAt's meadow mask)
  * @param {object} o.look      colour rule: linear rgb [r,g,b] dirt/grass/meadow/rock/canopy, the biome
  *                             thresholds (terrain.js _farLook) and forest (tint strength 0..1)
- * @returns {{pos: Float32Array, col: Float32Array, can: Float32Array, idx: Uint32Array, ox: number, oz: number}}
+ * @param {object} [o.roads]   the roads out there (see farRoadRibbon): the land is benched to their grade
+ * @returns {{pos: Float32Array, col: Float32Array, can: Float32Array, idx: Uint32Array, ox: number, oz: number, road: object|null}}
+ *          road: the far road ribbon's {pos, nor, col, mark, idx} in the same frame
  *          can: per vertex [rise m, forest share 0..1] for the canopy shell (CANOPY_H)
  *          positions are relative to (ox, 0, oz), the hole's min corner — the mesh's position
  */
 export function buildFarRing(h, o) {
-    const { hx, hz, k, E, s, seed, look: L } = o
+    const { hx, hz, k, E, s, seed, look: L, roads } = o
     const C = CHUNK_SIZE
     const ox = (hx - k) * C, oz = (hz - k) * C          // hole min corner (world)
     const holeN = (2 * k + 1) * C / s                    // hole width in cells
@@ -149,6 +152,20 @@ export function buildFarRing(h, o) {
              + (forest[(bj + 1) * BN + bi] * (1 - ti) + forest[(bj + 1) * BN + bi + 1] * ti) * tj
     }
 
+    // PERF-59 far roads: the ring has no carve, so a road's cut would bury it and its fill leave it hanging. Every node of a
+    // cell the pavement crosses goes FAR_ROAD_SINK under the lowest deck crossing there (NaN: no road), forest off.
+    const bench = new Float32Array(NN * NN).fill(NaN)
+    for (const { pts, spans } of roads?.runs ?? []) for (let p = 0; p < pts.length; p += 6) {
+        if (inSpans(spans, pts[p + 3])) continue
+        for (let q = -1; q <= 1; q++) {
+            const i = Math.floor((pts[p] - pts[p + 5] * q * roads.half - ox) / s) + pad
+            const j = Math.floor((pts[p + 2] + pts[p + 4] * q * roads.half - oz) / s) + pad
+            if (i < 0 || j < 0 || i >= NN - 1 || j >= NN - 1) continue
+            const y = pts[p + 1] - FAR_ROAD_SINK
+            for (const n of [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)]) if (!(bench[n] <= y)) bench[n] = y
+        }
+    }
+
     // Emit cells: outside the hole, centre within E. Vertices on demand (shared, indexed).
     const vid = new Int32Array(NN * NN).fill(-1)
     const maxV = NN * NN + 8 * holeN
@@ -163,7 +180,8 @@ export function buildFarRing(h, o) {
         const rockShare = Math.max(smooth01(L.cliffLo, L.cliffHi, slope), smooth01(L.treeLo, L.treeHi, hh),
             smooth01(L.knollLo, L.knollHi, rel) * L.knollRock)
         const rockW = Math.pow(rockShare, L.gamma)
-        const fS = slope >= BIOME_PARAMS.rockSlopeMin ? 0 : forestAt(i, j), fW = fS * L.forest
+        const onRoad = !Number.isNaN(bench[n])
+        const fS = onRoad || slope >= BIOME_PARAMS.rockSlopeMin ? 0 : forestAt(i, j), fW = fS * L.forest
         Cn[nv * 2] = fS * (CANOPY_H + CANOPY_JIT * (2 * hash2(i - pad + ox / s, j - pad + oz / s, seed) - 1)); Cn[nv * 2 + 1] = fS
         for (let c = 0; c < 3; c++) {
             const vg = L.grass[c] + (L.meadow[c] - L.grass[c]) * md
@@ -172,7 +190,7 @@ export function buildFarRing(h, o) {
             v += (L.canopy[c] - v) * fW
             Cl[nv * 3 + c] = v
         }
-        P[nv * 3] = (i - pad) * s; P[nv * 3 + 1] = hh; P[nv * 3 + 2] = (j - pad) * s
+        P[nv * 3] = (i - pad) * s; P[nv * 3 + 1] = onRoad ? bench[n] : hh; P[nv * 3 + 2] = (j - pad) * s
         vid[n] = nv
         return nv++
     }
@@ -202,7 +220,53 @@ export function buildFarRing(h, o) {
         if (facing) I.push(p, q, pb, q, qb, pb)
         else I.push(q, p, pb, qb, q, pb)
     }
-    return { pos: P.slice(0, nv * 3), col: Cl.slice(0, nv * 3), can: Cn.slice(0, nv * 2), idx: new Uint32Array(I), ox, oz }
+    return { pos: P.slice(0, nv * 3), col: Cl.slice(0, nv * 3), can: Cn.slice(0, nv * 2), idx: new Uint32Array(I), ox, oz,
+        road: roads ? farRoadRibbon(roads, ox, oz, holeN * s, cxw, czw, E, seed) : null }
+}
+
+export const FAR_ROAD_SINK = 0.5      // m the far land lies under the deck (the shoulder skirt hangs past it)
+const FAR_ROAD_SKIRT = [1.5, 1.2]     // m out, m down: the dirt shoulder
+const inSpans = (spans, arc) => !!spans?.some((t) => arc > t.s0 && arc < t.s1)
+
+/**
+ * PERF-59 far roads: the pavement from the built square's edge (where the full road tiles end) to the far ring's own edge,
+ * so a road runs into the fog like the land does. One flat strip per run at its deck grade plus a dirt shoulder each side:
+ * four verts a section, a section every ~8 m, no crown, camber, junction pad or tunnel. It wears the road tiles' own
+ * material (road-mesh.js), so aMark carries their lane markings on.
+ *
+ * @param {object} roads  { half: pavement half-width m, dirt: 0xRRGGBB, runs: [{ key, spans: tunnelSpans|null,
+ *                        pts: Float32Array of x, deck y, z, run arc, tangent x, tangent z per ~4 m sample }] }
+ * @param {number} W      hole width (m); the hole is [ox, ox + W] × [oz, oz + W]
+ */
+export function farRoadRibbon(roads, ox, oz, W, cxw, czw, E, seed) {
+    const P = [], N = [], C = [], M = [], I = [], half = roads.half, [out, down] = FAR_ROAD_SKIRT
+    const dirt = lin(roads.dirt), tar = [0.15, 0.15, 0.17]   // = road-mesh.js's asphalt, linear
+    const drawn = (pts, p) => {
+        const x = pts[p] - ox, z = pts[p + 2] - oz
+        return !(x > 0 && x < W && z > 0 && z < W) && Math.hypot(pts[p] - cxw, pts[p + 2] - czw) < E
+    }
+    for (const { key, spans, pts } of roads.runs) {
+        const section = (p) => {
+            const [x, y, z, arc, tx, tz] = pts.subarray(p, p + 6), q = roadQuality(arc, key, seed), v = P.length / 3
+            for (const [lat, dy, col] of [[-half - out, -down, dirt], [-half, 0, tar], [half, 0, tar], [half + out, -down, dirt]]) {
+                P.push(x + tz * lat - ox, y + dy, z - tx * lat - oz); N.push(0, 1, 0); C.push(...col)
+                M.push(dy ? 0 : lat, arc, q, dy ? 0 : 1)   // the shoulder wears no paint, as the tiles' skirts
+            }
+            return v
+        }
+        const end = pts.length - 6
+        let base = -1   // the previous section's first vertex (-1: not emitted)
+        for (let a = 0; a < end;) {
+            const b = Math.min(a + 12, end)
+            if ((drawn(pts, a) || drawn(pts, b)) && !inSpans(spans, pts[a + 3]) && !inSpans(spans, pts[b + 3])) {
+                const va = base >= 0 ? base : section(a), vb = section(b)
+                for (let j = 0; j < 3; j++) I.push(va + j, vb + j, va + j + 1, va + j + 1, vb + j, vb + j + 1)
+                base = vb
+            } else base = -1
+            a = b
+        }
+    }
+    return { pos: new Float32Array(P), nor: new Float32Array(N), col: new Float32Array(C), mark: new Float32Array(M), idx: new Uint32Array(I) }
 }
 
 /**

@@ -128,7 +128,10 @@ export function getModel (key) {
       // is unchanged. Set before buildPalette so variant clones inherit it.
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return
-        for (const m of [].concat(o.material)) if (m.side === THREE.DoubleSide) m.shadowSide = THREE.BackSide
+        for (const m of [].concat(o.material)) {
+          if (m.side === THREE.DoubleSide) m.shadowSide = THREE.BackSide
+          if (!m.transparent && !m.alphaTest) m.alphaToCoverage = true   // the built-edge dissolve (sky.js)
+        }
       })
       resolve({
         key, spec, template: gltf.scene, collision: spec.collision ?? null, failed: false,
