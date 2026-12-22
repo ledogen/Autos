@@ -62,6 +62,15 @@ function PAGE () {
       s.at = s.at ? s.at.map((x, i) => damp(x, g[i], r.tau ?? 0.08, dt)) : g
       return { p, at: s.at }
     },
+    // DOLLY: rides a straight rail p → p2 at constant speed (over `over` s, then on), whatever the truck does. at = the point it looks at;
+    // yaw = holds that heading (the way it looks, rad, level); neither: it follows the truck.
+    dolly: (r, vs, t, dt, s) => {
+      const k = t / r.over, p = r.p.map((x, i) => lerp(x, r.p2[i], k))
+      if (r.yaw != null) return { p, at: [p[0] + Math.sin(r.yaw) * 10, p[1] + (r.pitch ?? 0) * 10, p[2] + Math.cos(r.yaw) * 10] }
+      return r.at ? { p, at: r.at2 ? r.at.map((x, i) => lerp(x, r.at2[i], k)) : r.at } : { p, at: RIGS.pan({ ...r, v: null }, vs, t, dt, s).at }
+    },
+    // ZOOM: the camera stays put, the lens goes fov → fov2 (by equal ratios, so it reads as one steady push). at = a point; none: the truck
+    zoom: (r, vs, t, dt, s) => ({ p: r.p, at: r.at ?? RIGS.pan({ ...r, v: null }, vs, t, dt, s).at, fov: r.fov * (r.fov2 / r.fov) ** Math.min(1, t / r.over) }),
     // travels beside the truck on its own height above the ground: the body's roll, dive and squat show against it. off / aim = [right, up, back]
     side: (r, vs, t, dt, s) => {
       const y = yawOf(vs.quaternion); s.yaw = s.yaw == null ? y : s.yaw + wrap(y - s.yaw) * (1 - Math.exp(-dt / (r.tau ?? 0.25)))
@@ -88,14 +97,15 @@ function PAGE () {
     const t = drawn - st.t0, o = RIGS[r.t](r, vs, t, dt, st)
     cam.up.set(0, 1, 0); if (o.up) cam.up.copy(o.up)
     cam.position.set(...o.p); cam.lookAt(...o.at); cam.up.set(0, 1, 0)
-    const fov = r.fov2 ? lerp(r.fov, r.fov2, Math.min(1, t / r.over)) : r.fov ?? 40
+    const fov = o.fov ? o.fov : r.fov2 ? lerp(r.fov, r.fov2, Math.min(1, t / r.over)) : r.fov ?? 40
     f.fov = fov; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
   }
   /** A rig object, or the game's own 'chase' / 'hood' / 'cockpit'. The HUD is off either way.
-   *  g: 1 = the height in p is above the ground there, the one in at is above the truck. */
+   *  g: 1 = the height in p (and p2) is above the ground there, the one in at is above the truck. */
   T.view = w => {
     const own = typeof w === 'string'
-    if (w.g) w = { ...w, g: 0, p: [w.p[0], window.terrain(w.p[0], w.p[2]) + w.p[1], w.p[2]], at: w.at && [w.at[0], window.__vs.position.y + w.at[1], w.at[2]] }
+    const onG = p => p && [p[0], window.terrain(p[0], p[2]) + p[1], p[2]]
+    if (w.g) w = { ...w, g: 0, p: onG(w.p), p2: onG(w.p2), at: w.at && [w.at[0], window.__vs.position.y + w.at[1], w.at[2]] }
     T.rig = own ? null : w; st = null
     if (own) {
       f.setOn(false); cam.fov = 60; cam.updateProjectionMatrix()
@@ -219,11 +229,13 @@ export async function open ({ seed, story = false, draft = false, out }) {
     },
     /**
      * Film the page itself, menus and all, frame-stepped at 60 fps (a screenshot per frame). acts = [[s, async () => …], …]: what the
-     * player does, in node (T.js / T.hover / T.click). zoom = [x, y, w]: a 16:9 window of the page, drawn larger (type stays sharp).
+     * player does, in node (T.js / T.hover / T.click). zoom = [x, y, w]: a 16:9 window of the page, drawn larger (type stays sharp);
+     * zoom2 + over = the window it has moved to after `over` s: a slow push over a still page.
      * Not --draft: a real-time sound pass first, then `reset` puts the page back.
      */
-    filmUI: async (name, { secs, acts, zoom = [0, 0, 1920], reset }) => {
-      const f = join(out, name), N = Math.round(secs * 60), clip = { x: zoom[0], y: zoom[1], width: zoom[2], height: zoom[2] * 9 / 16, scale: 1920 / zoom[2] }
+    filmUI: async (name, { secs, acts, zoom = [0, 0, 1920], zoom2 = zoom, over = secs, reset }) => {
+      const f = join(out, name), N = Math.round(secs * 60)
+      const clipAt = t => { const [x, y, w] = zoom.map((a, i) => a + (zoom2[i] - a) * Math.min(1, t / over)); return { x, y, width: w, height: w * 9 / 16, scale: 1920 / w } }
       await size(1); await js(`window.__q('Ultra')`); await sleep(1500)
       if (!draft) {
         await js(`(() => { const ch = [], r = window.__uiRec = new MediaRecorder(window.__tapCtx.__tap.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 256000 })
@@ -238,7 +250,7 @@ export async function open ({ seed, story = false, draft = false, out }) {
       for (let i = 0; i < N; i++) {
         await js('new Promise(r => { const w = () => window.__go ? r() : setTimeout(w, 1); w() })')
         while (left.length && i / 60 >= left[0][0]) await left.shift()[1]()
-        const m = await c.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 96, clip, optimizeForSpeed: true })
+        const m = await c.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 96, clip: clipAt(i / 60), optimizeForSpeed: true })
         writeFileSync(join(dir, `${String(i).padStart(5, '0')}.jpg`), Buffer.from(m.result.data, 'base64'))
         await js('(() => { const g = window.__go; window.__go = null; g() })()')
       }
