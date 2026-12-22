@@ -109,7 +109,7 @@ import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
 import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
-import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
+import { ServiceCenter, goalFrom } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
 import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
 import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
@@ -9200,12 +9200,13 @@ function _goalLine (halfPoints) {
 }
 /** FEAT-403 slice 12 (DEC-805, owner: "Buy something to eat" "Get better camping gear" "Get better tires" And "Upgrade the
  *  truck" under "get 6 good deeds", each ticked off when done, never a popup): four quiet lines while the deed beat is the goal
- *  and the tutorial is over (Larry's call names them). The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
+ *  and the tutorial is over (Larry's call names them), each open one with the cheapest price that ticks it. The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
 const GOALS = [['eat', 'buy something to eat'], ['camp', 'get better camping gear'], ['tires', 'get better tires'], ['truck', 'upgrade the truck']]
 function _goalsHtml (goal) {
   const o = _campOffer()
   if (!goal || (o && o !== 'deeds') || _tutDrive()) return ''
-  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}</span>`).join('')}</span>`
+  const from = (k) => formatMoney(Math.round(goalFrom(k, daySystem.clockH()) * economySystem.tierNow() * 100) / 100)
+  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}, from $${from(k)}</span>`).join('')}</span>`
 }
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode

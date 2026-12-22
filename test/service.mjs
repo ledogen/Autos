@@ -41,7 +41,8 @@ import { DamageModel } from '../src/damage.js'
 import { InventorySystem } from '../src/inventory.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
-import { repairTargets, goalOf } from '../src/service.js'
+import { repairTargets, goalOf, goalFrom } from '../src/service.js'
+import { runShelves } from '../src/shop-stock.js'
 import { worstUnder } from '../src/service-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
@@ -503,6 +504,14 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('goals: any other better part fitted ticks truck; a part carried, a repair, a stock part do not',
       goalOf('buyAndFit', 'springsHD') === 'truck' && goalOf('fitFromInventory', 'turbo') === 'truck'
       && goalOf('buyToInventory', 'turbo') === null && goalOf('repair', 'engine') === null && goalOf('buyAndFit', 'dampersOEM') === null)
+    // the HUD's "from $N": a line some vendor sells, new; a cheaper used one on a shelf already seen beats it; reading it places nothing
+    { const was = runShelves.shops, p = PARTS.tireSport.price, rot = JSON.stringify(runShelves.rot)
+      runShelves.shops = {}
+      const fresh = goalFrom('tires', 10)
+      runShelves.shops = { x: { slots: [], tier: { tireSport: { id: 'tireSport', cond: 0.5, expiresAt: 20 } }, rolledTo: 10 } }
+      check('goals: "from $N" is the cheapest qualifying thing on sale now', fresh === p && goalFrom('tires', 10) === p / 2 && goalFrom('tires', 21) === p
+        && ['eat', 'camp', 'truck'].every(k => goalFrom(k, 10) > 0 && goalFrom(k, 10) < 100) && JSON.stringify(runShelves.rot) === rot, `${fresh} ${goalFrom('tires', 10)}`)
+      runShelves.shops = was }
     const ticks = []
     let w = 100
     const g = new ServiceCenter({ ...svc, money: () => w, spend: ($) => { if ($ > w + 1e-9) return false; w -= $; return true }, goal: (k) => ticks.push(k) })
