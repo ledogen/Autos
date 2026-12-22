@@ -23,6 +23,7 @@
  *                                          //   tunnel mouth) — nothing stands on it. Checked last at
  *                                          //   every placement, after its draws, so the streams and
  *                                          //   every other placement are unchanged.
+ *   poiPads() -> [{x, z, tx, tz, nx?, nz?, halfLen, halfWid, cornerR}]   // (optional): the story POIs' pads, to dress
  *   roadDist, waterAt, streamAt, waterNear, groundClassify   // water / stream / ground-class
  *                                          //   samplers (main.js makePropSamplers supplies all)
  * }
@@ -34,6 +35,7 @@
 import { mulberry32, seedFor, djb2, hash2 as _hash2, smooth01 as _smooth01 } from '../seed.js'
 import { FLORA_PARAMS } from '../../data/flora.js'
 import { biomeAt, BIOME } from '../biome.js'
+import { padSd } from '../road-carve.js'
 
 const lerp = (a, b, t) => a + (b - a) * t
 const irange = (rng, [lo, hi]) => Math.round(lo + (hi - lo) * rng())
@@ -57,6 +59,72 @@ function tintFor(rng, hex, jitter) {
   return [Math.min(1, r * j()), Math.min(1, g * j()), Math.min(1, b * j())]
 }
 
+/** Aspen's share of the trees at a spot: favored in meadows (low slope) and at elevation; pine on steeps. */
+function aspenShare(x, z, slope, elev, seed, S) {
+  let p
+  if (slope <= S.slopeMeadowMax)      p = 0.85
+  else if (slope >= S.slopeSteepMin)  p = 0.15
+  else                                p = lerp(0.85, 0.15, (slope - S.slopeMeadowMax) / (S.slopeSteepMin - S.slopeMeadowMax))
+  p *= 1 + S.aspenElevBias * (elev / S.elevRef)   // aspen ↑ with elevation
+  return Math.max(0.05, Math.min(0.95, p * (0.6 + 0.8 * biomeNoise(x, z, S.biomeNoiseFreq, seed))))
+}
+
+/** Stand one tree at (x, z) if the ground takes it. Every reject but skinCut comes BEFORE the first rng draw. */
+function standTree(out, cat, x, z, rng, samplers, P) {
+  const S = P.scatter
+  if (samplers.roadBlocked(x, z)) return
+  if (inPondWaterAt(samplers, x, z)) return       // FEAT-17: no trees standing in the pond
+  if (inStreamChannelAt(samplers, x, z)) return   // FEAT-25: no trees standing in the stream channel
+  if (slopeFrom(samplers, x, z) > S.slopeRejectMax) return
+  const cfg = P[cat]
+  // Uniform brightness jitter (NO hue shift) — instanceColor multiplies the WHOLE tree, so a
+  // colored tint would bleed the canopy hue onto the trunk (was greening the white aspen bark).
+  const b = 0.92 + rng() * 0.16
+  const t = {
+    cat, variant: (rng() * cfg.variants) | 0, x, z,
+    y: samplers.heightAt(x, z) - S.groundSink,    // sink so the base digs in (kills slope-float)
+    scale: frange(rng, cfg.instScale), rotY: rng() * Math.PI * 2,
+    // per-tree lean from vertical (pivots at the trunk base = geometry origin) — natural variation
+    tilt: rng() * S.treeTiltMax, tiltAz: rng() * Math.PI * 2,
+    tint: [b, b, b],
+  }
+  if (!(samplers.skinCut && samplers.skinCut(x, z))) out.push(t)
+}
+
+/**
+ * The POI pads whose dressing (scatter.poiDress) can land in chunk (cx, cz), each with its seed key and its outward
+ * normal (away from the road; a route house's pad carries only its tangent). Candidates are drawn per PAD, each from its
+ * own stream, and the chunk they land in keeps them, so the result does not depend on which chunks are streamed.
+ */
+function padsToDress(cx, cz, samplers, P) {
+  const D = P.scatter.poiDress, size = P.chunkSize
+  if (!D || !samplers.poiPads) return []
+  return samplers.poiPads().filter(q => {
+    const r = Math.hypot(q.halfLen, q.halfWid) + D.reach
+    return q.x + r > cx * size && q.x - r < (cx + 1) * size && q.z + r > cz * size && q.z - r < (cz + 1) * size
+  }).map(q => ({ q, kx: Math.round(q.x * 4), kz: Math.round(q.z * 4), nx: q.nx ?? -q.tz, nz: q.nz ?? q.tx }))
+}
+
+/** POI dressing, the solid half: the tree ring and bushes behind a pad. They keep the scatter's own 9 m off the pad. */
+function* poiBackdrop(out, cx, cz, worldSeed, samplers, P, placeBlob) {
+  const S = P.scatter, D = S.poiDress, size = P.chunkSize
+  for (const { q, kx, kz, nx, nz } of padsToDress(cx, cz, samplers, P)) {
+    const prng = mulberry32(seedFor(worldSeed, 'poiDress', kx, kz))
+    const nT = irange(prng, D.trees), nB = irange(prng, D.bushes)
+    for (let i = 0; i < nT + nB; i++) {
+      const tree = i < nT, r = mulberry32(seedFor(worldSeed, 'poiDressPt', kx, kz, i))
+      const a = Math.PI * (tree ? (i + r()) / nT : r())
+      const d = tree ? frange(r, D.treeBand) : S.roadExclusion + r() * (D.reach - S.roadExclusion)
+      const u = (q.halfLen + d) * Math.cos(a), v = (q.halfWid + d) * Math.sin(a)
+      const x = q.x + q.tx * u + nx * v, z = q.z + q.tz * u + nz * v
+      if (Math.floor(x / size) !== cx || Math.floor(z / size) !== cz) continue
+      if (!tree) placeBlob('bush', x, z, [0.18, 0.34], false, r)
+      else standTree(out, r() < aspenShare(x, z, slopeFrom(samplers, x, z), samplers.heightAt(x, z), worldSeed, S) ? 'aspen' : 'pine', x, z, r, samplers, P)
+      yield
+    }
+  }
+}
+
 /**
  * The TREE-CLUSTER pass — the first pass of a chunk's scatter, extracted so it has exactly one
  * definition and two callers: scatterChunkGen (which runs it as the head of the full scatter) and
@@ -71,8 +139,7 @@ function tintFor(rng, hex, jitter) {
 export function* treeClusterPass (rng, ox, oz, worldSeed, samplers, P = FLORA_PARAMS) {
   const S = P.scatter
   const size = P.chunkSize
-  const { heightAt, roadBlocked } = samplers
-  const skinCut = samplers.skinCut || (() => false)
+  const { heightAt } = samplers
   const out = []
   const slopeAt = (x, z) => slopeFrom(samplers, x, z)
 
@@ -81,25 +148,7 @@ export function* treeClusterPass (rng, ox, oz, worldSeed, samplers, P = FLORA_PA
     // per tree: it costs a slope sample plus a five-point relief ring, which is far too much to pay
     // 44 times a chunk, and a meadow that only half-cleared its own cluster would read as a thinned
     // patch rather than as open ground. Rejects BEFORE any rng draw, like roadBlocked.
-    if (ground !== BIOME.FOREST) return
-    if (roadBlocked(x, z)) return
-    if (inPondWaterAt(samplers, x, z)) return       // FEAT-17: no trees standing in the pond
-    if (inStreamChannelAt(samplers, x, z)) return   // FEAT-25: no trees standing in the stream channel
-    const slope = slopeAt(x, z)
-    if (slope > S.slopeRejectMax) return
-    const cfg = P[cat]
-    // Uniform brightness jitter (NO hue shift) — instanceColor multiplies the WHOLE tree, so a
-    // colored tint would bleed the canopy hue onto the trunk (was greening the white aspen bark).
-    const b = 0.92 + rng() * 0.16
-    const t = {
-      cat, variant: (rng() * cfg.variants) | 0, x, z,
-      y: heightAt(x, z) - S.groundSink,    // sink so the base digs in (kills slope-float)
-      scale: frange(rng, cfg.instScale), rotY: rng() * Math.PI * 2,
-      // per-tree lean from vertical (pivots at the trunk base = geometry origin) — natural variation
-      tilt: rng() * S.treeTiltMax, tiltAz: rng() * Math.PI * 2,
-      tint: [b, b, b],
-    }
-    if (!skinCut(x, z)) out.push(t)
+    if (ground === BIOME.FOREST) standTree(out, cat, x, z, rng, samplers, P)
   }
 
   const nClusters = S.clustersPerChunk
@@ -107,21 +156,11 @@ export function* treeClusterPass (rng, ox, oz, worldSeed, samplers, P = FLORA_PA
     const ccx = ox + rng() * size, ccz = oz + rng() * size
     const slope = slopeAt(ccx, ccz)
     const elev = heightAt(ccx, ccz)
-    const biome = biomeNoise(ccx, ccz, S.biomeNoiseFreq, worldSeed)
     // Which ground this cluster is standing on. FOREST places, MEADOW and ROCK clear it entirely —
-    // this is where the world's openings come from. Note this is a different thing from `biome`
-    // above, which is only the species mask (aspen vs pine) and has always been named that.
+    // this is where the world's openings come from. Not the species mask (aspenShare's biomeNoise).
     const ground = biomeAt(ccx, ccz, worldSeed, { heightAt, slopeAt })
 
-    // species probability: aspen favored in meadows (low slope) + at elevation; pine on steeps.
-    let pAspen
-    if (slope <= S.slopeMeadowMax)      pAspen = 0.85
-    else if (slope >= S.slopeSteepMin)  pAspen = 0.15
-    else                                pAspen = lerp(0.85, 0.15,
-                                            (slope - S.slopeMeadowMax) / (S.slopeSteepMin - S.slopeMeadowMax))
-    pAspen *= 1 + S.aspenElevBias * (elev / S.elevRef)   // aspen ↑ with elevation
-    pAspen = Math.max(0.05, Math.min(0.95, pAspen * (0.6 + 0.8 * biome)))
-    const cat = rng() < pAspen ? 'aspen' : 'pine'
+    const cat = rng() < aspenShare(ccx, ccz, slope, elev, worldSeed, S) ? 'aspen' : 'pine'
 
     const n = irange(rng, S.treesPerCluster)
     for (let k = 0; k < n; k++) {
@@ -393,6 +432,8 @@ export function* scatterChunkGen(cx, cz, worldSeed, samplers, params = FLORA_PAR
   }
   yield* scatterN(irange(rng, S.logsPerChunk), placeLog)
 
+  yield* poiBackdrop(out, cx, cz, worldSeed, samplers, P, placeBlob)   // own streams: no other placement shifts
+
   // ── Litter: zone rocks + FEAT-85 cover — additive, last, own rng streams ─────────────
   // Skipped for a chunk that will only ever billboard (opts.litter === false — PropSystem's
   // bbonly ring): nothing in these passes is drawn there, and they are the expensive half of
@@ -635,11 +676,11 @@ function* coverPass(out, cx, cz, worldSeed, samplers, P, h) {
   // groundAt reading already paid for — its height/slope stand in for two more terrain samples
   // (fixtures that return only {green, rock} fall back to the samplers).
   const skinCut = samplers.skinCut || (() => false)
-  const stand = (x, z, cat, prng, g) => {
+  const stand = (x, z, cat, prng, g, slopeMax = C.slopeMax) => {
     // The candidate's stream is its own (position-keyed), so an early return shifts nothing else.
     if (inPondWater(x, z) || inStreamChannel(x, z) || skinCut(x, z)) return
     if (padBlocked(x, z, 0.5)) return
-    if ((g && g.slope != null ? g.slope : slopeAt(x, z)) > C.slopeMax) return
+    if ((g && g.slope != null ? g.slope : slopeAt(x, z)) > slopeMax) return
     const cfg = P[cat]
     if (!cfg) return
     const gy = heightAt(x, z)
@@ -734,6 +775,25 @@ function* coverPass(out, cx, cz, worldSeed, samplers, P, h) {
       const g = groundAt(x, z)
       if (prng() > standProb(cat, g) * gate) continue
       stand(x, z, cat, prng, g)
+      yield
+    }
+  }
+
+  // ── the POI slopes (scatter.poiDress) ──────────────────────────────────────────────────
+  if (samplers.roadDist && P.grass) for (const { q, kx, kz, nx, nz } of padsToDress(cx, cz, samplers, P)) {
+    const D = S.poiDress, n = Math.round(D.coverAttempts * (C.density ?? 1))
+    for (let i = 0; i < n; i++) {
+      const prng = mulberry32(seedFor(worldSeed, 'poiCover', kx, kz, i))
+      const u = (2 * prng() - 1) * (q.halfLen + D.reach), v = -q.halfWid + prng() * (2 * q.halfWid + D.reach)
+      const dx = q.tx * u + nx * v, dz = q.tz * u + nz * v, x = q.x + dx, z = q.z + dz
+      if (Math.floor(x / size) !== cx || Math.floor(z / size) !== cz) continue
+      const sd = padSd(q, dx, dz)
+      if (sd < D.coverGap || sd > D.reach) continue
+      const patch = _smooth01(0.25, 0.55, noise2(x * 0.13, z * 0.13, worldSeed ^ 0x6c8e9cf5))   // ~8 m clumps
+      if (prng() > patch * (1 - 0.7 * sd / D.reach)) continue
+      if (samplers.roadDist(x, z) < S.roadExclusion) continue          // off the verge and the shoulder parking strip
+      const cat = prng() < D.tallFrac ? (prng() < D.sageFrac ? 'sage' : 'rye') : 'grass'
+      stand(x, z, cat, prng, groundAt(x, z), D.coverSlopeMax)
       yield
     }
   }

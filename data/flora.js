@@ -87,6 +87,22 @@ export const FLORA_PARAMS = {
     //    wavelength) so open ground has bare stretches and thick stretches, not a uniform stipple.
     // Randomness is keyed by world POSITION (not the chunk rng), so a chunk's cover is the same
     // whichever neighbors were streamed when it was scattered.
+    // ── POI dressing: every pad gets a backdrop and its cut slope grows back ────────────────
+    // A pad is dug into the hill and the scatter keeps 9 m clear of it, so the places the player parks at most were the
+    // barest in the world. Behind and beside each POI pad (never on its road side): a ring of the region's own trees and
+    // some bushes, held outside roadExclusion of the pad like every solid prop; and cover from `coverGap` out, which
+    // thins to `reach` and grows on the cut whatever the ground color (as the riverbanks do). Seeded per pad.
+    poiDress: {
+      reach:         26,        // m past the pad edge
+      trees:         [9, 14],   // candidates on the ring (steep ground, roads and water reject some)
+      treeBand:      [10, 21],  // m past the pad
+      bushes:        [10, 16],
+      coverAttempts: 620,       // x cover.density
+      coverGap:      2,         // m of bare ground kept round the pad: models hang up to 1.6 m past it
+      coverSlopeMax: 0.42,      // the cuts run to ~0.45 (measured on 26 pads); cover.slopeMax stops at 0.30
+      tallFrac:      0.4,       // sage and rye; the rest small grass
+      sageFrac:      0.75,      // of the tall kinds
+    },
     cover: {
       enabled:          true,     // tier-written: Low turns it off (new chunks skip the pass)
       density:          1.0,      // tier-written: × on the BACKCOUNTRY attempts (Normal 1, High/Ultra more; the wall is a road feature and does not scale)
@@ -135,11 +151,18 @@ export const FLORA_PARAMS = {
   aspen: {
     variants: 4,
     trunk:  { segCount: [3, 7], segLen: [1.6, 2.6], baseRadius: [0.16, 0.26],
-              taperPow: 1.4, topFrac: 0.32, bend: 0.10, sides: 6 },
+              taperPow: 1.4, topFrac: 0.32, bend: 0.10, sides: 5 },
     canopy: { radius: [1.8, 2.8], axisScale: [0.85, 1.7, 0.85], irregularity: 0.26,
-              noiseFreq: 1.6, subdiv: 1 },
-    // white aspen bark with black flecks (fleck = per-face dark patches baked at palette time)
-    barkColor: 0xeae7df, barkFleck: 0x242424, fleckChance: 0.22,
+              noiseFreq: 1.6, subdiv: 1,
+              // one silhouette per variant: x width, x height, taper (> 0 narrows the top), lean (m sideways per m up)
+              forms: [
+                { wide: 0.95, tall: 1.0,  taper: 0.32,  lean: 0 },      // tall, pointed
+                { wide: 1.35, tall: 0.68, taper: 0.12,  lean: 0 },      // low, broad
+                { wide: 0.72, tall: 1.12, taper: -0.10, lean: 0.10 },   // spindle
+                { wide: 1.05, tall: 0.85, taper: -0.30, lean: -0.22 },  // top-heavy, blown over
+              ] },
+    // white aspen bark with small black scars (prop-geometry.js makeBarkMarks; markHeight in m)
+    barkColor: 0xeae7df, barkFleck: 0x242424, markHeight: [0.12, 0.34],
     canopyColor: 0xa7c43b,
     instScale: [0.8, 1.35],
   },
