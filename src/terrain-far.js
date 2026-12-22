@@ -26,7 +26,7 @@ import { CHUNK_SIZE } from './terrain-height.js'
 import { smooth01, hash2 } from './seed.js'
 import { biomeAt, BIOME } from './biome.js'
 import { BIOME_PARAMS } from '../data/biomes.js'
-import { scatterTreePositions } from './props/prop-scatter.js'
+import { scatterChunkGen, scatterLitterGen } from './props/prop-scatter.js'
 
 // FEAT-05/FEAT-85: the vegetation share of a ground sample — flat enough (below grassSlopeMax,
 // feathered from half of it) AND below the treeline (feathered lo→hi). One definition, three
@@ -208,7 +208,7 @@ export function buildFarRing(h, o) {
 /**
  * PERF-59 option F (DEC-732): THE FAR FOREST — one chunk's trees for the billboards past the built edge.
  *
- * Positions: the near scatter's own tree pass (scatterTreePositions) on THE raw height(), with the samplers it is
+ * Positions: the near scatter's own passes (scatterChunkGen) on THE raw height(), with the samplers it is
  * handed off any road, stream, pond or tunnel mouth: analyticHeight IS height() there and analyticNormal is the same
  * 0.5 m central difference, so a tree stands exactly where the near scatter stands it. Roads, water and tunnels are
  * main-thread state: PropSystem applies those keep-outs as it commits (a chunk they touch can differ from its near
@@ -218,16 +218,28 @@ export function buildFarRing(h, o) {
  *
  * @param {(x:number, z:number) => number} h  THE height() (raw)
  * @param {object} P  the flora params (FLORA_PARAMS, as the main thread has them)
- * @returns {Float32Array} FAR_TREE_STRIDE floats per tree: x, y, z, scale, tint, axis x, y, z, kind (pine ? 16 : 0) + variant
+ * @returns {Float32Array} FAR_TREE_STRIDE floats per tree: x, y, z, scale, tint, axis x, y, z, kind (cat index × 16 + variant), 0
+ *
+ * After the trees, the chunk's ROCKS, BUSHES and BOULDERS (owner 2026-12-22), the near scatter's own passes the same way:
+ * x, base y, z, scale, seat (origin above the base), tint r, g, b, kind (+ 128 = from the litter pass: a zone rock), rotY.
+ * The rocks need P.blobRadius (each sinks by its own size), the zone rocks P.groundLook (what ground reads as rock / dirt).
  */
-export const FAR_TREE_STRIDE = 9
+export const FAR_TREE_STRIDE = 10
+export const FAR_CATS = ['aspen', 'pine', 'rock', 'bush', 'boulder']
+const runGen = (g) => { let r; do { r = g.next() } while (!r.done); return r.value }
 export function farTreesOfChunk(h, cx, cz, seed, s, P) {
     const normalAt = (x, z) => {   // = terrain.js analyticNormal (EPS 0.5) off the carve
         const nx = -(h(x + 0.5, z) - h(x - 0.5, z)) / 1, nz = -(h(x, z + 0.5) - h(x, z - 0.5)) / 1
         const len = Math.sqrt(nx * nx + 1 * 1 + nz * nz)
         return { x: nx / len, y: 1 / len, z: nz / len }
     }
-    const trees = scatterTreePositions(cx, cz, seed, { heightAt: h, normalAt, roadBlocked: () => false }, P)
+    const L = P.groundLook, S = { heightAt: h, normalAt, roadBlocked: () => false, blobRadius: P.blobRadius }
+    if (L) S.groundAt = S.groundClassify = (slope, hh) => ({ green: vegBlendOf(slope, hh, L.grassSlopeMax, L.treeLo, L.treeHi),
+        rock: Math.max(smooth01(L.cliffLo, L.cliffHi, slope), smooth01(L.treeLo, L.treeHi, hh)) })   // = terrain.js groundClassify
+    const all = runGen(scatterChunkGen(cx, cz, seed, S, P, { litter: false })), nBase = all.length
+    if (L) all.push(...runGen(scatterLitterGen(cx, cz, seed, S, { ...P, scatter: { ...P.scatter, cover: null } })))
+    all.forEach((t, i) => { const c = FAR_CATS.indexOf(t.cat); t.kind = c < 0 ? -1 : c * 16 + t.variant + (i >= nBase ? 128 : 0) })
+    const trees = all.filter((t) => t.kind >= 0)
     const out = new Float32Array(trees.length * FAR_TREE_STRIDE)
     const sink = P.scatter.groundSink
     trees.forEach((t, n) => {
@@ -236,12 +248,13 @@ export function farTreesOfChunk(h, cx, cz, seed, s, P) {
         let y
         if (fx + fz <= 1) { const ha = h(x0, z0); y = ha + (hb - ha) * fx + (hc - ha) * fz }
         else { const hd = h(x0 + s, z0 + s); y = hd + (hc - hd) * (1 - fx) + (hb - hd) * (1 - fz) }
+        if (t.kind >= 32) { out.set([t.x, y, t.z, t.scale, t.y - t.gy, t.tint[0], t.tint[1], t.tint[2], t.kind, t.rotY], n * FAR_TREE_STRIDE); return }
         // Trunk axis: the instance matrix's +Y (prop-system _buildPlaces: yaw rotY after a lean of tilt about
         // (cos tiltAz, 0, sin tiltAz)), so a far billboard leans like the near one.
         const st = Math.sin(t.tilt), vx = -Math.sin(t.tiltAz) * st, vz = Math.cos(t.tiltAz) * st
         const cr = Math.cos(t.rotY), sr = Math.sin(t.rotY)
         out.set([t.x, y - sink, t.z, t.scale, t.tint[0], vx * cr + vz * sr, Math.cos(t.tilt), -vx * sr + vz * cr,
-            (t.cat === 'pine' ? 16 : 0) + t.variant], n * FAR_TREE_STRIDE)
+            t.kind, 0], n * FAR_TREE_STRIDE)
     })
     return out
 }

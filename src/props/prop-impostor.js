@@ -19,7 +19,7 @@
  * whenever the sun crossed the view axis (owner 2026-10-26). Square capture region of side
  * S = max(width, height) so the quad never stretches.
  *
- * RENDER: one InstancedMesh per billboardable variant (IMPOSTOR_CATS × variants = 8 extra draw
+ * RENDER: one InstancedMesh per billboardable variant (IMPOSTOR_CATS × variants = 17 extra draw
  * calls, capacity-shared with the 3D pools' slot bookkeeping in prop-system). Cylindrical
  * billboard in the vertex shader (rotates about world +Y around the trunk-base anchor — trees
  * must not tip back when the camera looks down). alphaTest cutout, no blending, depth-tested and
@@ -35,14 +35,19 @@
 import * as THREE from 'three'
 
 /**
- * Categories worth billboarding: tall + numerous. Rocks/bushes are squat and cheap — excluded.
- * Boulders excluded (final user call 2026-07-18): a wide, mostly-horizontal mass reads badly as
- * a vertical quad from above; instead they render FULL 3D out to the billboard ring (see
- * prop-system BBONLY_3D_CATS) — ≤200 exist world-wide, so the tri cost is noise.
+ * Categories with a billboard. The trees swap at the 3D ring (`lodRing`); rocks and bushes (owner 2026-12-22) are squat
+ * and cheap, so they stay 3D through the whole prop ring and billboard only past it.
+ * Boulders have none (final user call 2026-07-18): a wide, mostly-horizontal mass reads badly as a vertical quad
+ * from above; they render FULL 3D all the way out (prop-system BBONLY_3D_CATS) — ≤200 exist, so the tri cost is noise.
  */
-export const IMPOSTOR_CATS = ['aspen', 'pine']
+export const TREE_CATS = ['aspen', 'pine']
+export const BLOB_CATS = ['rock', 'bush']
+// Rocks and bushes are baked from this far above the horizon (rad): from dead level a squat blob shows only its flanks, which
+// the high sun leaves dark, so a far slope of them read as black discs. A tree is tall: its level view is the right one.
+const BLOB_PITCH = 25 * Math.PI / 180
+export const IMPOSTOR_CATS = [...TREE_CATS, ...BLOB_CATS]
 
-const TILE_PX = 256            // px per variant tile (3×3 atlas, 768² RGBA16F = 4.7 MB + mips + a 2.4 MB depth buffer; 128 showed
+const TILE_PX = 256            // px per variant tile (17 tiles in 5×4: RGBA16F = 10.5 MB + mips + a 5 MB depth buffer; 128 showed
                                // visible stair-step cutout edges on mid-distance trees at 1200p)
 const LIT_GAIN = 1             // sun-term scale (1 = the 3D trees' own Lambert) — live-tunable via the
                                // Props GUI 'billboard sun contrast' slider (data/flora.js lod.litGain)
@@ -55,7 +60,8 @@ export class PropImpostors {
    *        system's canonical key-light DIRECTION (sun.position is the shadow-follow's business —
    *        at boot it still holds a placeholder, so it must not be used for the bake direction).
    */
-  constructor (renderer, lights) {
+  constructor (renderer, lights, blobEdge = null) {
+    this._blobEdge = blobEdge    // rocks + bushes: their own dissolve band, a uniform prop-system owns (null = the trees')
     this._renderer = renderer
     this._lights = lights
     this._entries = new Map()    // key "cat#v" -> { geo, size:S, height, uTile:Vector4, material, tilesIx }
@@ -148,7 +154,7 @@ export class PropImpostors {
         const S = Math.max(2 * halfW, height) * 1.02          // square capture side (+2% guard band)
         this._entries.set(cat + '#' + v, {
           geo, size: S, height, tilesIx: ix++,
-          uTile: new THREE.Vector4(), material: null,
+          uTile: new THREE.Vector4(), material: null, blob: BLOB_CATS.includes(cat),
         })
       })
     }
@@ -179,7 +185,8 @@ export class PropImpostors {
       // origin-centered so h/2 ≪ their visual middle). Without this the texture bottom was pinned to
       // the anchor, floating wide props by up to half the width/height difference.
       e.y0n = (e.height - e.size) / (2 * e.size)          // capture-bottom offset ÷ S (≤ 0)
-      e.material = this._makeBillboardMaterial(e.uTile, e.y0n)
+      e.material = this._makeBillboardMaterial(e.uTile, e.y0n, e.blob ? BLOB_PITCH : 0)
+      if (e.blob && this._blobEdge) e.material.uniforms.skyTreeEdge = this._blobEdge
     }
     this._bake()
     this._updateLightUniforms()
@@ -252,7 +259,8 @@ export class PropImpostors {
       // canopy at ground level with no trunk ("buried trees", user report 2026-07-17; confirmed
       // numerically by __impAtlasStats content span [0, 0.5] on every tile).
       cam.left = -S / 2; cam.right = S / 2; cam.top = S / 2; cam.bottom = -S / 2
-      cam.position.set(0, cy, 100)                     // side view down -Z, centered on the capture band
+      const pitch = e.blob ? BLOB_PITCH : 0
+      cam.position.set(0, cy + 100 * Math.sin(pitch), 100 * Math.cos(pitch))                     // side view down -Z (blobs: pitched), centered on the capture band
       cam.lookAt(0, cy, 0)
       cam.updateProjectionMatrix()
       cam.updateMatrixWorld(true)
@@ -274,12 +282,13 @@ export class PropImpostors {
     normals.dispose()
   }
 
-  _makeBillboardMaterial (uTile, y0n) {
+  _makeBillboardMaterial (uTile, y0n, pitch) {
     const material = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
         uAtlas: { value: null },      // bound lazily below (merge() would clone the texture ref)
         uNrm: { value: null },        // BUG-96: the normal atlas, bound with it
         uTile: { value: uTile },
+        uPitch: { value: new THREE.Vector2(Math.cos(pitch), Math.sin(pitch)) },   // the bake camera's pitch: turns the baked normals' frame
         uY0n: { value: y0n },         // capture-bottom offset ÷ S (see build()) — exact vertical anchor
         // The live rig's Lambert terms (_updateLightUniforms):
         uSunDir: { value: new THREE.Vector3(0, 1, 0) },
@@ -294,6 +303,7 @@ export class PropImpostors {
         attribute vec3 aAxis;         // trunk axis (unit) — the 3D tree's parametric lean
         uniform vec4 uTile;           // u0, v0, uSpan, vSpan
         uniform float uY0n;
+        uniform vec2 uPitch;
         varying vec2 vUv;
         varying vec3 vTint;
         varying vec3 vRight;          // the quad's frame in world space — the baked normal's x, y, z axes
@@ -316,8 +326,9 @@ export class PropImpostors {
           // BUG-96: no sun-side U mirror — the tile is the same from every azimuth (it is light-free);
           // the fragment shader shades it for the real sun from its baked normals in this frame.
           vRight = right;
-          vUp = aAxis;
-          vBack = cross(right, aAxis);
+          vec3 back = cross(right, aAxis);
+          vUp = aAxis * uPitch.x - back * uPitch.y;
+          vBack = back * uPitch.x + aAxis * uPitch.y;
           vUv = vec2(uTile.x + uv.x * uTile.z, uTile.y + uv.y * uTile.w);
           vec3 wp = aPos + right * (position.x * aSize)
                   + aAxis * ((position.y + 0.5 + uY0n) * aSize);
