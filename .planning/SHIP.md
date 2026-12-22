@@ -14,7 +14,7 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 | Lane | Item | Status |
 |---|---|---|
 | A | Story run is closed to debug cheats and map teleport (FEAT-43, FEAT-407 row 9, FEAT-41) | building |
-| B | Parked on a POI pad, engine off: the prompt says how to start and drive off (playtest soft-lock loop) | building |
+| B | Parked on a POI pad, engine off: the prompt says how to start and drive off (playtest soft-lock loop) | ✅ landed |
 | C | Phone calls' `<click>` card draws as a sound cue, not a spoken line | building |
 | D | Menu loads straight into nature: no void, no truck drop (owner 12-21; PERF-58) | building |
 | E | Hero truck: grille gaps closed, body-coloured strip under the front bumper trimmed (owner inbox 12-22) | ✅ landed 6fc62a50 |
@@ -32,7 +32,7 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 | Game name | **owner** | ✅ **The Roamer** (DEC-812, 2026-12-22); the title screen already reads it |
 | Steamworks account, app fee, tax/bank forms | **owner** | open — start now, it has lead time |
 | Domain + social accounts | **owner** | after the name |
-| Full gate suite + smoke + one autoplay run on the release build | agent | after section 1 |
+| Full gate suite + smoke + one autoplay run on the release build | agent | after section 1 — lane B's full smoke flaked at load ~45 on `lab` (truck under the world) and `uibatch` (2.2 s real-time wait): recheck both quiet |
 | Trailer rough cut (replay cameras + autopilot + ffmpeg) | agent; owner picks music and approves the cut | after section 1 |
 | Steam capsule art (in-game shots) + store copy draft | agent; owner approves | after the name |
 | Repo rename + web address move | agent, at the owner's command (push) | after the domain |
