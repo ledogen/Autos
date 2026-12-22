@@ -1,7 +1,7 @@
 ---
 id: FEAT-422
 type: feature
-status: open
+status: closed
 severity: minor
 opened: 2026-12-22
 source: owner, 2026-12-22 — "we have billboards for trees. Can you look into getting them for rocks and bushes as well? Doesn't necessarily have to be to the border. Just something."
