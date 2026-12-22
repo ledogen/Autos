@@ -65,7 +65,7 @@ export function onLine (poly, x, z) {
   }
   return { s: best.s, lat: best.lat, len: S.at(-1) }
 }
-const RAM = { rampM: 32, inM: 0.6, padM: 200, outM: 40 }   // m over which the line leaves the road and comes back; m short of a target's middle the truck's own middle passes (its wheels stay on the shoulder); m of line before and after
+const RAM = { rampM: 32, inM: 0.2, padM: 200, outM: 40 }   // m over which the line leaves the road and comes back; m short of a target's middle the truck's own middle passes (its wheels stay on the shoulder); m of line before and after
 /** One pass along the site: the road's centreline `base` ([{ x, y, z }]) bent through the standing targets ([{ x, z }]), backward for dir −1. A target on the other shoulder
  *  too close after the last one aimed at (the truck cannot cross in time) is left for the next pass. → { line, aimed } */
 export function ramLine (base, targets, dir = 1) {
@@ -199,7 +199,31 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   const okRam = f1.aimed === 3 && nr(f1.line, tg[0]) < 0.8 && nr(f1.line, tg[3]) < 0.8 && nr(f1.line, tg[2]) > 5 && Math.max(...f1.line.map(p => Math.abs(p.z))) < 6.25 && Math.min(...rad) > 15 && f1.line[0].x === 300 && f1.line[0].z === 0 && f1.line.at(-1).x === 740 && f1.line.at(-1).z === 0 &&
     b1.line[0].x > b1.line.at(-1).x && nr(b1.line, tg[2]) < 0.8 && ramLine(rd, []).line.length === 0 && onLine(rd, 10, 3).lat === 3 && onLine(rd, 10, 3).s === 10
   const okDue = !ramDue({ pass: 0 }, rd, tg, { x: 340, z: 0 }) && ramDue({ pass: 0 }, rd, tg, { x: 360, z: 0 }) && !ramDue({ pass: 1 }, f1.line, tg, { x: 700, z: 0 }) && ramDue({ pass: 1 }, f1.line, tg, { x: 730, z: 0 }) && ramDue({ pass: 1 }, f1.line, tg, { x: 715, z: 0, v: 0.5 }) && !ramDue({ pass: 1 }, f1.line, tg, { x: 715, z: 0, v: 8 }) && !ramDue({ pass: 1 }, f1.line, [], { x: 730, z: 0 })
-  const oks = { okFast, okEnd, okSeat, okGrades, okPlain, okRule, okMust, okGiver, okRam, okDue }
+  // ...and the game's own driver, on src/autopilot.js's self-check bicycle, really runs the aimed targets down (the body 1.66 m wide, 4.6 m long), pass after pass until none stands, and each pass ends where ramDue sees it
+  const { createAutopilot, makeRoute } = await import('../../src/autopilot.js'), car = { wheelbase: 2.85, maxSteerAngle: 0.52, speedSteerRef: 15, frictionCoeff: 0.8, pacejkaD: 1, roadHalfWidth: 5 }
+  const bend = Array.from({ length: 251 }, (_, i) => ({ x: i * 4, y: 0, z: 60 * Math.sin(i * 4 / 160) }))   // R > 400 m sweeps under the bends of the line
+  const run1 = road1 => {
+    const at = (s, lat) => { let i = 0; while (onLine(road1, road1[i].x, road1[i].z).s < s) i++; const a = road1[i], b = road1[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); return { x: a.x - (b.z - a.z) / l * lat, z: a.z + (b.x - a.x) / l * lat } }
+    let left = [[300, 6.25], [303, 6.25], [340, -6.25], [500, -6.25], [650, 6.25], [900, -6.25]].map(q => at(...q)), pass = 0
+    for (; left.length && pass < 4; pass++) {
+      const { line } = ramLine(road1, left, pass % 2 ? -1 : 1), A = line[0], B = line[1]
+      let h = Math.atan2(-(B.x - A.x), -(B.z - A.z)), x = A.x, z = A.z, v = 0, st = 0, due = false
+      const ap = createAutopilot({ car, route: makeRoute([{ points: line }], () => 0.5, { x, z, dir: { x: B.x - A.x, z: B.z - A.z } }), ...RAM_DRIVER }); ap.locate({ x, z })
+      for (let t = 0; t < 240 && !(due = ramDue({ pass: 1 }, line, [{ x: 0, z: 0 }], { x, z, v }) && t > 5); t += 1 / 60) {
+        const c = ap.step({ position: { x, y: 0, z }, velocity: { x: -Math.sin(h) * v, y: 0, z: -Math.cos(h) * v }, quaternion: { x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) } }, 1 / 60)
+        if (c.trouble) break
+        st += Math.max(-2 / 60, Math.min(2 / 60, c.steer - st))
+        v = Math.max(-3, Math.min(40, v + (c.hand ? -Math.sign(v) * Math.min(7, Math.abs(v) * 60) : c.brake > 0 ? (v > 0.556 ? -7 : -2.5) * c.brake : 4 * c.throttle) / 60))
+        h += v * Math.tan(st) / car.wheelbase / 60; x -= Math.sin(h) * v / 60; z -= Math.cos(h) * v / 60
+        left = left.filter(q => { const fx = -Math.sin(h), fz = -Math.cos(h), dx = q.x - x, dz = q.z - z; return !(Math.abs(dx * fx + dz * fz) < 2.3 && Math.abs(-dx * fz + dz * fx) < 0.83) })
+      }
+      if (!due) return 'pass ' + (pass + 1) + ' never ended'
+    }
+    return left.length ? left.length + ' still stand: ' + JSON.stringify(left.map(q => { const L = ramLine(road1, left).line; return { on: onLine(road1, q.x, q.z), miss: onLine(L, q.x, q.z) } })) : pass
+  }
+  const ram = [run1(rd), run1(bend)], okDrive = ram.every(p => p === 2)
+  if (!okDrive) console.log('the ram drive:', ram)
+  const oks = { okDrive, okFast, okEnd, okSeat, okGrades, okPlain, okRule, okMust, okGiver, okRam, okDue }
   if (Object.values(oks).some(v => !v)) { console.log('FAIL', oks); process.exit(1) }
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
