@@ -1776,7 +1776,7 @@ const STEPS = [
     await sleep(1000)
     check(await js('window.__day().clockH()') === h0, 'the clock ran while the shop was open')
     await tap('Escape')
-    if (await js('!!document.querySelector("#svc-screen [data-act=jobs]")')) await tap('Escape')   // offers up: the first Esc is back to the chooser
+    if (await open()) await tap('Escape')   // offers up: the first Esc is back to the chooser
     check(await until(async () => !await open(), 1000), 'Esc left the shop open')
     { await sleep(300)   // FEAT-403 slice 12: the run HUD's four goal lines under the deed goal, the camp one struck
       const g = await js('({ goal: document.querySelector("#run-hud .rh-deeds")?.textContent, lines: [...document.querySelectorAll("#run-hud .rh-goals > *")].map(e => e.tagName + ":" + e.textContent) })')
