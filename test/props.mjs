@@ -344,10 +344,11 @@ console.log('10. POI dressing: per pad, additive, off the pad, whole across the 
   // A POI pad astride the seam between chunks (0,0) and (1,0), its road at z = 12 on the near side.
   const q = { x: 64, z: 26, tx: 1, tz: 0, nx: 0, nz: 1, halfLen: 8, halfWid: 4.5, cornerR: 1.5 }
   const road = (z) => Math.abs(z - 12), pad = (x, z, k) => padSd(q, x - q.x, z - q.z) <= k
-  const samplers = (poi) => ({
-    heightAt: () => 20, normalAt: () => ({ x: 0, y: 0.7, z: 0 }),   // slope 0.30+: a cut, where the plain cover stands nothing
+  const samplers = (poi, slope = 0.35) => ({
+    heightAt: () => 20, normalAt: () => ({ x: 0, y: 1 - slope, z: 0 }),   // 0.35: a cut, where the plain cover stands nothing
+    groundClassify: (sl) => ({ green: sl < 0.16 ? 1 : 0, rock: 0 }),
     roadBlocked: (x, z) => road(z) < 9 || pad(x, z, 9), roadClear: (x, z, k) => road(z) >= k && !pad(x, z, k), roadDist: (x, z) => road(z),
-    groundAt: () => ({ green: 0, rock: 0, slope: 0.35 }), padBlocked: pad, ...(poi ? { poiPads: () => [q] } : {}),
+    groundAt: () => ({ green: slope < 0.16 ? 1 : 0, rock: 0, slope }), padBlocked: pad, ...(poi ? { poiPads: () => [q] } : {}),
   })
   const id = (p) => `${p.cat}@${p.x},${p.z},${p.scale}`
   const run = (s) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cz]) => scatterChunk(cx, cz, 77, s))
@@ -357,6 +358,7 @@ console.log('10. POI dressing: per pad, additive, off the pad, whole across the 
   ok(n(/aspen|pine/) >= 5 && n(/bush/) >= 3 && n(/grass|rye|sage/) >= 80, `a backdrop of ${n(/aspen|pine/)} trees, ${n(/bush/)} bushes, ${n(/grass|rye|sage/)} clumps on the cut`)
   ok(add.every((c, i) => c.every(p => Math.floor(p.x / 64) === i % 2 && Math.floor(p.z / 64) === i >> 1)) && add[0].length > 0 && add[1].length > 0, 'both sides of the seam, each chunk only its own')
   ok(all.every(p => padSd(q, p.x - q.x, p.z - q.z) >= (/grass|rye|sage/.test(p.cat) ? 2 : 9) && road(p.z) >= 9), 'nothing on the pad or its rim, no solid within 9 m of it, nothing within 9 m of the road')
+  ok(run(samplers(true, 0.05)).flat().map(id).join() === run(samplers(false, 0.05)).flat().map(id).join(), 'a pad on ground the plain scatter covers is left alone')
 }
 
 console.log('11. aspens: the scars cost no triangles')

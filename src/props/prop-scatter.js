@@ -91,24 +91,51 @@ function standTree(out, cat, x, z, rng, samplers, P) {
   if (!(samplers.skinCut && samplers.skinCut(x, z))) out.push(t)
 }
 
+/** The backcountry cover's patchiness field at (x, z), 0 (bare patch) to 1. */
+const backGate = (x, z, seed, C) => _smooth01(C.backNoiseMin, C.backNoiseMin + 0.25, noise2(x * C.backNoiseFreq, z * C.backNoiseFreq, seed ^ 0x9e3779b9))
+
+/**
+ * How much cover the plain backcountry scatter stands behind and beside a pad, 0 to 1: its own keep probability for
+ * small grass (coverPass) averaged over four half rings. Read off the pad alone, so every chunk gets the same answer.
+ */
+export function* padCover(q, nx, nz, seed, samplers, P) {
+  const C = P.scatter.cover
+  let sum = 0, n = 0
+  for (const d of [5, 11, 17, 23]) for (let i = 0; i < 9; i++, n++) {
+    const a = Math.PI * (i + 0.5) / 9, u = (q.halfLen + d) * Math.cos(a), v = (q.halfWid + d) * Math.sin(a)
+    const x = q.x + q.tx * u + nx * v, z = q.z + q.tz * u + nz * v
+    const gate = backGate(x, z, seed, C), slope = gate > 0 ? slopeFrom(samplers, x, z) : 1
+    if (slope > C.slopeMax) continue
+    const g = samplers.groundClassify(slope, samplers.heightAt(x, z))
+    sum += gate * (g.green + Math.max(0, 1 - g.green - g.rock) * C.dirtFrac)
+    yield
+  }
+  return sum / n
+}
+
 /**
  * The POI pads whose dressing (scatter.poiDress) can land in chunk (cx, cz), each with its seed key and its outward
  * normal (away from the road; a route house's pad carries only its tangent). Candidates are drawn per PAD, each from its
  * own stream, and the chunk they land in keeps them, so the result does not depend on which chunks are streamed.
+ * A pad the plain scatter already dresses (padCover) is left alone.
  */
-function padsToDress(cx, cz, samplers, P) {
-  const D = P.scatter.poiDress, size = P.chunkSize
-  if (!D || !samplers.poiPads) return []
-  return samplers.poiPads().filter(q => {
+function* padsToDress(cx, cz, worldSeed, samplers, P) {
+  const D = P.scatter.poiDress, size = P.chunkSize, out = []
+  if (!D || !samplers.poiPads) return out
+  for (const q of samplers.poiPads()) {
     const r = Math.hypot(q.halfLen, q.halfWid) + D.reach
-    return q.x + r > cx * size && q.x - r < (cx + 1) * size && q.z + r > cz * size && q.z - r < (cz + 1) * size
-  }).map(q => ({ q, kx: Math.round(q.x * 4), kz: Math.round(q.z * 4), nx: q.nx ?? -q.tz, nz: q.nz ?? q.tx }))
+    if (q.x + r <= cx * size || q.x - r >= (cx + 1) * size || q.z + r <= cz * size || q.z - r >= (cz + 1) * size) continue
+    const nx = q.nx ?? -q.tz, nz = q.nz ?? q.tx
+    if ((yield* padCover(q, nx, nz, worldSeed, samplers, P)) >= D.dressedMin) continue
+    out.push({ q, kx: Math.round(q.x * 4), kz: Math.round(q.z * 4), nx, nz })
+  }
+  return out
 }
 
 /** POI dressing, the solid half: the tree ring and bushes behind a pad. They keep the scatter's own 9 m off the pad. */
 function* poiBackdrop(out, cx, cz, worldSeed, samplers, P, placeBlob) {
   const S = P.scatter, D = S.poiDress, size = P.chunkSize
-  for (const { q, kx, kz, nx, nz } of padsToDress(cx, cz, samplers, P)) {
+  for (const { q, kx, kz, nx, nz } of yield* padsToDress(cx, cz, worldSeed, samplers, P)) {
     const prng = mulberry32(seedFor(worldSeed, 'poiDress', kx, kz))
     const nT = irange(prng, D.trees), nB = irange(prng, D.bushes)
     for (let i = 0; i < nT + nB; i++) {
@@ -766,7 +793,7 @@ function* coverPass(out, cx, cz, worldSeed, samplers, P, h) {
     const crng = mulberry32(seedFor(worldSeed, 'coverBack', cx, cz))
     for (let i = 0; i < backN; i++) {
       const x = ox + crng() * size, z = oz + crng() * size
-      const gate = _smooth01(C.backNoiseMin, C.backNoiseMin + 0.25, noise2(x * C.backNoiseFreq, z * C.backNoiseFreq, worldSeed ^ 0x9e3779b9))
+      const gate = backGate(x, z, worldSeed, C)
       if (gate <= 0) continue                                     // bare patch — no sampler cost
       if ((i & 3) === 3) yield
       if (!roadClear(x, z, halfW + bb1)) continue                 // never inside the mown verge
@@ -780,7 +807,7 @@ function* coverPass(out, cx, cz, worldSeed, samplers, P, h) {
   }
 
   // ── the POI slopes (scatter.poiDress) ──────────────────────────────────────────────────
-  if (samplers.roadDist && P.grass) for (const { q, kx, kz, nx, nz } of padsToDress(cx, cz, samplers, P)) {
+  if (samplers.roadDist && P.grass) for (const { q, kx, kz, nx, nz } of yield* padsToDress(cx, cz, worldSeed, samplers, P)) {
     const D = S.poiDress, n = Math.round(D.coverAttempts * (C.density ?? 1))
     for (let i = 0; i < n; i++) {
       const prng = mulberry32(seedFor(worldSeed, 'poiCover', kx, kz, i))

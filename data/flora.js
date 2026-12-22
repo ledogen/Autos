@@ -87,13 +87,15 @@ export const FLORA_PARAMS = {
     //    wavelength) so open ground has bare stretches and thick stretches, not a uniform stipple.
     // Randomness is keyed by world POSITION (not the chunk rng), so a chunk's cover is the same
     // whichever neighbors were streamed when it was scattered.
-    // ── POI dressing: every pad gets a backdrop and its cut slope grows back ────────────────
-    // A pad is dug into the hill and the scatter keeps 9 m clear of it, so the places the player parks at most were the
-    // barest in the world. Behind and beside each POI pad (never on its road side): a ring of the region's own trees and
+    // ── POI dressing: a pad on bare ground gets a backdrop and its cut slope grows back ────────────────
+    // A pad is dug into the hill and the scatter keeps 9 m clear of it, so on a steep or dirt cut the places the player
+    // parks at most were the barest in the world. Behind and beside each POI pad (never on its road side): a ring of the region's own trees and
     // some bushes, held outside roadExclusion of the pad like every solid prop; and cover from `coverGap` out, which
     // thins to `reach` and grows on the cut whatever the ground color (as the riverbanks do). Seeded per pad.
     poiDress: {
       reach:         26,        // m past the pad edge
+      dressedMin:    0.15,      // padCover (prop-scatter.js) from which the plain scatter already dresses a pad: left alone
+                                //   (81 pads, 3 seeds: ~80 clumps and up behind the pad at 0.15+; under 0.05, 0 to 66)
       trees:         [9, 14],   // candidates on the ring (steep ground, roads and water reject some)
       treeBand:      [10, 21],  // m past the pad
       bushes:        [14, 22],
