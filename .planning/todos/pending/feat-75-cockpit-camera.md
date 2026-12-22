@@ -4,46 +4,75 @@ type: feature
 status: open
 severity: minor
 opened: 2026-08-25
-updated: 2026-08-25
-relates: ASSET-34, FEAT-49, FEAT-33
+updated: 2026-12-22
+source: owner, 2026-12-22 — "id like to get an interior camera and have the steering wheel animated to complete that perspective. i like driving in first person. the interior is detailed enough just make the wheel spin. leave the dashboard alone or if its simple enough print our current cluster on the dash surface in the car."
+relates: ASSET-34, FEAT-49, FEAT-33, FEAT-420, src/camera.js, src/vehicle-model.js
 ---
+lane: cockpit lane (branch worktree-agent-a0b495fb5e1e5dc0e)
 
 # FEAT-75: Cockpit camera
 
-`ranger.glb` (ASSET-34) ships a modelled interior — dash with binnacle and centre stack, console and
-shifter, two seats, door cards, headliner, visors, mirror, and a steering wheel on its own node.
-**Nothing looks at it yet.** `src/camera.js` has three modes (chase / hood / freecam) and the hood cam
-sits at body-space `(0, 0.75, -1.0)` — *outside* the cab, on the bonnet. The interior was built
-because the owner asked for the cockpit camera to have a reason to exist (2026-08-25); this is the
-other half of that.
+## Next steps
+Owner: drive it in first person and judge the seat (eye height, rest pitch, FOV). Then land the branch.
 
-## Request
+## Summary
+A third view on the view key, chase → hood → cockpit, at the driver's eye. The `SteeringWheel` node turns with
+the front-wheel steer angle. The live gauge cluster is drawn on the dash binnacle, and the 2D overlay steps aside
+while the cockpit view is on.
 
-A fourth camera mode: the driver's eye point, looking forward through the windscreen.
+## Description
+### Eye (body space: x right, y up, −z forward; ranger.py → body is x = x, y = Z − 0.651, z = −Y)
+- **(−0.355, 0.819, 0.24)**, that is ranger.py (−0.355, −0.24, 1.47). It sits on the driver's centreline (SEAT_X).
+  It is 0.615 m above the cushion (Z_CUSHION 0.855) and 86 mm under the headliner (Z_HEADLINER 1.556). It is 0.53 m
+  behind the wheel hub (SW_AT Y 0.291) and ~0.2 m ahead of the headrest.
+- The resting gaze is pitched **12° down** (−0.21 rad). Level, the 60° vertical frame ends 30° down, so the cluster
+  (33° down from the eye) and the hub (38°) fall out of it. At 12° down the frame runs to 42°.
+- **FOV 60° vertical** (the game camera's, unchanged). **Near plane 0.05 m only in the cockpit view** (0.1 in every
+  other view). At 0.1, the top of the near plane cuts the headliner once the look pitches up past ~0.3 rad. At 0.05,
+  the near plane's farthest corner is 58 mm from the eye, short of the headliner's 86 mm.
+- Look: the hood view's drag and right-stick look (±2.5 rad yaw, ±1.0 rad pitch, the same re-centre).
+- No persistence: no view persists (each boot starts in the chase).
+- Audio: the cockpit counts as the cab, the same as the hood (FEAT-120 `setCabView`, the engine's chase brightness off).
+### Steering wheel
+- Rotation is the node's rest quaternion × a rotation about node-local Y by `steerAngle × steeringRatio`. That costs
+  one quaternion per frame in every view. Positive steer (left) turns it counter-clockwise as the driver sees it,
+  verified numerically: the rim's right side rises.
+- **steeringRatio 17 [DEFAULT]**. data/ranger.js has no ratio, and physics never needs one, so it lives in
+  data/vehicle-models.js (visual data). 17:1 is a typical early-2000s power rack. The 0.52 rad lock comes out at
+  8.8 rad, or 1.4 turns.
+- Models without the node, or without `steeringRatio` in their spec, skip it.
+### Dash cluster
+- The modelled "cluster face" box (ranger.py, Y 0.383) sits INSIDE the binnacle solid (rear face Y 0.341–0.361), so
+  it never shows. The live #cluster canvas goes on the binnacle's driver-facing face instead. Its spec is
+  `cluster: { x0 −0.552, x1 −0.158, y0 0.975, y1 1.142, z −0.335 }` (glTF frame). The quad is 0.322 × 0.167 m,
+  sized to keep the canvas's aspect.
+- It is a CanvasTexture on an unlit, non-tone-mapped quad. It re-uploads only when the cluster repaints
+  (`GaugeCluster.paints`), and it is hidden outside the cockpit view. The 2D overlay goes `visibility: hidden` in
+  the cockpit view. visibility, not setVisible: setVisible would stop the drawing.
 
-The model is already dimensioned for it — driver seat centre at model-local x −0.355, cushion top
-z 0.855, headliner 1.526. A driver's eye lands around **model-local (−0.355, +0.05, 1.44)**, which
-is car-local `(−0.355, 1.44 − 0.651, −0.05)` ≈ `(−0.355, 0.79, −0.05)` given the ASSET-34 plant
-(model z = 0 sits at car-local y = −(cgHeight + static sag) = −0.651). Treat those as a starting
-point, not a spec — seating position is a feel question.
+## Tracker
+- [x] A camera mode that puts the eye inside the cab, with the dash, wheel and A-pillars in frame
+- [x] Body-locked (it rides pitch and roll)
+- [x] Near plane close enough that the dash does not clip
+- [x] No mode-switch snap (CAM-03): leaving it glides through the chase hand-off like the hood
+- [x] Steering wheel turns with the steer angle
+- [x] Live cluster on the dash in cockpit view
+- [ ] Owner drive: seat feel (eye, pitch, FOV)
 
-## Open questions (owner's, not the model's)
+## Decisions
+- 2026-12-22, owner: a third stop in the view cycle; animate the wheel; "leave the dashboard alone or if its simple
+  enough print our current cluster on the dash surface in the car" (done: simple).
 
-- Does it replace the hood cam in the `C` cycle, or become a third stop (chase → hood → cockpit)?
-- Does the cockpit cam get the hood cam's body-locked look-around, and with what clamps?
-- Does the FEAT-49 gauge-cluster HUD stay on screen in cockpit view, or yield to the modelled dash?
-  (The modelled cluster is geometry only — no needles, no numbers.)
+## Open questions
+- Is a parked drag in the hood or cockpit view meant to hold the way the chase's does (DEC-796 / FEAT-420)? Today
+  both re-centre on release. That is lane G's code, left untouched here.
 
-## Acceptance
+## Files
+`src/camera.js` · `src/vehicle-model.js` · `src/cluster.js` · `src/main.js` · `data/vehicle-models.js` · `test/camera-follow-clock.mjs`
 
-- [ ] A camera mode that puts the eye inside the cab, with the dash, wheel and A-pillars in frame
-- [ ] Body-locked (it rides pitch and roll — that is the whole point of an interior view)
-- [ ] Near plane close enough that the dash does not clip
-- [ ] No mode-switch snap (CAM-03)
-
-## Related, and cheap once this exists
-
-The steering wheel is `root.getObjectByName('SteeringWheel')`, parented to the body with its origin
-on the column axis. Animate it with **`.rotation.y`** — node-local Y, *not* z: the exporter's +Y-up
-conversion maps the Blender local Z it was built about onto glTF local Y. Drive it from
-`vehicleState.steerAngle` times the lock-to-lock ratio.
+## Log
+- 2026-08-25: opened with the eye estimate (−0.355, 0.79, −0.05) car-local.
+- 2026-12-22: built (see Description). In-browser check (seed 4242): the SteeringWheel node sits at body
+  (−0.355, 0.397, −0.291), exactly ranger.py's SW_AT through the mapping. The dash quad is at (−0.355, 0.408,
+  −0.335). Shots: wip/cockpit/. The gate camera-follow-clock now presses the view key: chase → hood → cockpit →
+  chase, and checks the near plane goes 0.05 → 0.1.
