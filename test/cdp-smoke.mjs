@@ -3587,7 +3587,7 @@ const STEPS = [
     check(back.money > cash0, `the last paycheck did not land: $${cash0} → $${back.money}`)
     check(await until(async () => await speaker() === 'Phone', 5000), `no Larry's call ringing after the paycheck (speaker "${await speaker()}")`)
     await readCards()
-    check(saidAny(/^Uncle Larry: .*find yourself some work/) && said[said.length - 1] === 'Uncle Larry: <click>', `Larry's call after a played tutorial is not DEC-326's, rung and hung up: ${JSON.stringify(said.slice(-3))}`)
+    check(saidAny(/^Uncle Larry: .*find yourself some work/) && said[said.length - 1] === 'Uncle Larry: click', `Larry's call after a played tutorial is not DEC-326's, rung and hung up: ${JSON.stringify(said.slice(-3))}`)
     // FEAT-148: midnight drops its overlay over the road, then clears it (every clock path counts). Day 0 → 1 is the run's
     // first midnight, adopted silently; day 1 → 2 is the first the overlay marks.
     const toMidnight = '{ const d = window.__day(); d.advanceMinutes((24 - (d.clockH() % 24 + 24) % 24) * 60 + 1) }'
