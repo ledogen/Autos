@@ -457,7 +457,9 @@ export function buildStreamSheet(stream, material, sp, strip, bed, surfaceAt, in
             const p = rows[a - 1], q = rows[a]
             if (p.under && q.under) continue
             const mid = { L: mix(p.L, q.L, 0.5), C: mix(p.C, q.C, 0.5), R: mix(p.R, q.R, 0.5) }
-            band(p, mid); band(mid, q)
+            const under = inPond(mid.C[0], mid.C[2], mid.C[1])
+            if (!(p.under && under)) band(p, mid)
+            if (!(under && q.under)) band(mid, q)
         }
         for (const [i, row, dir] of [[i0, rows[0], -1], [i1, rows.at(-1), 1]]) {
             if (row.under || Number.isNaN(sp.ground[i * 3 + 1])) continue
