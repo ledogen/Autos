@@ -75,7 +75,7 @@ export const VEHICLE_MODELS = {
     // against a bright flank), and from the driver's eye that is a black void; no other view sees these values. Warm, because
     // only the sky's blue fill reaches in there: a neutral gray read navy. The wheel is a step darker than the dash so its
     // rim and spokes stand off it.
-    cabin: { RangerInterior: [0.42, 0.32, 0.23], RangerSeat: [0.42, 0.32, 0.23], RangerWheel: [0.20, 0.15, 0.11], RangerTrim: [0.12, 0.095, 0.07] },
+    cabin: { RangerInterior: [0.38, 0.325, 0.27], RangerSeat: [0.38, 0.325, 0.27], RangerWheel: [0.18, 0.155, 0.13], RangerTrim: [0.085, 0.08, 0.075] },
     // The OPEN-BED collider (physics.js createVehicleChassis `bed`): floor, walls, tailgate and
     // wheelhouse boxes, in body-local meters (forward = -Z, origin at the CG). Every number is a
     // named constant from ranger.py mapped through the loader's transform: the glTF export puts
