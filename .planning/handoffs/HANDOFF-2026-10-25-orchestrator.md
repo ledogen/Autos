@@ -37,7 +37,7 @@ Steamworks, a domain, social handles, the go/no-go drive.
   (`node node_modules/.bin/vite --host <tailnet ip> --port 3940 --strictPort`; needs a copy of `.planning/local.json` for
   the allowed host names). It is a snapshot so a landing never reloads the owner mid-drive: after each landing batch run
   `git -C ../CarGame-play checkout --detach main` and tell the owner to reload.
-- **Models:** the owner wants lanes on **Opus 5.6** (`claude-opus-5-6`). `ANTHROPIC_DEFAULT_OPUS_MODEL` is set in the user
+- **Models (DEC-813):** the ORCHESTRATOR is **Fable** (`model: fable` in this checkout's git-ignored local settings); lanes on **Opus 5.6** (`claude-opus-5-6`). `ANTHROPIC_DEFAULT_OPUS_MODEL` is set in the user
   settings and a `lane` agent type pinned to 5.6 sits in the user agents folder; the `lane` type loaded mid-session and reports claude-opus-5-6 (use `subagent_type: lane` for every lane);
   the env pin needs a session restart (`model: opus` still gave 5.5 on 12-22). Never leave the model unset (the orchestrator may be on Fable; DEC-730 keeps repeated work off Fable).
 
