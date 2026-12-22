@@ -298,6 +298,7 @@ export class ServiceScreen {
     // ↑ / ↓ walk one column at a time, linearly (DEC-246). A tab's ← / → stay the spatial nearest (the other tab).
     this.screen.navStep = (el, dx, dy) => {
       const vis = (r) => [...r.querySelectorAll('button:not(.sv-tab)')].filter(b => b.offsetParent !== null)
+      if (this.choosing) { const b = vis(this.card), j = b.indexOf(el); return dy ? b[j + dy] ?? el : null }   // BUG-339: the chooser has no columns (.sv-main / .sv-side are null: the press threw and nothing moved)
       const main = this.card.querySelector('.sv-main'), side = this.card.querySelector('.sv-side')
       const inSide = side.contains(el), items = vis(inSide ? side : main), i = items.indexOf(el)
       if (!inSide && i >= 0) this._mainIdx = i
