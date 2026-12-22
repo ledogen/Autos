@@ -250,7 +250,7 @@ export function farRoadRibbon(roads, ox, oz, W, cxw, czw, E, seed) {
             const [x, y, z, arc, tx, tz] = pts.subarray(p, p + 6), q = roadQuality(arc, key, seed), v = P.length / 3
             for (const [lat, dy, col] of [[-half - out, -down, dirt], [-half, 0, tar], [half, 0, tar], [half + out, -down, dirt]]) {
                 P.push(x + tz * lat - ox, y + dy, z - tx * lat - oz); N.push(0, 1, 0); C.push(...col)
-                M.push(Math.max(-half, Math.min(half, lat)), arc, q, dy ? 0 : 1)
+                M.push(dy ? 0 : lat, arc, q, dy ? 0 : 1)   // the shoulder wears no paint, as the tiles' skirts
             }
             return v
         }
