@@ -1,10 +1,10 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { dockedLine, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
+import { damageLine, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
 
-check('docked amount', dockedLine(1.5) === 'docked $1.50 for damage' && dockedLine(0) === 'docked for damage')
+check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is none without a dock', damageLine(20, 2.48).join(' · ') === '−20 % damage · −$2.48' && damageLine(0, 0) === null)
 check('tow bill', towLine(1.9312, 13.2, 2 / 3) === 'Towed 1.2 mi · $13.20 · 40 min', towLine(1.9312, 13.2, 2 / 3))
 check('free tow', towLine(1.9312, 0, 3).includes('free'))
 check('clock text', clockText(6.5) === '6:30 am' && clockText(24 + 12.08) === '12:05 pm' && clockText(-0.5) === '11:30 pm')
@@ -19,8 +19,9 @@ check('skip: short is silent', skipLine(12, 0.5) === null)
 {
   const eco = new EconomySystem({ getDay: () => 1 }); eco.start()
   const t = eco.terms(), r = { par: 180, ratio: 0.95, letter: 'C' }
-  const whole = eco.settle({ ...r, health: 1 }, { terms: t }), hurt = eco.settle({ ...r, health: 0.5 }, { terms: t })
-  check('BUG-334: undamaged docks nothing, half health docks a quarter of base', whole.docked === 0 && hurt.docked > 0 && Math.abs(hurt.docked - whole.base / 4) < 0.02, `${whole.base} ${hurt.docked}`)
+  const m = { terms: t, fragile: { tier: 'sturdy' }, distance: 0 }
+  const whole = eco.settle({ ...r, health: 1 }, m), hurt = eco.settle({ ...r, health: 0.5 }, m)
+  check('BUG-334 / DEC-823: undamaged docks nothing; under every line docks 40 % of base + tip', whole.dock === 0 && hurt.dockPct === 40 && Math.abs(hurt.dock - 0.4 * (whole.base + whole.tip)) < 0.006, `${whole.payout} ${hurt.dock}`)
 }
 {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')

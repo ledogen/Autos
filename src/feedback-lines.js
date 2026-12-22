@@ -10,7 +10,8 @@ export const ROT_WARN_H = 2
 /** A time skip shorter than this stays silent (a 30 min chore, a 10 min pour). */
 export const SKIP_SAY_H = 2
 
-export const dockedLine = (docked) => docked > 0 ? `docked $${formatMoney(docked)} for damage` : 'docked for damage'
+/** DEC-823: a fragile job's damage line, [what, how much]; null when nothing was docked (the card then says nothing). */
+export const damageLine = (dockPct, dock) => dockPct > 0 ? [`−${dockPct} % damage`, `−$${formatMoney(dock)}`] : null
 
 export const towLine = (km, price, hours) =>
   `Towed ${formatDistance(km * 1000)} · ${price > 0 ? '$' + formatMoney(price) : 'free'} · ${formatGameDuration(hours)}`

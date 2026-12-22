@@ -11,8 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { gradeRun, amountGrade, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'   // the game's own rank rule (FEAT-324: never a copy)
-import { rankTable, fragileLines } from '../src/economy.js'
-import { THINGS } from '../data/offers.js'
+import { rankTable } from '../src/economy.js'
 import { ITEMS } from '../data/items.js'
 
 const TELEPORT_M = 100   // a route step longer than this in one 1 s sample is a reseat or a tow, not driving
@@ -34,14 +33,10 @@ export function alertTrack (id) {
   const i = +m[1]
   return i === 0 ? 'engine' : i <= 4 ? `wheel${CORNERS[i - 1]}` : i <= 8 ? `wheel${CORNERS[i - 5]}` : i <= 12 ? `tire${CORNERS[i - 9]}` : i === 13 ? 'airFilter' : i === 14 ? 'oil' : i === 15 ? 'springFront' : i === 16 ? 'springRear' : i === 17 ? 'damperFront' : i === 18 ? 'damperRear' : null
 }
-/** FEAT-138: the axis a job is lettered on when it is NOT time (main.js onSettle) — fragile on its condition against
- *  its tier's lines, haul on the pieces aboard, freight on the kg. null = a time job (courier, papers, fetch, demolition). */
+/** FEAT-138: the axis a job is lettered on when it is NOT time (main.js onSettle) — haul on the pieces aboard,
+ *  freight on the kg. null = a time job (courier, papers, fetch, demolition and, since DEC-822, fragile). */
 export function amountAxis (e) {
   const r = e.result, region = e.job?.terms?.region ?? 1
-  if (r.health != null) {
-    const tier = THINGS.find(t => t.id === e.spec?.thingId)?.tier
-    return tier ? { name: 'condition', v: r.health, th: fragileLines(region, tier, (e.job?.distance ?? 0) / 1000), f: (x) => `${(x * 100).toFixed(1)} %` } : null
-  }
   if (r.aboard != null) return { name: 'pieces aboard', v: r.aboard, th: rankTable('haul', region, 'firewood'), f: (x) => `${x}` }
   if (e.job?.cargoKg && e.spec?.family !== 'fragile') return { name: 'load', v: e.job.cargoKg, th: rankTable('freight', region), f: (x) => `${x} kg` }
   return null
@@ -120,7 +115,7 @@ export function summarize (events) {
         c.jobBase += r.base ?? 0; c.tip += r.tip ?? 0; c.other += Math.max(0, (r.payout ?? 0) - (r.base ?? 0) - (r.tip ?? 0))
         const th = e.job?.terms?.thresholds ?? RANK_THRESHOLDS_DEFAULT
         const g = r.par > 0 ? gradeRun(r.elapsed, r.par, th) : null   // the game's grading, on the logged par and thresholds
-        const ax = amountAxis(e)   // a fragile / haul / freight job is NOT lettered on time: its own axis gives the check and margins
+        const ax = amountAxis(e)   // a haul / freight job is NOT lettered on time: its own axis gives the check and margins
         const order = ['S', 'A', 'B', 'C'], letter = r.letter ?? (ax ? amountGrade(ax.v, ax.th) : g?.letter), li = order.indexOf(letter)   // the game's own letter is the rank; the thresholds only give the margins
         s.jobList.push({ e, type, g, ax, axLetter: ax && amountGrade(ax.v, ax.th), letter, th, par: r.par, elapsed: r.elapsed, award: r.award, abandoned: r.abandoned, lost: job?.lost ?? null, events: job?.events ?? null,
           toNext: ax ? (li > 0 ? ax.th[order[li - 1]] - ax.v : null) : g && li > 0 ? r.elapsed - th[order[li - 1]] * r.par : null,   // more needed (amount) / s faster (time) for the next rank
@@ -242,9 +237,9 @@ export function report (s, bad = 0, meta = {}) {
   }
   L.push('  each job (ratio to par · rank · seconds faster for the next rank / slower before dropping one · reward · condition lost to damage events during it):')
   for (const j of s.jobList) {
-    const a = j.ax, lines = a && order4.map(k => `${k} ${a.f(a.th[k])}`).join(' ')
+    const r = j.e.result, a = j.ax, lines = a && order4.map(k => `${k} ${a.f(a.th[k])}`).join(' ')
     L.push(`    ${clock(j.e)} ${j.type}: ${a ? `${a.name} ${a.f(a.v)} · ${j.letter} on its ${a.name} (lines ${lines}${j.axLetter !== j.letter ? `; these lines alone would grade ${j.axLetter}: check the rank rule` : ''})${j.g ? ` · ratio ${j.g.ratio.toFixed(3)} (time is not its rank)` : ''}`
-      : j.g ? `ratio ${j.g.ratio.toFixed(3)} · ${j.letter}${j.g.letter !== j.letter ? ` (the logged thresholds alone would grade ${j.g.letter}: check the rank rule or the thresholds logged)` : ''}` : j.abandoned ? 'abandoned' : 'no par'}`
+      : j.g ? `ratio ${j.g.ratio.toFixed(3)} · ${j.letter}${j.g.letter === j.letter ? '' : r.health != null && r.dockPct == null ? ' (a log from before DEC-822: lettered on its condition)' : ` (the logged thresholds alone would grade ${j.g.letter}: check the rank rule or the thresholds logged)`}${r.health != null ? ` · condition ${(r.health * 100).toFixed(1)} %${r.dockPct ? `, docked ${r.dockPct} % ($${r.dock.toFixed(2)})` : ''}` : ''}` : j.abandoned ? 'abandoned' : 'no par'}`
       + `${j.toNext != null ? ` · next rank ${a ? `${a.f(+j.toNext.toFixed(3))} more` : `${j.toNext.toFixed(0)} s faster`}` : j.letter === 'S' ? ' · top rank' : ''}${j.slack != null ? ` · ${a ? a.f(+j.slack.toFixed(3)) : `${j.slack.toFixed(0)} s`} to spare` : ''}`
       + `${j.award ? ` · reward ${j.award}` : ''}${j.lost != null ? ` · ${j.events} damage events, ${pct(j.lost)} lost (condition, not dollars: the log holds no repair price)` : ''}`)
   }

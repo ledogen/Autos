@@ -40,12 +40,12 @@
 //  14. IMPORT DISCIPLINE — the board imports only its tables, requisition.js and economy.js, and never
 //      reads Math.random.
 import { readFileSync } from 'node:fs'
-import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, rewardValue, windowPick } from '../src/offer-board.js'
+import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, rewardValue, windowPick, PAY_UP, PAY_DOWN } from '../src/offer-board.js'
 import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
 import { formatDistance, formatMass, formatSpeed, formatVolume, setUnits } from '../src/units.js'
-import { basePay, payRange, formatMoney, rankTable, EconomySystem, runEconomy } from '../src/economy.js'
+import { basePay, payRange, formatMoney, rankTable, dockLines, EconomySystem, runEconomy } from '../src/economy.js'
 import { logBoard } from '../src/save.js'
 import { TUT_JOB } from '../data/tutorial.js'
 import { NAME_FORMS, HOUSEHOLDS, BUSINESS_TYPES, POI_ADJECTIVES, PLACE_NOUNS } from '../data/offer-names.js'
@@ -344,9 +344,9 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('FEAT-342: a demolition card leads with its Targets row, with a detail', card.rows[0].label === 'Targets' && card.rows[0].lead && card.rows[0].value === '10 targets' && !!card.rows[0].detail, JSON.stringify(card.rows[0]))
     check('demolition rolls only at farms and work sites, always roadside, with a site dressing', demo > 0 && wrong === 0, `${demo} rolled, ${wrong} wrong`)
     // FEAT-267 (DEC-399): a hurried job — its deed and gate are courier's letters on time, and its deadline is par × (1 + 1.25).
-    check('a demolition card names its count in the sentence, no smash line (FEAT-256), states the deed and the gate as a time letter (FEAT-267), its time limit is par × 2.25, and its pay line says the base is paid per target, the tip on time (DEC-403)',
+    check('a demolition card names its count in the sentence, no smash line (FEAT-256), states no deed line (DEC-822) and the gate as a time letter (FEAT-267), its time limit is par × 2.25, and its pay line says the base is paid per target, the tip on time (DEC-403)',
         /needs \d+ /.test(card?.sentence.map(x => x.t).join('')) && !/\{n\}/.test(card?.sentence.map(x => x.t).join(''))
-            && !card.facts.some(t => /smash/.test(t)) && card.deed === 'Deed: 1 if B or better · 1/2 at C'
+            && !card.facts.some(t => /smash/.test(t)) && card.deed === null   // DEC-822: the bar draws the rule
             && /^\$[\d.]+ – \$[\d.]+: base per target, tip on time$/.test(card.rows.find(r => r.label === 'Pays')?.value)   // DEC-403
             && /^\d+ targets · pays: \$[\d.]+-\$[\d.]+$/.test(card.facts[0])   // FEAT-359
             && gateLine('B', 'demolition', 1) === 'if B or better' && DEADLINE_SLACK.demolition === 1.25,
@@ -435,15 +435,35 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     }
     const cp = b.card(plain.o, { nowH: plain.t, payTier: 1.52, route })
     const pr = payRange(360, 1.52)
-    check('a plain offer quotes the whole line and what moves it — "Pay $B – $M based on speed" (R-03/R-20)',
-        cp.rows.find(r => r.label === 'Pays')?.value === `$${formatMoney(pr.base)} – $${formatMoney(pr.max)} based on speed`
+    check('a plain offer quotes the whole line, "+ + speed" under it, and no damage line (R-03, DEC-821)',
+        cp.rows.find(r => r.label === 'Pays')?.value === `$${formatMoney(pr.base)} – $${formatMoney(pr.max)}`
+        && cp.rows.find(r => r.label === 'Pays').effects.join() === PAY_UP && cp.facts[1] === PAY_UP
         && cp.facts[0].endsWith(`pays: $${formatMoney(pr.base)}-$${formatMoney(pr.max)}`), JSON.stringify([cp.rows, cp.facts]))   // FEAT-359: the map card's line
-    check('every courier card states its deed line as numerals (R-09/R-19)', cp.deed === 'Deed: 1 if B or better · 1/2 at C', cp.deed)
+    check('DEC-822: a courier card has no deed line, sentence or chip', cp.deed === null && cp.deedChip === null && !JSON.stringify(cp).includes('or better'), cp.deed)
     // FEAT-342 (DEC-554): the Roamer card's table — additive rows, the same words as the old fields.
     const rl = Object.fromEntries(cp.rows.map(r => [r.label, r.value]))
-    check('FEAT-342: a courier card has rows Pays · Distance · Load · Time limit · Deed, and the Pays row is the pay line without its verb',
-        cp.rows.map(r => r.label).join() === `Pays,Distance,Load,${cp.times.length > 1 ? 'Available for,' : ''}Time limit,Deed`
-        && rl.Deed === cp.deed.slice(6) && cp.rows.every(r => r.value) && !cp.rows.some(r => r.lead), JSON.stringify(cp.rows))
+    check('FEAT-342: a courier card has rows Pays · Distance · Load · Time limit',
+        cp.rows.map(r => r.label).join() === `Pays,Distance,Load,${cp.times.length > 1 ? 'Available for,' : ''}Time limit`
+        && cp.rows.every(r => r.value) && !cp.rows.some(r => r.lead), JSON.stringify(cp.rows))
+    // DEC-821 / DEC-822 / DEC-823: the fragile card and the deed chip, in every offer the corpus rolls.
+    {
+        let frag = 0, chips = 0, bad = '', eg = ''
+        for (let t = T0; t < T0 + 24 * 20; t += 6) for (const id of b.sources()) for (const o of b.offers(id, t)) {
+            const sp = b.spec(o), r = { par: 360, distance: 2400, endPoiId: null }
+            if (sp.line || ['papers', 'haul', 'freight'].includes(sp.family)) continue
+            const c = b.card(o, { nowH: t, route: r }), text = JSON.stringify([c.rows, c.facts, c.deed]), want = sp.deeds === 'none' ? 'no deed' : sp.deeds === 'extraHalf' ? '+1/2 deed' : null
+            if (c.deedChip !== want || c.deed !== want || c.rows.some(x => x.label === 'Deed') || /Deed: 1|1\/2 at/.test(text)) bad ||= `deed: ${text}`
+            if (want) chips++
+            if (sp.family !== 'fragile') continue
+            frag++
+            const p = payRange(360, 1, sp.payMult, sp.tipMult ?? 1, dockLines(sp.fragile.tier, 2.4)), pays = c.rows.find(x => x.label === 'Pays')
+            if (pays.value !== `$${formatMoney(p.min)} – $${formatMoney(p.max)}` || pays.effects.join() !== `${PAY_UP},${PAY_DOWN}` || c.facts[1] !== `${PAY_UP} · ${PAY_DOWN}` || !(p.min < p.base) || /docks the base/.test(text)) bad ||= `pay: ${text}`
+            if (c.bonus && /intact/.test(c.bonus)) bad ||= c.bonus
+            eg ||= `${pays.value} | ${pays.effects.join(' | ')}`
+        }
+        check('DEC-821..823: a fragile card prints the true range with "+ + speed" and "− − damage" under it; a letter job\'s deed is only its exception chip', frag > 0 && chips > 0 && !bad, bad || `${frag} fragile, ${chips} chips; e.g. ${eg}`)
+        console.log(`       ${eg}`)
+    }
     const cb = b.card(bonused.o, { nowH: bonused.t, payTier: 1.52, route })
     check('a bonus offer quotes the same whole line as a plain one (FEAT-199: its item is optional, off the cash)',
         cb.rows.find(r => r.label === 'Pays').value === rl.Pays && cb.facts[0].split(' · ').pop() === cp.facts[0].split(' · ').pop(), cb.facts[0])

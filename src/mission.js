@@ -863,6 +863,7 @@ export class MissionSystem {
                     if (s) {
                         this.result.payout = s.payout; this.result.points = s.points; this.result.award = s.award ?? null
                         this.result.base = s.base ?? s.payout; this.result.tip = s.tip ?? 0   // the result card's two rows
+                        this.result.dock = s.dock ?? 0; this.result.dockPct = s.dockPct ?? 0   // DEC-823: …and its damage line
                     }
                 } catch (e) {
                     console.warn('[mission] settle failed — run graded but unpaid', e)

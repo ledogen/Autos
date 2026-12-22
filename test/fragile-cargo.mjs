@@ -5,9 +5,9 @@
 // square-law on its peak. What must hold:
 //   1. the data joins up — every fragile thing names a load, a tolerance with floor < break, a sound,
 //      and a shipper that posts fragile;
-//   2. the pay (owner, 2026-10-21, FEAT-138): half the base guaranteed, half × health, + the SPEED tip
-//      a courier drive earns at the same ratio; destroyed pays 0; the letter reads condition alone and
-//      good deeds read the letter; a burst prices once;
+//   2. the pay and the letter (owner, 2026-12-22, DEC-822 / DEC-823): the letter is a courier's, on time, whatever the
+//      damage, and the deed follows it; the pay is a courier's line, then 10 % of the whole per dock line the condition
+//      is below; destroyed pays 0; the offer's range is what can settle; a burst prices once;
 //   3. the calibration table (the ticket's, on the freight-strap rig): paved driving costs nothing,
 //      washboard nibbles very fragile and costs sturdy pieces little, a 1 m crest landing destroys
 //      very fragile and costs sturdy pieces most of it, a rollover destroys everything;
@@ -26,10 +26,10 @@ import { makeVehicleState } from '../src/vehicle-state.js'
 import { computeStaticEquilibrium } from '../src/suspension.js'
 import { RUNNING } from '../src/ignition.js'
 import { strapPose } from '../src/debris.js'
-import { splitFragilePayout, splitPayout, pointsFor, EconomySystem, rankTable, fragileLines, ECONOMY_PARAMS } from '../src/economy.js'
-import { amountGrade } from '../src/par.js'
+import { splitPayout, payRange, pointsFor, EconomySystem, dockLines, missionDockLines, dockAt, ECONOMY_PARAMS } from '../src/economy.js'
+import { gradeRun } from '../src/par.js'
+import { readFileSync } from 'node:fs'
 import { gateLine } from '../src/offer-board.js'
-const fragileGrade = (h) => amountGrade(h, rankTable('fragile', 1, 'fragile'))
 import { ITEMS } from '../data/items.js'
 import { protectRow, padWarning, makeFragile, makePianoRing, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
 
@@ -50,43 +50,60 @@ ok(fragile.every(t => t.pools.length > 0 && t.pools.every(k => SOURCES[k]?.famil
 // ── 2. pay, letter, events ───────────────────────────────────────────────────────────────────
 console.log('pay:')
 const S = ECONOMY_PARAMS.RANK_TABLE.time[0].S, SLOW = 1.5   // a ratio at the whole tip, and one past the tip's end
-const courier = (r) => splitPayout(180, r, 1)
-const at = (h, r = S) => splitFragilePayout(180, r, h, 1)
-const base = courier(S).base
-ok(JSON.stringify(at(1)) === JSON.stringify(courier(S)), `100 % at S pace pays what a courier S pays ($${courier(S).total})`)
-ok(Math.abs(at(0.5).base - base * 0.75) < 0.006 && Math.abs(at(0.01).base - base * 0.505) < 0.006,
-  `half the base is guaranteed, half × health: 50 % → base × 0.75 ($${at(0.5).base}), 1 % → × 0.505`)
-ok([1, 0.75, 0.3].every(h => at(h).tip === courier(S).tip) && at(0.6, 0.95).tip === courier(0.95).tip && at(1, SLOW).tip === 0,
-  'the tip is SPEED: the courier tip at the same ratio, whatever the condition; slow tips nothing')
-ok(at(0).total === 0 && at(0, SLOW).total === 0, 'destroyed pays $0')
-ok([0, 0.33, 0.61, 0.9, 1].every(h => [S, 0.9, SLOW].every(r => { const p = at(h, r); return Math.round(p.base * 100) + Math.round(p.tip * 100) === Math.round(p.total * 100) })),
-  'base + tip === total, to the cent')
-ok(fragileGrade(0.95) === 'S' && fragileGrade(0.85) === 'A' && fragileGrade(0.8) === 'B' && fragileGrade(0.72) === 'C' && fragileGrade(0.6) === 'D',
-  'the letter reads condition: 95 % S · 85 % A · 80 % B · 72 % C · 60 % D')
-// FEAT-139: fragile shows no letter; the card names the condition the item needs, in whole percents.
-ok(gateLine('S', 'fragile', 1, 'fragile') === 'if 90%+ intact' && gateLine('A', 'fragile', 1, 'fragile') === 'if 83%+ intact'
-  && gateLine('B', 'fragile', 1, 'fragile') === 'if 77%+ intact', 'the fragile bonus prints its condition: 90 / 83 / 77 %')
-// FEAT-139 (owner, 2026-10-23): the tier moves the line — the harder cargo gets the easier one — and
-// every line eases fragileLinePerKm per km of route, in whole percents.
+const TIER_IDS = ['veryFragile', 'fragile', 'sturdy']
+const cents = (v) => Math.round(v * 100)
+const eco = new EconomySystem()
+const job = (tier, km = 0) => ({ terms: eco.terms(), fragile: { tier }, distance: km * 1000 })
+// one settled drive, lettered as mission.js letters every job (gradeRun on the frozen thresholds)
+const settle = (tier, ratio, health, km = 0, par = 180) => { const j = job(tier, km), g = gradeRun(ratio * par, par, j.terms.thresholds); return { letter: g.letter, ...eco.settle({ par, ...g, health }, j) } }
+const courier = (r, par = 180) => splitPayout(par, r, 1)
 {
-  const L = (tier, km = 0) => fragileLines(1, tier, km)
-  ok(['S', 'A', 'B', 'C'].every(k => L('veryFragile')[k] < L('fragile')[k] && L('fragile')[k] < L('sturdy')[k]),
-    'per tier: very fragile lines < fragile < sturdy')
-  const P = ECONOMY_PARAMS.fragileLinePerKm
-  ok(P.veryFragile > P.fragile && P.fragile > P.sturdy && P.sturdy > 0, 'the harder the cargo, the faster its line eases per km')
-  ok(['veryFragile', 'fragile', 'sturdy'].every(t => ['S', 'A', 'B', 'C'].every(k => Math.abs(L(t, 5)[k] - (L(t)[k] - 5 * P[t])) < 1e-9))
-    && ['S', 'A', 'B', 'C'].every(k => Number.isInteger(Math.round(L('fragile', 3.7)[k] * 1e6) / 1e4)),
-    `a longer route eases every line by its tier's points/km, in whole percents (S at 5 km: ${L('veryFragile', 5).S} / ${L('fragile', 5).S} / ${L('sturdy', 5).S})`)
-  ok(gateLine('S', 'fragile', 1, 'sturdy', 5) === `if ${Math.round(L('sturdy', 5).S * 100)}%+ intact`, 'the card prints the eased line')
-  ok(THINGS.filter(t => t.family === 'fragile').every(t => ECONOMY_PARAMS.RANK_TABLE.fragile[t.tier] && t.tierName),
-    'every fragile thing names a tier with a line row and a card word')
+  const T = ECONOMY_PARAMS.RANK_TABLE.time[0], RATIOS = [['S', T.S], ['A', T.A], ['B', T.B], ['C', T.C], ['D', 1.2]]
+  ok(RATIOS.every(([L, r]) => [1, 0.88, 0.5, 0.01].every(h => { const p = settle('sturdy', r, h); return p.letter === L && p.points === pointsFor(L) })),
+    'DEC-822: the letter is the clock\'s and the deed follows it (1 at B or better, 1/2 at C), at any condition')
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  ok(!/result\.letter = [^\n]*(health|fragile)/i.test(main), 'main.js never re-letters a fragile job on its condition')
 }
+ok(TIER_IDS.every(t => dockLines(t, 0).every((line, i) => {
+  const on = settle(t, S, line), under = settle(t, S, line - 0.001)
+  return on.dockPct === i * 10 && under.dockPct === (i + 1) * 10
+    && cents(under.dock) === Math.round(cents(courier(S).total) * (i + 1) / 10) })),
+  'DEC-823: on each of a tier\'s four lines no more is docked, just under it 10 % more of the WHOLE pay (10 / 20 / 30 / 40 %), every tier')
+ok(['S', 'A', 'C'].every(k => { const r = ECONOMY_PARAMS.RANK_TABLE.time[0][k], p = settle('sturdy', r, 1), c = courier(r); return p.dock === 0 && p.base === c.base && p.tip === c.tip && p.payout === c.total }),
+  `no dock at or over the top line: a courier's base, tip and total ($${courier(S).total} at S)`)
+ok(TIER_IDS.every(t => [0, SLOW].every(r => { const p = settle(t, r, 0); return p.payout === 0 && p.base === 0 && p.tip === 0 && p.dock === 0 })), 'destroyed pays $0')
 {
-  const eco = new EconomySystem()
-  const deeds = (h) => eco.settle({ par: 180, ratio: S, health: h, letter: fragileGrade(h) }, { terms: eco.terms() }).points
-  ok([0.95, 0.85, 0.72, 0.6].every(h => deeds(h) === pointsFor(fragileGrade(h))), 'good deeds read the letter (pointsFor), on condition')
-  const paid = eco.settle({ par: 180, ratio: 0.95, health: 0.6, letter: 'D' }, { terms: eco.terms() })
-  ok(paid.payout === at(0.6, 0.95).total, `settle() pays the fragile split at the drive's ratio ($${paid.payout})`)
+  let bad = 0
+  for (let par = 60; par < 500; par += 7.3) for (const r of [0.5, 0.7, 0.75, 0.95, 1.2, SLOW]) for (const h of [1, 0.93, 0.88, 0.81, 0.75, 0.6, 0.1]) {
+    const p = settle('sturdy', r, h, 1.3, par), c = courier(r, par)
+    if (cents(p.base) + cents(p.tip) - cents(p.dock) !== cents(p.payout) || p.base !== c.base || p.tip !== c.tip) bad++
+  }
+  ok(bad === 0, `base + tip − dock === total to the cent, base and tip a courier's (${bad} off)`)
+}
+// The card never lies: both ends of the range are a drive that can settle, and none settles outside it.
+ok(TIER_IDS.every(t => { const L = dockLines(t, 2), pr = payRange(180, 1, 1, 1, L)
+  return settle(t, 0.5, 1, 2).payout === pr.max && settle(t, SLOW, L[3] - 0.01, 2).payout === pr.min
+    && [0.5, 0.7, 0.75, 0.9, 1.2, SLOW].every(r => [1, 0.9, 0.8, 0.7, 0.5, 0.01].every(h => { const v = settle(t, r, h, 2).payout; return v >= pr.min && v <= pr.max })) }),
+  `the offer's range: top = S with no dock, bottom = no tip and every dock, both reachable, nothing outside ($${payRange(180, 1, 1, 1, dockLines('sturdy', 2)).min} – $${payRange(180, 1).max})`)
+ok(payRange(180, 1).min === payRange(180, 1).base, 'a job with nothing to dock bottoms out at its base, as before')
+{
+  const L = dockLines('sturdy', 0)
+  ok(dockAt(1, L).next === 0.95 && dockAt(0.95, L).next === 0.95 && dockAt(0.95, L).pct === 0 && dockAt(0.949, L).next === 0.90 && dockAt(0.7, L).pct === 40 && dockAt(0.7, L).next === null,
+    'the HUD\'s next dock line: 95, then 90 once it is under 95, none left under 80')
+  ok(JSON.stringify(missionDockLines({ fragile: { tier: 'fragile' }, distance: 2400 })) === JSON.stringify(dockLines('fragile', 2.4)) && missionDockLines({ distance: 2400 }) === null,
+    'the HUD and the settle read the card\'s own lines (same tier, same route km); any other job has none')
+}
+ok(gateLine('B', 'fragile') === 'if B or better' && gateLine('S', 'fragile') === 'if S only', 'DEC-822: a fragile job\'s item is won on the letter, as a courier\'s')
+// FEAT-139 (owner, 2026-10-23): the tier moves the line — the harder cargo gets the easier one — and
+// every line eases dockLinePerKm per km of route, in whole percents.
+{
+  const P = ECONOMY_PARAMS.dockLinePerKm
+  ok(JSON.stringify(TIER_IDS.map(t => dockLines(t, 0))) === '[[0.8,0.72,0.64,0.56],[0.9,0.83,0.77,0.7],[0.95,0.9,0.85,0.8]]', 'the lines are the owner\'s numbers: very fragile < fragile < sturdy')
+  ok(P.veryFragile > P.fragile && P.fragile > P.sturdy && P.sturdy > 0, 'the harder the cargo, the faster its line eases per km')
+  ok(TIER_IDS.every(t => dockLines(t, 5).every((x, i) => Math.abs(x - (dockLines(t, 0)[i] - 5 * P[t])) < 1e-9))
+    && dockLines('fragile', 3.7).every(x => Number.isInteger(Math.round(x * 1e6) / 1e4)),
+    `a longer route eases every line by its tier's points/km, in whole percents (top line at 5 km: ${TIER_IDS.map(t => dockLines(t, 5)[0]).join(' / ')})`)
+  ok(fragile.every(t => ECONOMY_PARAMS.DOCK_LINES[t.tier] && t.tierName), 'every fragile thing names a tier with a line row and a card word')
 }
 
 console.log('events:')

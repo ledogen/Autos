@@ -101,7 +101,7 @@ import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_M
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
-import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, fragileLines, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
+import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, missionDockLines, dockAt, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
 import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD color tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
@@ -133,12 +133,12 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { dockedLine, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
 import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
-import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight/fragile letter
+import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
@@ -3632,20 +3632,21 @@ function _fragileStep () {
  * 100 % (the break): fragile.js shockCost is ((g − floor)/(break − floor))², so 1 % sits a tenth of
  * the way from floor to break. The fill goes amber above the floor (any cost) and red at the break.
  * HEALTH is the condition, full green → empty red, with its percent under it — floored, so "83%" is
- * never shown for a load at 82.9 % that misses an 83 % line. Shown from accept to the end of a fragile
+ * never shown for a load at 82.9 % that is under an 83 % line. DEC-823: under it, what the damage has docked so far and the
+ * NEXT dock line, which is also the mark on the bar. Shown from accept to the end of a fragile
  * job. (The posted reward sits in the promise lines under it since R-17.)
  */
 const JG_FALL_S = 0.4, JG_TOP = 1.2
 // R-32 (owner, 2026-10-24): a hit past the 1 % line LATCHES the bar at its peak for JG_HOLD_S (1 s) before it
 // falls — a shock is over in a frame or two, and a bar that only ever decayed never showed how hard it hit.
 const JG_HOLD_S = 1   // owner, 2026-10-24: "latch for 1s instead"
-let _jgEls = null, _jgShown = 0, _jgBand = '', _jgKey = null, _jgHoldUntil = 0, _jgFloor = 0
+let _jgEls = null, _jgShown = 0, _jgBand = '', _jgKey = null, _jgHoldUntil = 0, _jgFloor = 0, _jgLines = null, _jgDock = -1
 function _updateFragileG (dt) {
   if (!_jgEls) {
     const root = document.getElementById('job-g')
     if (!root) return
     _jgEls = { root, fill: root.querySelector('.jg-fill'), floor: root.querySelector('.jg-floor'), ten: root.querySelector('.jg-ten'), brk: root.querySelector('.jg-break'),
-               health: root.querySelector('.jg-health'), val: root.querySelector('.jg-val') }
+               health: root.querySelector('.jg-health'), val: root.querySelector('.jg-val'), dock: root.querySelector('.jg-dock'), next: root.querySelector('.jg-next') }
   }
   const f = _freight, m = missionSystem
   // From ACCEPT, not the start ring (owner, 2026-10-23): the load is strapped in and counting shocks
@@ -3657,7 +3658,7 @@ function _updateFragileG (dt) {
   }
   const top = fr.breakG * JG_TOP
   if (_jgKey !== f.mission) {
-    _jgKey = f.mission
+    _jgKey = f.mission; _jgLines = missionDockLines(f.mission); _jgDock = -1
     _jgEls.root.classList.add('on')
     _jgFloor = onePctG(fr)   // the tier's 1 % mark (fragile.js)
     // FEAT-237: a logarithmic meter (fragile.js meterPos) — ticks at 1 % / 10 % / 100 % damage
@@ -3680,6 +3681,15 @@ function _updateFragileG (dt) {
   _jgEls.health.style.setProperty('--jg-h', Math.round(h * 100))
   const pct = `${Math.floor(h * 100)}%`
   if (_jgEls.val.textContent !== pct) _jgEls.val.textContent = pct
+  const d = dockAt(h, _jgLines)
+  if (d.pct !== _jgDock) {   // DEC-823: a line crossed (or the job just taken): the words, the mark, and one pop
+    _jgDock = d.pct
+    _jgEls.next.classList.remove('jg-hit')
+    if (d.pct) { void _jgEls.next.offsetWidth; _jgEls.next.classList.add('jg-hit') }   // restart the CSS animation
+    _jgEls.next.textContent = [d.pct && `−${d.pct}% pay`, d.next && `next dock under ${Math.round(d.next * 100)}%`].filter(Boolean).join(' · ')
+    _jgEls.dock.style.display = d.next ? '' : 'none'
+    _jgEls.dock.style.setProperty('--jg-pos', d.next ?? 0)
+  }
 }
 function _fragileBlink (dt) {
   if (!(_freight?.blink > 0)) return
@@ -5205,12 +5215,9 @@ missionSystem = new MissionSystem({
     // FEAT-138: freight's letter is the kg DELIVERED. It is strapped (welded), so what arrives is what
     // was loaded: the rank is chosen at the dock, and the job is surviving the drive with it.
     if (mission?.cargoKg && !mission.fragile) result.letter = amountGrade(mission.cargoKg, rankTable('freight', region))
-    // FEAT-97: a fragile job is lettered on the condition it arrived in, and half its base follows it
-    // (economy.js splitFragilePayout; rankTable fragile). Read here, before the load comes off.
-    if (mission?.fragile) {
-      result.health = _freight?.mission === mission && _freight.health ? _freight.health.health : 0
-      result.letter = amountGrade(result.health, _fragileLinesOf(mission))
-    }
+    // DEC-822 (was FEAT-97's condition letter): a fragile job keeps mission.js's TIME letter, like a courier's. The condition it
+    // arrived in only docks the pay (economy.js splitPayout, dockLines). Read here, before the load comes off.
+    if (mission?.fragile) result.health = _freight?.mission === mission && _freight.health ? _freight.health.health : 0
     // FEAT-267 (DEC-399): a demolition job is hurried — lettered on time like courier and the paper round (mission.js
     // gradeRun), and it settles only with every target down, so it pays the whole line. The count rides to the card.
     if (mission?.targets) { const k = _siteCount(mission); result.smashed = k.smashed; result.targets = k.of }
@@ -5235,7 +5242,6 @@ missionSystem = new MissionSystem({
       if (sup?.rest) daySystem.setEnergy(daySystem.fullEnergyH())
       result.line = { delivered, done: lines.filter(l => l.state === 'done').length, of: lines.length, supply: sup?.text ?? null,
                       need: mission.bundles ? `${rankTable('haul', region, 'firewood').C}+ bundles`
-                        : mission.fragile ? `${Math.round(_fragileLinesOf(mission).C * 100)}%+ intact`
                         : 'C or better' }
       return { payout: 0, base: 0, tip: 0, points: 0 }
     }
@@ -6365,24 +6371,19 @@ function _syncHaulPick (pick) {
   ].filter(Boolean).join(' &middot; ')
 }
 /** FEAT-114: a bonus gate as the result card states it — the count on haul, never a letter. */
-/** FEAT-139: a fragile mission's health lines — its tier's row, eased by the planned route's km. */
-function _fragileLinesOf (j) {
-  return fragileLines(j.terms?.region ?? 1, j.fragile.tier, (j.distance ?? 0) / 1000)
-}
 /** R-09: what a FULL deed needed on this job, as the result card names a miss or a half. */
 function _missionDeedNeed (j) {
-  if (j.fragile) return `${Math.round(_fragileLinesOf(j).B * 100)}%+ intact`
   if (j.bundles) return `${rankTable('haul', j.terms?.region ?? 1, 'firewood').B}+ bundles`
-  if (j.cargoKg) return `a ${formatMass(rankTable('freight', j.terms?.region ?? 1).B)}+ load`
+  if (_missionKind(j) === 'freight') return `a ${formatMass(rankTable('freight', j.terms?.region ?? 1).B)}+ load`
   return 'B or better'
 }
-/** The job's kind for gateLine / deedLine, and the cargo id those read the tables by. */
+/** The job's kind for gateLine: 'haul' | 'freight', or null for a job ranked on time. */
 function _missionKind (j) {
-  return j.fragile ? 'fragile' : j.bundles ? 'haul' : j.cargoKg ? 'freight' : null   // FEAT-267: demolition is courier's (DEC-399)
+  return j.bundles ? 'haul' : j.cargoKg && !j.fragile ? 'freight' : null   // FEAT-267: demolition is courier's (DEC-399); DEC-822: so is fragile
 }
 function _missionGateLine (j) {
-  // R-17: the same words the card used — gateLine's grammar, with fragile's lines eased by this route's km.
-  return gateLine(j.bonus.gate, _missionKind(j), j.terms?.region ?? 1, j.fragile ? j.fragile.tier : 'firewood', (j.distance ?? 0) / 1000)
+  // R-17: the same words the card used — gateLine's grammar.
+  return gateLine(j.bonus.gate, _missionKind(j), j.terms?.region ?? 1)
 }
 
 /**
@@ -8482,7 +8483,7 @@ const _BACK_HTML = `${keycap('Esc')}Back`
  *
  * `base`/`tip`/`spot` are dollars to the cent, all printed through formatMoney.
  */
-function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = null, haul = null, condition = null, docked = 0, gate = null, deedNeed = null, offBooks = false, site = null }) {
+function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
   // N-04 / FEAT-131 (owner, 2026-10-24: "yes pls build it"): the rows LAND in the promise order — what
   // was delivered, the base, the tip, the deed — a beat apart (.mp-reveal, one delay per row). The
   // cash tip counts up and the deed tally ticks from the old total to the new (_revealResult).
@@ -8506,14 +8507,12 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
           : spilled > 0 ? ` <span class="mp-dim">(${spilled} spilled on the way)</span>` : '')) : '')
     // FEAT-65: the site's count, answered.
     + (site ? beat(`<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>`) : '')
-    // FEAT-97: likewise the fragile load's condition (live on the HUD too since FEAT-139).
-    + (condition != null ? beat(`<br><span class="mp-dim">Cargo condition</span> <span class="mp-pay">${Math.round(condition * 100)}%</span>`) : '')
-    // R-20: the result says where each dollar came from — "Base pay" (docked for damage on fragile), then
-    // "Speed tip", then the optional item (FEAT-199).
+    // R-20: the result says where each dollar came from — "Base pay", then "Speed tip", then what the damage took off a
+    // fragile job's whole pay (DEC-823; no line without a dock), then the optional item (FEAT-199).
     + beat(`<br><span class="mp-dim">Base pay</span> <span class="mp-pay">$${formatMoney(base)}</span>`
-        + (condition != null && condition < 1 ? ` <span class="mp-dim">${dockedLine(docked)}</span>` : '')   // BUG-334 (DEC-765)
         + (site ? ` <span class="mp-dim">paid per target</span>` : ''))   // DEC-403: already in the wallet, a share a hit
     + row('Speed tip', formatMoney(tip), ` data-countup="${tip}"`)
+    + (damage ? beat(`<br><span class="mp-dim">${damage[0]} &middot;</span> <span class="mp-pay mp-bad">${damage[1]}</span>`) : '')
     // FEAT-199: the optional item — earned (the buttons below pick: the cash, or the cash less its cost
     // with it), or what it needed.
     + (bonus
@@ -8713,7 +8712,7 @@ function _renderMissionUI () {
           : paid
           ? _payRows({ base: r.base, tip: r.tip, points: r.points, bonus: m.mission?.bonus, award: r.award,
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
-                       condition: r.health ?? null, docked: r.docked ?? 0, gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
+                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
                        deedNeed: _missionDeedNeed(m.mission), offBooks: m.mission?.deeds === 'none' })
           : (m.mission?.fromPoi ? '' : `<br><span class="mp-dim">test job &mdash; no pay</span>`))

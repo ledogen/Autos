@@ -12,7 +12,7 @@ import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
 import { RANK_THRESHOLDS_DEFAULT } from './par.js'
-import { RANK_TIMER_PARAMS, rankBarMode, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
+import { RANK_TIMER_PARAMS, rankBarMode, deedPips, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
 import { hintFire } from './hints.js'
 import { playGlassBreak } from './glass-audio.js'
 import { playHeartbeat } from './heartbeat-audio.js'   // BUG-303 / DEC-627
@@ -124,8 +124,8 @@ function _rankTimerSource () {
   if (m && m.mission && (m.state === 'countdown' || m.state === 'staging' || m.state === 'running')) {
     if (m.mission.expired) return null   // FEAT-113: a job that pays nothing has no rank to chase
     // QUAL-36 (DEC-399, superseding DEC-178; DEC-181): a job is HURRIED or CALM. Courier-family jobs and demolition are
-    // hurried; fragile, haul and freight are calm (their letter is condition / count / kg, so a time bar would promise a
-    // grade the job does not give), so their bar shows the TIP only, no deed gate mark. FEAT-361 (DEC-626, DEC-628): every
+    // hurried, and so is fragile since DEC-822; haul and freight are calm (their letter is count / kg, so a time bar would promise a
+    // grade the job does not give), so their bar shows the TIP only, no marks. FEAT-361 (DEC-626, DEC-628): every
     // calm job shows it (rank-timer.js rankBarMode); the clock is the mission's own, from the start line, as the tip's.
     const mode = rankBarMode(m.mission)
     // R-22 (owner, 2026-10-24): the bar shows only once the goal is NEAR — the last nearFrac of the
@@ -135,12 +135,12 @@ function _rankTimerSource () {
     if (!_rtNear && m.state === 'running') _rtNear = m.routeRemaining() <= Math.max(RT.nearMinM, RT.nearFrac * (m.mission.distance ?? 0))
     return { key: m.mission, elapsed: m.elapsed, par: m.mission.par,
              thresholds: m.mission.terms?.thresholds ?? RANK_THRESHOLDS_DEFAULT,
-             gate: mode === 'tip' ? null : m.mission.bonus?.gate ?? null, near: _rtNear }
+             gate: mode === 'tip' ? null : m.mission.bonus?.gate ?? null, pips: deedPips(m.mission), near: _rtNear }
   }
   const p = paperRouteSystem
   if (p && p.isCarrying() && p.run && p.route && !p.run.expired) {
     return { key: p.run, elapsed: p.run.elapsed, par: p.route.par,
-             thresholds: p.run.thresholds ?? RANK_THRESHOLDS_DEFAULT, gate: null }
+             thresholds: p.run.thresholds ?? RANK_THRESHOLDS_DEFAULT, gate: null, pips: true }   // a round's deed is its letter's too (settleFlat)
   }
   return null
 }
@@ -234,6 +234,7 @@ export function _updateRankTimer () {
     E.root.classList.remove('rt-lost', 'rt-slow')
     E.root.style.display = 'none'
     E.gate.classList.remove('lost')
+    E.root.classList.toggle('rt-deeds', src.pips)   // DEC-822: the deed rule, drawn at the B and C lines (index.html .rt-pip)
     E.gate.style.display = _rtLayout?.gateT != null ? 'block' : 'none'
     if (_rtLayout?.gateT != null) E.gate.style.left = `${tapeX(_rtLayout.gateT, _rtLayout.tape, TAPE_CELL_W)}px`
   }
@@ -249,6 +250,7 @@ export function _updateRankTimer () {
   _tapeTo(E.strip, tapeX(e, _rtLayout.tape, TAPE_CELL_W))
   // BUG-303: a line went past (FEAT-87's event) = the synthesized side-window break, once per rank missed (owner 2026-12-03: preferred over the FEAT-345 mug sample).
   if (_rtLetter && f.letter !== _rtLetter) playGlassBreak()
+  if (f.letter !== _rtLetter) E.root.dataset.at = f.letter   // DEC-822: a pip whose line went past is struck (CSS)
   _rtLetter = f.letter
   // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed on the clock so a second beat can
   // re-trigger it). Both fire once, on the crossing frame.

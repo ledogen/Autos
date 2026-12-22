@@ -243,7 +243,7 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
   const rows = [...T.time, ...T.haul.firewood, ...T.freight]
   check('time rows ordered S<A<B<C (lower is better)', T.time.every(t => t.S < t.A && t.A < t.B && t.B < t.C))
   check('count, kg and health rows ordered S>A>B>C (higher is better)',
-    [...T.haul.firewood, ...T.freight, ...Object.values(T.fragile).flat()].every(t => t.S > t.A && t.A > t.B && t.B > t.C))
+    [...T.haul.firewood, ...T.freight].every(t => t.S > t.A && t.A > t.B && t.B > t.C))
   check('C IS par (=== 1.0) in EVERY region — the pass line never moves', T.time.every(t => t.C === 1.0))
   check('region 1 time deep-equals par.js RANK_THRESHOLDS_DEFAULT',
     ['S', 'A', 'B', 'C'].every(k => rankTable('time', 1)[k] === RANK_THRESHOLDS_DEFAULT[k]))
