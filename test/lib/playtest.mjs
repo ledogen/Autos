@@ -55,6 +55,28 @@ export function keyPlan (text, labels) {
   return out
 }
 
+/** Run 5c fix 11: a card that asks only for a key ("Press N to see the job again") does not stop the drive (it stood 3 s with the rank clock running). A card that says
+ *  stop / park / handbrake, or names a button, still does. ponytail: a key the lesson needs is then pressed at the line's end (arrived), not on the spot. */
+/** Run 5e fix 5: does a card stop the drive? A card still typing out has no keys on screen yet (keyOnlyCard read it as "not key-only" and stopped the drive for
+ *  the 2 s it took to type "Press N to see the job again"): it stops only when the words so far say stop / park / handbrake. */
+export const cardStopsDrive = d => !!d && (d.typed ? !keyOnlyCard(d) : /\bstop\b|handbrake|\bpark\b/i.test(d.text ?? ''))
+export const keyOnlyCard = d => !!d && !!d.waits && !!d.typed && (d.keys?.length ?? 0) > 0 && d.keys.every(k => keyOf(k)) && !/\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '')
+/** Run 5g fix 6: a key-only card ("Press N to see the job again") on the drive is answered: its key is pressed ONCE per card text (it covered the rank meter for 3 min 38 s). */
+export const keyToPress = (d, pressed) => !d || pressed.has(d.text) ? null : keyOnlyCard(d) ? d.keys[0] : d.any && !/\bstop\b|handbrake|\bpark\b/i.test(d.text ?? '') ? 'Enter' : null   // run 5h fix 12: a "press any key" card (a ringing phone sat 45 s over the drive) is answered with Enter, once
+/** Run 5c fix 10: a click that left the screen unchanged is made once more at once (the shop's "Esc back" waited 17 s for the 15 s retry). seen: Set of 'sig|index'. */
+/** Run 5e fix 5b: a screen's signature with its button labels in it (digits dropped: prices tick). The shop's shelf and the station menu share every other part
+ *  of the signature, so "Esc back" on the menu counted as tried on the shelf and waited 15 s. */
+export const withBtnSig = S => { if (S && S.sig != null && !S.btnSig) { S.btnSig = 1; S.sig += '|' + (S.buttons ?? []).map(b => b.text.replace(/[\d$.,]+/g, '')).join(',') } return S }
+/** Run 5j item 5: driving seconds only while the truck moved (d metres since the last read; a jump of 60 m is a seat, a stand-still under 0.2 m is not driving). */
+export const driveStep = (d, dtS) => d >= 0.2 && d < 60 ? Math.min(2, dtS) : 0
+/** Run 5e fix 4: a playtest whose hour stayed in the tutorial reports it. The free-play recorders read 0 then, so the headline km, drive time, stucks, reseats and
+ *  the tutorial's own time come from the tutorial tally (labelled `tutorialOnly`). A summary with free-play km is left as it is. */
+export function tutorialOnlyFill (sum, t) {
+  if ((sum.km ?? 0) > 0 || !(t.km > 0 || t.tutorialS > 0)) return sum
+  return { ...sum, tutorialOnly: true, km: +t.km.toFixed(2), driveS: Math.round(t.driveS), stuckS: t.stuckS, reseats: (sum.reseats ?? 0) + (t.reseats ?? 0), tutorialS: t.tutorialS }
+}
+export function clickAgain (sigBefore, sigAfter, i, seen) { const k = sigBefore + '|' + i; if (sigAfter !== sigBefore || seen.has(k)) return false; seen.add(k); return true }
+
 /** The words the decider reads a target slider value from: "slide it until it reads wake 6 am" → "wake 6 am". */
 export const slideTarget = text => /reads\s+(wake (?:\d{1,2}:\d\d|[^.,:])+?)(?:,|\.|:|\s+then\b|$)/i.exec(text ?? '')?.[1] ?? null   // 12-20: "wake 06:30" whole
 
@@ -86,6 +108,8 @@ export const stallAction = (gps, reseats, max = 4, screenUp = false) => gps && r
 /** A key that opens a screen the card names it for: pressed again with that screen up it shuts it (breakfast's Tab under the
  *  open inventory), so it is not pressed then, unless the card says close ("Close the map (M)"). */
 export const KEY_OPENS = { Tab: S => S.screens?.includes('inv-screen'), V: S => S.screens?.includes('dmg-screen'), X: S => S.screens?.includes('recovery-card'), M: S => S.menus?.includes('map') }
+/** Run 5h fix 1: a reseat cures a DRIVING stall only; a menu stall (a screen or menu open, the truck parked) fired four "spawn point set" moves to Mom's with a flat. */
+export const drivingStall = S => !S.screens?.length && !S.menus?.length
 
 /**
  * The next thing to do, from one screen snapshot S (test/autoplay.mjs PT_PAGE read()). Returns { do, …, why } where do is
@@ -111,12 +135,28 @@ export function decide (S, tried = new Set()) {
   if (d && S.quest) c.push({ do: 'assist', what: 'quest' })   // "park next to it": the marked thing first
   { const left = objectiveLeftM(S.strings)   // "park" with the objective still a distance away: drive the line to its end first (a player rolls on)
     if (/\bpark\b/i.test(text) && S.gps && left != null && left > PARK_REACH_M) c.push({ do: 'drive', text: 'the line to its end' }) }
-  if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
+  if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })
+  // run 5f: Katie's shelf card ("↑ ↓ to the row, Enter to open it") came up with the truck still rolling in, "park Space to shop" on the HUD
+  // and no shop open: ↑ ↓ Enter had nothing to act on, 11 min. A card's menu keys with no screen up and a park prompt in reach: park first.
+  if (!S.parked && /\bpark\b/i.test(S.prompt ?? '') && !(S.screens?.length) && /[↑↓]|\benter\b|\bshelf\b|\bcart\b/i.test(text)) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
+  // run 5g item 0: "use" on the spare opens the Vehicle condition screen in PICKING mode over the bag ("Pick a tire"): the bag is no longer the target, the ringed
+  // .ds-pbtn is (the walker re-clicked slot + use x6, then the skip). While picking, the bag's confirm and its ring filter step aside.
+  const invUp = S.screens?.includes('inv-screen') && !S.picking
+  // run 5g: an item's own confirm ("eat") goes FIRST while the bag is open. Selecting the slot brings up eat / drop, which changes the screen
+  // signature (button labels joined it in 43624449), so the slot click was forgotten and clicked again, deselecting it: "2" ×10, then the skip.
+  if (invUp) for (const b of S.buttons ?? []) if (b.inv && CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
+  // run 5j: once a corner is picked the screen shows its own confirm ("Swap it on — 2h 00m", data-act="pick-do"); the bag's ringed slot "1"
+  // under it was clicked ×10 instead. While picking: the screen's confirm first, and the bag's rings are not targets.
+  if (S.picking) for (const b of S.buttons ?? []) if (b.act === 'pick-do') c.push({ do: 'click', i: b.i, text: b.text })
+  const late = []   // run 5e fix 1: a ring that is only a display highlight (a part on the condition screen) waits behind the key the card names
+  const namesKey = !!d && keyPlan(text, d.keys ?? []).some(k => k.key)
   for (const r of S.rings ?? []) {
     if (r.on || r.hint) continue
+    if (S.picking && r.inv) continue   // run 5j: the bag under the picking screen
+    if (invUp && !r.inv) continue   // run 5b: the inventory is open, so the ringed "inventory" button under it is not the target (clicking it again shut the bag, ten times); the slot and its use button are
     if (r.range) c.push({ do: 'slide', i: r.i, text: r.text, target: slideTarget(text || S.lastCard) })
     else if (r.row) c.push({ do: 'walk', label: '↓', text: r.text, i: r.i, press: !r.list })   // a list row under a card, or a screen's control under it (run 19-37-51: the shop's peanuts row, below the fold and under Katie's card): the arrows walk to it, then its keys (Enter) press it
-    else c.push({ do: 'click', i: r.i, text: r.text, ring: true })
+    else (r.disp && namesKey && !S.picking ? late : c).push({ do: 'click', i: r.i, text: r.text, ring: true })
   }
   if (d) {
     let rowRing = (S.rings ?? []).some(r => r.row)   // run 3 fix 9: also once the row is ON: the card's arrows would walk off it
@@ -139,8 +179,11 @@ export function decide (S, tried = new Set()) {
     // "N click waypoint", so a click on the row's place (the sheet center, where the pick put it) is the next way
     if (/waypoint/i.test(text) && (d.keys ?? []).includes('N') && S.menus?.includes('map') && !S.wpt) c.push({ do: 'mapclick', text: 'the picked row\'s place' })
   }
+  c.push(...late)
   const said = (text || S.lastCard || '').toLowerCase()
-  for (const b of S.buttons ?? []) if (b.text.length >= 3 && said.includes(b.text.toLowerCase())) c.push({ do: 'click', i: b.i, text: b.text, named: true })
+  // run 5c: with the bag open the slot's own confirm ("eat", data-act use) comes before a button the card names: "select inventory and eat"
+  // named the camp card's inventory button, which shut the bag again (slot, inventory, inventory ×5, then the skip)
+  for (const b of S.buttons ?? []) if (b.text.length >= 3 && said.includes(b.text.toLowerCase()) && !(invUp && !b.inv)) c.push({ do: 'click', i: b.i, text: b.text, named: true })
   for (const b of S.under ?? []) if (b.text.length >= 3 && said.includes(b.text.toLowerCase())) c.push({ do: 'walk', label: '↓', text: b.text, i: b.i, press: true })   // 12-20 (world 500433158): covered, on the card the arrows walk: walk there, Enter
   if (S.screens?.includes('recovery-card')) for (const b of S.buttons ?? []) if (/^tow/.test(b.act ?? '')) c.push({ do: 'click', i: b.i, text: b.text })   // the card's choices: a tow
   for (const b of S.buttons ?? []) if (CONFIRM.includes(b.act)) c.push({ do: 'click', i: b.i, text: b.text })
@@ -149,7 +192,11 @@ export function decide (S, tried = new Set()) {
   // No card asks anything. What the HUD puts up: an offer, a pump's hold-and-pay, a park prompt in reach.
   if (S.offer && S.tut?.phase !== 'free') { const a = (S.buttons ?? []).find(b => b.act === 'accept'); if (a) return pick([{ do: 'click', i: a.i, text: a.text }], tried, 'the offer card') }
   { const m = /\bhold\s+(\S+)\s/i.exec(S.toast ?? ''); if (m && keyOf(m[1])) return pick([{ do: 'hold', label: m[1] }], tried, 'the prompt: ' + S.toast) }   // "hold I to start the truck"
-  if (S.pump) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
+  // run 5: the pump face stays up after the lesson's fill; F again bought the last dollar and the face reopened 114 times. Fill only while a card,
+  // the lesson's stop or the objective asks for fuel; otherwise close the face with the handbrake off (Space pays what is on the counter and closes it).
+  // run 5b: Esc never closes a pump (src/main.js _topWindowClose has no pump entry, so Esc fell through to the pause menu, 10 times); only the brake does.
+  if (S.pump && wantsFuel(S)) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
+  if (S.pump && !tried.has('key:Space::')) return pick([{ do: 'key', label: 'Space' }], tried, 'the pump face is up and nothing asks for fuel: handbrake off closes it')
   // FEAT-403 round 2 (DEC-801): her gas call is a live card, so the ask can be the objective line alone ("pump gas")
   const pumpAsk = /\bpump\b/i.test(S.lastCard ?? '') || (S.strings ?? []).some(t => /^pump gas\b/i.test(t))
   if (pumpAsk && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card or the objective said pump gas')
@@ -160,7 +207,7 @@ export function decide (S, tried = new Set()) {
   if (S.campRow && S.tut?.stop === 'camp' && !S.screens?.length && !tried.has(akey({ do: 'assist', what: 'campsite' }))) return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')   // run 3 fix 3: before the GPS line, which won and left toCampsite unrun
   // 12-20: mom's card in the morning says "leave" (the 12-15 run drove against it for 4 min); 3 s with no card, so a card still to come (breakfast) is not left
   if (S.gps && S.screens?.includes('camp-panel')) {
-    const b = (S.buttons ?? []).find(x => /break camp|\bleave$/i.test(x.text))
+    const b = (S.buttons ?? []).find(x => /break camp|leave\s*$/i.test(x.text))
     if (b && S.quietMs < 3000) return { do: 'wait', why: 'a camp card just came up: a card may still follow (breakfast)' }
     if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'camp is done and the line goes on')
   }
@@ -171,6 +218,14 @@ export function decide (S, tried = new Set()) {
   if (S.quest) return pick([{ do: 'assist', what: 'quest' }], tried, 'the quest mark')
   return { do: 'stuck', why: 'nothing on screen says what to do' }
 }
+const OBJ = /^\s*[\d.,]+\s*(?:mi|ft|km|m|yd)\s+(.*)$/i
+/** The objective line the HUD shows ("0.5 mi Drive out to the old McGill ranch" → its words), or ''. */
+export const objectiveText = S => { for (const x of S.strings ?? []) { const m = OBJ.exec(x); if (m) return m[1] } return '' }
+/** Run 5: does a card, the lesson's stop or the objective ask for fuel? (The pump face's own words never count.) */
+export const wantsFuel = S => /\b(pump|gas|fuel|fill)\b|three dollars|\$3\b/i.test(S.dlg?.text ?? '') || S.tut?.stop === 'pump' || /\b(pump|gas|fuel|fill)\b/i.test(objectiveText(S))
+/** Run 5c: driving off from a pump lane (the prompt "park … to use the pump" is up) with nothing to buy: the Driving AI's start reopened the
+ *  face every time (Space ×5, then the loop guard and a reseat, 40 s). So seat clear of the lane at once instead. */
+export const leavePumpBySeat = S => /use the pump/i.test(S.prompt ?? '') && !wantsFuel(S)
 function btn (S, re) { const b = (S.buttons ?? []).find(x => re.test(x.text)); return b && { do: 'click', i: b.i, text: b.text } }
 const akey = a => [a.do, a.label ?? '', a.text ?? '', a.what ?? ''].join(':')
 function pick (cands, tried, why) {
@@ -258,12 +313,18 @@ export const armKeyOpened = (label, S) => /^n$/i.test(label) ? { card: S.dlg?.te
 export function stepKeyOpened (ko, S) {
   if (!ko) return { ko: null, close: false }
   if (ko.opened === null) { const opened = (S.screens ?? []).filter(x => !ko.before.includes(x)); return opened.length ? { ko: { ...ko, opened }, close: false } : { ko: null, close: false } }
-  if (!(S.dlg?.typed && S.dlg.text !== ko.card)) return { ko, close: false }
+  // run 5j item 7: the card the key answered has GONE with no next card (4 steps, ~2 s, so the sheet is read): closed too (the job card sat open for the whole pack run)
+  if (!S.dlg) { const gone = (ko.gone ?? 0) + 1; if (gone < 4) return { ko: { ...ko, gone }, close: false } }
+  else if (!(S.dlg.typed && S.dlg.text !== ko.card)) return { ko: ko.gone ? { ...ko, gone: 0 } : ko, close: false }
   return { ko: null, close: ko.opened.some(x => (S.screens ?? []).includes(x)) }
 }
 /** Run 4 fix 10: when to press Z to switch the camp hunt off. Z is a toggle and is ignored while the tent row (campRow) is hidden, so:
  *  not pending → 'done'; row hidden → 'wait' (stay pending); row shown → 'press' when the hunt is on, else 'done' (a press would turn it ON). */
+/** Run 5g fixes 17 and 21: before the skip as a last resort, once per screen: Z when the hunt is lit with the tent showing (the skip lands where Z is ignored), then Esc, then the card is tried again. */
+export const preSkipStep = (S, zDone, escDone) => S.campRow && S.campOn && !zDone ? 'z' : !escDone ? 'esc' : 'skip'
 export const disarmStep = (pending, S) => !pending ? 'done' : !S.campRow ? 'wait' : S.campOn ? 'press' : 'done'
+/** Run 5b fix 1: the line has ended ("already at the line's end") and the objective still gives a distance of 30 m or less: the marked spot is the way on at once. null (no objective) never seats. */
+export const seatAtLineEnd = (leftM) => leftM != null && leftM <= 30
 /** Run 4 fix 13: a stall ends. Its WHOLE span (since `startMs`) joins tally.stuckS; every exit from a stall goes through here (the reseat, the seat and the skip
  *  paths used to drop it: 46.7 min reported against 11.3 min of stalls). → the span in s */
 export const closeStall = (tally, startMs, now = Date.now()) => { const s = (now - startMs) / 1000; tally.stuckS += s; return s }
@@ -376,7 +437,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     const b = decide(shop, new Set([a.key])); ok(b.do === 'stuck', 'run 19-37-51: no blind ↑ ↓, no second Enter: ' + JSON.stringify(b))
     // 12-20 (world 500433158): breakfast: the slot under mom's card is walked to and pressed; then the covered "eat" (named: "Eat one") likewise
     const bf = { ...base, screens: ['inv-screen'], dlg: { typed: true, waits: true, text: 'Morning! I packed you some lunches for the road. Eat one before you go — you\'ll run out of steam early on an empty stomach. Open your inventory, Tab, then a packed lunch.', keys: ['Tab'] },
-      rings: [{ i: 4, text: 'Packed lunch', row: true }] }
+      rings: [{ i: 4, text: 'Packed lunch', row: true, inv: true }] }
     const s1 = decide(bf); ok(s1.do === 'walk' && s1.i === 4 && s1.press, 'breakfast: the covered slot is walked to, then pressed: ' + JSON.stringify(s1))
     const s2 = decide({ ...bf, rings: [{ ...bf.rings[0], row: false }], under: [{ i: 6, text: 'eat' }] }, new Set())
     ok(s2.do === 'click' && s2.i === 4, 'breakfast: an uncovered slot is clicked: ' + JSON.stringify(s2))
@@ -401,13 +462,31 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide(mom('360 ft')).do === 'drive' && decide({ ...mom('360 ft'), parked: true }).do === 'drive' && decide(mom('1.8 mi')).do === 'drive', 'park card far: drive')
   ok(decide(mom('20 ft')).do === 'park' && decide(mom('60 ft')).do === 'drive' && PARK_REACH_M < 12 && decide({ ...mom('360 ft'), gps: false }).do === 'park', 'park card near or no line: park')
   ok(Math.round(objectiveLeftM(['x', '360 ft Drive to Mom\'s'])) === 110 && objectiveLeftM(['1.8 mi Drive to Mom\'s']) > 2800 && objectiveLeftM(['Day 0, 7 am']) === null, 'objectiveLeftM')
+  ok(drivingStall({ screens: [], menus: [] }) && !drivingStall({ screens: ['inv-screen'], menus: [] }) && !drivingStall({ menus: ['pause'] }), 'run 5h fix 1: no reseat on a menu stall')
   ok(stallAction(true, 3) === 'reseat' && stallAction(true, 4) === 'skip' && stallAction(false, 0) === 'skip', 'stallAction: bounded reseats, then the skip')
-  ok(decide({ ...base, pump: true }).do === 'fill', 'the pump fills')
+  { const camp = { ...base, dlg: { typed: true, waits: true, text: 'Go ahead and break out that snack: select inventory and eat the peanuts.', keys: [] } }   // run 5b
+    const closed = { ...camp, rings: [{ i: 1, text: 'inventory' }, { i: 9, text: '' , hint: true }] }
+    const open = { ...camp, screens: ['inv-screen'], rings: [{ i: 1, text: 'inventory' }, { i: 2, text: '2', inv: true }], buttons: [{ i: 1, text: 'inventory' }] }   // run 5c/5g: the card names the inventory button; the slot's text is its quick-slot badge; eat shows only once it is selected
+    const picked = { ...open, buttons: [{ i: 1, text: 'inventory' }, { i: 5, text: 'eat', act: 'use', inv: true }] }
+    ok(decide(closed).i === 1, 'run 5b: bag shut: click the ringed inventory button')
+    const t = new Set(); let steps = []
+    for (let n = 0; n < 4; n++) { const a = decide(n < 1 ? open : picked, t); steps.push(a.i); t.add(a.key) }
+    ok(decide(picked, new Set()).i === 5, 'run 5g: with eat up and nothing tried (selecting changed the signature), eat wins over re-clicking the slot, which would deselect it')
+    ok(steps[0] === 2 && steps[1] === 5 && steps[2] === undefined && steps[3] === undefined && decide(picked, new Set(['click::2:', 'click::eat:'])).do === 'stuck', 'run 5b: bag open: the slot, then eat, never the inventory button again (tried-once and stuck, not an endless loop): ' + steps)
+  }
+  ok(decide({ ...base, pump: true, tut: { stop: 'pump' } }).do === 'fill', 'the pump fills while the lesson asks for fuel')
+  { const face = { ...base, pump: true, gps: true, strings: ['0.5 mi Drive out to the old McGill ranch', '$0.00', "that's all you can afford · release the handbrake Space to pay"] }   // run 5
+    ok(decide(face).do === 'key' && decide(face).label === 'Space', 'run 5b: pump face up, objective moved on: the handbrake closes it (never Esc, never fill)')
+    ok(decide(face, new Set(['key:Space::'])).do === 'drive', 'run 5: closed (tried): the line drives off')
+    ok(decide({ ...face, strings: ['300 ft Pump gas at the station'] }).do === 'fill' && decide({ ...face, dlg: { typed: true, waits: true, text: 'Hold F to fill her up, three dollars.', keys: ['F'] } }).do !== 'key', 'run 5: the objective or a card asks for fuel: fill') }
+  { const shelf = { ...base, prompt: 'park Space to shop', parked: false, strings: ['90 ft Buy peanuts at the gas station'], dlg: { typed: true, waits: true, text: 'Got it? Pick the peanuts off the shelf: ↑ ↓ to the row, Enter to open it, then add to cart.', keys: ['↑', '↓', 'Enter'] } }   // run 5f
+    ok(decide(shelf).do === 'park' && decide({ ...shelf, parked: true }).do !== 'park' && decide({ ...shelf, screens: ['svc-screen'] }).do !== 'park', 'run 5f: a shelf card with no shop open and "park … to shop" up parks first; parked or shop open, the keys') }
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }, new Set(['assist:::campsite'])).do === 'drive', 'the hunt tried: the line')
   ok(decide({ ...base, screens: ['camp-panel'], campRow: true, tut: { stop: 'camp' }, buttons: [{ i: 5, text: 'make camp · 30 min' }, { i: 6, text: 'back' }] }).i === 5, 'run 3 fix 4: an open camp card: make camp')
+  ok(decide({ ...base, gps: true, screens: ['camp-panel'], buttons: [{ i: 3, text: 'Spaceleave' }, { i: 4, text: 'sleep' }, { i: 5, text: 'inventory' }] }).i === 3, 'run 21dd32aa: Mom\'s house card with the line on: Space leave, not a drive under the open card')
   const rowOn = { ...base, dlg: { typed: true, waits: true, text: 'Press N on the row.', keys: ['↓', 'N'] }, rings: [{ i: 2, text: 'row', row: true, on: true }] }
   ok(decide(rowOn).label === 'N', 'run 3 fix 9: the row is on: no arrow, N')
   ok(decide({ ...base, tut: { phase: 'free' } }).do === 'free', 'free roam')
@@ -421,12 +500,16 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ko = stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }).ko; ok(ko?.opened?.join() === 'job-sheet', 'fix 2: records the screen N opened')
     const keep = stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }); ok(!keep.close && keep.ko, 'fix 2: same card: kept')
     ok(stepKeyOpened(ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'next' } }).close, 'fix 2: the card turned and N\'s screen is up: close it')
+    { let g = ko; const sc = { screens: ['job-sheet'] }; for (let i = 0; i < 3; i++) { const r = stepKeyOpened(g, sc); g = r.ko; ok(!r.close, 'run 5j item 7: the sheet is read 2 s first') }
+      ok(stepKeyOpened(g, sc).close && !stepKeyOpened(g, { screens: [] }).close, 'run 5j item 7: the card gone, no next card: the sheet is closed after 4 steps')
+      const back = stepKeyOpened(stepKeyOpened(ko, { screens: ['job-sheet'] }).ko, { screens: ['job-sheet'], dlg: { typed: true, text: 'press N' } }); ok(!back.ko.gone, 'run 5j item 7: the same card back resets the count') }
     const shop = stepKeyOpened(ko, { screens: ['svc-screen'], dlg: { typed: true, text: 'Pick the peanuts off the shelf' } }); ok(!shop.close && shop.ko === null, 'fix 2: run 4 shop stall: a different screen is NEVER closed')
     ok(stepKeyOpened(armKeyOpened('N', { screens: ['inv'] }), { screens: ['inv'] }).ko === null, 'fix 2: N opened nothing new: disarmed') }
   { const tried = new Map([['A', new Set(['drive'])]]), dt = new Map([['A', 4]])
     forgetSig([tried, dt], 'A'); ok(!tried.has('A') && !dt.has('A') && !decide({ buttons: [], rings: [], strings: [], gps: true }, tried.get('A') ?? new Set()).do.match(/stuck/), 'fix 3: a screen that left starts clean on return') }
   { const pump = { ...base, gps: true, prompt: 'park Space · park to use the pump', parked: false, strings: ['1.2 mi Drive out to the old McGill ranch'] }
     ok(decide(pump).do === 'drive', 'fix 4: after the lesson the pump prompt does not beat the line')
+    ok(leavePumpBySeat(pump) && !leavePumpBySeat({ ...pump, tut: { stop: 'pump' } }) && !leavePumpBySeat({ ...pump, prompt: '' }), 'run 5c: off a pump lane with nothing to buy, seat clear; never while the lesson asks for fuel')
     ok(decide({ ...pump, strings: ['20 ft Take the pack to Larry\'s'] }).do === 'park' && decide({ ...pump, gps: false }).do === 'park', 'fix 4: near the objective or without a line: park') }
   ok(decide({ ...base, gps: true, strings: ['OBJECTIVE', 'pump gas'], tut: { stop: 'pump' } }).what === 'pump', 'run 5 (12-20): the objective "pump gas" alone pulls up at a pump')
   // 12-20 (pt1220): the round-2 tutorial walk, each fix aimed at its own failure
@@ -484,7 +567,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
       && seatHolds({ seated: true, marks: { dlg: 'Larry: Hey' }, want: '' }, { marks: { dlg: 'Larry: Hey' } }), 'fix 6 (12-20T23): a typed card is framed inside the seat window, once') }
   { const t = { stuckS: 0 }; closeStall(t, 0, 120000); closeStall(t, 130000, 145000); ok(t.stuckS === 135, 'fix 13 (run 4): a 120 s stall counts whole, and the next adds') }
   ok(/SKIPPED/.test(tutorialWords({ tutorialHow: 'skipped', tutorialS: 2400 })) && !/SKIPPED/.test(tutorialWords({ tutorialHow: 'free', tutorialS: 5 })), 'fix 13 (run 4): a skip is reported as a skip')
+  ok(keyToPress({ any: true, text: 'Ring ring ring' }, new Set()) === 'Enter' && keyToPress({ any: true, text: 'Ring ring ring' }, new Set(['Ring ring ring'])) === null && keyToPress({ any: true, text: 'Stop here' }, new Set()) === null, 'run 5h fix 12: a press-any-key card is answered once on the drive')
   ok(frameWaits({ dlg: { typed: false } }) && !frameWaits({ dlg: { typed: true } }) && !frameWaits({ dlg: null }) && !frameWaits({}), 'fix 14 (run 4): a typing card is not framed')
+  ok(seatAtLineEnd(9.1) && seatAtLineEnd(30) && !seatAtLineEnd(31) && !seatAtLineEnd(null), 'fix 1 (run 5b): at the line end, objective within 30 m seats; none or far does not')
+  ok(preSkipStep({ campRow: true, campOn: true }, false, false) === 'z' && preSkipStep({ campRow: true, campOn: true }, true, false) === 'esc' && preSkipStep({ campRow: false, campOn: true }, false, false) === 'esc' && preSkipStep({}, false, true) === 'skip', 'run 5g fixes 17/21: before the skip Z (hunt lit), then Esc, then the skip')
   ok(disarmStep(true, { campRow: false, campOn: true }) === 'wait' && disarmStep(true, { campRow: true, campOn: true }) === 'press' && disarmStep(true, { campRow: true, campOn: false }) === 'done' && disarmStep(false, { campRow: true, campOn: true }) === 'done', 'fix 10 (run 4): Z only once the tent row shows, never when the hunt is already off')
   { const camp = { ...base, prompt: 'park Space to make camp', parked: false, strings: ['240 ft Make camp'] }
     ok(decide(camp).do === 'park', 'fix 5: the camp box reads as a park prompt')
@@ -514,5 +600,26 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(tutorialWords({ tutorialHow: 'free', tutorialS: 504 }) === 'the tutorial ended (free play reached) after 504 s' && /ran out of time after 30 s/.test(tutorialWords({ tutorialHow: 'time', tutorialS: 30 })) && /got stuck after 9 s/.test(tutorialWords({ tutorialHow: 'stuck', tutorialS: 9 })) && tutorialWords({}) === 'the tutorial never finished', 'tutorialWords')
   const wt = worldTotals({ km: 0, driveS: 0 }, { tutorialKm: 2.9, tutorialDriveS: 360 })
   ok(wt.km === 2.9 && wt.meanKmh === 29 && worldTotals({ km: 1, driveS: 120 }, { tutorialKm: 1, tutorialDriveS: 120 }).meanKmh === 30 && worldTotals({ km: 0, driveS: 0 }, { tutorialKm: 0, tutorialDriveS: 0 }).meanKmh === null, 'worldTotals: ' + JSON.stringify(wt))
+  { const seen = new Set(), d = { waits: true, typed: true, keys: ['N'], text: 'Press N to see the job again' }
+    ok(keyOnlyCard(d) && !keyOnlyCard({ ...d, text: 'Press N, then park by the sign' }) && !keyOnlyCard({ ...d, keys: [] }) && !keyOnlyCard({ ...d, waits: false }) && !keyOnlyCard(null), 'keyOnlyCard')
+    ok(clickAgain('a', 'a', 3, seen) && !clickAgain('a', 'a', 3, seen) && !clickAgain('a', 'b', 4, seen) && clickAgain('a', 'a', 4, seen), 'clickAgain: once per screen and control, never after a change') }
+  { // run 5e fixes
+    const cond = { dlg: { typed: true, waits: true, text: "The front left's flat. Back out with Esc.", keys: ['Esc'] }, rings: [{ i: 7, text: 'tire', disp: true }], buttons: [], strings: [] }
+    ok(decide(cond).do === 'key' && decide(cond).label === 'Esc', 'fix 1: a display ring (condition-screen part) waits behind the key the card names')
+    ok(decide({ ...cond, dlg: { ...cond.dlg, keys: [], text: 'Look at the tire.' } }).do === 'click', 'fix 1: no key named: the ring is still clicked')
+    ok(decide({ ...cond, rings: [{ i: 7, text: 'shelf', disp: false }] }).do === 'click', 'fix 1: a ring that is the target (shelf, slot, row) stays first')
+    { const pk = { dlg: { typed: true, waits: true, text: 'Now put your spare on: Tab, then the mounted tire', keys: ['Tab'] }, screens: ['inv-screen', 'dmg-screen'],
+        rings: [{ i: 5, text: 'Front left', inv: false }, { i: 6, text: '1', inv: true }], buttons: [{ i: 9, text: 'use', act: 'use', inv: true }] }
+      { const sw = { ...pk, picking: true, rings: [{ i: 2, text: '1', inv: true }, { i: 5, text: 'Front left', on: true }], buttons: [...(pk.buttons ?? []), { i: 7, text: 'Swap it on — 2h 00m', act: 'pick-do' }] }   // run 5j
+        ok(decide(sw).i === 7 && decide({ ...sw, buttons: pk.buttons ?? [] }).i !== 2, 'run 5j: corner picked: the screen\'s "Swap it on" wins, and the bag\'s ringed slot under it is never clicked') }
+      ok(decide({ ...pk, picking: true }).i === 5 && decide({ ...pk, picking: false }).i === 9 && decide({ ...pk, picking: true, rings: [{ i: 5, text: 'Front left', disp: true }] }).i === 5, 'run 5g item 0: the picking screen\'s ring beats the bag\'s use') }
+    ok(!cardStopsDrive({ typed: false, waits: true, text: 'Forget where you\'re going? Press', keys: [] }) && cardStopsDrive({ typed: false, text: 'Now stop the truck' }) && !cardStopsDrive({ typed: true, waits: true, text: 'Press N to see the job again.', keys: ['N'] }) && cardStopsDrive({ typed: true, waits: true, text: 'Press N and park', keys: ['N'] }), 'fix 5: a card still typing does not stop the drive; a finished non-key card does')
+    { const d = { waits: true, typed: true, keys: ['N'], text: 'Press N to see the job again' }, seen = new Set()
+      ok(keyToPress(d, seen) === 'N' && keyToPress(d, new Set([d.text])) === null && keyToPress({ ...d, text: 'Press N and park' }, seen) === null && keyToPress(null, seen) === null, 'run 5g fix 6: a key-only card is pressed once') }
+    const shelf = { sig: 'x', buttons: [{ text: 'Esc back' }, { text: 'Bag of peanuts $1.44' }] }, menu = { sig: 'x', buttons: [{ text: 'Esc back' }, { text: 'Shop' }] }
+    ok(withBtnSig({ ...shelf }).sig !== withBtnSig({ ...menu }).sig && withBtnSig({ ...shelf, buttons: [{ text: 'Esc back' }, { text: 'Bag of peanuts $2.10' }] }).sig === withBtnSig({ ...shelf }).sig, 'fix 5: the shelf and the menu differ by their buttons, a price tick does not')
+    const ts = { km: 25.5, driveS: 900, stuckS: 46, reseats: 2, tutorialS: 3600 }
+    ok(driveStep(0, 0.5) === 0 && driveStep(5, 0.5) === 0.5 && driveStep(5, 9) === 2 && driveStep(80, 0.5) === 0, 'run 5j item 5: a stand-still adds no drive time, a seat jump neither')
+    ok(tutorialOnlyFill({ km: 0, reseats: 0 }, ts).km === 25.5 && tutorialOnlyFill({ km: 0, reseats: 0 }, ts).tutorialOnly && tutorialOnlyFill({ km: 3 }, ts).km === 3 && tutorialOnlyFill({ km: 0 }, { km: 0, tutorialS: 0 }).km === 0, 'fix 4: a tutorial-only summary is filled, a free-play one is not') }
   console.log(fails.length ? 'FAIL\n  ' + fails.join('\n  ') : 'PASS'); process.exit(fails.length ? 1 : 0)
 }
