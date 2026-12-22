@@ -145,6 +145,12 @@ export const SKY_PARAMS = {
   cloudNight: 0.8,   // [DEFAULT] FEAT-419: after dark a cloud's underside displays at this × the zenith sky (≤ 1: never brighter)
   nightFog: 0.55,     // at night the fog (and the sky glow) is this × flat ground under it
   nightBlue: 1.5,     // color saturation of the land's light under rod vision (the sky's drains to gray)
+  // THE LOW SUN (polish P1, 2026-12-21; see lowSun). All are 0 with the sun over 28° and from DARK_EL down: noon and night are untouched.
+  goldFill: 0.35,      // the sky's fill on the land under a low sun, + decades (× 10^…): the road and the truck in shadow stay readable…
+  duskFill: 0.4,     // …and this much more after sunset, when the fill is all the land has
+  duskSky: 0.7,       // the sky and the fog after sunset, + decades: the blue hour keeps a sky
+  goldSat: 0.9,       // + saturation of the low sun's own light (orange key against the blue fill)
+  duskBlue: 0.8,      // how far the fill, and the sky away from the glow, turn to BLUE_HOUR (their brightness kept)
   bounce: 0.35,       // × the ground's bounce light (the hemisphere fill from below). The fill has no occlusion: at 1 the
                       // ground under the truck lit its wheel wells as if nothing shaded it
   glare: 6e-4,        // strength of the sharp forward-scatter lobe round the sun (the glare, not the disc)
@@ -159,6 +165,13 @@ const aerosol = (aod) => aod / (MIE_EXT * H_M * Math.exp(-OBS_H / H_M))
 function hazeAt (hour) {
   const p = SKY_PARAMS
   return aerosol(p.aod) * (1 + p.hazeAfternoon * smooth(10, 17, hour) * (1 - smooth(21, 24, hour)))
+}
+
+/** THE LOW SUN's two weights at sun elevation `el`. low: 0 at 28° up, 1 from 6° up; dusk: 0 at 1° up, 1 from 6° down. Both
+ *  fade out over the end of twilight, to 0 at DARK_EL (21:18), so the night stays as dark as the owner ruled it (DEC-748). */
+function lowSun (el) {
+  const out = smooth(DARK_EL, -6 * D2R, el)
+  return { low: (1 - smooth(6 * D2R, 28 * D2R, el)) * out, dusk: (1 - smooth(-6 * D2R, 1 * D2R, el)) * out }
 }
 
 // ── The atmosphere: scattering in a spherical shell (km) ──────────────────────────────────────────────
@@ -720,6 +733,11 @@ const STAR_L = 0.167
 // the elevations (sines, 3° → 15°) over which it comes in, so the horizon band keeps its own brown-orange all round.
 const TEAL = [0.56, 1.12, 1.12], WARM_LO = 0.65, WARM_HI = 0.9, TEAL_EL0 = Math.sin(3 * D2R), TEAL_EL1 = Math.sin(15 * D2R)
 const WB_STRENGTH = 0.5
+// The blue hour (luminance 1). The air's own twilight blue is ozone's, at the zenith; single scattering in three wavelengths
+// leaves the dome's sum, and so the land's fill, mauve to brown once the sun is down (fill on gray 14,8,13 at 20:30).
+const BLUE_HOUR = [0.62, 1.0, 2.1]
+/** Pull an rgb toward BLUE_HOUR by k, luminance kept, in place. */
+const toBlue = (c, k) => { const l = lum(c[0], c[1], c[2]); for (let i = 0; i < 3; i++) c[i] += (l * BLUE_HOUR[i] - c[i]) * k; return c }
 /** three's ACESFilmicToneMapping on a gray input (its color matrices are identity on gray), already × exposure / 0.6. */
 /** acesGrey's inverse: the input (× exposure / 0.6) that displays as y, 0 ≤ y < 1/0.983729. */
 const acesGreyInv = (y) => {
@@ -883,7 +901,7 @@ export class SkySystem {
   _apply (st) {
     this.sunDir.copy(st.sunDir); this.moonDir.copy(st.moonDir)   // first: nightFactor() reads sunDir
     // S: the eye (sun units → render units); X: the sky's pre-exposed scale; SL: the land's light, into ACES.
-    const p = SKY_PARAMS, S = this._adaptScale(st.eEye), X = S * p.exposure, SL = this._adaptScale(st.eEye, true) * p.landGain
+    const p = SKY_PARAMS, S = this._adaptScale(st.eEye), { low, dusk } = lowSun(st.sun.el), X = S * p.exposure * Math.pow(10, p.duskSky * dusk), SL = this._adaptScale(st.eEye, true) * p.landGain
     // White balance, rod vision and the saturation trim: one color treatment for every natural radiance.
     // `night` is rods() of the light's own brightness.
     const ill = illuminant(st), il = lum(...ill)
@@ -923,7 +941,7 @@ export class SkySystem {
     // Rod vision on the land keeps its blue (nightBlue) rather than draining to the sky's gray: the legacy's moonlit
     // blue night, which the owner wants back.
     const wt = p.warmth * (1 - night), tint = [1, 1 - 0.25 * wt, 1 - wt], ls = p.saturation * (1 - night) + p.nightBlue * night
-    const key = treat(e[0] * SL * tint[0], e[1] * SL * tint[1], e[2] * SL * tint[2], [0, 0, 0], night, ls, wbL)
+    const key = treat(e[0] * SL * tint[0], e[1] * SL * tint[1], e[2] * SL * tint[2], [0, 0, 0], night, ls + (sunKey ? p.goldSat * low : 0), wbL)
     const kmax = Math.max(key[0], key[1], key[2], 1e-9)
     // Shadows from a body at the horizon smear the whole map; hold the direction ≥ 3° up (its light is ~0 there).
     this.sunDirection.copy(kd)
@@ -936,6 +954,9 @@ export class SkySystem {
     if (this.sunFar) { this.sunFar.color.copy(this.sun.color); this.sunFar.intensity = kmax * this.farSplit }
     // The fill: the sky's own irradiance (× ambient), and the ground lit by everything above it.
     const sky = treat(st.eSky[0] * p.skyGain * SL * tint[0], st.eSky[1] * p.skyGain * SL * tint[1], st.eSky[2] * p.skyGain * SL * tint[2], [0, 0, 0], night, ls, wbL)
+    toBlue(sky, p.duskBlue * dusk)
+    const fillUp = Math.pow(10, p.goldFill * low + p.duskFill * dusk)
+    for (let c = 0; c < 3; c++) sky[c] *= fillUp
     const down = Math.max(0, kd.y)
     const gnd = [0, 1, 2].map(c => GROUND_ALBEDO[c] * p.bounce * (key[c] * down + sky[c]))
     this.ambient.color.setRGB(sky[0] * p.ambient, sky[1] * p.ambient, sky[2] * p.ambient, THREE.LinearSRGBColorSpace)
@@ -1010,6 +1031,10 @@ export class SkySystem {
         for (let c = 0; c < 3; c++) t3[c] *= 1 + kt * (TEAL[c] - 1)
         const l2 = lum(t3[0], t3[1], t3[2]) || 1
         for (let c = 0; c < 3; c++) t3[c] *= l / l2
+      }
+      if (dusk > 0) {   // THE LOW SUN: the glow keeps its orange toward the sun, the rest of the dome (and its fog) goes blue
+        const R = ROWS[(i / LUT_W) | 0], mu = R.ce * sh * Math.cos(2 * Math.PI * (i % LUT_W + 0.5) / LUT_W - saz) + R.y * sd.y
+        toBlue(t3, p.duskBlue * dusk * (1 - 0.8 * Math.pow(Math.max(0, mu), 4)))
       }
       LUT_DATA[i * 4] = THREE.DataUtils.toHalfFloat(t3[0])
       LUT_DATA[i * 4 + 1] = THREE.DataUtils.toHalfFloat(t3[1])
@@ -1149,6 +1174,8 @@ export class SkySystem {
     a.add(SKY_PARAMS, 'duskAway', 0, 1, 0.05).name('twilight: desaturate away from sun').onChange(re)
     a.add(SKY_PARAMS, 'beyondRise', 0, 3, 0.05).name('twilight: land beyond ÷ flat, sunrise').onChange(re)
     a.add(SKY_PARAMS, 'beyondSet', 0, 3, 0.05).name('twilight: land beyond ÷ flat, sunset').onChange(re)
+    a.add(SKY_PARAMS, 'duskSky', 0, 1.5, 0.05).name('after sunset: + sky (decades)').onChange(re)
+    a.add(SKY_PARAMS, 'duskBlue', 0, 1, 0.05).name('after sunset: blue hour').onChange(re)
     a.add(SKY_PARAMS, 'even', 0, 1, 0.05).name('twilight: sky evenness').onChange(re)
     a.add(SKY_PARAMS, 'texture', 0, 3, 0.05).name('sky texture').onChange(re)
     a.add(SKY_PARAMS, 'glare', 0, 3e-3, 1e-5).name('sun glare').onChange(re)
@@ -1160,6 +1187,9 @@ export class SkySystem {
     l.add(SKY_PARAMS, 'landGain', 0.5, 4, 0.05).name('land gain').onChange(recal)
     l.add(SKY_PARAMS, 'landDepth', 0.5, 3, 0.01).name('night depth (decades)').onChange(re)
     l.add(SKY_PARAMS, 'landTwilight', 0.5, 5, 0.05).name('twilight fall').onChange(re)
+    l.add(SKY_PARAMS, 'goldFill', 0, 1.5, 0.05).name('low sun: + fill (decades)').onChange(re)
+    l.add(SKY_PARAMS, 'duskFill', 0, 1.5, 0.05).name('after sunset: + fill (decades)').onChange(re)
+    l.add(SKY_PARAMS, 'goldSat', 0, 2, 0.05).name('low sun: + key saturation').onChange(re)
     l.add(SKY_PARAMS, 'warmth', 0, 0.6, 0.01).name('warmth').onChange(re)
     l.add(SKY_PARAMS, 'landCast', 0, 1, 0.05).name('keep light cast').onChange(re)
     l.add(SKY_PARAMS, 'nightBlue', 0, 3, 0.05).name('night blue').onChange(re)
