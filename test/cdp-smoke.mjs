@@ -4064,7 +4064,7 @@ const STEPS = [
     const onPad = await capOf('drive-hint')
     await key('Shift', true); await frames(3, 80); await key('Shift', false); await frames(3, 80)
     const onKb = await capOf('drive-hint')
-    check(onPad === '["RT","LT","left stick"]' && onKb === '["W","S","A","D"]', `the pedals prompt does not name one input's keys, live: pad ${onPad}, keyboard ${onKb}`)
+    check(onPad === '["RT","LT","left stick","RB"]' && onKb === '["W","S","A","D","Space"]', `the pedals prompt does not name one input's keys, live: pad ${onPad}, keyboard ${onKb}`)
     // A chosen tutorial asks once more (DEC-148): View held twice. The skip on the tutorial seed loads the run's own world back.
     await hold(8, 1400); await sleep(300); await hold(8, 1400)
     check(await until(async () => await skipDone() && await js(live), 60000, 250), `holding View did not skip the opening: ${await skipPeek()}`)

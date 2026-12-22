@@ -744,7 +744,7 @@ export class ServiceScreen {
    *  wheel new), price, how long before it's gone. An item with no condition leaves its column blank. */
   _shelfInfo (e, i, now) {
     const cond = e.cond === null ? '' : PARTS[e.id]?.mounted ? pctIn('T', e.cond) + pctIn('W', 1) : bar(e.cond)
-    return `<span class="sv-cond sv-ccol">${cond}</span><span class="sv-desc sv-each">$${formatMoney(this.service.shelfPrice(i))}</span>`
+    return `<span class="sv-cond sv-ccol">${cond}</span><span class="sv-desc sv-each">${this.service.onMom?.(e.id, 'part') ? 'on mom' : `$${formatMoney(this.service.shelfPrice(i))}`}</span>`   // the tutorial's tire (FEAT-184): "That one's on me, honey", never a bare $0.00
       + `<span class="sv-desc sv-left">${e.expiresAt === Infinity ? 'always' : `${formatGameDuration(e.expiresAt - now)} left`}</span>`
   }
 

@@ -109,7 +109,7 @@ import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
 import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
-import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
+import { ServiceCenter, goalFrom } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
 import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
 import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
@@ -1505,9 +1505,11 @@ const _MACHINE_WORD = [
   [null, 'the rear springs are worn', 'the rear springs are badly worn'],
   [null, 'the front shocks are worn', 'the front shocks are badly worn'],
   [null, 'the rear shocks are worn', 'the rear shocks are badly worn'],
-  // FEAT-377 (owner, 2026-12-09): a tire at 40 % says so, a separate non-critical slot below flat/failed. Words [DEFAULT].
-  ...(_CORNER_NAME.map(c => [null, `the ${c} tire is worn`])),
+  // FEAT-377 (owner, 2026-12-09): a tire at 40 % says so, a separate non-critical slot below flat/failed. Its words carry the
+  // condition now and, under the puncture line, what it means: _tireWornWord, written per poll (_machineWords).
+  ...(_CORNER_NAME.map(() => [null, ''])),
 ]
+const _tireWornWord = (i, c) => `the ${_CORNER_NAME[i]} tire is worn: ${Math.round(c * 100)}%${c <= DAMAGE_PARAMS.punctureCond ? ', may puncture' : ''}`
 // FEAT-216 / DEC-327: critical failures stay up while true (a failed wheel, a flat or failed tire); the other words
 // re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks · 19-22 tire worn (not critical).
 const _isCrit = (i, l) => (i === 0 && l > 0) || (i >= 1 && i <= 4 && l === 2) || (i >= 9 && i <= 12 && l > 0)
@@ -1533,6 +1535,7 @@ function _machineWords () {
     ...TIRE_IDS.map((id, i) => cond[9 + i] <= 0 ? 2 : damageModel.flat[i] ? 1 : 0),
     wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18]),
     ...TIRE_IDS.map((id, i) => tireWornLevel(cond[19 + i]))]
+  TIRE_IDS.forEach((id, i) => { _MACHINE_WORD[19 + i][1] = _tireWornWord(i, cond[19 + i]) })
   const steps = cond.map(stepOf)
   pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
@@ -1941,7 +1944,9 @@ function _renderSelectors () {
       + `${label}<i class="sel-next">▸</i></span>${plot}`
   }
   const code = document.getElementById('su-code')
-  if (code) code.textContent = `seed: ${formatWorldCode(parseWorldCode(document.getElementById('su-seed')?.value ?? '').seed || 'random', _world())}`
+  // The code (seed/world knobs) means something only once a seed is typed: a random world has nothing to share yet.
+  const seed = parseWorldCode(document.getElementById('su-seed')?.value ?? '').seed
+  if (code) code.textContent = seed ? `share this world: ${formatWorldCode(seed, _world())}` : 'seed: random'
 }
 /** Step a selector by `dir` (±1), save, and apply what applies live. */
 function _cycleSelector (b, dir) {
@@ -2054,7 +2059,7 @@ document.getElementById('su-seed')?.addEventListener('keydown', (e) => {
   e.stopPropagation()   // keep WASD/M/Esc out of the world while typing a seed (menu-nav.js sees arrows first: it listens in capture)
 })
 /** DEC-431: what names the pad layout's buttons outside a keycap — the binding chart, generated from gamepad.js's own
- *  table, and the side menu's "hold B" line (index.html #hud-b-hint). Run at boot and when the layout changes. */
+ *  table, the side menu's "hold B" line (index.html #hud-b-hint) and the pedals prompt's handbrake. Run at boot and when the layout changes. */
 function _syncPadLayout () {
   const t = document.getElementById('cs-bindings')
   const keyName = (k) => k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k
@@ -2062,6 +2067,8 @@ function _syncPadLayout () {
     + BINDINGS.map(b => `<tr><td>${b.action}</td><td>${keyName(b.key)}</td><td>${padOf(b)}</td></tr>`).join('')
   const m = padRoleName('menu'), hint = document.querySelector('#hud-b-hint .kc-pad')   // FEAT-342: the glyph sits inside the Close menu row's button
   if (hint) { hint.textContent = m; hint.className = m.length > 1 ? 'kc-pad keycap' : 'kc-pad kc-round' }   // a bumper is a keycap, A–Y round
+  const hb = document.getElementById('dh-brake')   // the pedals prompt's handbrake (index.html #drive-hint)
+  if (hb) hb.textContent = padRoleName('brake')
 }
 _syncPadLayout()
 /** Settings, from the main menu (a page) or the pause menu (reparented into its box). */
@@ -6068,7 +6075,7 @@ function _checkOpeningEnd () {
   if (!skipped && !dialogueSystem.has(DLG.paycheck)) return
   if (dialogueSystem.active || _tutQueue.length || missionSystem?.isActive() || dialogueSystem.has(DLG.runIntro)) return
   if (daySystem.clockH() < FREE_WILL_H) daySystem.start(FREE_WILL.day, FREE_WILL.hour)   // a fresh start, fed and rested, as a skip's run
-  economySystem.payPaycheck()
+  if (economySystem.payPaycheck()) _renderMissionUI()   // the tutorial's drive is over, so the HUD poll stops repainting its line: "collect your last paycheck" goes as the money lands
   if (_returnSeed) { _returnToRunWorld(); return }
   if (skipped && !dialogueSystem.has(DLG.bossCheck)) { _tut(DLG.bossCheck, BOSS_CHECK, null, true); return }
   _topUpLunches()
@@ -8757,7 +8764,7 @@ function _renderMissionUI () {
           // FEAT-406 / DEC-785: "[distance] - [place]" while driving there; within ARRIVED_M of a stop that has an action, that
           // action alone is the line. Mom's, home and the ranch have no action. The task words are an agent's.
           const task = { joint: 'collect your last paycheck', pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
-            snack: 'buy peanuts', pump: 'pump gas', camp: 'camp for the night' }[_dayStop()]
+            snack: 'buy peanuts', pump: 'pump gas', camp: 'make camp' }[_dayStop()]
           _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch')   // DEC-345's guiding place
             : task && leftM < 30 ? _objectiveHtml(null, task) : _objectiveHtml(left, place))
         }
@@ -9200,12 +9207,13 @@ function _goalLine (halfPoints) {
 }
 /** FEAT-403 slice 12 (DEC-805, owner: "Buy something to eat" "Get better camping gear" "Get better tires" And "Upgrade the
  *  truck" under "get 6 good deeds", each ticked off when done, never a popup): four quiet lines while the deed beat is the goal
- *  and the tutorial is over (Larry's call names them). The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
+ *  and the tutorial is over (Larry's call names them), each open one with the cheapest price that ticks it. The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
 const GOALS = [['eat', 'buy something to eat'], ['camp', 'get better camping gear'], ['tires', 'get better tires'], ['truck', 'upgrade the truck']]
 function _goalsHtml (goal) {
   const o = _campOffer()
   if (!goal || (o && o !== 'deeds') || _tutDrive()) return ''
-  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}</span>`).join('')}</span>`
+  const from = (k) => formatMoney(Math.round(goalFrom(k, daySystem.clockH()) * economySystem.tierNow() * 100) / 100)
+  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}, from $${from(k)}</span>`).join('')}</span>`
 }
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode
@@ -9264,8 +9272,8 @@ function _acceptOffer () {
   if (j?.targets && missionSystem.isOnJob()) _placeSite(j)   // FEAT-65: the site stands from accept
 }
 /**
- * FEAT-199: the result card's item button — the cash less the item's cost (capped at the pay, so ≥ $0), and the
- * item. Disabled while the truck has no room (it says so; the inventory's onChange re-syncs it once room is
+ * FEAT-199: the result card's item button — the item and what it takes off the cash (its cost, capped at the pay), as the
+ * offer writes it: "Duffel (−$10.00)" (DEC-254). Disabled while the truck has no room (it says so; the inventory's onChange re-syncs it once room is
  * made). A full truck still takes the cash.
  */
 /** DEC-310: the cooking kit stands over the fire — camp is made and the equipped pack holds it (what campGear renders). */
@@ -9278,7 +9286,7 @@ function _syncItemChoice () {
     const aw = r?.award
     if (!b || !aw || aw.stowed) continue
     const room = inventorySystem.fits(aw.rewardId)
-    b.textContent = room ? `take ${aw.name} + $${formatMoney(Math.round((r.payout - aw.cost) * 100) / 100)}` : `no room for the ${aw.name} (Tab)`
+    b.textContent = room ? `take ${aw.name} (\u2212$${formatMoney(aw.cost)})` : `no room for the ${aw.name} (Tab)`
     b.disabled = !room
   }
 }

@@ -152,5 +152,11 @@ export const shelfPrice = (e) => {
     return PARTS[e.id] ? PARTS[e.id].price * e.cond : ITEM_PRICE[e.id]
 }
 
+/** What is on sale now, read without looking at a shelf (shelf() hands an unplaced upgrade to the shop looked at, so a price
+ *  hint must never call it): every line some vendor sells, new, and every live entry on the shelves already seen. */
+const CATALOG = [...new Set(Object.values(SOLD).flatMap(s => Object.keys(s)))].map(row)
+export const onSale = (nowH) => [...CATALOG,
+    ...Object.values(runShelves.shops).flatMap(s => [...s.slots, ...Object.values(s.tier ?? {})]).filter(e => e && e.expiresAt > nowH)]
+
 /** How the shelf names an item. */
 export const shelfName = (e) => PARTS[e.id]?.name ?? ITEMS[e.id].name
