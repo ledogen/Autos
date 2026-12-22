@@ -68,16 +68,16 @@ const FIXED_NAMES = {
  * FEAT-148: the giver's line for an offer, or null (no line written yet — the panel then shows no quote).
  * The second line (keyed on the thing) comes GIVER_LINE_P of the time; the first comes GIVER_LINE_P of the
  * time too, and always when the second did not. From the offer's OWN stream, so a revisit says the same
- * thing and no spec draw moves.
+ * thing and no spec draw moves. `name` fills a line's [name]; without one that line is out of the pick.
  */
-export function giverLine (offerId, thingId, impatient = false) {
+export function giverLine (offerId, thingId, impatient = false, name = null) {
     const r = rngFor(`line:${offerId}`)
     const pick = (a) => a[Math.floor(r() * a.length)]
     if (impatient && GIVER_LINES.impatient?.length) return pick(GIVER_LINES.impatient)   // QUAL-36: says "on the clock"
-    const seconds = GIVER_LINES.byThing[thingId] ?? []
+    const seconds = (GIVER_LINES.byThing[thingId] ?? []).filter(l => name || !l.includes('[name]'))
     const second = seconds.length && r() < GIVER_LINE_P ? pick(seconds) : null
     const first = GIVER_LINES.first.length && (r() < GIVER_LINE_P || !second) ? pick(GIVER_LINES.first) : null
-    return [first, second].filter(Boolean).join(' ') || null
+    return [first, second?.replace('[name]', () => name)].filter(Boolean).join(' ') || null
 }
 
 /** Can a `type` post this thing — as its courier giver (`pools`) or as a fetcher (`fetchBy`)? */
@@ -1146,6 +1146,9 @@ export class OfferBoard {
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
             deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText }].filter(Boolean)
+        // FEAT-148: who receives it, by first name ("Deb, Nadia and Earl" on a multi-drop), for a line's [name].
+        const names = (route?.stopIds ?? [route?.endPoiId]).map(id => this.people(id)[0]?.first)
+        const receiver = names.every(Boolean) ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : null
         return {
             family: sp.family,
             badge: jobBadge(sp),
@@ -1153,7 +1156,7 @@ export class OfferBoard {
             // portrait pool (ruled 2026-09-26: sex is rolled first so name and picture agree).
             portrait: sp.person ? { sex: sp.person.sex, name: sp.person.first } : null,
             // FEAT-148: the giver's line on the parked panel (data/offers.js GIVER_LINES), or null — no quote.
-            flavor: sp.tut ? null : giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient')),   // FEAT-395: mom's lines are her cards'
+            flavor: sp.tut ? null : giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient'), receiver),   // FEAT-395: mom's lines are her cards'
             sentence,
             rows,
             dist,

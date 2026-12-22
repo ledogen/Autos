@@ -935,6 +935,16 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
 // ── FEAT-148: the giver's line — a generic first line, a second keyed on the thing, 70 % each ──────────
 {
     const ids = Array.from({ length: 4000 }, (_, i) => `poi:${i}#b${i % 12}#${i % 5}`)
+    // The shipped words: every thing a card quotes has a line; [name] is filled or its line is not said.
+    const bare = THINGS.filter(t => t.family !== 'papers' && !GIVER_LINES.byThing[t.id]?.length).map(t => t.id)
+    check('FEAT-148: every thing has a giver line', bare.length === 0, bare.join(', '))
+    const stray = Object.keys(GIVER_LINES.byThing).filter(id => !THINGS.some(t => t.id === id))
+    check('FEAT-148: every giver line names a real thing', stray.length === 0, stray.join(', '))
+    check('FEAT-148: no receiver → a line without the name', ids.every(id => { const l = giverLine(id, 'groceries'); return l && !/\[|null/.test(l) }))
+    const deb = ids.map(id => giverLine(id, 'groceries', false, 'Deb'))
+    check('FEAT-148: a receiver fills [name]', deb.some(l => l.includes('Deb ordered')) && deb.every(l => !l.includes('[')))
+    const shipped = { first: GIVER_LINES.first, byThing: GIVER_LINES.byThing }
+    GIVER_LINES.first = []; GIVER_LINES.byThing = {}
     check('FEAT-148: no line written → no quote (null), never a stub', ids.every(id => giverLine(id, 'note') === null))
     GIVER_LINES.first.push('F1', 'F2'); GIVER_LINES.byThing.note = ['S1', 'S2', 'S3']
     const lines = ids.map(id => giverLine(id, 'note'))
@@ -946,7 +956,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
         Math.abs(both - P * P) < 0.03 && Math.abs(second - P * (1 - P)) < 0.03 && Math.abs(first - (1 - P)) < 0.03 && both + second + first === 1)
     check('FEAT-148: a revisit says the same thing (the offer\'s own stream)', ids.every((id, i) => giverLine(id, 'note') === lines[i]))
     check('FEAT-148: a thing with no second lines gets a first line every time', ids.every(id => /^F\d$/.test(giverLine(id, 'takeout'))))
-    GIVER_LINES.first.length = 0; delete GIVER_LINES.byThing.note
+    Object.assign(GIVER_LINES, shipped)
     // QUAL-36 (DEC-179): an Impatient giver always says one of the owner's impatient lines.
     check('QUAL-36: an impatient giver says an impatient line, every time', ids.slice(0, 200).every(id => GIVER_LINES.impatient.includes(giverLine(id, 'note', true))))
     check('QUAL-36: haul stock floor is the 1-deed line (18)', HAUL_STOCK[0] === 18)

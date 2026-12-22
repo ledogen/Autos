@@ -107,13 +107,13 @@ export const ITEMS = {
     // setBedGrip; the bare bed is 0.15). The best one owned wins. Owner, 2026-10-22: the mat 0.30 ("stops sliding,
     // not bouncing"), the bedliner 0.60 ("the mat's friction, done properly"). Neither wears: nothing in the bed does.
     rubberBedMat: { name: 'Rubber bed mat', kind: 'tool',      massKg: 15, bedMu: 0.30,
-                    desc: 'A heavy rubber mat for the bed floor. Loose cargo stops sliding around.' },
+                    desc: 'Lies on the bed floor. Loose cargo slides around less.' },
     // ~10 kg [DEFAULT]: a compact bed's spray-in coat. The mat's thumbnail until it has its own (no art yet).
     bedliner:     { name: 'Bedliner',      kind: 'tool',       massKg: 10, bedMu: 0.60, thumb: 'rubberBedMat',
-                    desc: 'A tough coat for the bed floor. Cargo stays where you put it, and it never wears out.' },
+                    desc: 'Coats the bed floor. Cargo grips better than on the rubber mat.' },
     // A 12 V portable inflator: a plug repair is 30 min in all with it, 2 h by hand (items.md §7).
     compressor:   { name: 'Compressor',    kind: 'tool',       massKg: 4,
-                    desc: 'A little pump that runs off the lighter socket. Airs a tire up while you wait.' },
+                    desc: 'Airs up a tire for you. Makes a plug much quicker.' },
     // Coffee's short, steep twin (items.md §1a): relief now, a crash later the same day (DAY_PARAMS).
     energyDrink:  { name: 'Energy drink',  kind: 'consumable', massKg: 0.5, use: 'energy',
                     desc: 'Hits fast and hard. The crash comes later the same day.' },
@@ -136,7 +136,7 @@ export const ITEMS = {
     // A ~0.35 kg roll, 3 uses (items.md §7): 20% on a body panel, instant (FEAT-325 arc trial; was 15 min), holds for the run (the
     // effect is src/recovery.js FIELD_REPAIR).
     ductTape:     { name: 'Duct tape',     kind: 'consumable', massKg: 0.35, use: 'fieldRepair', uses: 3,
-                    desc: 'Holds a panel on for the rest of the run. Not pretty, but it holds.' },
+                    desc: 'Patches up a body panel. Not pretty, but it holds.' },
     // A refillable 5 gal steel can (items.md §1, owner 2026-10-21/22): 4 kg empty, 18 kg full (E10 at
     // 2.82 kg/gal = src/fuel.js KG_PER_GAL). Poured parked, 10 min; refilled at any pump. A tool, so
     // each can is its own slot and remembers its fill.
@@ -145,15 +145,15 @@ export const ITEMS = {
     // A low steel trolley jack, ~15 kg [DEFAULT]: takes 1 h off the spare change, never a plug repair
     // (owner, 2026-10-22 — "you don't need to jack to plug"). The time saving is the parts session's.
     quickJack:    { name: 'Quick-jack',    kind: 'tool',       massKg: 15,
-                    desc: 'A low trolley jack that rolls under the truck. Gets a spare on quicker than the factory jack.' },
+                    desc: 'Lifts the truck fast, so fitting a spare takes a lot less time.' },
     // FEAT-203 (DEC-105): rare; with the floor jack it takes the spare change from 2 h to 30 min.
     tireIron:     { name: 'Tire iron',     kind: 'tool',       massKg: 2, thumb: 'quickJack',   // placeholder art until its own icon is rendered
                    
-                    desc: 'A long lug wrench. Breaks the nuts loose in a fraction of the time the factory wrench takes.' },
+                    desc: 'Breaks the lug nuts loose fast. Fitting a spare takes less time.' },
     // FEAT-138: a real 48-inch farm jack, 13 kg. Rights a rolled truck where it lies, live in the physics
     // (src/hilift.js) — from the inventory menu, left or right (owner, 2026-10-22 / 10-31).
     hiLiftJack:   { name: 'Hi-lift jack',  kind: 'tool',       massKg: 13,
-                    desc: 'A tall farm jack. Heaves a rolled truck back over, if the ground lets it.' },
+                    desc: 'Tips a rolled truck back over, if the ground lets it.' },
     // FEAT-230 slice 2 (items.md §1 / §1b / §2, owner 2026-10-21/22 and 11-16, DEC-338): the coolers slow the fresh clock
     // of food, ×1/6 and ×1/8, while they have ice. A bag of ice melts in a day in the inventory (owner 11-16); used
     // ('ice': into the owned cooler with the least left) it lasts 72 h in the cooler, 5 days in the Ice King, scaled by
@@ -175,9 +175,9 @@ export const ITEMS = {
     // FEAT-182: the other four. Slots and reach are the owner's (item setup page, 2026-11-24, DEC-500); mass is
     // still a [DEFAULT]. Sources: data/shop-stock.js (shelf) and data/offers.js (REWARDS, REWARD_CATS).
     daypack:      { name: 'Daypack',       kind: 'pack',       massKg: 0.8, packSlots: 2, reachM: 100,
-                    desc: 'A light nylon daypack. Not much room, but it lets you camp a long way off the road.' },
+                    desc: 'Not much room, but you can camp a long way off the road.' },
     duffel:       { name: 'Duffel',        kind: 'pack',       massKg: 3,   packSlots: 6, reachM: 30,
-                    desc: 'A big canvas duffel. Takes it all, but you won\'t haul it far from the road.' },
+                    desc: 'Lots of room, but you can\'t camp far from the road with it.' },
     rucksack:     { name: 'Rucksack',      kind: 'pack',       massKg: 2,   packSlots: 4, reachM: 80,
                     desc: 'An old canvas rucksack with a top flap. Room for a proper camp.' },
     framePack:    { name: 'Frame pack',    kind: 'pack',       massKg: 3.5, packSlots: 6, reachM: 120,
@@ -191,7 +191,7 @@ export const ITEMS = {
     //    equipped pack always holds bedding: the bedroll, or the sleeping bag that replaces it. At camp
     //    they stack, each draped over the ones under it (src/camp-gear.js).
     bedroll:      { name: 'Bedroll',       kind: 'camp',       massKg: 2.5, bed: 'bedding', campSlot: 'bed', model: 'bedroll',
-                    desc: 'A rolled bed for the ground. Better than the dirt, not by much.' },
+                    desc: 'A bed for the ground. Better than the dirt, but not by much.' },
     // `rest` is the bonus on camp sleep's recovery rate while packed (owner, 2026-10-16), summed and
     // applied once (day.js recoveryRate): ground +5/+10/+15 %, bedding 0/+10 %, blanket +5/+10 % — the
     // full kit +35 %. Masses [DEFAULT].
@@ -220,7 +220,7 @@ export const ITEMS = {
     // About fifty pounds of iron (items.md §2b). FEAT-230 / DEC-310: standing over the fire at camp it makes any food
     // eaten there COOKING_KIT_FOOD_MULT more satiety (foodSatietyH). Cooked groceries do NOT get it on top (`noKit`).
     cookingKit:   { name: 'Cooking kit',   kind: 'camp',       massKg: 23,  campSlot: 'overFire', model: 'cookingKit',
-                    desc: 'An iron A-frame and a Dutch oven to hang over the fire. Whatever you eat at camp with it holds you a little longer. Heavy.' },
+                    desc: 'Food eaten at camp fills you up longer. Cooks groceries. Heavy.' },
 
     // FEAT-230 slice 3: a bag of groceries, one meal. Raw it is no meal; cooked at camp ONLY with the cooking kit deployed
     // (main.js _cookGroceries, +30 min) it holds 12 h (arc trial, owner 2026-11-24: was 10). `noKit`: the kit's +20 % is the cooking, not a bonus on top
@@ -228,7 +228,7 @@ export const ITEMS = {
     // meal keeps 24 h too, chilled in a cooler (DEC-379, owner 2026-11-17: "Cooked groceries should also spoil in 24h
     // outside a cooler").
     groceries:    { name: 'Groceries',     kind: 'food',       massKg: 2,   stack: 1, freshH: 24,
-                    desc: 'A bag of groceries. Not a meal until it is cooked over a campfire with a cooking kit.' },
+                    desc: 'Not a meal yet. Cook it over a campfire with a cooking kit.' },
     groceriesCooked: { name: 'Groceries, cooked', kind: 'food', massKg: 2,  stack: 1, use: 'eat', satiety: 12, freshH: 24, noKit: true, thumb: 'groceries',
                     desc: 'Fresh and goes together easy.' },
 

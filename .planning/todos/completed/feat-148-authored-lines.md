@@ -101,3 +101,12 @@ Keep a first line to ~30 characters and a second line to ~60.
 ## Log
 - 2026-11-16: DEC-343: the main character is Billy; authored lines that name or address him use it. Docs only.
 - 2026-12-21 — closed under ship mode (DEC-810): plumbing on main (cb5dcf84); the agent-written words stand as the alpha's lines (rule 3).
+- 2026-12-22 (lane W): `GIVER_LINES` was still empty on main. Folded in the owner's typed lines word for word: the tracker's
+  `items/_lines.json` (15 things and the first lines) and the three lines quoted under Ruled §1 (milk bottles, both propane
+  tanks). An agent wrote the other 76 things [DEFAULT]. `papers` has no row: main.js sets Larry's own line.
+
+## Decisions
+- 2026-12-22 (agent, DEC-810): `[name]` in the owner's lines is the receiver's first name, filled by `card()`. A roadside drop has
+  nobody there, so such a line is not said and a first line always comes instead.
+- 2026-12-22 (agent, DEC-810): "say, if you got a sec," is half a sentence, so it is joined to the line after it, which also stays on its own.
+- SM-INV-11: every line is an ordinary reason for an ordinary job; none hints at the Roamer.
