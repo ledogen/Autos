@@ -137,7 +137,7 @@ import { damageLine, towLine, morningLine, skipLine, rotLines } from './feedback
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
-import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
+import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
@@ -8490,12 +8490,13 @@ const _BACK_HTML = `${keycap('Esc')}Back`
  *     Base pay   $B     — the same figure the offer quoted (splitPayout, so it matches to the cent)
  *     Tip        $T     — what the clock paid above it; $0 for a drive slow enough to run it out
  *     [Accuracy bonus $S]  — paper route only: the per-throw money, banked as it landed
- *     +N good deeds     — on the tip line, as before
+ *     Total      $P     — what the job put in the wallet: settle's `payout`, plus a round's banked accuracy money
+ *     +N good deeds
  *     Bonus …           — the offer's item, earned or what it needed
  *
  * `base`/`tip`/`spot` are dollars to the cent, all printed through formatMoney.
  */
-function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
+function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
   // N-04 / FEAT-131 (owner, 2026-10-24: "yes pls build it"): the rows LAND in the promise order — what
   // was delivered, the base, the tip, the deed — a beat apart (.mp-reveal, one delay per row). The
   // cash tip counts up and the deed tally ticks from the old total to the new (_revealResult).
@@ -8525,6 +8526,8 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
         + (site ? ` <span class="mp-dim">paid per target</span>` : ''))   // DEC-403: already in the wallet, a share a hit
     + row('Speed tip', formatMoney(tip), ` data-countup="${tip}"`)
     + (damage ? beat(`<br><span class="mp-dim">${damage[0]} &middot;</span> <span class="mp-pay mp-bad">${damage[1]}</span>`) : '')
+    + (spot != null ? row('Accuracy bonus', formatMoney(spot)) : '')
+    + beat(_totalLine(total + (spot ?? 0)))
     // FEAT-199: the optional item — earned (the buttons below pick: the cash, or the cash less its cost
     // with it), or what it needed.
     + (bonus
@@ -8534,7 +8537,6 @@ function _payRows ({ base, tip, spot = null, points = 0, bonus = null, award = n
       : '')
     + (haul?.bought > 0 ? beat(`<br><span class="mp-dim">Stock bought</span> <span class="mp-pay mp-bad">&minus;$${formatMoney(haul.bought)}</span>`) : '')
     + deed
-    + (spot != null ? row('Accuracy bonus', formatMoney(spot)) : '')
 }
 // Story-mode DOM. Two surfaces: the offer/result panel (over the map) and the in-run HUD.
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
@@ -8722,7 +8724,7 @@ function _renderMissionUI () {
       body.innerHTML = (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
         + (r.line ? _lineRows(r)
           : paid
-          ? _payRows({ base: r.base, tip: r.tip, points: r.points, bonus: m.mission?.bonus, award: r.award,
+          ? _payRows({ base: r.base, tip: r.tip, total: r.payout, points: r.points, bonus: m.mission?.bonus, award: r.award,
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
                        damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
@@ -8894,7 +8896,7 @@ function _renderPaperUI () {
       if (r.outOfPapers) {   // FEAT-141: short of N with the truck empty — settled like a passed deadline
         body.innerHTML = `<span class="mp-big mp-bad">out of papers</span>`
           + `<br><b>${r.delivered}</b> of <b>${r.customers}</b> delivered &nbsp;<span class="mp-dim">&middot; no fare &mdash; the accuracy money you banked is yours</span>`
-          + _payRows({ base: 0, tip: 0, spot: r.spot, points: 0 })
+          + _payRows({ base: 0, tip: 0, total: 0, spot: r.spot, points: 0 })
         break
       }
       if (r.abandoned) {
@@ -8913,7 +8915,7 @@ function _renderPaperUI () {
         + `${Math.round(r.meanAccuracy * 100)}% <span class="mp-dim">accuracy</span>`
         // The same rows the POI result card shows (_payRows), plus the accuracy bonus — a third
         // payment, banked as the papers landed. Showing only the settlement would look like a pay cut.
-        + _payRows({ base: r.base, tip: r.tip, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award })
+        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award })
         + (r.advanced
           ? `<br><span style="color:var(--money)">Larry&rsquo;s giving you a bigger route &mdash; ${r.nextTier} houses next time</span>`
           : '')

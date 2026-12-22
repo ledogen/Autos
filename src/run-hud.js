@@ -12,7 +12,7 @@ import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
 import { RANK_THRESHOLDS_DEFAULT } from './par.js'
-import { RANK_TIMER_PARAMS, rankBarMode, deedPips, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
+import { RANK_TIMER_PARAMS, rankBarMode, deedPips, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
 import { hintFire } from './hints.js'
 import { playGlassBreak } from './glass-audio.js'
 import { playHeartbeat } from './heartbeat-audio.js'   // BUG-303 / DEC-627
@@ -214,7 +214,8 @@ export function _updateRankTimer () {
     const root = document.getElementById('rank-timer')
     if (!root) return
     _paintCells('rt-seg', RANK_COLOR)
-    _rtEls = { root, strip: document.getElementById('rt-strip'), gate: document.getElementById('rt-gate'), beat: document.getElementById('rt-beat') }
+    _rtEls = { root, strip: document.getElementById('rt-strip'), gate: document.getElementById('rt-gate'), beat: document.getElementById('rt-beat'),
+               pips: { whole: document.getElementById('rt-pip'), half: document.getElementById('rt-half') }, pipX: null }
   }
   const E = _rtEls
   const src = (storySystem.isActive() && !storySystem.isEntering()) ? _rankTimerSource() : null
@@ -248,6 +249,14 @@ export function _updateRankTimer () {
   E.root.style.display = shown ? 'block' : 'none'
   if (!shown) return
   _tapeTo(E.strip, tapeX(e, _rtLayout.tape, TAPE_CELL_W))
+  if (E.pipX !== E.strip._x) {   // the deed pips ride their lines, kept whole inside the window
+    E.pipX = E.strip._x
+    const at = pipLayout(E.pipX + 3 * TAPE_CELL_W, E.pipX + 4 * TAPE_CELL_W, TAPE_VIEW_W)
+    for (const k in at) {
+      E.pips[k].style.transform = `translateX(calc(${at[k].right}px - 100%))`
+      E.pips[k].classList.toggle('bare', !at[k].label); E.pips[k].classList.toggle('off', !at[k].tick)
+    }
+  }
   // BUG-303: a line went past (FEAT-87's event) = the synthesized side-window break, once per rank missed (owner 2026-12-03: preferred over the FEAT-345 mug sample).
   if (_rtLetter && f.letter !== _rtLetter) playGlassBreak()
   if (f.letter !== _rtLetter) E.root.dataset.at = f.letter   // DEC-822: a pip whose line went past is struck (CSS)

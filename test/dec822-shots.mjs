@@ -69,6 +69,18 @@ try {
     await js(`(m => { m._t0H -= (${ratio} * m.mission.par - m.elapsed) / 60 })(window.__mission()); window.__fr.health.health = ${health}`)
     await sleep(1200)
     await shot(`live-${name}`); console.log(`${name} LIVE`, await text('job-block'))
+    if (name === 'dock') {   // the deed pips across the whole bar, in a 960 px window
+      await client.cmd('Emulation.setDeviceMetricsOverride', { width: 960, height: 640, deviceScaleFactor: 1, mobile: false })
+      for (const r of [0.3, 0.66, 0.7, 0.75, 0.78, 0.9, 1.0, 1.6, ratio]) {
+        await js(`(m => { m._t0H -= (${r} * m.mission.par - m.elapsed) / 60 })(window.__mission())`); await sleep(1700)
+        const at = await js(`(() => { const v = document.querySelector('#rank-timer .sc-v').getBoundingClientRect(), f = id => { const e = document.getElementById(id), q = e.getBoundingClientRect()
+          return { l: +(q.left - v.left).toFixed(1), r: +(q.right - v.left).toFixed(1), cls: e.className } }
+          return { w: v.width, blockH: document.getElementById('job-block').offsetHeight, whole: f('rt-pip'), half: f('rt-half') } })()`)
+        console.log(`PIPS at ${r}`, at.whole.l >= 0 && at.half.r <= at.w && at.whole.r < at.half.l ? 'ok' : 'CUT', JSON.stringify(at))
+        await shot(`pips-960-${r}`)
+      }
+      await client.cmd('Emulation.clearDeviceMetricsOverride')
+    }
     await go('window.__mission().mission.end')
     if (!await until(() => js('window.__mission().state === "done"'), 5000)) { console.log(`${name}: never arrived`); continue }
     await sleep(4000)
