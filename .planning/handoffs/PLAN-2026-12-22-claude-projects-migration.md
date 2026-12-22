@@ -53,9 +53,14 @@ with one possible advantage (answering an upcoming blocker before it blocks).
 
 - **Tickets and decision records** stay in the repo. Threads read and write them as today. The dashboard on the Mac
   still browses them after a `git pull`.
-- **Pre-digestion** becomes a standing rule in the Project instructions: the coordinator treats every message from
-  the owner as an inbox note. Before any work it splits the note into topics, files one ticket per topic, and replies
-  with what it filed, what it will build, and what is a question. The coordinator conversation is the inbox.
+- **Pre-digestion** becomes a standing rule in the Project instructions. The owner's definition (2026-12-22): "i
+  ramble my thoughts into the void and the orchestrator or subagent responsible figures out what the best questions
+  they can ask to maximize the value of the prompt (i.e. unblock and generate direction)". So the coordinator treats
+  every owner message as raw material, not as a task list. It first sorts the ramble into what is already decided
+  (file it: tickets, a decision record) and what is still open. Then it comes back with the FEW questions whose
+  answers unblock the most work or set the most direction, each with a recommended answer, and it starts on
+  everything that does not depend on them. It never answers a ramble with a wall of clarifying questions, and never
+  asks one it could settle from the repo or the records. The coordinator conversation is the inbox.
 - **Deep dives** become **artifacts**: a private web page Claude publishes, holding the explainer and the answer
   form. **Unknown** until tried: whether a Project thread can read the answers back from the page on its own, or the
   owner pastes them. The trial checks it.
