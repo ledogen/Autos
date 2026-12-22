@@ -305,7 +305,7 @@ export const TUT = {
     // {deeds} are filled from the game, as RUN_INTRO's are (main.js _fillCamp).
     'tut-katie': [
         { speaker: KATIE, text: `So what are you gonna do now that you don't have a job?` },   // DEC-355: in person, no opener
-        { speaker: KATIE, text: `say, i hear theres an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
+        { speaker: KATIE, text: `say, i hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
             + `I heard them say they'd take anyone with {deeds} good deeds to their name.` },
         { speaker: KATIE, text: `Don't expect it to be easy if you join up with them, but it might be the best way to get connected back up with the outside world.` },
         { speaker: KATIE, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Or sometimes getting the cargo there in one piece `
