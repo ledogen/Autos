@@ -39,3 +39,4 @@ src/dialogue*.js · assets/ (ASSET tickets)
 
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): post-alpha polish.

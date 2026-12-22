@@ -151,3 +151,4 @@ Owner rulings (DEC-681):
 
 - 2026-12-15: **LANDED the climb fix** (land/feat-388-climb 002c8da8 merged on main): autoplay drives board jobs on the priced route (4 m, real road heights) instead of the 25 m height-less map line; drive-ai-soak gains --from/--params/--job/--pacex. Gates 3/3 green, smoke PASS, pad OK, 8002 rebuilt. Proven in the PC's run 5c (0 hairpin reseats, 186 s under 20 km/h vs 545). The automatic's 0.52 gap is the 4R44E model: owed card feat388-auto-box.
 - 2026-12-17 orchestrator: landed. Touge auto 0.681 -> 0.675 of par (9 seeds, 0 trouble; manual 0.664). 64 affected gates green --serial; fingerprint-physics differs from step 100 (lock-up, expected).
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): autoplay tooling, not the game.

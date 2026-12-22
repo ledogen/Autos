@@ -1,0 +1,52 @@
+# SHIP — the road to the public alpha (DEC-810)
+
+The one live list while ship mode is in force. If it is not on this page, it is not alpha work.
+Ship mode ends when the alpha is public; then this file is archived and post-alpha roadmapping starts.
+
+## Where we are (2026-12-21)
+
+Triage of 79 open tickets found the game **built**: the complete run (start → tutorial → work → camp win or death →
+summary) is on main, and the 12-20 PC autoplay run cleared the tutorial on its own. No playtest finding hard-locks a run.
+What was left open was waiting on owner looks, which DEC-810 removes as a gate.
+
+## 1. Last builds (agent lanes, parallel)
+
+| Lane | Item | Status |
+|---|---|---|
+| A | Story run is closed to debug cheats and map teleport (FEAT-43, FEAT-407 row 9, FEAT-41) | building |
+| B | Parked on a POI pad, engine off: the prompt says how to start and drive off (playtest soft-lock loop) | ✅ landed |
+| C | Phone calls' `<click>` card draws as a sound cue, not a spoken line | building |
+| D | Menu loads straight into nature: no void, no truck drop (owner 12-21; PERF-58) | building |
+| E | Hero truck: grille gaps closed, body-coloured strip under the front bumper trimmed (owner inbox 12-22) | ✅ landed 6fc62a50 |
+| G | The dragged view holds while parked, recenters only when driving (FEAT-420 redo; owner 12-22) | building |
+| H | Cockpit camera at the driver's eye, steering wheel turns, live cluster on the dash if cheap (owner 12-22) | building |
+| — | FEAT-397 exhaust ladder + FEAT-379 rock-slide sounds | ✅ landed e43ddf58 |
+| — | FEAT-402 contact shadow, no sky probe (DEC-811) | ✅ landed 44f158e8 |
+| F | Tracker bookkeeping: 60 built tickets closed, 17 cut to Later in MILESTONES.md | ✅ landed |
+| — | FEAT-167 the 16 shop descriptions cut to two lines; FEAT-148 the empty giver lines | to write |
+
+## 2. Release (after the builds land)
+
+| Step | Who | Status |
+|---|---|---|
+| Game name | **owner** | ✅ **The Roamer** (DEC-812, 2026-12-22); the title screen already reads it |
+| Steamworks account, app fee, tax/bank forms | **owner** | open — start now, it has lead time |
+| Domain + social accounts | **owner** | after the name |
+| Full gate suite + smoke + one autoplay run on the release build | agent | after section 1 — lane B's full smoke flaked at load ~45 on `lab` (truck under the world) and `uibatch` (2.2 s real-time wait): recheck both quiet |
+| Trailer rough cut (replay cameras + autopilot + ffmpeg) | agent; owner picks music and approves the cut | after section 1 |
+| Steam capsule art (in-game shots) + store copy draft | agent; owner approves | after the name |
+| Repo rename + web address move | agent, at the owner's command (push) | after the domain |
+| Go/no-go drive | **owner** | last |
+
+## 3. Cut to Later (DEC-810 rule 5)
+
+FEAT-136 (Safari/Firefox pads), FEAT-188 (ridge silhouettes), FEAT-396 (second-act beats), FEAT-120's 13 todo rows,
+FEAT-382/412/413/415/417, FEAT-388/393/416 (autoplay tooling), BUG-169 (Windows 144 Hz), BUG-285 (night stall, not
+reproduced in 12 sessions — reopen if autoplay hits it), BUG-308, BUG-325/338 (UI scale ≥ 130 % at 720p), BUG-333,
+the scrape recording (FEAT-120 card), ground bands (FEAT-418), FEAT-69 freight lists, the FEAT-400 dive's polish findings.
+
+## Rules of the road
+
+- Built + green (gates, smoke, autoplay) = closed. Owner looks are post-alpha feedback, not gates.
+- Every `[DEFAULT]` is final. Agent calls go on one line in the ticket, no new record, no card.
+- Owner-only: the name, anything public, money and accounts, the go/no-go drive.

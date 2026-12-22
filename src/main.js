@@ -38,7 +38,7 @@ import { DamageModel, DAMAGE_PARAMS, WHEEL_IDS, TIRE_IDS, TRACK_IDS, fatalMph } 
 import { truckConfig, loadVerdict, tireCondCap, massLimits } from './load-verdict.js'   // FEAT-112: fits / warning / overload
 import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnostic condition readout (debug panel)
 import { DamageScreen, bandColor } from './damage-screen.js'   // FEAT-90: the player's damage pictogram (V, park-gated)
-import { parkPrompt, keycap, hintPark } from './park-badge.js'        // FEAT-90 / FEAT-322: the "park [Space] …" prompt
+import { parkPrompt, leavePrompt, keycap, hintPark } from './park-badge.js'        // FEAT-90 / FEAT-322: the "park [Space] …" prompt
 import { updateVehicle, setLaunchHold, setParkLock, setThrottleCut, setControlAttenuation, setSteerRateScale } from './vehicle.js'
 import { PARK_SPEED } from './park-brake.js'
 import { makeIgnitionState, keyPosition, seized, catchTime, OFF as IGN_OFF, RUNNING as IGN_RUNNING, CRANKING as IGN_CRANKING } from './ignition.js'
@@ -154,6 +154,7 @@ import { stepContactAudio, setContactAudio, playImpact } from './contact-audio.j
 import { ensureAmbientAudio, updateAmbientAudio, setAmbientAudio, playBushCrash } from './ambient-audio.js'   // FEAT-120: crickets, grass
 import { playPaperThrow, playPaperSlap, setResultAudio } from './result-audio.js'
 import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's ring and flip-shut   // FEAT-120 / FEAT-131 P1: the result card's sound
+import { stepRockSlideAudio, playRockBlast } from './rockslide-audio.js'   // FEAT-379: the slides' beds, impacts and the recorded blast
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
 import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
@@ -2706,6 +2707,9 @@ const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s
 // when the markup is the same, and the frame then pays a whole-document style recalculation for it (~0.8 ms). The
 // element's serialization is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
 const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
+/** The POI prompt's text, plus the way off the pad while the truck sits parked there with no window up (park-badge.js
+ *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone. */
+const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${s}<br>${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}` : s)
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
 // D-10: passes mutable RANGER_PARAMS ref so sliders write directly to the object physics.js reads.
@@ -3258,8 +3262,11 @@ const bossSlide = new BossSlide({ debris: debrisSystem, engine: physicsEngine, s
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0 })
 _bossWheels = bossSlide
 window.__bossSlide = bossSlide   // dev handle — the debug panel's Clear Debris
+/** FEAT-379: the camera as an ear for the slides' sound: position and right vector (rockslide-audio.js). */
+const _slideEar = () => { const e = camera.matrixWorld.elements; return { x: camera.position.x, y: camera.position.y, z: camera.position.z, rx: e[0], rz: e[2] } }
 bossSlide.onBlast = c => {   // FEAT-341: the blast heard from the camera, and its dust off the ground under it
   playBlast(Math.hypot(c.x - camera.position.x, c.y - camera.position.y, c.z - camera.position.z))
+  playRockBlast(c, _slideEar())
   dustSystem.burst(c.x, _fxGroundYAt(c.x, c.z), c.z, bossSlide.P.blastR)
 }
 // FEAT-326 slice 4 PROTOTYPE (DEC-507..510): at story go-live the boss world is built from the seed (never saved): the
@@ -6549,7 +6556,7 @@ function _updateLinePrompt (poiEl, pulled) {
   if (pulled && missionSystem.reachSource() && j.load) { void _loadFreight(j.load, j.cargoKg, j); playStrapTighten() }
   if (poiEl) {
     poiEl.style.display = pulled ? 'none' : 'block'
-    if (!pulled) _hudHtml(poiEl, parkPrompt(q.drop ? 'park to load the firewood' : 'park to pick up'))
+    if (!pulled) _poiHtml(poiEl, parkPrompt(q.drop ? 'park to load the firewood' : 'park to pick up'))
   }
   return true
 }
@@ -6609,7 +6616,7 @@ function _updateFetchPrompt (poiEl, pulled) {
       _fetchHomeMsg = `${at ? `${at.done} — ` : ''}${j.fetch ? 'get back to' : 'next stop:'} ${_legLabel(j, missionSystem.curLeg())}!`
       _fetchHomeUntil = now + FETCH_HOME_MSG_S * 1000
     } else if (near) {
-      if (poiEl) { poiEl.style.display = 'block'; _hudHtml(poiEl, parkPrompt(at?.park ?? (j.fetch ? 'park to acquire mission item' : 'park to hand it over'))) }
+      if (poiEl) { poiEl.style.display = 'block'; _poiHtml(poiEl, parkPrompt(at?.park ?? (j.fetch ? 'park to acquire mission item' : 'park to hand it over'))) }
       return 'pickup'
     }
   }
@@ -7387,7 +7394,7 @@ function _updateParkTriggers (zParked = false) {
     }
     if (poiEl) {
       poiEl.style.display = fuelStop.isOpen ? 'none' : 'block'
-      if (!fuelStop.isOpen) _hudHtml(poiEl, parkPrompt('park to use the pump'))
+      if (!fuelStop.isOpen) _poiHtml(poiEl, parkPrompt('park to use the pump'))
     }
     if (campRow) campRow.style.display = 'none'
     return
@@ -7410,7 +7417,7 @@ function _updateParkTriggers (zParked = false) {
     }
     if (poiEl) {
       poiEl.style.display = serviceScreen.isOpen ? 'none' : 'block'
-      if (!serviceScreen.isOpen) _hudHtml(poiEl, parkPrompt(shop.type === 'autoShop' ? 'park for service' : 'park to shop'))   // FEAT-104 [DEFAULT words]
+      if (!serviceScreen.isOpen) _poiHtml(poiEl, parkPrompt(shop.type === 'autoShop' ? 'park for service' : 'park to shop'))   // FEAT-104 [DEFAULT words]
     }
     if (campRow) campRow.style.display = 'none'
     return
@@ -7472,14 +7479,14 @@ function _updateParkTriggers (zParked = false) {
       const live = _jobHeld() ? 0 : _takeableOffers(poi.id, now).length   // BUG-291: no second job at the camp
       const next = offerBoard?.nextTurnoverH(poi.id, now)
       // FEAT-90: every "park to …" line carries the PARK badge; the status line does not.
-      _hudHtml(poiEl, !live
+      _poiHtml(poiEl, !live
         ? (poi.type === 'expeditionCamp' ? _campGateText()
           : next != null ? `no work here right now — new offer in ${formatGameDuration(next - now)}`
                         : 'no work here right now')
         : poi.type === 'larrysHouse' ? parkPrompt('park to take the paper route')
         : live > 1 ? parkPrompt(`park to see ${live} offers`) : parkPrompt('park to see the offer'))
     } else if (moms) {
-      _hudHtml(poiEl, parkPrompt("park to sleep at mom's house"))
+      _poiHtml(poiEl, parkPrompt("park to sleep at mom's house"))
     }
   }
   if (!campRow) return
@@ -12355,6 +12362,10 @@ function loop (t) {
     if (storySystem.isActive()) _bossTick(frameTime)   // FEAT-326 slice 4 PROTOTYPE: the boss road's slides, charges and end
   }
   stepFuseAudio(bossSlide.flights, camera.position, !(_simHeld || _genHold || _heldPause()))   // FEAT-341: fuses fade with distance
+  stepRockSlideAudio(debrisSystem, [   // FEAT-379
+    { kind: 'regular', bodies: rockslides.slides.flatMap(sl => sl.bodies) },
+    { kind: 'boss', bodies: bossSlide.rocks.keys(), mass: h => (bossSlide.P.sizeR[bossSlide.rocks.get(h)] / 0.6) ** 2 },
+  ], _slideEar(), frameTime, !(_simHeld || _genHold || _heldPause()))
   _paintBossReadout()
 
   // Restore physics position/quaternion — the interpolated copies were render-only.
