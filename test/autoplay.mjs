@@ -696,7 +696,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const L = JB.ramLine(A.job.base, left, A.job.pass % 2 ? -1 : 1)
     A.jobPoly = L.line; A.job.pass++
     if (A.job.pass === 1) await heldFrame('the demolition site', 300)
-    A.tl.push('demolition pass ' + A.job.pass + ': ' + (of - left.length) + ' of ' + of + ' down, the drive goes through ' + L.aimed + ' of the ' + left.length + ' standing' + (A.job.pass > 1 ? ' (a seat turned the truck round for it)' : ''))
+    A.tl.push('demolition pass ' + A.job.pass + ' starts: ' + (of - left.length) + ' of ' + of + ' already down, this drive goes through ' + L.aimed + ' of the ' + left.length + ' standing' + (A.job.pass > 1 ? ' (a seat turned the truck round for it)' : ''))
     if (vs.parked) await tap(' ', 'Space')
     await resume()
   }
@@ -941,7 +941,7 @@ const PT_PAGE = () => String.raw`(async () => {
     S.live = getComputedStyle(byId('run-hud')).display !== 'none' && !document.body.classList.contains('stage-on')
     S.strings = visibleBlocks(document.body, vis).slice(0, 250)
     S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e) && !covered(e)).slice(0, 150)
-      .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? (e.id === 'mp-accept' ? 'accept' : null), inv: !!e.closest('#inv-screen') }))   // inv (run 5c): which buttons sit in the open bag
+      .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? ({ 'mp-accept': 'accept', 'cp-make': 'camp-make', 'cp-break': 'camp-break' }[e.id] ?? null), inv: !!e.closest('#inv-screen') }))   // inv (run 5c): which buttons sit in the open bag
     // …and the covered ones the arrows can still reach: a card's named control under another card (the inventory's "eat" under mom's)
     S.under = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e) && covered(e) && walked(e)).slice(0, 40).map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60) }))
     S.tutCard = shown('tut-card') ? [...byId('tut-card').querySelectorAll('button')].filter(vis).map(e => ({ i: reg(e), text: tx(e) })) : null
@@ -967,7 +967,10 @@ const PT_PAGE = () => String.raw`(async () => {
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
     S.screens = SCREENS.filter(shown)
     S.menus = window.__openMenus?.() ?? []
-    S.prompt = shown('poi-prompt') ? tx(byId('poi-prompt')) : shown('camp-prompt') && /make camp/i.test(tx(byId('camp-prompt-text'))) ? tx(byId('camp-prompt-text')) : null   // run 4 fix 5: the camp box is a prompt too
+    // 12-22 (PC 21-30): the hunt offers a site where the truck stands: the game's own grade (its bar is up only while hunting, slow, on camping ground), never the box's words
+    const g = shown('camp-vibe') && v ? window.__campSys().evaluate(v.position.x, v.position.z) : null
+    S.campSite = !!g && g.inZone && g.withinTether && g.flat && !!g.pad
+    S.prompt = shown('poi-prompt') ? tx(byId('poi-prompt')) : S.campSite ? tx(byId('camp-prompt-text')) : null   // run 4 fix 5: the camp box is a prompt too
     S.toast = TOASTS.filter(shown).map(id => tx(byId(id))).filter(Boolean).join(' | ') || null
     S.pump = !!byId('pump-display')?.classList.contains('on')
     S.offer = shown('mission-panel') && window.__mission?.()?.state === 'offer'
@@ -1271,7 +1274,7 @@ async function ptTutorial (client, ctl, pt, end) {
       const L = await js('window.__pt.lineState()')
       const left = objectiveLeftM(S.strings)
       const stop = (cardStopsDrive(S.dlg?.live ? null : S.dlg) && !(drive.card && S.dlg.text === drive.card && !(left != null && left < PARK_REACH_M))) || S.tutCard || S.screens.length || S.menus.length || /\bhold\b/i.test(S.toast ?? '') || !L || !L.same
-        || (S.prompt && /\bpark\b/i.test(S.prompt) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
+        || ((S.campSite || /\bpark\b/i.test(S.prompt ?? '')) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
       if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
       const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
       if (!stop) { const kp = keyToPress(S.dlg?.live ? null : S.dlg, drive.pressed ??= new Set()); if (kp) { drive.pressed.add(S.dlg.text); await keyFor(kp, S); keyOpened = armKeyOpened(kp, S); await pt.input({ do: 'key', label: kp, why: 'the card names this key: pressed once on the drive (run 5g fix 6)' }, S); continue } }
