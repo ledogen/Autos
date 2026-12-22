@@ -847,11 +847,13 @@
       display: none;
       position: fixed;
       --pp-dash: 557px; --pp-left: 12px;   /* what the gauge cluster (531 px + 14 margin, zoomed 1/1.4 from 130 %) and the job block take off each side, + 12 clear */
-      bottom: 96px;
+      --pp-room: calc(100vw / var(--ui-zoom) - var(--pp-dash) - var(--pp-left));   /* the slot between the job block and the cluster */
+      --pp-tight: clamp(0px, (300px - var(--pp-room)) * 9999, 9999px);   /* 0, or huge when the slot is under 300 px: a 45 px slot at 960 px wide set one word a line (playtest 12-22) */
+      bottom: calc(96px + min(var(--pp-tight), 194px));   /* tight: it sits centred above both */
       left: 50%;
       width: max-content; text-wrap: balance;
-      max-width: calc(100vw / var(--ui-zoom) - var(--pp-dash) - var(--pp-left));
-      transform: translateX(min(-50%, calc(50vw / var(--ui-zoom) - var(--pp-dash) - 100%)));   /* centred, or slid left until it clears the cluster */
+      max-width: max(var(--pp-room), min(var(--pp-tight), calc(100vw / var(--ui-zoom) - 24px)));
+      transform: translateX(min(-50%, calc(50vw / var(--ui-zoom) - var(--pp-dash) - 100% + var(--pp-tight))));   /* centred, or slid left until it clears the cluster */
       background: var(--hud-bg);
       border: 2px solid var(--line-card);
       padding: 12px 20px;
