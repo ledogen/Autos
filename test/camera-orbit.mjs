@@ -11,11 +11,18 @@
 //      goes below ground + the boom's clearance (the real boomFreeFraction as the probe).
 //   g. BUG-301 the float: parked, a 30° heading step reaches the camera in 0.333 s (63 %) / 0.733 s (95 %) and a 2 Hz
 //      ±3° heading wobble at 0.368 of its size — the pre-FEAT-353 camera's numbers (FEAT-353 had 0.150 / 0.233 s, 0.995).
+//   h. FEAT-420 (DEC-796): parked, a look holds until the truck is driven. The pure rule, then the REAL updateCamera fed a
+//      left-mouse drag through camera.js's own listeners: held through 5 s at rest with the brake down, or the handbrake
+//      and park latch set, and let go by the throttle; the hood cam's drag-look likewise. Before the 2026-12-22 fix a held
+//      brake (the manual's foot brake at every stop) broke the hold.
 //
-// Pure node: three + a one-line `document` stub (camera.js registers its input listeners at load).
-globalThis.document ??= { addEventListener () {}, querySelector: () => null, exitPointerLock () {} }
+// Pure node: three + a `document` stub that keeps camera.js's input listeners (registered at load), so h can drag.
+const _on = {}, _canvas = { requestPointerLock () {} }
+const fire = (t, e) => { for (const f of _on[t] ?? []) f(e) }
+globalThis.document ??= { addEventListener (t, f) { (_on[t] ??= []).push(f) }, querySelector: (q) => (q === 'canvas' ? _canvas : null),
+  exitPointerLock () {}, body: { classList: { contains: () => false } } }
 const THREE = await import('three')
-const { updateCamera, snapCamera, setCameraBoomProbe } = await import('../src/camera.js')
+const { updateCamera, snapCamera, setCameraBoomProbe, getCameraMode } = await import('../src/camera.js')
 const { createOrbit, orbitLook, stepOrbit, lookParked } = await import('../src/camera-orbit.js')
 const { boomFreeFraction, BOOM_CLEARANCE } = await import('../src/camera-boom.js')
 const { pad, PAD_PARAMS } = await import('../src/gamepad.js')
@@ -158,16 +165,44 @@ for (const flip of [false, true]) {
     `heading float: 30° step 63 % in ${reach(0.632).toFixed(3)} s, 95 % in ${reach(0.95).toFixed(3)} s; 2 Hz ±3° wobble at ${ratio.toFixed(3)} (before FEAT-353: 0.333 / 0.733 s, 0.368)`)
 }
 
-// h. FEAT-420 (DEC-796): the look holds while parked, releases on a pedal or > 0.5 m/s.
-ok(lookParked(0, 0, 0, 0) && lookParked(0.3, 0.3, 0.05, 0) && !lookParked(0, 0, 0.06, 0) && !lookParked(0, 0, 0, 0.06) && !lookParked(0.5, 0, 0, 0),
-  'look hold: parked = < 0.5 m/s and throttle/brake <= 0.05; a pedal or 0.5 m/s releases')
+// h. FEAT-420 (DEC-796): the look holds while parked, releases on the throttle or > 0.5 m/s. The brake does not release it.
+ok(lookParked(0, 0, 0) && lookParked(0.3, 0.3, 0.05) && !lookParked(0, 0, 0.06) && !lookParked(0.5, 0, 0),
+  'look hold: parked = < 0.5 m/s and throttle <= 0.05; the throttle or 0.5 m/s releases')
 {
   const o = createOrbit(), tr = { pos: { x: 0, y: 0, z: 0 }, fwd: { x: 0, y: 0, z: -1 }, vel: { x: 0, y: 0, z: 0 }, spinY: 0, upY: 1, snap: true, speed: Math.PI / 2, flip: true }
   stepOrbit(o, { ...tr, looking: false }, STEP); orbitLook(o, 1, 0.1)
-  for (let k = 0; k < 600; k++) stepOrbit(o, { ...tr, snap: false, looking: lookParked(0, 0, 0, 0) }, STEP)
+  for (let k = 0; k < 600; k++) stepOrbit(o, { ...tr, snap: false, looking: lookParked(0, 0, 0) }, STEP)
   ok(o.yawOff === 1, 'parked 10 s: the dragged yaw offset does not move')
-  for (let k = 0; k < 180; k++) stepOrbit(o, { ...tr, snap: false, looking: lookParked(0, 0, 0.5, 0) }, STEP)
+  for (let k = 0; k < 180; k++) stepOrbit(o, { ...tr, snap: false, looking: lookParked(0, 0, 0.5) }, STEP)
   ok(Math.abs(o.yawOff) < 0.01, `throttle pressed: swings back straight (${o.yawOff.toFixed(4)} rad left after 3 s)`)
+}
+// The real updateCamera, a real drag: press on the canvas, move `px` left (0.005 rad/px: 300 px = 86°), release.
+const drag = (px) => { fire('mousedown', { button: 0, target: _canvas, clientX: 0, clientY: 0 }); fire('mousemove', { clientX: -px, clientY: 0 }); fire('mouseup') }
+const keyC = () => fire('keydown', { key: 'c', shiftKey: false })   // C: chase ↔ hood
+for (const [name, at] of [['the brake held', { brake: 1 }], ['the handbrake + park latch', { handbrake: true, parked: true }], ['no pedal', {}]]) {
+  reset()
+  const cam = new THREE.PerspectiveCamera(), vs = Object.assign(truck(0), { throttle: 0, brake: 0 }, at)
+  snapCamera(); for (let i = 0; i < 60; i++) frame(cam, vs)
+  drag(300); frame(cam, vs)
+  const o0 = offBehind(cam, vs)
+  for (let i = 0; i < 300; i++) frame(cam, vs)
+  const o5 = offBehind(cam, vs)
+  vs.throttle = 0.5; for (let i = 0; i < 180; i++) frame(cam, vs)
+  ok(getCameraMode() === 'chase' && Math.abs(o0) > 80 && Math.abs(o5 - o0) < 0.1 && Math.abs(offBehind(cam, vs)) < 0.5,
+    `real updateCamera at rest, ${name}: dragged ${o0.toFixed(1)}°, ${o5.toFixed(1)}° after 5 s; throttle → ${offBehind(cam, vs).toFixed(2)}° (behind)`)
+}
+{
+  reset(); keyC()
+  const cam = new THREE.PerspectiveCamera(), vs = Object.assign(truck(0), { throttle: 0, brake: 1 })
+  const yaw = () => { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); return Math.atan2(-f.x, -f.z) * DEG }
+  snapCamera(); for (let i = 0; i < 60; i++) frame(cam, vs)
+  drag(200); frame(cam, vs); const y0 = yaw()
+  for (let i = 0; i < 300; i++) frame(cam, vs)
+  const y5 = yaw()
+  vs.throttle = 0.5; for (let i = 0; i < 180; i++) frame(cam, vs)
+  ok(getCameraMode() === 'hood' && Math.abs(y0) > 50 && Math.abs(y5 - y0) < 0.1 && Math.abs(yaw()) < 0.5,
+    `hood look at rest, the brake held: ${y0.toFixed(1)}°, ${y5.toFixed(1)}° after 5 s; throttle → ${yaw().toFixed(2)}°`)
+  keyC()
 }
 
 reset()

@@ -16,9 +16,9 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 | A | Story run is closed to debug cheats and map teleport (FEAT-43, FEAT-407 row 9, FEAT-41) | building |
 | B | Parked on a POI pad, engine off: the prompt says how to start and drive off (playtest soft-lock loop) | ✅ landed |
 | C | Phone calls' `<click>` card draws as a sound cue, not a spoken line | ✅ landed |
-| D | Menu loads straight into nature: no void, no truck drop (owner 12-21; PERF-58) | building |
+| D | Menu loads straight into nature: no void, no truck drop (owner 12-21; PERF-58) | ✅ landed 7cac8d30 |
 | E | Hero truck: grille gaps closed, body-coloured strip under the front bumper trimmed (owner inbox 12-22) | ✅ landed 6fc62a50 |
-| G | The dragged view holds while parked, recenters only when driving (FEAT-420 redo; owner 12-22) | building |
+| G | The dragged view holds while parked, recenters only when driving (FEAT-420 redo; owner 12-22) | ✅ landed |
 | H | Cockpit camera at the driver's eye, steering wheel turns, live cluster on the dash if cheap (owner 12-22) | building |
 | — | FEAT-397 exhaust ladder + FEAT-379 rock-slide sounds | ✅ landed e43ddf58 |
 | — | FEAT-402 contact shadow, no sky probe (DEC-811) | ✅ landed 44f158e8 |
@@ -31,6 +31,12 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 - Testing for polish: look-only changes check by screenshots, not heavy gates (DEC-097). ONE full smoke per landing batch, not per lane.
   Heavy suites go to the Windows PC (DEC-761) in its window.
 - The audit's best frames feed the trailer and the Steam capsule.
+
+Polish lanes running (Opus 5.6, the `lane` agent type), from the audit in `wip/visual-audit/2026-12-22/`:
+P1 dusk/golden-hour light + the dither dots on distant boulders and trees · P2 ground mottle + lime patches on carved dirt ·
+P3 stream water follows its channel · P4 POI dressing + aspen variety. Queued: brake-light pool in daylight, zone-curtain
+strands near the camera (after lane H lands: same files). Left alone by owner ruling: the empty portrait box (DEC-745), the
+far fog (DEC-807), the menu spot (DEC-711).
 
 ## 2. Release (after the builds land)
 
