@@ -48,3 +48,4 @@ player parks at most were the barest in the world. Aspen trunks each carried one
   3235915338's tackle shop was already dressed, hence the `padCover` rule.
 - 2026-12-22: cost on seed 2728710297: 17 of 27 POIs dressed, about +290 instances and +20 k triangles each (worst +25 k), on
   45 to 120 k in the chunks round it; the other 10 are unchanged.
+- 2026-12-22: affected gates on the merged tree green (93 selected; cdp-smoke and pad-e2e not run); fingerprint-world identical to main.
