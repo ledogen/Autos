@@ -91,7 +91,7 @@ export function makeBlob(o, rng) {
  * non-indexed flat-shaded geometry. Used for both aspen and pine trunks.
  *
  * @param {{segCount:number, segLen:number, baseRadius:number, taperPow:number, topFrac:number,
- *          bend:number, sides:number}} o
+ *          bend:number, sides:number, cap?:boolean}} o  cap: false drops the bottom fan (it stands underground)
  * @param {() => number} rng
  * @returns {{geo: THREE.BufferGeometry, topX: number, topY: number, topZ: number, topRadius: number}}
  */
@@ -137,7 +137,7 @@ export function makeKinkedTube(o, rng) {
   let lower = ring(0)
   const push = (p) => verts.push(p.x, p.y, p.z)
   // bottom fan cap
-  for (let k = 0; k < sides; k++) {
+  if (o.cap !== false) for (let k = 0; k < sides; k++) {
     push(nodes[0]); push(lower[(k + 1) % sides]); push(lower[k])
   }
   for (let i = 1; i <= N; i++) {
@@ -216,6 +216,51 @@ export function fleckColor(geo, baseHex, fleckHex, chance, rng) {
     for (let k = 0; k < 3; k++) { const i = (t + k) * 3; arr[i] = c.r; arr[i + 1] = c.g; arr[i + 2] = c.b }
   }
   geo.setAttribute('color', new THREE.BufferAttribute(arr, 3))
+  return geo
+}
+
+/**
+ * Aspen bark scars: `count` small dark lens shapes on an UNCAPPED tube from makeKinkedTube, two triangles each: one on
+ * either side of a trunk corner, sharing a short edge on it and running to a point part way across its facet. Heights
+ * are stratified up the trunk and the corners walk round it, so any side shows a few and no two trunks match.
+ */
+export function makeBarkMarks(tube, sides, count, [hMin, hMax], rng) {
+  const P = tube.attributes.position.array, segs = P.length / (18 * sides)
+  const corner = (i, k, up) => { const o = 18 * (i * sides + (k + sides) % sides) + (up ? 6 : 0); return [P[o], P[o + 1], P[o + 2]] }
+  const verts = []
+  let k = (rng() * sides) | 0
+  for (let m = 0; m < count; m++) {
+    k = (k + 1 + ((rng() * (sides - 1)) | 0)) % sides
+    const f = (0.05 + 0.92 * (m + rng()) / count) * segs, i = Math.min(segs - 1, f | 0), t = Math.min(0.9, Math.max(0.1, f - i))
+    const at = (c, tt) => { const a = corner(i, c, false), b = corner(i, c, true); return a.map((v, j) => v + (b[j] - v) * tt) }
+    const axis = [0, 0, 0]
+    for (let c = 0; c < sides; c++) at(c, t).forEach((v, j) => { axis[j] += v / sides })
+    const foot = at(k, 0)
+    const h = _range(rng, hMin, hMax) / Math.hypot(...at(k, 1).map((v, j) => v - foot[j]))
+    const point = (c, tt, w) => {                       // w of the way from corner k to its neighbor c, 1.2 cm proud
+      const a = at(k, tt), b = at(c, tt), p = a.map((v, j) => v + (b[j] - v) * w)
+      const dx = p[0] - axis[0], dz = p[2] - axis[2], s = 0.012 / (Math.hypot(dx, dz) || 1)
+      verts.push(p[0] + dx * s, p[1], p[2] + dz * s)
+    }
+    const lo = t - h / 2, hi = t + h / 2, tip = () => [t + (rng() - 0.5) * h, _range(rng, 0.35, 0.95)]
+    point(k, lo, 0); point(k + 1, ...tip()); point(k, hi, 0)
+    point(k - 1, ...tip()); point(k, lo, 0); point(k, hi, 0)
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+
+/** Reshape a canopy blob in place: `taper` narrows the top (< 0: the bottom), `lean` shears it sideways. Same triangles. */
+export function shapeCanopy(geo, { taper = 0, lean = 0 }) {
+  geo.computeBoundingBox()
+  const p = geo.attributes.position, H = geo.boundingBox.max.y
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), k = 1 - taper * y / H
+    p.setXYZ(i, p.getX(i) * k + lean * y, y, p.getZ(i) * k)
+  }
+  geo.computeVertexNormals()
   return geo
 }
 

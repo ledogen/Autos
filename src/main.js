@@ -387,6 +387,7 @@ const makePropSamplers = () => Object.fromEntries(Object.entries({
   groundAt:    (x, z) => terrainSystem.groundAt(x, z),
   groundClassify: (slope, h) => terrainSystem.groundClassify(slope, h),   // PERF-34: the litter grid's own slope
   padBlocked:  (x, z, keepOut) => roadSystem.poiPadBlocked(x, z, keepOut) || roadSystem.junctionPadBlocked(x, z, keepOut),
+  poiPads:     () => [...poiSystem.list(), ...poiSystem.routeHouses().map(r => r.pad)],   // the scatter dresses the ground round each (scatter.poiDress)
   // BUG-93: a tunnel mouth cuts the skin away (terrain.js tunnelCutAt — the shader's own capsule).
   // Its analytic height there is the mouth-funnel notch: rocks and grass stood on it hung in the bore.
   skinCut:     (x, z) => terrainSystem.tunnelCutAt(x, z),
@@ -10269,7 +10270,7 @@ const storySystem = new StorySystem({
     if (propSystem) {
       const S = CHUNK_SIZE
       for (const q of [...poiSystem.list(), ...poiSystem.routeHouses().map(r => r.pad)]) {   // FEAT-295: house pads too
-        const e = Math.max(Math.hypot(q.halfLen, q.halfWid), q.drive?.reach ?? 0)   // FEAT-302: and its driveway; BUG-315: a corner, any angle
+        const e = Math.max(Math.hypot(q.halfLen, q.halfWid) + FLORA_PARAMS.scatter.poiDress.reach, q.drive?.reach ?? 0)   // its dressing; FEAT-302: and its driveway; BUG-315: a corner, any angle
         const c0x = Math.floor((q.x - e) / S), c1x = Math.floor((q.x + e) / S)
         const c0z = Math.floor((q.z - e) / S), c1z = Math.floor((q.z + e) / S)
         for (let cx = c0x; cx <= c1x; cx++) for (let cz = c0z; cz <= c1z; cz++) propSystem.releaseChunk(cx, cz)

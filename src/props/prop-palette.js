@@ -16,7 +16,7 @@ import * as THREE from 'three'
 import { mulberry32, seedFor } from '../seed.js'
 import { FLORA_PARAMS } from '../../data/flora.js'
 import {
-  makeBlob, makeKinkedTube, makeConeStack, fillColor, fleckColor, assembleTree,
+  makeBlob, makeKinkedTube, makeConeStack, fillColor, fleckColor, makeBarkMarks, shapeCanopy, mergeGeometries, assembleTree,
   makeGrassClump, makeRyeClump, makeSageClump, makeGrassLo, makeRyeLo, makeSageLo,
 } from './prop-geometry.js'
 
@@ -37,20 +37,26 @@ function bakeAspen(P, rng) {
   for (let i = 0; i < P.variants; i++) {
     const t = P.trunk
     const baseRadius = rr(rng, t.baseRadius)
+    const segCount = Math.round(rr(rng, t.segCount))
     const trunk = makeKinkedTube({
-      segCount: Math.round(rr(rng, t.segCount)), segLen: rr(rng, t.segLen),
-      baseRadius, taperPow: t.taperPow, topFrac: t.topFrac, bend: t.bend, sides: t.sides,
+      segCount, segLen: rr(rng, t.segLen),
+      baseRadius, taperPow: t.taperPow, topFrac: t.topFrac, bend: t.bend, sides: t.sides, cap: false,
     }, rng)
-    const c = P.canopy
-    const canopy = makeBlob({
+    const c = P.canopy, form = c.forms[i % c.forms.length]   // one silhouette per variant
+    const canopy = shapeCanopy(makeBlob({
       radius: rr(rng, c.radius),
-      axisScale: [c.axisScale[0], rr(rng, [c.axisScale[1] * 0.85, c.axisScale[1]]), c.axisScale[2]],
+      axisScale: [c.axisScale[0] * form.wide, rr(rng, [c.axisScale[1] * 0.85, c.axisScale[1]]) * form.tall, c.axisScale[2] * form.wide],
       irregularity: c.irregularity, noiseFreq: c.noiseFreq, subdiv: c.subdiv,
-    }, rng)
-    // white bark with black flecks (pre-color the trunk, then assemble with barkHex=null)
-    fleckColor(trunk.geo, P.barkColor, P.barkFleck, P.fleckChance, rng)
-    // canopy blob center sits a little above the trunk top
-    const geo = assembleTree(trunk, canopy, null, P.canopyColor, -rr(rng, c.radius) * 0.4)
+    }, rng), form)
+    // White bark with small black scars. They cost the triangles the uncapped, five-sided trunk saved (the six-sided
+    // capped one was 12 n + 6; this is 10 n + 2 (n + 3)). Drawn from their own stream, and the shared one is advanced by
+    // what the old per-face flecks took, so every category baked after the aspens is unchanged.
+    const markRng = mulberry32((rng() * 0x100000000) >>> 0)
+    for (let k = 1; k < 12 * segCount + 6; k++) rng()
+    const marks = makeBarkMarks(trunk.geo, t.sides, segCount + 3, P.markHeight, markRng)
+    trunk.geo = mergeGeometries([fillColor(trunk.geo, P.barkColor), fillColor(marks, P.barkFleck)])
+    // canopy blob center sits a little above the trunk top, over the trunk's kinked tip
+    const geo = assembleTree(trunk, canopy, null, P.canopyColor, -rr(rng, c.radius) * 0.4, trunk.topX, trunk.topZ)
     out.push({ geo, collision: { kind: 'capsule', radius: baseRadius, height: trunk.topY } })
   }
   return out

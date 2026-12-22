@@ -179,7 +179,7 @@ function fingerprint (W) {
       roadWalk: (tx, tz, st) => road.walkTileRoads(tx, tz, st),
       groundAt: (x, z) => TerrainSystem.prototype.groundAt.call(T, x, z),
       groundClassify: (sl, y) => T.groundClassify(sl, y),
-      padBlocked: (x, z, k) => road.poiPadBlocked(x, z, k) || road.junctionPadBlocked(x, z, k),
+      padBlocked: (x, z, k) => road.poiPadBlocked(x, z, k) || road.junctionPadBlocked(x, z, k), poiPads: () => road._poiPads ?? [],
       blobRadius: blobRadii(buildPalette(seed).variants),   // BUG-54: PropSystem's own addition — each rock's variant radius
     }
     const ccx = Math.floor(cx / CHUNK_SIZE), ccz = Math.floor(cz / CHUNK_SIZE), out = []
