@@ -90,3 +90,4 @@ tested too. The game's code is not changed to make autoplay work; a menu the har
   job), all graded D at a median time/par of 1.11 (1.06–1.37); $29.05 paid ($5.02 tips) = $2.08/km. Money $10 → $18.09 (peak ~$35;
   the drop exceeds logged spend, probably the tow fee, unverified). Needs: 5 meals, 3 sleeps, 1 refuel, 0 chore fails. Pace:
   corner-held 66.9 % (earlier runs 20–35 %). The default driver, not touge, so D ranks are the driver; jobs work end to end.
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): autoplay tooling, not the game.

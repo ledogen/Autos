@@ -46,3 +46,4 @@ test/autoplay.mjs · src/settings.js · src/main.js _applyUiScale · src/hud.js
 ## Log
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
 - 2026-12-17 orchestrator: harness fix 6df9b9a5 on land/feat-390-autoplay (FRAME_CLIP; viewport 1440x900, frame width 960 kept for the readers). A viewport-relative default scale is NOT built: judge after one capture whether 100 % at a laptop viewport is already sane.
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): autoplay tooling (the capture scale), not the game.

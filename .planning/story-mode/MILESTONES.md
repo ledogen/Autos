@@ -56,45 +56,45 @@ The Discord is meant to be the place to plan and bugfix with players for a year 
 |---|---|
 | FEAT-146 | the run ends: camp (win), death, or throw in the towel — then a summary |
 | FEAT-147 | tutorial + opening: the firing, the uncle, the first day |
-| FEAT-184 | the tutorial overhaul: the lessons a run needs (a flat and the spare, eating, refuelling, wear and damage), on a world that fits them (owner, 2026-11-07: "mark it to do before alpha") |
-| FEAT-217 | tutorial fixes from the 11-14 playtest: reset countdown and shoulder rules, give-up reset, the flat, dialogue order, soft locks, pad focus (owner, 2026-11-14) |
-| FEAT-229 | the tutorial starts the run in the morning: the story beats re-ordered so free will opens on a fresh day, every lesson kept (owner, 2026-11-15) |
-| FEAT-103 | the expedition camp is the win. No unlock and no FEAT-28: the camp sits on the story circle's edge, at the end of an existing road cut at the wall. The road leading to it stays ordinary for the alpha; its perilous upfit comes after (owner, 2026-10-26) |
+| FEAT-184 | the tutorial overhaul: the lessons a run needs (a flat and the spare, eating, refuelling, wear and damage), on a world that fits them (owner, 2026-11-07: "mark it to do before alpha") — ✅ closed 2026-12-21 (DEC-810) |
+| FEAT-217 | tutorial fixes from the 11-14 playtest: reset countdown and shoulder rules, give-up reset, the flat, dialogue order, soft locks, pad focus (owner, 2026-11-14) — ✅ closed 2026-12-21 (DEC-810) |
+| FEAT-229 | the tutorial starts the run in the morning: the story beats re-ordered so free will opens on a fresh day, every lesson kept (owner, 2026-11-15) — ✅ closed 2026-12-21 (DEC-810) |
+| FEAT-103 | the expedition camp is the win. No unlock and no FEAT-28: the camp sits on the story circle's edge, at the end of an existing road cut at the wall. The road leading to it stays ordinary for the alpha; its perilous upfit comes after (owner, 2026-10-26) — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-43 | story region — only the slices one region needs; "confinement becomes the unlocked set" is beta |
 | FEAT-114 | haul quantity — built on `feature/mission-recut`, merge it |
-| FEAT-104, FEAT-137 | shop + rotating shelf — built on `feature/parts`, lands with it |
+| FEAT-104, FEAT-137 | shop + rotating shelf — built on `feature/parts`, lands with it — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-122 | inventory — ✅ closed 2026-10-23, on main |
-| FEAT-91 | haul yards — the R1 splitting yard only; sawmill and quarry are beta |
-| FEAT-89 | courier, three shapes |
+| FEAT-91 | haul yards — the R1 splitting yard only; sawmill and quarry are beta — ✅ closed 2026-12-21 (DEC-810) |
+| FEAT-89 | courier, three shapes — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-67 | the offer board |
-| FEAT-69 | the economy re-cut, for one region |
+| FEAT-69 | the economy re-cut, for one region — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-41 | menus — whatever the alpha's screens need |
 | FEAT-129 | favicon |
-| FEAT-77 | road clearance — in progress; its gate is a known red, fix it |
-| FEAT-125, FEAT-133, FEAT-136 | controller support, pad on the map, cross-browser pads |
+| FEAT-77 | road clearance — in progress; its gate is a known red, fix it — ✅ closed 2026-12-21 (DEC-810) |
+| FEAT-125, FEAT-133, FEAT-136 | controller support, pad on the map, cross-browser pads — FEAT-125, FEAT-133 ✅ closed 2026-12-21 (DEC-810); FEAT-136 cut to Later |
 | FEAT-34 | instrument cluster |
-| FEAT-120 | sound-effects pass |
+| FEAT-120 | sound-effects pass — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-109 | engine stall — ✅ closed 2026-10-23, shipped with FEAT-126's gearbox |
 | FEAT-128 | truck shuts off at camp |
 | FEAT-93, FEAT-94 | hazard punctures, driving on a flat |
-| FEAT-26 | rock slides: the ambush only, no spirit ties; visible approach, steep side slopes, timed to hit the truck (owner, 2026-11-17, DEC-400). In story mode only during the expedition camp's missions: three of the five requisition lines are flagged per run by the seed, one slide each, about three a run (owner, 2026-11-18, DEC-425); free roam keeps about one per 20 km driven. FEAT-27, the static slide, stays later |
+| FEAT-26 | rock slides: the ambush only, no spirit ties; visible approach, steep side slopes, timed to hit the truck (owner, 2026-11-17, DEC-400). In story mode only during the expedition camp's missions: three of the five requisition lines are flagged per run by the seed, one slide each, about three a run (owner, 2026-11-18, DEC-425); free roam keeps about one per 20 km driven. FEAT-27, the static slide, stays later — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-166 | the clutch-type LSD (Traction-Lok): open → clutch LSD that wears back to open, rebuildable → helical (owner, 2026-11-04) |
 | FEAT-66 | camp gear slots |
-| FEAT-42 | saves — suspend and resume |
+| FEAT-42 | saves — suspend and resume — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-132 | the stranded motorist posts a haul fetch |
 | ASSET-71 | the job site model — the expedition camp is a real model, not a placeholder |
 | ASSET-69, ASSET-70, ASSET-73 | office, doctor's office, school — they replace placeholders the alpha shows |
 | ASSET-32 | the uncle's van — the uncle is in the alpha |
-| FEAT-188 | **optional** — far ridge silhouettes from the real terrain, after FEAT-180's fog tune (owner, 2026-11-08: "optional pre-alpha") |
+| FEAT-188 | **optional** — far ridge silhouettes from the real terrain, after FEAT-180's fog tune (owner, 2026-11-08: "optional pre-alpha") — cut to Later 2026-12-21 (DEC-810) |
 | FEAT-210, FEAT-211 | the map: one symbol language and a legend; the map as an 80 % window with Missions / Shopping lists (owner's map spec, 2026-11-13) |
-| FEAT-212, FEAT-213 | the auto shop menu: nested Maintenance tree, Shop list, cart and checkout; the component info texts (owner's menu spec, 2026-11-13) |
-| FEAT-204 | visual mods: light bar, bed toolbox, roof rack, bull bar (owner, 2026-11-13: "before alpha. doesnt have to be a ton") |
+| FEAT-212, FEAT-213 | the auto shop menu: nested Maintenance tree, Shop list, cart and checkout; the component info texts (owner's menu spec, 2026-11-13) — ✅ closed 2026-12-21 (DEC-810) |
+| FEAT-204 | visual mods: light bar, bed toolbox, roof rack, bull bar (owner, 2026-11-13: "before alpha. doesnt have to be a ton") — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-207 | rear-axle ratios as parts, the part renamed "final drive" (owner, 2026-11-14: "alpha") |
-| FEAT-205 | a win saves the truck configuration; free roam can load the winning truck (owner, 2026-11-13: "alpha feature … not urgent") |
-| FEAT-65 | demolition missions, the expedition camp requisition's fifth line (owner, 2026-10-31: "build demolition before the alpha"; DEC-107) |
+| FEAT-205 | a win saves the truck configuration; free roam can load the winning truck (owner, 2026-11-13: "alpha feature … not urgent") — ✅ closed 2026-12-21 (DEC-810) |
+| FEAT-65 | demolition missions, the expedition camp requisition's fifth line (owner, 2026-10-31: "build demolition before the alpha"; DEC-107) — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-116 | cargo protection: bubble wrap, furniture pad, heavy-duty pad (owner, 2026-11-25: "build it", DEC-504) |
-| FEAT-189 | the ten power mods (owner, 2026-11-25: "build power mods", DEC-504) |
-| FEAT-148 | the owner-authored lines: giver flavor, the sleep reminder, the intro (owner, 2026-10-31: "write them BEFORE the alpha"; DEC-108) |
+| FEAT-189 | the ten power mods (owner, 2026-11-25: "build power mods", DEC-504) — ✅ closed 2026-12-21 (DEC-810) |
+| FEAT-148 | the owner-authored lines: giver flavor, the sleep reminder, the intro (owner, 2026-10-31: "write them BEFORE the alpha"; DEC-108) — ✅ closed 2026-12-21 (DEC-810) |
 
 **Branches landed 2026-10-24:** `feature/mission-recut` (FEAT-138/114/139), `feature/game-feel` (the
 mission-feel review R-01..R-34) and `feature/parts` are on main and deleted; one checkout from here on.
@@ -132,6 +132,26 @@ example a bug that won't block the alpha.
 | FEAT-190 | engine swaps and the bigger fuel tank (owner, 2026-11-25: "bigger tank is post alpha", "everything else is post alpha", DEC-504) |
 | FEAT-37 | fishing minigame (owner, 2026-11-25: "fishing is post alpha", DEC-504) |
 | FEAT-269 | rigid bodies on the small props of POI models: the expedition camp, the fishing-store canoe (owner, 2026-11-17: "Post Alpha Ticket", DEC-410) |
+| FEAT-136 | Safari/Firefox pads; Chrome and the keyboard work (DEC-810 rule 5, 2026-12-21) |
+| FEAT-188 | far ridge silhouettes, optional (DEC-810 rule 5, 2026-12-21) |
+| FEAT-396 | second-act flavour beats; a complete run does not need them (DEC-810 rule 5, 2026-12-21) |
+| FEAT-382 | post-alpha polish: destructible props (DEC-810 rule 5, 2026-12-21) |
+| FEAT-412 | post-alpha polish: dialogue portraits (DEC-810 rule 5, 2026-12-21) |
+| FEAT-413 | post-alpha polish: the delivery finish at the POI (DEC-810 rule 5, 2026-12-21) |
+| FEAT-415 | post-alpha polish: parking and zone marks (DEC-810 rule 5, 2026-12-21) |
+| FEAT-417 | post-alpha polish: the card family, colour on live values (DEC-810 rule 5, 2026-12-21) |
+| FEAT-388 | autoplay tooling, not the game: AI skill by pace (DEC-810 rule 5, 2026-12-21) |
+| FEAT-393 | autoplay tooling, not the game: the autoplay loop and story play (DEC-810 rule 5, 2026-12-21) |
+| FEAT-416 | autoplay tooling, not the game: the capture UI scale (DEC-810 rule 5, 2026-12-21) |
+| FEAT-69 (freight lists) | leftover of a ticket closed 2026-12-21; the built economy is the alpha (DEC-810 rule 5) |
+| FEAT-120 (13 todo rows) | leftover of a ticket closed 2026-12-21; the shipped sound set is the alpha (DEC-810 rule 5) |
+| FEAT-410 (rows 1-2) | leftover of a ticket closed 2026-12-21: the camp tent/fire/Katie visible and the camp lesson (DEC-810 rule 5) |
+| BUG-169 | Windows 144 Hz frame cap only (DEC-810 rule 5, 2026-12-21) |
+| BUG-285 | night stall, not reproduced in 12 sessions; reopen if autoplay hits it (DEC-810 rule 5, 2026-12-21) |
+| BUG-308 | a 2 % gearbox tick on resume (DEC-810 rule 5, 2026-12-21) |
+| BUG-325 | the offer panel at UI scale at or above 130 % at 720p only (DEC-810 rule 5, 2026-12-21) |
+| BUG-338 | the shop panel at UI scale at or above 130 % at 720p only (DEC-810 rule 5, 2026-12-21) |
+| BUG-333 | look-only: billboards lit a little unlike the 3D trees (DEC-810 rule 5, 2026-12-21) |
 
 The GPS unit and the shovels (items, no ticket) are post alpha and the log-drag chain is cut with the log-drag mission (owner, 2026-11-25, DEC-504).
 
@@ -142,6 +162,8 @@ we haven't earned.
 ---
 
 ## Where we are — build state 2026-08-03
+
+**2026-12-21: ship mode (DEC-810).** The live ship list is [.planning/SHIP.md](../SHIP.md); what follows in this section is older history.
 
 Keep this honest; it is the thing that makes the rule checkable.
 

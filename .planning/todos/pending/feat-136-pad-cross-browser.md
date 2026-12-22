@@ -34,3 +34,6 @@ because the browser never shows the pad.
 A matrix in this ticket covering Chrome / Safari / Firefox × Xbox One BT / 8BitDo 2C BT, with
 "drives" and "rumbles" per cell. Every cell where the browser shows the pad at all also drives the
 truck. Cells where the browser hides the pad are recorded as browser limits.
+
+## Log
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): Safari/Firefox pads; Chrome and the keyboard work.

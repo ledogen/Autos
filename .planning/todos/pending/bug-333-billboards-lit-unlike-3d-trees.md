@@ -32,3 +32,4 @@ The difference is clearest at the 3D↔billboard swap, which PERF-59's thinner f
 - 2026-12-18, sk1218 (FEAT-402 brick 1, 74c1b5bb): billboards and 3D trees share the sky probe (same coefficients, same function), so the
   fill can no longer drift between them. The swap's remaining step (if any) is sun/shadow: the 3D trees receive the shadow map, the
   billboards do not. Frames: `test/feat402-shots.mjs` (fill-<h>-vista.png, before/after).
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): look-only: billboard lighting differs a little from the 3D trees.
