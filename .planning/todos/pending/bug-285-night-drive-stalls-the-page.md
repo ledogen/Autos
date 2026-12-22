@@ -39,3 +39,4 @@ PERF-56 (evidence in `wip/perf-56/`, night1 and night-a3* runs).
   Short-session loop on 960ea49d still running at handback: wip/bug-285/q.log. No src change.
 - 2026-11-29 — orchestrator: the 8 short night sessions on 960ea49d (seed 759313244) also ran clean, so 12 sessions with no stall. The original stalls came during PERF-56's back-to-back soak on a hot machine (thermal level 2); untested as a condition. Left open, not reproduced; rerun with `wip/bug-285/short.sh` (CarGame-bug285) if it is seen again.
 - 2026-12-01 — reconciled against main: the worktrees and wip/bug-285/ are gone from disk; no src fix exists for this ticket on main or on any branch.
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): night stall not reproduced in 12 sessions; reopen if autoplay hits it.

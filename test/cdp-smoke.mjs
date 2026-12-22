@@ -1778,6 +1778,9 @@ const STEPS = [
       if (!/^get \d+ good deeds/.test(g.goal ?? '')) console.log(`  store: goal line "${g.goal}" is not the deed beat — goals list not checked`)
       else check(g.lines.length === 4 && g.lines.includes('S:\u2713 get better camping gear'),
         `FEAT-403: the goals list reads ${JSON.stringify(g.lines)}`) }
+    // Parked on the pad with the shop shut, the prompt also says how to leave (the brake only reopens the shop).
+    const leave = () => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent')
+    check(await until(async () => /drive off/.test(await leave() || ''), 1500), `parked at the shut store, the prompt says no way off: "${await leave()}"`)
     await tap(' ')   // brake off: the next step parks fresh
     await sleep(300)
   }],
