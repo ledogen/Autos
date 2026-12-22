@@ -28,6 +28,7 @@ const NAMES = [
   ...['small', 'med', 'big'].flatMap(s => sets(`hits/${s}`, 2)), ...sets('hits/debris', 2),
   'bump/low', 'bump/med', 'bump/high', 'handbrake/pull', 'handbrake/release',
   'engine/keyoff', 'engine/starter-take',
+  ...sets('piano/plink', 2), ...sets('piano/crash', 2),   // DEC-820
   'money/paid', 'money/paying', 'ambience/camp-zip',
   ...sets('rockslide/impact', 4), 'rockslide/bed', 'rockslide/bed-boss', 'rockslide/blast',   // FEAT-379
   'ambience/birds-1', 'ambience/birds-2', 'ambience/campfire', 'ambience/jobsite', 'ambience/stream-far', 'ambience/stream-near',
@@ -131,6 +132,10 @@ const LEVEL = 0.8
 export const playStrapTighten = () => playSample('strap/tighten', { gain: LEVEL })
 /** The strap comes off on delivery. */
 export const playStrapBreak = () => playSample('strap/break', { gain: LEVEL })
+/** DEC-820: a piano in the bed taking a bump (fragile.js makePianoRing's note): the strings ringing for a light one, the
+ *  whole broken upright for a hard one. */
+export const playPianoHit = ({ hard, level }) =>
+  playSample(sets(hard ? 'piano/crash' : 'piano/plink', 2), { gain: 0.25 + 0.75 * level })
 /** The handbrake lever (Land Cruiser takes). */
 export const playHandbrake = (down) => playSample(down ? 'handbrake/pull' : 'handbrake/release', { gain: LEVEL })
 
