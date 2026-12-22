@@ -284,7 +284,7 @@ export class TerrainSystem {
                 'uniform vec3 uSurfScale, uSurfAlbW; uniform float uSurfDepth, uSurfNormal;\n' +
                 'uniform float uUnderRockGreen, uSurfOn, uRockSparsity, uDirtRockFloor, uDirtPebbleGrey; uniform vec2 uRockGreenSlope, uBiomeDither;\n' +
                 'uniform vec3 uColGrass, uColDirt, uColRock, uRockGapGreen;\n' +
-                'uniform float uGroundBands; uniform vec3 uGroundNear; float gNear = 1.0, gSoft = 0.0;\n' +
+                'uniform float uGroundBands; uniform vec3 uGroundNear; float gNear = 1.0;\n' +
                 'varying vec4 vSurf;\nvarying float vEdge;\nuniform vec2 uDriveEdge;\n' +
                 // FEAT-84: blended tangent-space normal (xy), written at <color_fragment> where the
                 // blend weights are computed, consumed at <normal_fragment_begin> (separate scope).
@@ -397,7 +397,7 @@ export class TerrainSystem {
                     // Rock by COVERAGE, not by contest (owner 2026-09-25): the rock share s admits
                     // s^γ of the tile, and the map's own heights rank the texels — tallest fragments
                     // claim it first, the joint filler last — so thinning rock gets SPARSER, not
-                    // fainter. A short smoothstep anti-aliases the cut (gSoft widens it in the far bake, terrain-bake.js).
+                    // fainter. A short smoothstep anti-aliases the cut.
                     // Dithered rock share: two noise octaves (~8 m and ~2 m) push the share up
                     // and down across the boundary band; the s·(1−s) weight pins the pure ends.
                     float ts_s0 = clamp(vSurf.z, 0.0, 1.0);
@@ -409,7 +409,7 @@ export class TerrainSystem {
                     // 0–2× so pure dirt carries drifts of plates, not a uniform sprinkle; s^γ is the
                     // amplification and takes over as soon as the rock share exceeds the floor.
                     float ts_cov = max(pow(ts_s, uRockSparsity), vSurf.y * uDirtRockFloor * clamp(1.0 + 2.0 * ts_dn0, 0.0, 2.0));
-                    float ts_rw = (1.0 - smoothstep(ts_cov - 0.04 - gSoft, ts_cov + 0.04 + gSoft, 1.0 - ts_rq)) * step(0.001, ts_cov);
+                    float ts_rw = (1.0 - smoothstep(ts_cov - 0.04, ts_cov + 0.04, 1.0 - ts_rq)) * step(0.001, ts_cov);
                     // Grass and dirt contest the remainder by height as before.
                     vec2 ts_h2 = vSurf.xy * (1.0 + vec2(ts_g.a, ts_d.a));
                     float ts_ma = max(ts_h2.x, ts_h2.y) - uSurfDepth;
@@ -438,7 +438,7 @@ export class TerrainSystem {
                     // brown skirt. Engineered fill keeps its own look.
                     float ts_pr = ts_nD.b;
                     float ts_pcov = mix(uDirtPebbleGrey, 1.0, clamp(ts_s * 3.0, 0.0, 1.0));
-                    float ts_pg = (1.0 - smoothstep(ts_pcov - 0.05 - gSoft, ts_pcov + 0.05 + gSoft, 1.0 - ts_pr)) * step(0.02, ts_pr);
+                    float ts_pg = (1.0 - smoothstep(ts_pcov - 0.05, ts_pcov + 0.05, 1.0 - ts_pr)) * step(0.02, ts_pr);
                     diffuseColor.rgb = mix(diffuseColor.rgb, uColRock, ts_b.y * ts_pg * (1.0 - vSurf.w));
                     // Local colouring for the two soft zones: the share grass/dirt GAINED over its
                     // vertex weight pulls the fragment toward that zone's own palette colour.
