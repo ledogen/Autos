@@ -6,11 +6,12 @@
 //   picture  FRAME-STEPPED: the page's clock is replaced, every drawn frame is exactly 1/60 s of game time however long it
 //            took to draw, and each goes to an H.264 encoder. No hitch can reach the clip, at any quality or size.
 // USAGE: CHROME_SLOTS=1 tools/chrome-slot.sh node test/trailer-film.mjs --shot=<name>[,<name>] [--out=<dir>] [--draft]
+// --sound: only the sound pass, laid under the picture already in <out> (a new game sound does not need a new picture).
 // No --shot: the list. --draft: the picture pass alone, Normal quality, one sample per pixel. Needs ffmpeg (FFMPEG=<path>).
 // Not in npm test.
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
 import { launchChrome, connect, sleep, freePort, screenshot } from './lib/cdp.mjs'
@@ -62,6 +63,15 @@ function PAGE () {
       s.at = s.at ? s.at.map((x, i) => damp(x, g[i], r.tau ?? 0.08, dt)) : g
       return { p, at: s.at }
     },
+    // DOLLY: rides a straight rail p → p2 at constant speed (over `over` s, then on), whatever the truck does. at = the point it looks at;
+    // yaw = holds that heading (the way it looks, rad, level); neither: it follows the truck.
+    dolly: (r, vs, t, dt, s) => {
+      const k = t / r.over, p = r.p.map((x, i) => lerp(x, r.p2[i], k))
+      if (r.yaw != null) return { p, at: [p[0] + Math.sin(r.yaw) * 10, p[1] + (r.pitch ?? 0) * 10, p[2] + Math.cos(r.yaw) * 10] }
+      return r.at ? { p, at: r.at2 ? r.at.map((x, i) => lerp(x, r.at2[i], k)) : r.at } : { p, at: RIGS.pan({ ...r, v: null }, vs, t, dt, s).at }
+    },
+    // ZOOM: the camera stays put, the lens goes fov → fov2 (by equal ratios, so it reads as one steady push). at = a point; none: the truck
+    zoom: (r, vs, t, dt, s) => ({ p: r.p, at: r.at ?? RIGS.pan({ ...r, v: null }, vs, t, dt, s).at, fov: r.fov * (r.fov2 / r.fov) ** Math.min(1, t / r.over) }),
     // travels beside the truck on its own height above the ground: the body's roll, dive and squat show against it. off / aim = [right, up, back]
     side: (r, vs, t, dt, s) => {
       const y = yawOf(vs.quaternion); s.yaw = s.yaw == null ? y : s.yaw + wrap(y - s.yaw) * (1 - Math.exp(-dt / (r.tau ?? 0.25)))
@@ -81,21 +91,22 @@ function PAGE () {
     base(vs, dt, drawn)
     T.each?.(drawn)
     const q = vs.quaternion
-    // telemetry: t, x, y, z, heading, m/s, vy, body-up·y, strut travel ×4 (m), bump-stop force ×4 (N), brake, throttle, steer
-    if (T.logOn) T.log.push([drawn, vs.position.x, vs.position.y, vs.position.z, yawOf(q), Math.hypot(vs.velocity.x, vs.velocity.z), vs.velocity.y, 1 - 2 * (q.x * q.x + q.z * q.z), ...(vs.strutComp ?? [0, 0, 0, 0]), ...(vs.bumpForce ?? [0, 0, 0, 0]), vs.brake, vs.throttle, vs.steerAngle].map(v => +(+v).toFixed(3)))
+    // telemetry: t, x, y, z, heading, m/s, vy, body-up·y, strut travel ×4 (m), bump-stop force ×4 (N), brake, throttle, steer, the strapped load's health (-1: none), loose bundles aboard
+    if (T.logOn) T.log.push([drawn, vs.position.x, vs.position.y, vs.position.z, yawOf(q), Math.hypot(vs.velocity.x, vs.velocity.z), vs.velocity.y, 1 - 2 * (q.x * q.x + q.z * q.z), ...(vs.strutComp ?? [0, 0, 0, 0]), ...(vs.bumpForce ?? [0, 0, 0, 0]), vs.brake, vs.throttle, vs.steerAngle, window.__cargo?.().freight?.health ?? -1, T.aboard()].map(v => +(+v).toFixed(3)))
     const r = T.rig; if (!r) return
     st ??= { t0: drawn }
     const t = drawn - st.t0, o = RIGS[r.t](r, vs, t, dt, st)
     cam.up.set(0, 1, 0); if (o.up) cam.up.copy(o.up)
     cam.position.set(...o.p); cam.lookAt(...o.at); cam.up.set(0, 1, 0)
-    const fov = r.fov2 ? lerp(r.fov, r.fov2, Math.min(1, t / r.over)) : r.fov ?? 40
+    const fov = o.fov ? o.fov : r.fov2 ? lerp(r.fov, r.fov2, Math.min(1, t / r.over)) : r.fov ?? 40
     f.fov = fov; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
   }
   /** A rig object, or the game's own 'chase' / 'hood' / 'cockpit'. The HUD is off either way.
-   *  g: 1 = the height in p is above the ground there, the one in at is above the truck. */
+   *  g: 1 = the height in p (and p2) is above the ground there, the one in at is above the truck. */
   T.view = w => {
     const own = typeof w === 'string'
-    if (w.g) w = { ...w, g: 0, p: [w.p[0], window.terrain(w.p[0], w.p[2]) + w.p[1], w.p[2]], at: w.at && [w.at[0], window.__vs.position.y + w.at[1], w.at[2]] }
+    const onG = p => p && [p[0], window.terrain(p[0], p[2]) + p[1], p[2]]
+    if (w.g) w = { ...w, g: 0, p: onG(w.p), p2: onG(w.p2), at: w.at && [w.at[0], window.__vs.position.y + w.at[1], w.at[2]] }
     T.rig = own ? null : w; st = null
     if (own) {
       f.setOn(false); cam.fov = 60; cam.updateProjectionMatrix()
@@ -118,14 +129,26 @@ function PAGE () {
     const right = (vs.position.x - x) * Math.cos(h) - (vs.position.z - z) * Math.sin(h)
     return { steer: Math.max(-0.5, Math.min(0.5, 1.1 * wrap(h + Math.atan(0.08 * right) - yawOf(vs.quaternion)))), throttle: 1, ...more?.(vs, t, s) }
   })
-  /** Scripted hands: follow [[x, z, km/h], …], then `end` (controls) once past the last point. For long approaches: which way the AI turns at a junction is not repeatable. */
+  /** Scripted hands: follow [[x, z, km/h], …], then `end` (controls, or a function of (vs, t) giving them) once past the last point. For long approaches: which way the AI turns at a junction is not repeatable. */
   T.follow = (pts, end) => T.hands((vs, t, s) => {
+    if (t < 0.1) { vs.parked = false; if (vs.ignition.state !== 'running') { vs.ignition.state = 'running'; vs.drivetrain.engineRPM = 800 } }   // a story seat is parked, the key maybe off
     const p = vs.position, v = Math.hypot(vs.velocity.x, vs.velocity.z); s.i ??= 0
     while (s.i < pts.length && Math.hypot(pts[s.i][0] - p.x, pts[s.i][1] - p.z) < Math.max(8, 0.55 * v)) s.i++
-    if (s.i >= pts.length) return end
+    if (s.i >= pts.length) return typeof end === 'function' ? end(vs, t) : end
     const d = pts[s.i][2] / 3.6 - v, a = wrap(Math.atan2(p.x - pts[s.i][0], p.z - pts[s.i][1]) - yawOf(vs.quaternion)), L = Math.hypot(pts[s.i][0] - p.x, pts[s.i][1] - p.z)
     return { steer: Math.atan(2 * 2.83 * Math.sin(a) / L) * (1 + v * v / 900), throttle: Math.max(0, Math.min(1, 0.3 + d * 0.5)), brake: Math.max(0, Math.min(0.8, -d * 0.2 - 0.2)) }   // pure pursuit; the v² term makes up the understeer
   })
+  /** `n` firewood bundles laid in the bed, where the yard's own layout puts them (src/debris.js bedDropPoints); loose bodies from then on. T.aboard() counts them. */
+  T.bundles = async n => {
+    const { bedDropPoints } = await import('/src/debris.js'), bed = (await import('/data/vehicle-models.js')).DEFAULT_VEHICLE_MODEL.bed, D = window.__debris, vs = window.__vs
+    if (T._load) D.remove(T._load); T._load = []; T._bed = bed
+    bedDropPoints(n, bed, 'trailer').forEach((d, i) => {
+      const p = V().set(d.x, bed.floorY + 0.19 + 0.34 * Math.floor(i / 6), d.z).applyQuaternion(vs.quaternion).add(vs.position), q = vs.quaternion.clone().set(d.quaternion.x, d.quaternion.y, d.quaternion.z, d.quaternion.w).premultiply(vs.quaternion)
+      const h = D.spawn(d.kind, { x: p.x, y: p.y, z: p.z }, { x: 0, y: 0, z: 0 }, { quaternion: { x: q.x, y: q.y, z: q.z, w: q.w }, pinned: true, noDamage: true })
+      if (!h) throw new Error('bundle model not loaded'); T._load.push(h)
+    })
+  }
+  T.aboard = () => (T._load ?? []).filter(h => { const p = V(), b = T._bed; window.__debris.pose(h, p, cam.quaternion.clone()); p.sub(window.__vs.position).applyQuaternion(window.__vs.quaternion.clone().invert()); return Math.abs(p.x) < 0.95 && p.z > b.frontZ - 0.2 && p.z < b.tailZ + 0.1 && p.y > -0.1 && p.y < 2 }).length
   /** The driving AI, its route draw reset so every pass takes the same road. */
   T.ai = (skill, pace) => { const a = window.__autoDrive; a.setOn(false); Object.assign(a, { skill, pace, _n: 0 }); a.setOn(true) }
   /** One pass: start the driver, wait `pre` sim-seconds, take `secs`. cuts = [[s, view], …], sim-seconds from the driver's start. */
@@ -161,7 +184,7 @@ function PAGE () {
 }
 
 /** Open the app: `seed` in free roam, or a story run with story = true (the shops). Returns the shot kit. */
-export async function open ({ seed, story = false, draft = false, out }) {
+export async function open ({ seed, story = false, draft = false, soundOnly = false, out }) {
   mkdirSync(out, { recursive: true })
   const v = await startVite(ROOT); if (!v) throw new Error('vite never came up')
   const port = await freePort()
@@ -192,7 +215,7 @@ export async function open ({ seed, story = false, draft = false, out }) {
      */
     film: async (name, s) => {
       const cuts = s.cuts ?? [[0, s.view]], logs = [], f = join(out, name)
-      for (const sound of draft ? [false] : [true, false]) {   // the sound pass is light by its pixel count, not its quality step: the grass a low step drops does not come back
+      for (const sound of draft ? [false] : soundOnly ? [true] : [true, false]) {   // the sound pass is light by its pixel count, not its quality step: the grass a low step drops does not come back
         await size(sound ? 0.5 : draft ? 1 : 1.5)
         await js(`window.__q('${draft ? 'Normal' : 'Ultra'}')`)
         if (s.at) await js(`window.__T.seat(${s.at.join(', ')})`)
@@ -207,23 +230,30 @@ export async function open ({ seed, story = false, draft = false, out }) {
         writeFileSync(`${f}.${sound ? 'webm' : 'h264'}`, await got); logs.push(await js('window.__T.log'))
         console.log(`${name}: ${sound ? 'sound' : 'picture'}, ${s.secs} s of game in ${((Date.now() - w0) / 1000).toFixed(0)} s`)
       }
-      const L = logs.at(-1); writeFileSync(`${f}.json`, JSON.stringify(L))
+      const L = logs.at(-1), old = soundOnly && JSON.parse(readFileSync(f + '.json')); if (old) logs.push(old); else writeFileSync(`${f}.json`, JSON.stringify(L))
       if (!draft) {   // the same sim moment in both passes, relative to the first frame taken
         const S = logs[0]; let d = 0, j = 0
-        for (const r of L) { const t = r[0] - L[0][0]; while (j < S.length - 1 && S[j][0] - S[0][0] < t) j++; d = Math.max(d, Math.hypot(r[1] - S[j][1], r[3] - S[j][3]) - r[5] / 30) }
+        const V = logs.at(-1)
+        for (const r of V) { const t = r[0] - V[0][0]; while (j < S.length - 1 && S[j][0] - S[0][0] < t) j++; d = Math.max(d, Math.hypot(r[1] - S[j][1], r[3] - S[j][3]) - r[5] / 30) }
         console.log(`${name}: the two passes' drives differ by ${Math.max(0, d).toFixed(2)} m at most`)
       }
-      execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-v', 'error', '-y', '-r', '60', '-i', f + '.h264', ...(draft ? [] : ['-i', f + '.webm', '-c:a', 'aac', '-b:a', '256k']), '-c:v', 'copy', '-bsf:v', 'setts=ts=N/60/TB', f + '.mp4'])
+      if (soundOnly) {
+        renameSync(f + '.mp4', f + '.was.mp4')
+        execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-v', 'error', '-y', '-i', f + '.was.mp4', '-i', f + '.webm', '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', f + '.mp4'])
+        rmSync(f + '.was.mp4')
+      } else execFileSync(process.env.FFMPEG ?? 'ffmpeg', ['-v', 'error', '-y', '-r', '60', '-i', f + '.h264', ...(draft ? [] : ['-i', f + '.webm', '-c:a', 'aac', '-b:a', '256k']), '-c:v', 'copy', '-bsf:v', 'setts=ts=N/60/TB', f + '.mp4'])
       for (const x of ['.h264', '.webm']) rmSync(f + x, { force: true })
       return L
     },
     /**
      * Film the page itself, menus and all, frame-stepped at 60 fps (a screenshot per frame). acts = [[s, async () => …], …]: what the
-     * player does, in node (T.js / T.hover / T.click). zoom = [x, y, w]: a 16:9 window of the page, drawn larger (type stays sharp).
+     * player does, in node (T.js / T.hover / T.click). zoom = [x, y, w]: a 16:9 window of the page, drawn larger (type stays sharp);
+     * zoom2 + over = the window it has moved to after `over` s: a slow push over a still page.
      * Not --draft: a real-time sound pass first, then `reset` puts the page back.
      */
-    filmUI: async (name, { secs, acts, zoom = [0, 0, 1920], reset }) => {
-      const f = join(out, name), N = Math.round(secs * 60), clip = { x: zoom[0], y: zoom[1], width: zoom[2], height: zoom[2] * 9 / 16, scale: 1920 / zoom[2] }
+    filmUI: async (name, { secs, acts, zoom = [0, 0, 1920], zoom2 = zoom, over = secs, reset }) => {
+      const f = join(out, name), N = Math.round(secs * 60)
+      const clipAt = t => { const [x, y, w] = zoom.map((a, i) => a + (zoom2[i] - a) * Math.min(1, t / over)); return { x, y, width: w, height: w * 9 / 16, scale: 1920 / w } }
       await size(1); await js(`window.__q('Ultra')`); await sleep(1500)
       if (!draft) {
         await js(`(() => { const ch = [], r = window.__uiRec = new MediaRecorder(window.__tapCtx.__tap.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 256000 })
@@ -238,7 +268,7 @@ export async function open ({ seed, story = false, draft = false, out }) {
       for (let i = 0; i < N; i++) {
         await js('new Promise(r => { const w = () => window.__go ? r() : setTimeout(w, 1); w() })')
         while (left.length && i / 60 >= left[0][0]) await left.shift()[1]()
-        const m = await c.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 96, clip, optimizeForSpeed: true })
+        const m = await c.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 96, clip: clipAt(i / 60), optimizeForSpeed: true })
         writeFileSync(join(dir, `${String(i).padStart(5, '0')}.jpg`), Buffer.from(m.result.data, 'base64'))
         await js('(() => { const g = window.__go; window.__go = null; g() })()')
       }
@@ -261,7 +291,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let T = null, key = '', bad = 0
   for (const n of names) {   // shots that share a world share the browser
     const s = SHOTS[n], k = `${s.seed}${s.story ?? ''}`
-    if (k !== key) { T?.close(); T = await open({ seed: s.seed, story: s.story, draft: process.argv.includes('--draft'), out: arg('out', join(ROOT, 'wip/trailer/clips')) }); key = k }
+    if (k !== key) { T?.close(); T = await open({ seed: s.seed, story: s.story, draft: process.argv.includes('--draft'), soundOnly: process.argv.includes('--sound'), out: arg('out', join(ROOT, 'wip/trailer/clips')) }); key = k }
     try { if (s.run) await s.run(T, n); else await T.film(n, s) } catch (e) { bad++; console.log(`${n}: FAIL ${e.message}`) }
   }
   T?.close()
