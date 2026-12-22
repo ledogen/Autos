@@ -70,6 +70,7 @@ export function addPropGui(gui, { params, rebuild, getPropSystem, onShadowModeCh
     zr.add(Z.mix, '0', 0, 1, 0.02).name('small share').onFinishChange(done)
     zr.add(Z.mix, '1', 0, 1, 0.02).name('medium share').onFinishChange(done)
     zr.add(Z.mix, '2', 0, 1, 0.02).name('large share (collidable)').onFinishChange(done)
+    zr.add(Z, 'gravel', 0, 6000, 100).name('gravel / chunk (FEAT-418)').onFinishChange(done)
     if (params.medRock) zr.add(params.medRock.blob.radius, '1', 0.1, 0.6, 0.01).name('medium r max').onFinishChange(done)
   }
 

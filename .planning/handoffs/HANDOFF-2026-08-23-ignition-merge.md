@@ -3,7 +3,7 @@
 **You are merging 5 commits that deliver FEAT-33 (switched ignition + starter) and mint FEAT-70
 (engine stall, deferred). This is an easy merge — read §1, then merge.**
 
-Branch: `feature/ignition` @ `95aa553`, worktree `/Users/ledogen/CodeShit/CarGame-ignition`.
+Branch: `feature/ignition` @ `95aa553`, worktree `~/CodeShit/CarGame-ignition`.
 Merge base: `fbc9c04`. Tree is clean; every commit is gated.
 
 ---

@@ -4,7 +4,7 @@
 // arrives once through initDialogueView: the DialogueSystem, the two screens a card shuts, and setCardHold (main.js
 // owns _cardHold, which gates the sim; _renderDialogue clears it when no card is up).
 
-import { cardSlide } from './dialogue.js'
+import { cardSlide, soundCue } from './dialogue.js'
 import { keycap } from './park-badge.js'
 import { padRoleName } from './gamepad.js'
 import { playBlip } from './result-audio.js'
@@ -103,10 +103,10 @@ export function _renderDialogue () {
   // FEAT-305 (owner: the inventory stayed open under Katie's talk, and B could not shut it): a card that owns every key
   // shuts the screens under it first — nothing can work them while it is up (Katie's talk, after the peanuts; mom's
   // send-off, after breakfast).
-  if (card && card !== _dlg.card && !card.until) { damageScreen.close(); inventoryScreen.close() }   // this order: a pick's close goes back to the inventory
+  if (card && card !== _dlg.card && !card.until && !card.live) { damageScreen.close(); inventoryScreen.close() }   // this order: a pick's close goes back to the inventory
   if (card !== _dlg.card) _dlgSlide(panel, _dlg.card, card)   // before the paint: the copy that leaves carries the card that was up
   panel.style.display = card ? 'block' : 'none'
-  panel.classList.toggle('dlg-waits', !!card?.until)   // DEC-359: menu-nav.js lets the pad work the card under a waiting one
+  panel.classList.toggle('dlg-waits', !!(card?.until || card?.live))   // DEC-359: menu-nav.js lets the pad work the card under a waiting one (FEAT-403: or a live one)
   if (card?.call !== 'ring') stopRing()   // FEAT-288 P7: any other card, or none (skip, pause, run end), ends the ringer
   if (!card) { setCardHold(false); clearInterval(_dlg.timer); Object.assign(_dlg, { card: null, words: null, timer: 0 }); return }
   const sp = document.getElementById('dlg-speaker')
@@ -115,7 +115,9 @@ export function _renderDialogue () {
   if (sp) sp.textContent = card.speaker
   if (tx && card !== _dlg.card) {   // a new card streams in; a repaint of the same one leaves it be
     if (card.call === 'ring') playRing(); else if (card.call === 'click') playPhoneShut()   // FEAT-288 P7
-    tx.innerHTML = card.text
+    const cue = soundCue(card.text)   // DEC-354's <click>: a stage direction, not a line (the panel's dlg-cue hides the name)
+    panel.classList.toggle('dlg-cue', !!cue)
+    tx.innerHTML = cue ? `<i class="dlg-cue">${cue}</i>` : card.text
     // FEAT-125: a key a card names reads the pad's button while the pad drives — the prompts' keycap(). Only keys the
     // pad has ONE button for: A / D (the stick steers) and F (the stick aims, RB throws) need the card's own pad words,
     // and a grade or a phrase (B, "ten good deeds") is emphasis, never a key. FEAT-305: a key inside a pad half (kc-pad) is
@@ -129,5 +131,5 @@ export function _renderDialogue () {
   }
   const p = dialogueSystem.progress()
   // The affordance is "press anything", so name no key — the brief's press-any-key-to-continue.
-  if (mo) mo.textContent = p ? `${p.n} / ${p.of}${card.until ? '' : '  —  press any key'}` : ''
+  if (mo) mo.textContent = p ? `${p.n} / ${p.of}${card.until || card.live ? '' : '  —  press any key'}` : ''
 }

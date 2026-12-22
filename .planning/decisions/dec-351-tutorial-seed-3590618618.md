@@ -15,4 +15,4 @@ supersedes:
 
 **Replaces.** The 2026-11-14 pick of 822480141 (never a record of its own).
 
-**Source.** ledorepo `answered/tutorial-seed-pick.answer.json`; study in CarGame-land-gps `wip/tut-seed-search/RESULTS.md`.
+**Source.** tracker `answered/tutorial-seed-pick.answer.json`; study in CarGame-land-gps `wip/tut-seed-search/RESULTS.md`.

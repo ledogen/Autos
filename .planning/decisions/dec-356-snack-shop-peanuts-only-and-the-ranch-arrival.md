@@ -30,4 +30,4 @@ peanuts, buy anything on mom's endless top-up).
 
 **Replaces.** DEC-346 (its arrival "inside a camp zone" and its pin "gone on arrival" only).
 
-**Source.** DEC-353 (ledorepo `answered/tutorial-test-drives.answer-2026-11-16b.json`); DEC-346; DEC-345.
+**Source.** DEC-353 (tracker `answered/tutorial-test-drives.answer-2026-11-16b.json`); DEC-346; DEC-345.

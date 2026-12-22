@@ -66,6 +66,10 @@ export function parkPrompt (text) {
   return `park ${keycap('Space')} ${rest === text ? '&middot; ' : ''}${rest}`
 }
 
+/** The way off a pad (playtest finding: parked on a POI pad with its card shut, nothing said how to leave, and the brake
+ *  only reopened the card): the key, then the gas. Engine running, the gas alone lets the latch go (park-brake.js). */
+export const leavePrompt = (engineOn) => `${engineOn ? '' : `hold ${keycap('I')} to start, then `}${keycap('W')} to drive off`
+
 /**
  * FEAT-327: put a hover card (position: fixed, a body child) beside the pointer, kept on screen. Under Big's zoom
  * (FEAT-248) the card's left/top are zoomed too and offsetWidth is not in screen pixels, so the old

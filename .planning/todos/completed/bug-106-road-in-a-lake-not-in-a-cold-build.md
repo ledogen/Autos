@@ -4,7 +4,7 @@ type: bug
 status: closed — fixed 2026-11-06 (Spare)
 severity: major
 opened: 2026-11-03
-source: owner capture /Users/ledogen/Downloads/autos-capture-1793661649555.json (seed 163384989, free roam, mark
+source: owner capture ~/Downloads/autos-capture-1793661649555.json (seed 163384989, free roam, mark
   (−36091, 46673)) — "road in a lake". Owner, 2026-11-03: "document this as another thing we need to fix, also on main"
 relates: SM-INV / feedback "every world generated COLD" (a world must not depend on how the player got there),
   src/road-network-client.js (network adoption), PERF-30 (the network worker), the pond discs

@@ -15,6 +15,19 @@
  * it never touches a ticket. The one other thing it writes is the lane
  * tracker's data folder, OUTSIDE the repo (INFRA-11, see DATA below). Vocabulary drift in the tracker is normalized here
  * (see CANON_*) and reported back through stats.drift rather than rewritten.
+ *
+ * What the ticket view does beyond listing (moved here from CLAUDE.md, 2026-12-17): it normalises the tracker's drifted `type`/`status` vocabulary for filtering and
+ * reports the offenders, but never edits a ticket. The frontmatter files stay the source of truth.
+ * It also **synthesises the story milestones as pseudo-tickets** (`SM-1`…`SM-5`, type `milestone`)
+ * by parsing the `## SM-N — …` sections of `.planning/story-mode/MILESTONES.md`, so a milestone
+ * cross-links with the tickets that cite it and its `Requires:` gate is shown up front. They have no
+ * severity, and their status is derived (shipped / active / planned), not declared.
+ * Its **Sounds** tab reads FEAT-120's body the same way: every sound effect grouped by source
+ * (synthesize / record / library / engine bake). ▶ plays the game's own `src/*-audio.js` code. Takes
+ * in `wip/audio/<slug>/` play inline, and dropping a file onto a card uploads it there.
+ * A ticket's **lane** (free lane / SM-N / SM-3's halves / engine & world) is likewise read from the ticket tables
+ * in MILESTONES.md; open features no table lists show under the **unplaced** chip. **MILESTONES.md
+ * stays the only place they are edited** — nothing is ever written back.
  */
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
@@ -22,6 +35,7 @@ import {
   readFileSync, writeFileSync, readdirSync, statSync, existsSync, mkdirSync, renameSync, rmSync, realpathSync,
 } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
+import { trackerDir } from '../tracker-dir.mjs';
 import { join, extname, relative, dirname, basename, isAbsolute, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -1088,8 +1102,8 @@ async function upload(req, res, url) {
  * answered/ (not served), so "what is new" is a directory listing.
  * PAGE_PUT / PAGE_DEL are the whole of what the page may change. These routes
  * are deliberately NOT loopback-only (unlike /upload): the owner's phone
- * reaches them over Tailscale. */
-const DATA = process.env.LEDOREPO_DATA || join(homedir(), 'CodeShit', 'ledorepo', 'projects', 'cargame');
+ * reaches them over the private network. */
+const DATA = trackerDir();   // TRACKER_DIR or .planning/local.json (tools/tracker-dir.mjs)
 const DATA_DIRS = ['inbox', 'owed', 'lanes', 'dives', 'items', 'favourites'];
 const DIVE_RE = /^\/dives\/[\w-]+\.(html|png|jpg|svg)$/;
 const PAGE_PUT = /^(ping\.json|inbox\/\d{14}-[a-z0-9]{4}\.json|owed\/[\w-]+\.answer\.json|dives\/[\w-]+\.answers\.json|items\/[\w-]+\.json|favourites\/[\w.-]+\.json)$/;
@@ -1203,9 +1217,9 @@ function serve(port) {
     });
     res.end(readFileSync(file));
   };
-  // Owner, 2026-11-14: this Mac itself and the tailnet only, never the Wi-Fi interface (the page has no login and
-  // its inbox / answers are read as the owner's word). Tailscale addresses are 100.64.0.0/10; with Tailscale down
-  // the dashboard is loopback-only. ponytail: addresses are read once at start, restart after Tailscale comes up.
+  // Owner, 2026-11-14: loopback plus the owner's private-VPN interface only, never the Wi-Fi interface (the page has no login and
+  // its inbox / answers are read as the owner's word). VPN addresses are 100.64.0.0/10; with the VPN down
+  // the dashboard is loopback-only. ponytail: addresses are read once at start, restart after the VPN comes up.
   const tail = Object.values(networkInterfaces()).flat()
     .filter(a => a.family === 'IPv4' && /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address)).map(a => a.address);
   for (const host of ['127.0.0.1', ...tail]) {

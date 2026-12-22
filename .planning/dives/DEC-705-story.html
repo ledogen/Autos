@@ -1,0 +1,165 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>DEC-705: the tutorial story and the run story</title>
+<h1>DEC-705: the tutorial's new steps, the run's story beats, and the passenger</h1>
+<p>You approved the plan in DEC-705. This page drafts the words. Every line is a draft in the speaker's existing voice: Mom is warm and says "honey", Larry is folksy ("sport", "kiddo", "ya"), Katie is casual and lowercase-ish, the manager is curt. Hints are not here: they are System-voice (DEC-694). Beats explain nothing (DEC-692). Each line is short because it plays while driving (DEC-695). Nothing in this page is built yet.</p>
+
+<h2>1. The tutorial: where the new steps go</h2>
+<p>The current order stays, gas included. The new steps sit inside the pack run: Mom hands over the pack, you load it, and then the pack becomes a real job. The Shop / Jobs chooser (FEAT-394) lands first, so these steps teach the final screen. Larry's own lines (LARRY_PACK) play unchanged when you park.</p>
+<table>
+<tr><th>#</th><th>Step</th><th>New?</th><th>Speaker</th><th>What happens</th></tr>
+<tr><td>1</td><td>tut-handover, tut-pickup</td><td>no</td><td>Mom</td><td>She tosses the pack; you load it.</td></tr>
+<tr><td>2</td><td>tut-offer</td><td><b>new</b></td><td>Mom</td><td>An offer card for the pack run opens. You accept.</td></tr>
+<tr><td>3</td><td>tut-due</td><td><b>new</b></td><td>Mom</td><td>The due meter starts. She points at it.</td></tr>
+<tr><td>4</td><td>tut-details</td><td><b>new</b></td><td>Mom</td><td>Hold B, open job details.</td></tr>
+<tr><td>5</td><td>tut-deliver</td><td><b>new</b></td><td>Mom</td><td>Park at Larry's marked spot. Then LARRY_PACK plays as now.</td></tr>
+<tr><td>6</td><td>tut-result</td><td><b>new</b></td><td>Larry</td><td>The result card, with a small tip.</td></tr>
+<tr><td>7</td><td>tut-abandon</td><td><b>new</b></td><td>Mom</td><td>One line only, never a forced step.</td></tr>
+<tr><td>8</td><td>tut-picnic, tut-shop, tut-gas, tut-fillup</td><td>no</td><td>Katie, Mom</td><td>Unchanged.</td></tr>
+<tr><td>9</td><td>tut-snackcamp, tut-ranch</td><td>reworded</td><td>Mom, Katie</td><td>The camp menu is opened through the B menu. Its hotkey Z is named after.</td></tr>
+<tr><td>10</td><td>tut-vibe, tut-campmade, tut-katie</td><td>no</td><td>Katie</td><td>Unchanged.</td></tr>
+<tr><td>11</td><td>tut-flat, tut-damage</td><td>reworded</td><td>Mom</td><td>Vehicle condition is opened through the B menu on keyboard too. Its hotkey V is named after.</td></tr>
+<tr><td>12</td><td>tut-spareflat ... tut-morning, paycheck, Larry's call</td><td>no</td><td>Mom, manager, Larry</td><td>Unchanged.</td></tr>
+</table>
+<p>One thing for you to check: I placed the pack job where the pack is delivered, per the DEC-705 plan. The old dialogue file puts Larry's meeting before the gas call. The new steps do not move that.</p>
+
+<h3>The new lines</h3>
+<table>
+<tr><th>Step</th><th>Draft line</th></tr>
+<tr><td>tut-offer (Mom)</td><td>Larry pays for a delivery, honey. That's a job. Take it.</td></tr>
+<tr><td>tut-due (Mom)</td><td>See the clock on your job? That's how long you've got. Beat it and the tip gets better.</td></tr>
+<tr><td>tut-details (Mom)</td><td>Forget what he asked? Hold <b>B</b> and pick job details. It's all in there.</td></tr>
+<tr><td>tut-deliver (Mom)</td><td>Park out front of Larry's, in the marked spot. Handbrake on, and he'll take it from there.</td></tr>
+<tr><td>tut-result (Larry)</td><td>Right on time. Here's a little something for the trouble, sport.</td></tr>
+<tr><td>tut-abandon (Mom)</td><td>And if a job gets away from you, honey, you can drop it. No harm done, but nobody pays you for it.</td></tr>
+<tr><td>camp via B menu (Katie, phone)</td><td>Hold <b>B</b> and select the camping menu to look for a campsite. Then drive slowly down the road to find the best site nearby. (After: "Z is a shortcut, by the way.")</td></tr>
+<tr><td>truck condition via B menu (Mom)</td><td>That's a flat, honey. Pull over, handbrake on, then hold <b>B</b> and pick vehicle condition. (After: "V is a shortcut.")</td></tr>
+</table>
+<p>The abandon line has a cost to settle: I wrote "nobody pays you for it". If dropping a job costs something else, the line changes. That is a number question for FEAT-395, not here.</p>
+
+<dive-q id="t-offer" options="keep | change (note)"></dive-q>
+<p><small>The questions below go with the table above, one per new step.</small></p>
+<dive-q id="t-due" options="keep | change (note)"></dive-q>
+<dive-q id="t-details" options="keep | change (note)"></dive-q>
+<dive-q id="t-deliver" options="keep | change (note)"></dive-q>
+<dive-q id="t-result" options="keep | change (note)"></dive-q>
+<dive-q id="t-abandon" options="keep | change (note)"></dive-q>
+<dive-q id="t-bmenu" options="keep both B-menu rewrites | change (note)"></dive-q>
+
+<h2>2. The run beat sheet (alpha, one region)</h2>
+<p>Main beats play every run (DEC-695): 1 to 3 short cards that autoplay or can be skipped while driving. Optional firsts are flavour. A beat that repeats every run gets a pool of 2 or 3 variants, one picked per run, so a returning player does not hear the same words. The beats never explain an object. Placement (bottom middle or middle left) is a separate call from the wording.</p>
+
+<h3>Main beats</h3>
+<table>
+<tr><th>Beat</th><th>Trigger</th><th>Speaker</th><th>Lines</th></tr>
+<tr><td>Fired</td><td>Run opens. The played tutorial already has this (FIRING). Only a skipped opening needs a line.</td><td>Manager</td><td>Variants (skip only):<br>a) Billy. Clock in at seven means seven. Hand in your apron.<br>b) That's the third time. Don't come back for your hours.<br>c) Out. Take your tip jar with ya.</td></tr>
+<tr><td>First job</td><td>The first job you accept in a run, tutorial pack included? Skips only get it.</td><td>Larry</td><td>a) First one's the hardest, sport. After that it's just roads.<br>b) Somebody always needs something moved. Lucky for you.</td></tr>
+<tr><td>Morning 1, 2, 3</td><td>The first three wake-ups of the run.</td><td>Mom or Katie (phone)</td><td>Morning 1: a) You're up! Eat something, honey.  b) Early start. Good. The coffee's still warm.<br>Morning 2: a) Another one. Katie says the roads are quiet.  b) Rested? You look like your father.<br>Morning 3: a) Three in a row. You're getting the hang of this.  b) Don't let the truck run you.</td></tr>
+<tr><td>First camp (maybe)</td><td>First time you break camp in the open.</td><td>Billy (thought)</td><td>a) Quiet out here. Not bad.  b) Nobody's counting the hours. Nice.</td></tr>
+<tr><td>6 good deeds</td><td>The sixth good deed lands.</td><td>Larry (phone)</td><td>a) That's six. The camp's been asking about you.  b) Six deeds, sport. They'll let you in now.<br>(Katie would use this too, since she told you the number.)</td></tr>
+<tr><td>Starting the road to the camp</td><td>First time you head up the camp road.</td><td>Katie (phone)</td><td>a) You're really going. Call me from up there.  b) It's a long way up. Fill the tank.</td></tr>
+<tr><td>At the expedition camp</td><td>Arrival. A hint at the slides, not an explanation.</td><td>Camp foreman</td><td>a) Road's open. The mountain's another matter.  b) You'll hear it before you see it. Drive slow.<br>(Then the passenger is met: section 3.)</td></tr>
+<tr><td>Final mission start</td><td>The boss run begins.</td><td>The passenger, then Larry</td><td>Passenger: a) Ready when you are.<br>Larry (radio): Drive it like it's mine, kiddo.</td></tr>
+</table>
+<dive-q id="b-fired" options="keep | change (note)"></dive-q>
+<dive-q id="b-firstjob" options="keep | change (note)"></dive-q>
+<dive-q id="b-mornings" options="keep | change (note)"></dive-q>
+<dive-q id="b-firstcamp" options="keep as a beat | cut it | change (note)"></dive-q>
+<dive-q id="b-deeds" options="keep | change (note)"></dive-q>
+<dive-q id="b-road" options="keep | change (note)"></dive-q>
+<dive-q id="b-atcamp" options="keep | change (note)"></dive-q>
+<dive-q id="b-final" options="keep | change (note)"></dive-q>
+
+<h3>Optional firsts</h3>
+<p>Each one is a single line, said once, never explaining the thing. Shopkeepers speak for shop visits. Billy or a passing voice speaks for items. This is flavour: you can lose all of it and the run still reads.</p>
+<table>
+<tr><th>Beat</th><th>Draft line</th></tr>
+<tr><td>First tow</td><td>Larry: Every driver gets towed once. You just got it out of the way.</td></tr>
+<tr><td>A big purchase</td><td>Mom (phone): That's a lot of money, honey. I hope it's worth it.</td></tr>
+<tr><td>First tire type that is not stock</td><td>Billy: Different feel already. Grippy.</td></tr>
+<tr><td>First suspension upgrade</td><td>Billy: Sits different. Taller, maybe.</td></tr>
+<tr><td>First diff</td><td>Billy: Both wheels pull now. Odd.</td></tr>
+<tr><td>First exhaust</td><td>Katie (phone): I can hear you from here. Good sound, though.</td></tr>
+<tr><td>Biggest pack</td><td>Larry: That's a pack that goes places.</td></tr>
+<tr><td>First cooking kit</td><td>Billy: Hot food. Mom would approve.</td></tr>
+<tr><td>First cooler</td><td>Katie: A cooler! You're a real camper now.</td></tr>
+<tr><td>First visit to each shop type (per region)</td><td>The shopkeeper, a short greeting in their own voice. Example, the tire shop: "New face. Rubber's cheap, trouble isn't." Example, the fuel station: "Pump's yours. Don't fill the dirt."</td></tr>
+</table>
+<dive-q id="o-items" options="keep the set | trim to: (note) | change (note)"></dive-q>
+<dive-q id="o-shops" options="keep | change (note)"></dive-q>
+<p>DEC-695 left one thing open. Should an item or shop-visit beat play once per player (never again, ever), or once per run (every new run hears it again)?</p>
+<dive-q id="o-scope" options="once per player | once per run | main beats per run, optionals per player"></dive-q>
+
+<h2>3. The passenger</h2>
+<p>Met at the expedition camp, riding in the truck for the boss run, commenting as each slide is passed. One line on the approach, one after, keyed to how it went: <b>clean</b> (you took it without a scrape), <b>scraped</b> (you hit or slid), or <b>"I'm walking back"</b> (the truck is wrecked and you leave it). Lines are drawn from pools so later runs hear new ones. They also react to the truck's state. Voice goes to the chat pane first (DEC-705): a figure in the cab is later polish. You said you lean mysterious: they need to share information with someone at the camp. Below are three concepts and the dire alternative.</p>
+
+<h3>Concept A: the surveyor</h3>
+<p><b>Who:</b> Dell Marrow. A retired county road surveyor, past sixty, dry and exact.<br>
+<b>What they carry or know:</b> A roll of old survey sheets. They show the camp road sits on ground that was already failing years ago.<br>
+<b>Why they ride:</b> The camp's foreman will not take their calls. Dell must put the sheets in the foreman's hands before the last run, and the road is the only way up.<br>
+<b>How Larry names them first:</b> "Dell Marrow used to survey this whole valley. Don't ask what for. Just give 'em a ride when they find ya."</p>
+<table>
+<tr><th>Key</th><th>Line</th></tr>
+<tr><td>Approach 1</td><td>This stretch is older than the road. Keep to the middle.</td></tr>
+<tr><td>Approach 2</td><td>I drew this slope once. I didn't like it then.</td></tr>
+<tr><td>Clean 1</td><td>Good. Exactly where the sheet says.</td></tr>
+<tr><td>Clean 2</td><td>You read the ground. Not many do.</td></tr>
+<tr><td>Scraped 1</td><td>Paint heals. Slopes don't.</td></tr>
+<tr><td>Scraped 2</td><td>Noted. We still have the sheets. That's what counts.</td></tr>
+<tr><td>Walking back 1</td><td>Then I walk up. Take the sheets back, I'll carry the rest.</td></tr>
+<tr><td>Walking back 2</td><td>I've walked worse. Keep your head, kid.</td></tr>
+</table>
+<p><b>Reactions to the truck's state:</b> Low fuel: "We have a mountain. Fill it." Flat tire: "Gently. The sheets are heavier than they look." Heavy damage: "She's holding on. So am I."</p>
+
+<h3>Concept B: the radio operator</h3>
+<p><b>Who:</b> Pell. A thin, soft-spoken woman who used to run the valley's radio relay. She is the one who last heard the world outside.<br>
+<b>What they carry or know:</b> A sealed case with a tape. A voice from beyond the wall, which nobody at the camp has been told about.<br>
+<b>Why they ride:</b> She will hand the tape to the camp's dispatcher and no one else. This ties to Katie's "connected back up with the outside world".<br>
+<b>How Larry names them first:</b> "There's a woman, Pell, used to run the relay. If she asks for a lift, say yes. And don't ask about the case."</p>
+<table>
+<tr><th>Key</th><th>Line</th></tr>
+<tr><td>Approach 1</td><td>Quiet. Listen to the ridge. It's loud before it falls.</td></tr>
+<tr><td>Approach 2</td><td>One more, then we're close to the dispatcher.</td></tr>
+<tr><td>Clean 1</td><td>Clear. I could hear it from here.</td></tr>
+<tr><td>Clean 2</td><td>You drive like you're listening. I like that.</td></tr>
+<tr><td>Scraped 1</td><td>Gently. The case doesn't like bumps.</td></tr>
+<tr><td>Scraped 2</td><td>Still playing, I think. We're fine.</td></tr>
+<tr><td>Walking back 1</td><td>Go home, Billy. I have the case. I have my legs.</td></tr>
+<tr><td>Walking back 2</td><td>Don't wait for me. The message won't.</td></tr>
+</table>
+<p><b>Reactions:</b> Low fuel: "We can't stall out here. Nobody's listening." Flat tire: "Hear that? Thump. Thump." Heavy damage: "Slow down. If we lose it, we lose all of it."</p>
+
+<h3>Concept C: the one who counts</h3>
+<p><b>Who:</b> Wren, in their twenties, nervous, and always right about the weather.<br>
+<b>What they carry or know:</b> A notebook of slide dates. Each one fell on a day the camp's own records say was safe. Wren thinks someone is setting them.<br>
+<b>Why they ride:</b> Wren must show the camp's bookkeeper the notebook before the final run. They cannot say why it must be the bookkeeper.<br>
+<b>How Larry names them first:</b> "A kid called Wren will want a ride up. Counts things. Don't take it for nerves."</p>
+<table>
+<tr><th>Key</th><th>Line</th></tr>
+<tr><td>Approach 1</td><td>That's the third. Right on schedule.</td></tr>
+<tr><td>Approach 2</td><td>It goes next. I wrote it down.</td></tr>
+<tr><td>Clean 1</td><td>You beat it. I'll write that down too.</td></tr>
+<tr><td>Clean 2</td><td>Too clean. Somebody wanted us through.</td></tr>
+<tr><td>Scraped 1</td><td>Close. It was close.</td></tr>
+<tr><td>Scraped 2</td><td>I counted three seconds. You had two.</td></tr>
+<tr><td>Walking back 1</td><td>I'll go on. The book can't get wet.</td></tr>
+<tr><td>Walking back 2</td><td>Don't tell them I counted wrong. I didn't.</td></tr>
+</table>
+<p><b>Reactions:</b> Low fuel: "That's not in my notes. Fuel isn't." Flat tire: "Not a slide. A tire. Good, that's normal." Heavy damage: "Please don't be the last number."</p>
+
+<h3>The dire alternative: rescuing a friend</h3>
+<p>Jess rides because her partner is stranded past the final slide. She has no secret to deliver, only a person to reach. Her lines are urgent and warm: "Faster, please." "Is he alright? Can you see him?" After a clean run: "Thank you. Thank you." After a scrape: "Don't stop. Don't stop." When you walk back: "Then I run." It reads fast and clear, and it is less strange. The cost is it makes the drive a rescue, which is a mood the rest of the game does not have yet.</p>
+
+<dive-q id="p-concept" options="A: the surveyor | B: the radio operator | C: the one who counts | the dire one | mix (say which in the note)"></dive-q>
+
+<h2>4. Open questions</h2>
+<p>Voice in the chat pane comes first. Later, a figure could sit in the cab. This asks whether to plan for it now.</p>
+<dive-q id="q-cab" options="chat pane only for now | plan for a cab figure | not sure"></dive-q>
+<p>Does the same passenger ride in every run, or does each run draw one? Same every run means a character players know. Drawn means three or more characters to write and a different secret each time.</p>
+<dive-q id="q-every" options="same one every run | one drawn per run | same name, different secret each run"></dive-q>
+<p>The first camp beat is "maybe" in your list. A beat there needs a speaker: Billy thinking aloud, or a phone call from Katie. It could also be skipped, since the tutorial already camps once.</p>
+<dive-q id="q-firstcamp" options="cut it | Billy speaks | Katie calls | a different speaker (note)"></dive-q>
+<p>Anything this page missed: lines you hate, a speaker I forgot, a beat to add.</p>
+<dive-q id="misc"></dive-q>
+
+<script src="/dive.js"></script>

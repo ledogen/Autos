@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FEAT-403 round 2: the tutorial rework</title>
+<h1>FEAT-403 round 2: the tutorial rework</h1>
+<p>Your answers to the first dive are now decision records DEC-775 to DEC-783. The first slice is built on the branch
+<code>land/feat-403-rework</code>. After the firing and the play / skip card, no card comes up. A prompt says to start
+the truck, then a second prompt names the pedals. Once you have driven 40 m, Billy is on the phone to Mom, and her cards
+play while you drive.</p>
+<p>Eight calls are left. Questions 1 to 5 are places where an older record says something different from your new
+answers. I built nothing past those points. Question 6 and 7 are the two ideas you floated. Question 8 is the numbers I
+picked for the first slice. Each question has my recommendation as its first option.</p>
+
+<h2>1. The play / skip card after the firing (DEC-147, DEC-775)</h2>
+<p>DEC-147 says the intro ends on a card that asks whether you want to play the tutorial. Your new note says "a your fired
+card - then immediately prompt to start the truck". The card still sits between the two.</p>
+<p>Keeping it costs one click before the first drive. Moving the choice elsewhere (the main menu, say) would remove that
+click, but a player could then no longer decide after seeing the opening.</p>
+<p>The build today keeps the card.</p>
+<dive-q id="tut-card" options="keep the card where it is (recommended) | move the choice to the main menu | drop the card, the hold-M skip is the only way out | not now"></dive-q>
+
+<h2>2. The firing has two cards (DEC-348, DEC-775)</h2>
+<p>DEC-348 has the firing open on Katie's call wrapping up as Billy arrives, then the boss. That is two cards.</p>
+<p>Katie: "Alright, you made it. I'll let you go. Good luck with your boss &mdash; I bet he's real upset with you."</p>
+<p>The manager: "Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore."</p>
+<p>Your note asks for "a your fired card". Katie's card is the only place a played tutorial meets her before her call at
+Larry's. The build today keeps both.</p>
+<dive-q id="firing-cards" options="keep both cards (recommended) | the manager's card only, Katie first heard at Larry's | not now"></dive-q>
+
+<h2>3. Where the snack stop goes now that gas comes first (DEC-776 vs DEC-345, DEC-355, DEC-323, DEC-363)</h2>
+<p>This one blocks the next slice (the gas stop moving to the start).</p>
+<p>Today the day runs: Mom's house, Larry's, then one gas station for both the snack and the fill-up. Katie's call at
+Larry's is what sends you there for the bag of peanuts (DEC-345, DEC-355). At that station the pumps are shut while you
+buy the snack, then you are sent to a pump (DEC-323). Mom's gas call plays there (DEC-363).</p>
+<p>You picked "the gas stop before Larry's" and wrote "we moved the gas mission to the start". So the fill-up moves to a
+station on the way to Mom's, and Mom's gas call plays while you drive there. The snack has two possible homes.</p>
+<p>(a) The snack stays at the station near Larry's, after Katie's call. The pumps there stay shut, since the tank is
+already done. Katie's lines stay true.</p>
+<p>(b) You buy the peanuts at the early gas stop. Katie's call then cannot be the reason for the snack, so her lines
+need a change from you.</p>
+<dive-q id="snack-stop" options="(a) the snack stays after Larry's, pumps shut there (recommended) | (b) the peanuts are bought at the early gas stop | not now"></dive-q>
+
+<h2>4. Who tops the wallet up to $20 (DEC-779 vs DEC-436, DEC-150, DEC-713)</h2>
+<p>You wrote: "Let whichever character gives you cash last top it every player up to $20".</p>
+<p>In a played tutorial the last cash is the manager's final paycheck, the next morning. DEC-436 has him hand over
+exactly $10.00, counted up with a cash sound. If he were the one topping up, his check would change from player to
+player, and the count-up would show odd numbers like $13.50.</p>
+<p>The other way gives the same result. Mom tops a played run up to $10 at breakfast, the last cash before the paycheck.
+Then the fixed $10 paycheck brings every run to $20. A skipped run starts on the same $20.</p>
+<dive-q id="topup" options="Mom tops up to $10 at breakfast, then the fixed $10 paycheck (recommended) | the manager's paycheck tops up to $20, whatever it takes | not now"></dive-q>
+
+<h2>5. First-time hints for pages the tutorial teaches (DEC-782 vs DEC-692)</h2>
+<p>DEC-692 added first-time hints: a short System line the first time a feature matters. You now wrote: "We probably
+don't need hints for these pages if the tutorial explains them."</p>
+<p>DEC-782 records that as your word. The plan drops the hint for each page the tutorial mentions (truck condition,
+inventory, camp, recovery, job details) and keeps hints for things the tutorial never shows. A player who skips the
+tutorial then gets no hint for those pages either.</p>
+<dive-q id="hints" options="drop them for every player (recommended) | drop them only for players who played the tutorial | keep them | not now"></dive-q>
+
+<h2>6. Reading cards while driving (your idea, proposal A)</h2>
+<p>You wrote: "I want to make sure a player doesn't end up arriving at the destination without having read all the
+dialogue already. At the same time, it's kind of poor taste to require a player to read something while driving."</p>
+<p>My proposal has three parts.</p>
+<p>First, no press is ever required. A card that plays while you drive turns on its own once its reading time has run.</p>
+<p>Second, an optional press turns a card early for someone who reads fast. That would be Enter on the keyboard and B on
+the pad, neither of which drives the truck.</p>
+<p>Third, the arrival is protected. A call starts early in its leg: Mom's call takes about 19 s, which ends roughly
+300 m past the burger joint on a 4-minute drive. If a call is still playing when you reach the stop, the stop's own
+cards wait until it ends. That part already works today. A leg too short for its lines gets them as a card at the stop
+instead.</p>
+<dive-q id="live-read" options="all three parts (recommended) | no early press, cards only turn on their own | require a press for every card | not now"></dive-q>
+
+<h2>7. Larry as the only one who recommends items, plus optional goals (your idea, proposal B)</h2>
+<p>You wrote: "I'm also open to just making Larry the only recommender of items and really condensing down his dialogue to
+be a couple lines." And: optional tasks "Buy something to eat" "Get better camping gear" "Get better tires" And "Upgrade
+the truck", under the main goal of six good deeds.</p>
+<p>My recommendation is yes to both. Larry's call after the paycheck would carry one or two lines naming the four. Katie's
+planned camp-gear line would be dropped. The goal line at the top of the screen (DEC-750) would show the four as quiet
+optional lines under "get 6 good deeds", each ticked off when done. They never pop up, so DEC-442 (no tips after the
+tutorial) still holds.</p>
+<p>This replaces the old second-act slice (DEC-783's placement). Larry's lines would still be yours to write. If you
+want them now, type them in the note box.</p>
+<dive-q id="larry-goals" options="yes to both (recommended) | Larry only, no goals list | goals list only, keep Katie's and Larry's lines as planned | not now"></dive-q>
+
+<h2>8. The numbers I picked for the first slice</h2>
+<p>These are my defaults. Each one is a single number or line, easy to change.</p>
+<ul>
+  <li>Reading time for a card read while driving: 1 s plus 1 s for every 3 words, never under 3 s. Mom's call (three
+    cards and the hang-up) takes about 19 s in total. (The first dive said "1 s per 12 words". That was the speed the
+    words appear on the card, which is far too fast to read at the wheel.)</li>
+  <li>Mom's call starts once the truck is 40 m from the burger joint.</li>
+  <li>The prompt words, in the System style: "hold I to start the truck" (this one already existed), then
+    "W gas · S brake · A D steer". On the pad: "RT gas · LT brake · left stick steer".</li>
+</ul>
+<dive-q id="defaults" options="OK as built (recommended) | change (note box)"></dive-q>
+
+<h2>9. Anything this misses</h2>
+<dive-q id="misses"></dive-q>
+
+<script src="/dive.js"></script>

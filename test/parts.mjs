@@ -28,7 +28,7 @@ import { RARITY_COLOR } from '../src/ui-colors.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
 import { PartsSystem, runParts, engineFor } from '../src/parts.js'
-import { dynoHtml, dynoCurve, dynoScale, isPowerMod, DYNO_BOX, DYNO_STEP_RPM } from '../src/dyno.js'
+import { dynoHtml, dynoCurve, dynoScale, isPowerMod, hpFigure, peakHp, DYNO_BOX, DYNO_STEP_RPM } from '../src/dyno.js'
 import { NM_TO_LBFT, KW_TO_HP } from '../src/units.js'
 import { DamageModel } from '../src/damage.js'
 import { truckConfig, massLimits } from '../src/load-verdict.js'
@@ -334,38 +334,50 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   check('back to stock: the limiter back to 5500', params.engineRedlineRPM === 5500)
 }
 
-// ── 11. FEAT-189 (DEC-595): the shop's dyno sheet plots the drivetrain's own torque — read the plotted points back ─────────
+// ── 11. FEAT-189 (DEC-595), FEAT-411: the shop's dyno sheet plots the drivetrain's own torque — read the plotted points back.
+//        "now" is the whole fitted set and "with this part" is the SAME part fitted through PartsSystem.fit (the game's path):
+//        every plotted point must equal engineTorqueAt on the params that fit leaves, × revLimiterCut at that limiter. ─────
 {
   const { W, H, L, R, T, B } = DYNO_BOX
   check('dyno: drawn for the torque and redline mods, not the light flywheel or the stock parts',
     isPowerMod('chipRace') && isPowerMod('exhaustHeaders') && isPowerMod('turbo') && !isPowerMod('flywheelLight') && !isPowerMod('exhaustStock'))
-  for (const [id, engine] of [['chipRace', 'engineStock'], ['exhaustHeaders', 'engineI4'], ['turbo', 'engineStock']]) {
-    const sets = { stock: { engine }, mod: { engine, [PARTS[id].slot]: id } }
-    const { xMax, yMax } = dynoScale([dynoCurve(sets.stock), dynoCurve(sets.mod)])
-    const html = dynoHtml(id, engine)
-    const lines = [...html.matchAll(/<polyline class="(tq|hp)( stock)?" points="([^"]+)"\/>/g)]
-    let worst = 0, n = 0, span = true
-    for (const [, q, st, pts] of lines) {
-      const e = engineFor(st ? sets.stock : sets.mod)
+  const fitAll = (set) => { parts.start(); for (const [sk, id] of Object.entries(set)) parts.fit(id, null, sk) }
+  const game = (set) => { fitAll(set); return { curve: params.engineTorqueCurve, red: params.engineRedlineRPM, idle: params.engineIdleRPM } }
+  const mods = Object.keys(PARTS).filter(isPowerMod)
+  const cases = [...mods.map(id => [id, { engine: 'engineStock' }]), ...mods.map(id => [id, { engine: 'engineI4' }]),
+    ['chipRace', { engine: 'engineStock', intake: 'intakeMod', cams: 'camsMod' }], ['exhaustHeaders', { engine: 'engineStock', exhaust: 'exhaustRace' }]]
+  let bad = [], total = 0
+  for (const [id, now] of cases) {
+    const runs = { cur: game(now), mod: game({ ...now, [PARTS[id].slot]: id }) }
+    const { xMax, yMax } = dynoScale([dynoCurve(now), dynoCurve({ ...now, [PARTS[id].slot]: id })])
+    const html = dynoHtml(id, now)
+    const lines = [...html.matchAll(/<polyline class="(tq|hp) (cur|mod)" points="([^"]+)"\/>/g)]
+    let worst = 0, span = true
+    for (const [, q, which, pts] of lines) {
+      const e = runs[which]
       const xy = pts.split(' ').map(s => s.split(',').map(Number))
       const rpmAt = (px) => Math.round((px - L) / (W - L - R) * xMax / DYNO_STEP_RPM) * DYNO_STEP_RPM
-      span &&= rpmAt(xy[0][0]) === e.engineIdleRPM && rpmAt(xy.at(-1)[0]) === e.engineRedlineRPM + 200 && xy.length === (e.engineRedlineRPM + 200 - e.engineIdleRPM) / DYNO_STEP_RPM + 1
+      span &&= rpmAt(xy[0][0]) === e.idle && rpmAt(xy.at(-1)[0]) === e.red + 200 && xy.length === (e.red + 200 - e.idle) / DYNO_STEP_RPM + 1
       for (const [px, py] of xy) {
         const rpm = rpmAt(px)
-        const nm = engineTorqueAt(rpm, e.engineTorqueCurve) * revLimiterCut(rpm, e.engineRedlineRPM)   // the drivetrain's own
+        const nm = engineTorqueAt(rpm, e.curve) * revLimiterCut(rpm, e.red)   // the drivetrain's own, on the params the fit left
         const want = q === 'tq' ? nm * NM_TO_LBFT : nm * rpm * Math.PI / 30 / 1000 * KW_TO_HP
-        worst = Math.max(worst, Math.abs((1 - (py - T) / (H - T - B)) * yMax - want)); n++
+        worst = Math.max(worst, Math.abs((1 - (py - T) / (H - T - B)) * yMax - want)); total++
       }
     }
-    // The SVG rounds to 0.1 unit: 0.05 of a ~90-unit-tall box is under 0.25 lb·ft or hp at these scales.
-    check(`dyno ${id} on ${engine}: four lines, ${n} plotted points within ${worst.toFixed(3)} of the drivetrain's torque/power, idle to the limiter's cut`,
-      lines.length === 4 && span && worst < 0.25, `${lines.length} lines, worst ${worst}`)
-    const red = [...html.matchAll(/<line class="red( stock)?" x1="([\d.]+)"/g)].map(m => Math.round((+m[2] - L) / (W - L - R) * xMax / 10) * 10)
-    check(`dyno ${id}: the limiter marked at ${engineFor(sets.mod).engineRedlineRPM}`, red.at(-1) === engineFor(sets.mod).engineRedlineRPM, red.join())
+    const red = [...html.matchAll(/<line class="red (cur|mod)" x1="([\d.]+)"/g)].map(m => Math.round((+m[2] - L) / (W - L - R) * xMax / 10) * 10)
+    // The SVG rounds to 0.1 unit: 0.05 of a ~190-unit-tall box is under 0.25 lb·ft or hp at these scales.
+    if (!(lines.length === 4 && span && worst < 0.25 && red.at(-1) === runs.mod.red)) bad.push(`${id} on ${JSON.stringify(now)}: ${lines.length} lines, span ${span}, worst ${worst.toFixed(3)}, limiter ${red.join()}`)
   }
-  check('dyno race ECU on the V6: the peaks labelled 157 → 170 hp @ 5200, 184 → 199 lb·ft, redline 5500 → 6250',
-    /power 157 → 170 hp @ 5200/.test(dynoHtml('chipRace', 'engineStock')) && /torque 184 → 199 lb·ft/.test(dynoHtml('chipRace', 'engineStock'))
-    && /redline 5500 → 6250/.test(dynoHtml('chipRace', 'engineStock')))
+  parts.start()
+  check(`dyno: ${cases.length} sheets (${mods.length} power parts on the V6 and the I4, two on a modded truck), ${total} plotted points within 0.25 of the torque/power the game's fit leaves, idle to the limiter's cut`,
+    !bad.length, bad.join('; '))
+  check('dyno race ECU on the stock V6: the key peaks read 157 / 170 hp and 184 / 199 lb·ft',
+    (k => />power<\/span><span>157 hp<\/span><span>170 hp</.test(k) && />torque<\/span><span>184 lb·ft<\/span><span>199 lb·ft</.test(k) && !/redline/.test(k))(dynoHtml('chipRace', { engine: 'engineStock' })))
+  check('power figure: race ECU on the stock V6 reads +13 hp; the part already fitted reads ±0 hp',
+    hpFigure('chipRace', { engine: 'engineStock' }) === '+13 hp' && hpFigure('chipRace', { engine: 'engineStock', chip: 'chipRace' }) === '±0 hp',
+    hpFigure('chipRace', { engine: 'engineStock' }))
+  check('power figure: peakHp agrees with the sheet\'s own peak label', Math.round(peakHp({ engine: 'engineStock' })) === 157)
 }
 
 // ── 12. FEAT-189 (owner 2026-12-03): the automatic's upshift follows the limiter (DEC-608), wear reads the STOCK limiter
@@ -376,7 +388,7 @@ check('back to stock restores the factory geometry', ['RestLength', 'Travel', 'B
   const upshifts = (P) => {
     const vs = { throttle: 1, brake: 0, wheelOmega: [0, 0, 0, 0], ignition: makeIgnitionState(RUNNING) }, rpms = []
     let g = 1
-    for (let i = 0; i * DT < 130; i++) {   // test/shift-schedule.mjs's ramp: 1 mph per second to 130 mph
+    for (let i = 0; i * DT < 150; i++) {   // test/shift-schedule.mjs's ramp: 1 mph per second to 150 mph (the race ECU's 3→4 locked up, DEC-749: ~143)
       const v = i * DT * 0.44704
       vs.wheelOmega.fill(v / P.wheelRadius)
       const before = vs.drivetrain?.coupledRPM ?? 0

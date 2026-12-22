@@ -55,7 +55,7 @@ import { formatGameDuration, formatDue } from './offer-board.js'
 import { shelfName } from './shop-stock.js'
 import { BACK_BUTTON } from './park-badge.js'
 import { runParts } from './parts.js'
-import { isPowerMod, dynoHtml } from './dyno.js'
+import { isPowerMod, dynoHtml, hpFigure, peakHp, DYNO_BOX } from './dyno.js'
 
 // UI-STYLE.md: a Story card (the shop talking) — tokens only, square panel, story buttons. The screen
 // itself lets the pointer through, so a drag on the world still orbits the camera round the truck.
@@ -95,6 +95,8 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-cartlines { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; flex: 1 1 auto; }
 @media (max-width: 700px) { #svc-screen .sv-cols { flex-direction: column; } #svc-screen .sv-side { flex: 0 0 auto; max-height: 40%; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); } }
 #svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; }
+#svc-screen .sv-card.choose { width: min(360px, calc(100vw - 32px)); }   /* FEAT-394: the Shop / Jobs chooser */
+#svc-screen .sv-big { display: block; width: 100%; margin: 6px 0; padding: 14px 0; font-size: 16px; }
 #svc-screen .sv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; text-transform: capitalize; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
 #svc-screen .sv-wallet { font-size: 14px; color: var(--money); text-align: right; }
@@ -151,7 +153,13 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-cond.sv-ccol { width: 104px; flex: none; justify-content: flex-end; gap: 8px; }
 #svc-screen .sv-each { width: 56px; flex: none; text-align: right; }
 #svc-screen .sv-left { width: 88px; flex: none; text-align: right; white-space: nowrap; }
-#svc-screen .sv-line[data-slot] .sv-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#svc-screen .sv-line[data-slot] .sv-name { display: flex; align-items: center; min-width: 0; }   /* the icon, then the clipped name box */
+#svc-screen .sv-clipbox { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* FEAT-411: hovered, an overflowing name slides (Web Animations in update(): 40 px/s, 0.5 s hold, snap back); the ellipsis is off while it does.
+   Specificity matches the rule above on purpose, it must win. */
+#svc-screen .sv-clipbox.sv-scroll { text-overflow: clip; }
+#svc-screen .sv-clipbox.sv-scroll > .sv-slide { display: inline-block; }
+#svc-screen .sv-sub { display: block; white-space: normal; }
 #svc-screen .sv-name .sv-chip { display: inline-block; vertical-align: middle; margin-right: 4px; }
 #svc-screen .sv-cond { display: flex; align-items: center; gap: 4px; }
 #svc-screen .sv-chip { width: 28px; height: 28px; border-radius: 3px; flex: none; background-size: contain;
@@ -165,22 +173,32 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-kids { margin-left: 6px; padding-left: 6px; border-left: 2px solid var(--accent-story); }   /* FEAT-212: one level in */
 #svc-screen .sv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 4px 0; font-size: 14px; }
 #svc-screen .sv-empty { font-size: 14px; color: var(--text-faint); padding: 4px 0; }
-/* FEAT-189 (DEC-595): a power mod's dyno sheet (src/dyno.js) — power bright, torque story-blue, stock thin, the limiter dashed red */
-#svc-screen .sv-dyno { display: block; width: 100%; height: auto; margin: 2px 0 0; }
-#svc-screen .sv-dyno text { fill: var(--text-dim); font: 12px var(--font); }
+/* FEAT-189 (DEC-595), FEAT-411: a power item's dyno sheet (src/dyno.js) in its own panel LEFT of the card ("a dyno graph that sits
+   to the left of the shopping menu but only on power items", owner 2026-12-17) — now in ink (the token nearest black), with the
+   part in olive (the dark green, "good"); power solid, torque dashed, each limiter a thin red rule. A direct child of the card
+   (position: relative), so the scrolling body does not clip it; its width is what is left of the screen beside the card:
+   --svc-free, the card's measured left edge in the card's own px (update(); a vw is not, under the UI size's zoom, which
+   clipped the panel off the screen at 140 %), less the 12 px gap and a 16 px gutter. Under 220 px of room: under its columns. */
+#svc-screen .sv-dypanel { position: absolute; top: 0; right: calc(100% + 12px); width: min(340px, calc(var(--svc-free, 368px) - 28px));
+  box-sizing: border-box; background: var(--card-bg); border: 1px solid var(--line-card); padding: 10px 12px 12px; }
+#svc-screen.dy-under .sv-dypanel { position: static; width: auto; margin-top: 8px; flex: none; }   /* no room beside the card: under its columns */
+#svc-screen .sv-dyno { display: block; width: 100%; height: auto; margin: 2px 0 4px; }
+#svc-screen .sv-dyno text { fill: var(--text-dim); font-family: var(--font); }   /* size: the svg's own font-size, set in update() so a tick reads 12 px as drawn (UI-STYLE floor) whatever the panel's width */
 #svc-screen .sv-dyno .g { stroke: var(--line); stroke-width: 1; }
 #svc-screen .sv-dyno .axis { stroke: var(--line-control); stroke-width: 1; }
-#svc-screen .sv-dyno polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
-#svc-screen .sv-dyno .stock { stroke-width: 1; }
-#svc-screen .sv-dyno .hp { stroke: var(--text-bright); }
-#svc-screen .sv-dyno .tq { stroke: var(--accent-story); }
-#svc-screen .sv-dyno .red { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 4 3; }
-#svc-screen .sv-dyno .red.stock { stroke-width: 1; opacity: 0.6; }
-#svc-screen .sv-dyleg { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: 12px; color: var(--text-dim); }
-#svc-screen .sv-dyleg i { display: inline-block; width: 12px; height: 3px; margin-right: 6px; vertical-align: middle; }
-#svc-screen .sv-dyleg i.hp { background: var(--text-bright); }
-#svc-screen .sv-dyleg i.tq { background: var(--accent-story); }
-#svc-screen .sv-dyleg i.red { background: var(--bad); }
+#svc-screen .sv-dyno polyline { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
+#svc-screen .sv-dyno .tq { stroke-dasharray: 7 4; }
+#svc-screen .sv-dyno .cur { stroke: var(--text-bright); }
+#svc-screen .sv-dyno .mod { stroke: var(--accept); }
+#svc-screen .sv-dyno .red { stroke: var(--bad); stroke-width: 1; }
+#svc-screen .sv-dyno .red.cur { opacity: 0.5; }
+#svc-screen .sv-dykey { display: grid; grid-template-columns: auto 1fr 1fr; gap: 2px 14px; font-size: 12px; color: var(--text-dim); }
+#svc-screen .sv-dykey .h { color: var(--text); }
+#svc-screen .sv-dykey i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--text-dim); margin-right: 6px; vertical-align: middle; }
+#svc-screen .sv-dykey i.cur { border-top-color: var(--text-bright); border-top-width: 3px; }
+#svc-screen .sv-dykey i.mod { border-top-color: var(--accept); border-top-width: 3px; }
+#svc-screen .sv-dykey i.tq { border-top-style: dashed; }
+#svc-screen .sv-dyax { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
 `
 
 /** Condition, colored by the damage screen's bands (the palette's one owner, UI-STYLE.md §3). */
@@ -237,7 +255,7 @@ export class ServiceScreen {
    * @param {import('./service.js').ServiceCenter} service
    * @param {object} vehicleState - read-only; the brake coming off closes the screen
    * @param {object} o
-   * @param {() => object[]} o.jobs - this shop's live offers (the top Jobs button shows while there are any)
+   * @param {() => object[]} o.jobs - this shop's live offers (the Shop / Jobs chooser opens first while there are any (FEAT-394))
    * @param {() => void} o.openJobs - hand the brake to the offers; their decline reopens this screen (FEAT-197)
    * @param {() => number} o.nowH - the game clock (daySystem.clockH): the shelf's time left
    * @param {(open:boolean) => void} o.onView - the screen opened / closed (main.js: the camera)
@@ -309,6 +327,7 @@ export class ServiceScreen {
     this.paths = {}
     this.leaving = null
     this.note = 0
+    this.choosing = this.jobs().length > 0   // FEAT-394 (DEC-700): live offers → the Shop / Jobs chooser first; none → the shop as ever
     this.screen.classList.add('open')
     this.screen.classList.toggle('store', !!store)
     if (!store) this.onView(true)
@@ -333,6 +352,27 @@ export class ServiceScreen {
   update () {
     if (!this.isOpen) return
     if (!this.vehicleState.parked) { this.close(); return }
+    // FEAT-411: the room left of the card, for the dyno panel (CSS above). Rects are viewport px; / the zoom (rect over layout
+    // width) gives the card's own px. On change only: no style write per frame.
+    const r = this.card.getBoundingClientRect(), free = Math.round(r.left / (r.width / (this.card.offsetWidth || r.width || 1)))
+    if (free !== this._free) { this._free = free; this.screen.style.setProperty('--svc-free', `${free}px`); this.screen.classList.toggle('dy-under', free - 28 < 280) }
+    // FEAT-411: the dyno's viewBox is scaled to the panel, so its ticks are sized in viewBox units to land at 12 px as drawn
+    const dy = this.card.querySelector('.sv-dyno'), dyW = dy?.clientWidth
+    if (dyW) { const fs = `${(Math.ceil(1200 * DYNO_BOX.W / dyW) / 100)}px`; if (dy.style.fontSize !== fs) dy.style.fontSize = fs }
+    // FEAT-411: a shelf name wider than its row slides while hovered / pad-highlighted (CSS .sv-scroll; distance measured here)
+    const rowEl = (this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null)?.closest('.sv-line[data-slot]')
+    if (rowEl !== this._slideRow) {
+      const was = this._slideRow?.querySelector('.sv-clipbox')
+      if (was) { was.classList.remove('sv-scroll'); was.querySelector('.sv-slide')?.getAnimations().forEach(x => x.cancel()) }
+      this._slideRow = rowEl
+      const nm = rowEl?.querySelector('.sv-clipbox'), over = nm ? nm.scrollWidth - nm.clientWidth : 0
+      if (over > 0) {
+        const move = over / 40, total = move + 0.5   // seconds
+        nm.classList.add('sv-scroll')
+        nm.querySelector('.sv-slide').animate([{ transform: 'translateX(0)', offset: 0 }, { transform: `translateX(-${over}px)`, offset: move / total }, { transform: `translateX(-${over}px)`, offset: 1 }],
+          { duration: total * 1000, iterations: Infinity, easing: 'linear' })
+      }
+    }
     // FEAT-362: any shelf row under the pointer / highlight, food or not (the callback shows nothing for a non-food)
     const el = this.tab === 'shop' ? (this._mouse ? [...this.card.querySelectorAll(':hover')].at(-1) : this.card.querySelector('.nav-focus')) : null
     const eatId = el?.closest('[data-item]')?.dataset.item ?? null
@@ -394,8 +434,9 @@ export class ServiceScreen {
     const inv = (i) => s.inventory.list()[+i]?.name, q = (m, args, label) => s.queue(m, args, label)
     const shelfItem = () => shelfName(s.stock()[+b.dataset.slot])
     switch (b.dataset.act) {
-      case 'close': this.leave(); return
+      case 'close': this.back(); return
       case 'jobs': this.leave(() => this.openJobs()); return
+      case 'shop': this.choosing = false; this.render(); return   // FEAT-394: the chooser's Shop / Service & parts
       case 'checkout': if (s.checkout()) { this.paths.shop = []; this._left() } break   // FEAT-384: quick add keeps the row open while adding; checking out closes it (the tutorial's locked send-off shelf relies on a shut row)
       case 'discard': s.discard(); this.paths.shop = []; this._left(); break
       case 'unqueue': this.note = s.remove(+b.dataset.line); if (/^\d+$/.test(this.paths.shop?.[0] ?? '') && !s.stock()[+this.paths.shop[0]]) this.paths.shop = []; break   // FEAT-384: the list's open row stays (× is the cart's); only a shelf slot that is gone has no row to keep
@@ -454,10 +495,14 @@ export class ServiceScreen {
 
   /** FEAT-212: the player's way out — Esc / B, the back button, "go to jobs", the brake (main.js). With work in the cart
    *  it asks first: check out or discard, and `then` runs once one of them is done (no silent loss, no silent charge). */
-  leave (then = () => {}) {
+  leave (then = () => {}, toChooser = false) {
     if (!this.isOpen) return
-    if (!this.service.cart.length) { this.close(); then(); return }
+    if (!this.service.cart.length) {
+      if (toChooser) { this.choosing = true; this.render() } else { this.close(); then() }
+      return
+    }
     this.leaving = then
+    this._toChooser = toChooser
     // BUG-188: the line is a message, not a toggle — every press (re)shows it and it hides itself ~1 s later
     this.msg = true
     clearTimeout(this._msgTimer)
@@ -466,13 +511,17 @@ export class ServiceScreen {
   }
 
   /** Esc / pad B: leaves, or with work in the cart re-shows the ask (never hides it early). */
-  back () { this.leave() }
+  back () {
+    // FEAT-394 (DEC-700): Back from the shop returns to the chooser (when there are offers); from the chooser it closes.
+    this.leave(undefined, !this.choosing && this.jobs().length > 0)
+  }
 
   /** The cart was checked out or discarded: an ask in progress finishes leaving. */
   _left () {
     const then = this.leaving
     if (!then) return
     this.leaving = null
+    if (this._toChooser) { this._toChooser = false; this.choosing = true; this.render(); return }
     this.close(); then()
   }
 
@@ -480,20 +529,37 @@ export class ServiceScreen {
     if (!this.isOpen) return
     const s = this.service
     const jobs = this.jobs()
+    this.card.classList.toggle('choose', !!this.choosing)
+    if (this.choosing) {
+      // FEAT-394 (DEC-700): two big buttons. The count is the takeable offers; the auto shop names its shelf "Service & parts".
+      this.card.innerHTML = `<div class="sv-head"><span class="sv-title">${this.name}</span></div>`
+        + btn('shop', this.store ? 'Shop' : 'Service &amp; parts', true, '', ' sv-big') + btn('jobs', `Jobs (${jobs.length})`, true, '', ' sv-big') + BACK_BUTTON
+      return
+    }
     const tab = (id, label) => `<button class="sv-tab${this.tab === id ? ' on' : ''}" data-act="tab" data-tab="${id}">${label}</button>`
     const [lines, foot] = this._cart(), top = this.card.querySelector('.sv-body')?.scrollTop ?? 0, cartTop = this.card.querySelector('.sv-cartlines')?.scrollTop ?? 0
     this.card.innerHTML = `<div class="sv-cols"><div class="sv-main">`
       + `<div class="sv-body"><div class="sv-head"><span class="sv-title">${this.name}${this.store ? '' : ' · service'}</span>`
       + `<span class="sv-wallet">$${formatMoney(s.money())}<br><span class="sv-clock">${formatDue(Math.floor(this.nowH() * 60) / 60)}</span></span>`
-      + (jobs.length ? btn('jobs', 'jobs') : '')   // FEAT-252 (owner, 2026-11-17): a button, not a tab — it opens the offers on the map
       + `</div>`
       + `<div class="sv-tabs">${this.store ? tab('shop', 'Shop') : tab('maint', 'Maintenance') + tab('shop', 'Shop')}</div>`
       + (this.tab === 'maint' ? this._maintenance() : this._shop())
       + `</div>`
       + BACK_BUTTON   // the card's way out (owner, 2026-10-21: replaces the corner ×)
       + `</div><div class="sv-side"><div class="sv-cartlines">${lines}</div>${foot}</div></div>`
+      + this._dynoPanel()
     this.card.querySelector('.sv-cartlines').scrollTop = cartTop
     this.card.querySelector('.sv-body').scrollTop = top   // a click re-renders the body: it stays where it was scrolled
+  }
+
+  /** FEAT-411: the truck's fitted set as the dyno reads it (an empty engine socket is the stock engine). */
+  _fittedNow () { return { ...runParts.fitted, engine: runParts.fitted.engine ?? stockPart('engine') } }
+
+  /** FEAT-411: the dyno panel left of the card, while the Shop tab's open shelf row is a power item; else nothing. */
+  _dynoPanel () {
+    if (this.tab !== 'shop' || this.path[0] == null) return ''
+    const id = this.service.stock()[+this.path[0]]?.id
+    return isPowerMod(id) ? `<div class="sv-dypanel">${dynoHtml(id, this._fittedNow())}</div>` : ''
   }
 
   // ── The cart (FEAT-212) ────────────────────────────────────────────────────────────────────────
@@ -541,10 +607,11 @@ export class ServiceScreen {
         this._part('filter', 'Air filter', { socket: 'airFilter', track: 'airFilter', acts: sw }),
         this._part('radiator', 'Radiator', { socket: 'radiator', track: 'radiator', acts: rs }),
         this._part('engine', 'Engine', { socket: 'engine', track: 'engine', acts: rs, c: Math.min(d.get('engine'), d.get('oil')),   // old oil bands its section
-          info: pctIn('filter', d.get('airFilter')) + pctIn('oil', d.get('oil')),
+          sub: pctIn('air filter life', d.get('airFilter')) + ' · ' + pctIn('oil life', d.get('oil')),   // own line under the title; the row's bar is the engine's condition
           pre: [this._act('Oil change', oil, btn('oil', 'change', d.get('oil') < 1, '', ' ok'))] }),
         // FEAT-325: the power mods, every socket data/parts.js marks `mod` (the Bolt-ons pattern).
-        node('mods', 'Power mods', Object.keys(SLOTS).filter(k => SLOTS[k].mod).map(k => this._part(k, SLOTS[k].name, { socket: k, acts: sw }))),
+        node('mods', 'Power mods', Object.keys(SLOTS).filter(k => SLOTS[k].mod).map(k => this._part(k, SLOTS[k].name, { socket: k, acts: sw })),
+          `<span class="sv-desc">${Math.round(peakHp(this._fittedNow()))} hp</span>`),   // FEAT-411: the truck's peak power as it stands
       ]),
       node('drive', 'Drivetrain', [
         // The outline lists no action under the transmission; its rebuild stays, or synchro wear could never be fixed.
@@ -588,11 +655,11 @@ export class ServiceScreen {
 
   /** A part on the truck: its bar when it wears (a flat reads as nothing left), the fitted part's name when
    *  it isn't factory, then `pre` rows and its `acts` in order ('swap' with inventory, 'repair'). */
-  _part (id, label, { socket = null, track = null, acts = [], pre = [], info = '', c = null }) {
+  _part (id, label, { socket = null, track = null, acts = [], pre = [], info = '', sub = '', c = null }) {
     const d = this.service.damage, flat = !!track && isFlat(d, track), part = socket && this.service.parts.fitted(socket)
     const name = part && (!PARTS[part].stock || !track) ? ` <span class="sv-desc">${PARTS[part].name}</span>` : ''   // no bar: the name is the state
     const kids = [...pre, ...acts.map(a => a === 'swap' ? this._swapNode(socket) : this._repairNode(track)).filter(Boolean)]
-    return node(id, label + name, kids, (flat ? '<span class="sv-flat">flat</span>' : '') + info + (track ? bar(d.get(track), flat) : ''), c ?? (track ? (flat ? 0 : d.get(track)) : null))
+    return node(id, label + name + (sub ? `<span class="sv-sub">${sub}</span>` : ''), kids, (flat ? '<span class="sv-flat">flat</span>' : '') + info + (track ? bar(d.get(track), flat) : ''), c ?? (track ? (flat ? 0 : d.get(track)) : null))
   }
 
   /** Repair, for a repairable class; none for a replace-only one or a collapsed (scrap) wheel. */
@@ -667,7 +734,7 @@ export class ServiceScreen {
     const nxt = s.nextStock?.()
     // "Just a list of parts" (owner, 2026-11-13): an empty slot is no row; the head says when the next item lands.
     const rows = s.stock().flatMap((e, i) => !e ? []
-      : [Object.assign(node(String(i), chip(e.id) + shelfName(e), [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
+      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}</span>` : '') + '</span></span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
     return `<div class="sv-slot"><div class="sv-slothead">For sale${nxt ? ` <span class="sv-desc">· new stock in ${nxt}</span>` : ''}</div>`
       + this._level(rows, 0) + `</div>` + (this.store ? '' : this._myItems())
   }
@@ -688,7 +755,6 @@ export class ServiceScreen {
     const fitQ = sockets.length && s.buyQuote(i, sockets[0]), carry = s.buyQuote(i)
     const why = s.locked?.(e) ?? null, ok = !why   // DEC-356: a row the shop will not sell now (main.js says why), its buttons off
     return `<div data-slot="${i}" data-item="${e.id}"><div class="sv-row"><span class="sv-name sv-desc sv-clamp">${PARTS[e.id]?.desc ?? ITEMS[e.id].desc}</span></div>`   // the row's padding: as My items' first line
-      + (isPowerMod(e.id) ? dynoHtml(e.id, runParts.fitted.engine ?? stockPart('engine')) : '')   // FEAT-189: the dyno sheet
       + (why ? `<div class="sv-row"><span class="sv-name sv-desc">${why}</span></div>` : '')
       + (sockets.length ? this._act('Fit on the truck', fitQ, sockets.length > 1   // a tire or wheel names its corner
         ? sockets.map(sk => btn('buy', where(sk), ok, `data-slot="${i}" data-socket="${sk}"`)).join(' ')

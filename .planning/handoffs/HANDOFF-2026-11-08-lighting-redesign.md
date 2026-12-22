@@ -8,7 +8,7 @@ which converges first".
 
 ## Where
 
-- **Worktree:** `/Users/ledogen/CodeShit/CarGame/.claude/worktrees/agent-a963acdc35996c65b`
+- **Worktree:** `~/CodeShit/CarGame/.claude/worktrees/agent-a963acdc35996c65b`
 - **Branch:** `proto/lighting-redesign`, last commit **44d284d2**. Cut from **d7dc18e1** (origin), **not** local
   main: main has moved since (11 `src/` files differ). Merge main in before any landing talk.
 - **Port:** Vite on **3890** (left running). Look URL: http://localhost:3890/?seed=1172941705&nomenu=1

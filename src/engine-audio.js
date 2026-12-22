@@ -11,7 +11,7 @@
  */
 
 import { playSample, loopSample, fadeOut } from './sample-audio.js'   // FEAT-344 (a cycle: only used at call time)
-import { exhaustIr } from './exhaust-ir.js'
+import { exhaustIr, driveCurve } from './exhaust-ir.js'
 
 let ctx = null
 let started = false
@@ -301,7 +301,7 @@ export function setAudioPageActive (on) {
 const BAKE_DIR = 'assets/audio/engine/'
 const LOADS = ['off', 'part', 'full']
 const PART_THROTTLE = 0.30          // the throttle the 'part' loops were rendered at
-const MUFFLER_GAIN_DB = 35          // the stock IR lifts the loudest dry loop by ~+34 dB (measured)
+export const MUFFLER_GAIN_DB = 35          // the stock IR lifts the loudest dry loop by ~+34 dB (measured)
 // Per-engine output trim [dB], on top of MUFFLER_GAIN_DB: puts each engine's worst-case peak at the
 // speakers near −2 dBFS at the default Engine Volume 0.5. Measured offline by replaying updateBake's
 // mix (lift 0.55) through the stock IR over rpm 750 → limiter × throttle 0.6 / 1.0, two random loop
@@ -309,10 +309,10 @@ const MUFFLER_GAIN_DB = 35          // the stock IR lifts the loudest dry loop b
 // The I4 runs hot because its firing frequency (2/rev) sits on the IR's 80–160 Hz peak from
 // 2400–4800 rpm, where the V6's (3/rev) has already climbed past it. Re-measure after a re-bake or
 // a muffler change.
-const ENGINE_TRIM_DB = { vulcan30: -2.5, duratec23: -9 }
-const EXTERIOR_TRIM_DB = -3.5       // the exterior path peaks ~2–3 dB hotter at +15/−12 (mostly the in-phase reflection)
-const GROUND_DELAY_S = 0.0006       // reflected − direct path, 0.2 m / 343 m/s
-const GROUND_GAIN = 0.7             // ~−3 dB: asphalt reflects most of it, the longer path spreads a little more
+export const ENGINE_TRIM_DB = { vulcan30: -2.5, duratec23: -9 }
+export const EXTERIOR_TRIM_DB = -3.5       // the exterior path peaks ~2–3 dB hotter at +15/−12 (mostly the in-phase reflection)
+export const GROUND_DELAY_S = 0.0006       // reflected − direct path, 0.2 m / 343 m/s
+export const GROUND_GAIN = 0.7             // ~−3 dB: asphalt reflects most of it, the longer path spreads a little more
 
 // One sample set per engine, each from its own assets/audio/engine/manifest-<engine>.json, fetched the
 // first time that engine is asked for. All of them feed the ONE exhaust chain below; a swapped-out
@@ -324,9 +324,10 @@ let stockIr = null        // AudioBuffer — engine-sim's stock muffler IR (the 
 let exhaustSpec = null    // the fitted exhaust part's `ir` (data/parts.js), null = stock (setExhaustIr)
 const exhaustIrs = new Map()   // `ir` spec → its AudioBuffer, built once per exhaust (src/exhaust-ir.js, ~30 ms)
 let bakeTrim = null       // GainNode — per-engine trim (ENGINE_TRIM_DB), ahead of the compressor
+let drive = null          // WaveShaperNode — the fitted exhaust's distortion (driveCurve)
 let comp = null           // DynamicsCompressorNode — the mild engine compressor (COMPRESSOR below)
 let compRatio = 2
-const COMP_THRESHOLD_DB = -14
+export const COMP_THRESHOLD_DB = -14
 // The makeup gain WebAudio's compressor adds [dB]: 0.6 × the curve's cut at 0 dBFS, T·(1 − 1/ratio)
 // (the knee ends below 0 dBFS, so the plain ratio line applies there).
 const compMakeupDb = () => -0.6 * COMP_THRESHOLD_DB * (1 - 1 / compRatio)
@@ -357,7 +358,10 @@ async function ensureExhaust () {
   bakeOut = ctx.createGain()
   bakeOut.gain.value = 0
   bakeTrim.connect(comp)
-  comp.connect(bakeOut)
+  drive = ctx.createWaveShaper()      // FEAT-397: an exhaust's soft clip (curve null = pass-through)
+  drive.curve = driveCurve(exhaustSpec)
+  comp.connect(drive)
+  drive.connect(bakeOut)
   // Safety limiter: idle below −3 dBFS, so at the default volume (trimmed above) it never acts; it
   // only catches an Engine Volume turned up past 0.5, where the output would otherwise clip.
   const limiter = ctx.createDynamicsCompressor()
@@ -417,6 +421,7 @@ export function setExhaustIr (spec = null) {
   if (spec === exhaustSpec) return
   exhaustSpec = spec
   if (muffler) muffler.buffer = exhaustBuffer(spec)
+  if (drive) drive.curve = driveCurve(spec)
 }
 
 /**

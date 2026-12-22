@@ -11,6 +11,8 @@
 //     estimates), the road's turn over 20 m at the pad, the pad's angle; the 8 worst by a combined score are the
 //     screenshot picks (`shots`, set 'jank': `node test/bug315-shots.mjs --census=<json> --only=jank`).
 // Classic (terrain 100 / POI 100 / roads 180) IS the params' default (src/settings.js).
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { buildRoadRegion, STORY_SEEDS } from './lib/story-region.mjs'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
@@ -25,7 +27,7 @@ const seeds = arg('seed', [...STORY_SEEDS, '3536081374', ...RANDOM].join(',')).s
 const json = arg('json', null)
 // --p=key:value,… overrides the after build's params (e.g. --p=poiPadYawMax:0,poiPadSlide:0: the set-back distance alone)
 const PA = { ...P, ...Object.fromEntries(arg('p', '').split(',').filter(Boolean).map((kv) => kv.split(':')).map(([k, v]) => [k, +v])) }
-const { PoiSystem: Before } = await import(arg('before', '/Users/ledogen/CodeShit/CarGame/src/poi.js'))
+const { PoiSystem: Before } = await import(arg('before', join(homedir(), 'CodeShit/CarGame/src/poi.js')))
 const deg = (r) => r * 180 / Math.PI
 const f = (v, n = 2) => v.toFixed(n)
 

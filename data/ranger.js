@@ -200,6 +200,11 @@ export const RANGER_PARAMS = {
   // once; on a grade it cannot pull, it does not. A part-pedal downshift holds off the upshift back as long.
   // A calibration (a TCM's shift-busyness window), not physics: 1 s let 2nd fall back to 1st 3.3 s later.
   shiftLookahead:       4.0,  // s
+  // FEAT-388 (DEC-749): torque-converter lock-up (drivetrain.js): from 2nd, above lockupRPM of turbine speed and past the
+  // converter's multiplication phase, the clutch applies over lockupTime; a shift or a tip-in below the stall speed drops it.
+  // The shift schedule reads 2nd and up as locked. 0 = no lock-up (the pre-DEC-749 box).
+  lockupRPM:            1300, // rpm(turbine)
+  lockupTime:           0.4,  // s — apply ramp
   shiftAccelTau:        0.25, // s
   // FEAT-126 manual gearbox (only read when the fitted box is transmissionType 'manual').
   clutchAssist:    true,   // the clutch assistant (src/clutch-assist.js) stands between input and sim
@@ -929,10 +934,14 @@ export const RANGER_PARAMS = {
                                // warm BROWN despite this comment: the source of "brown dirt turning into brown
                                // rocks" (owner 2026-09-25) once the shader painted rock by the share it wins.
   terrainDirtColor:  0xc26b24, // owner 2026-11-28, was 0x7c6346. alpine soil/decomposed-granite — moderate slopes (the "general" mid); owner 2026-09-28 (was 0x69481b)
-  terrainGrassColor: 0xbfc219, // owner 2026-11-28, was 0x426917. muted sage — FERTILE/forest flats (above the basin floors; trees go here)
+  terrainGrassColor: 0x99b217, // FEAT-418 (owner 12-17: "pull the grass towards other foliage a tiny bit", keep it saturated): linear HSV hue 61° → 70° (bush 77°, aspen 80°), value 0.76 → 0.70, saturation 0.87 kept; was 0xbfc219 (owner 2026-11-28; before that 0x426917). FERTILE — FERTILE/forest flats (above the basin floors; trees go here)
   terrainMeadowColor: 0x034502, // owner 2026-11-28, was 0x1c270c. lush green — MEADOW basins (local lows where water collects)
   terrainCutoutColor: 0x757066,
   terrainFillColor:   0x6b5740, // dirt fill embankment / road foundation
+  // PERF-59 (DEC-726): the FAR RING (src/terrain-far.js) has no trees past the built edge, so forest ground is tinted toward a
+  // canopy colour by terrainFarForest (0 = bare ground, 1 = all canopy) [DEFAULT, owner look pending: the PERF-59 shots].
+  terrainFarCanopyColor: 0x3f5f2c, // linear vertex colour, between the pine (0x5c9245) and aspen (0xa7c43b) canopies, in shade
+  terrainFarForest:      0.5,
   driveEdgeBand: 1.0,  // m — FEAT-383 (owner 12-10, DEC-679: 1 m): a POI driveway's outer band that dithers into the ground (0 = a hard edge)
   driveEdgeCell: 0.1,  // m — FEAT-383: the dither's cell on the ground (a stone); 0 = screen pixels
 
@@ -1013,6 +1022,12 @@ export const RANGER_PARAMS = {
   terrainTexTileGrass:  2.0,   // m — tuft field repeat (1.6 was unreadable a few meters from the truck)
   terrainTexTileDirt:   2.4,   // m — clod/pebble field repeat
   terrainTexTileRock:   8.0,   // m — fractured-plate field repeat (~1.5–2 m plates; 5 m read as cobbles)
+  // FEAT-418 ground-look options (src/terrain.js GROUND_LOOKS; debug Terrain Look → Ground look; ?groundLook=N).
+  // 0 = the shipped look. The near fade (options 2 and 4) runs the relief + albedo maps from flat at Lo m from the
+  // camera to full at Hi m.
+  terrainGroundLook:    0,
+  terrainNearFadeLo:    3,     // m
+  terrainNearFadeHi:    10,    // m
   // Owner 2026-09-24: the green under the dirt should be more vibrant on FLAT dirt (fine on the
   // hills). Extra green saturation in the dirt hollows, scaled by flatness (0 = off).
 };

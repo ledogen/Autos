@@ -2,7 +2,7 @@
 
 **For:** a Claude Code session on the owner's Windows desktop.
 **Ticket:** FEAT-120, rows *Engine* and *Engine muffler reference* (section "Engine bake").
-**Branch:** `feature/engine-audio` on `origin` (github.com/ledogen/Autos). The Mac works the same branch
+**Branch:** `feature/engine-audio` on `origin` (the public repo). The Mac works the same branch
 in its worktree `CarGame-engine-audio`. No dev server is needed on Windows.
 **You touch only `assets/audio/`.** `src/`, `vite.config.js` and runtime playback are the Mac's job.
 
@@ -27,7 +27,7 @@ material, the same way the `.blend` files sit in `assets/models/src/`. The repo 
 Setup, once:
 
 ```
-git clone git@github.com:ledogen/Autos.git     # or `git fetch` in an existing clone
+git clone the public repo     # or `git fetch` in an existing clone
 cd Autos
 git switch feature/engine-audio
 ```

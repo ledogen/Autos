@@ -17,6 +17,6 @@ performance cost (% of terrain load/gen)" (owner, deep dive, submitted 2026-11-1
 88. The 16 worst sites left are one class, the seam where two roads' decks overlap and the winner flips, which is also
 BUG-179's root.
 
-**Replaces.** Nothing. The orchestrator missed this answer for a day (it sat in ledorepo `dives/`, not `owed/`).
+**Replaces.** Nothing. The orchestrator missed this answer for a day (it sat in tracker `dives/`, not `owed/`).
 
-**Source.** ledorepo `dives/BUG-171-option3-continuous-foot.answers.json`.
+**Source.** tracker `dives/BUG-171-option3-continuous-foot.answers.json`.

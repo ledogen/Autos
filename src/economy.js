@@ -377,6 +377,8 @@ export const runEconomy = {
     // FEAT-184 (DEC-150): a played tutorial holds the last paycheck back until its end and runs on pocket change.
     pocket: 0,           // the pocket change given on top of startCash (so Earned subtracts it too)
     paycheckDue: false,  // the last paycheck is still to be paid (payPaycheck)
+    // FEAT-403 slice 12 (DEC-805): the optional goals ticked so far, { eat, camp, tires, truck } → true (service.js goalOf)
+    goals: {},
 }
 
 /** Round to whole cents. Money is added a paper at a time now, so drift is a real hazard. */
@@ -419,6 +421,7 @@ export class EconomySystem {
         runEconomy.freeRepairs = 0
         runEconomy.pocket = 0
         runEconomy.paycheckDue = false
+        runEconomy.goals = {}
     }
 
     /** FEAT-184 (DEC-150, owner 2026-11-14: "you shouldnt get your last paycheck until the end of the tutorial so you'll
@@ -427,6 +430,15 @@ export class EconomySystem {
         runEconomy.money = _cents(pocket)
         runEconomy.pocket = _cents(pocket)
         runEconomy.paycheckDue = true
+    }
+
+    /** FEAT-395 (DEC-713): mom gives the difference — the wallet up to `target` (pocket money, so Earned leaves it out).
+     *  Returns what she gave. */
+    topUp (target) {
+        const owed = _cents(Math.max(0, target - runEconomy.money))
+        runEconomy.money = _cents(runEconomy.money + owed)
+        runEconomy.pocket = _cents((runEconomy.pocket ?? 0) + owed)
+        return owed
     }
 
     /** The tutorial is over (or skipped): the last paycheck, startCash, lands. True if it was still due. */
@@ -490,7 +502,9 @@ export class EconomySystem {
         runEconomy.halfPoints += points * 2
         runEconomy.missions += 1
         if (result.letter in runEconomy.ranks) runEconomy.ranks[result.letter]++
-        return { payout, base, tip, points, award: this._award(mission?.bonus, result.letter) }
+        // BUG-334 (DEC-765): the card prints what the damage cost — the undamaged base less the base paid (0 off a fragile job).
+        const docked = result.health != null ? _cents(splitPayout(result.par, result.ratio, tier, mult, tipMult, mission?.terms?.thresholds).base - base) : 0
+        return { payout, base, tip, points, docked, award: this._award(mission?.bonus, result.letter) }
     }
 
     /**
@@ -624,6 +638,11 @@ export class EconomySystem {
  * designed half, not a rounding artifact" (SM-INV-14 — a C keeps a weak run moving), but at the
  * HUD's font size it renders as a smudge. A number has to be legible before it can be expressive.
  */
+/** BUG-334: the result card's "+N deed" — the FULL award (a C-or-better bonus makes 1.5), never a rounded 1. */
+export function deedLabel(points) {
+    return points === 0.5 ? '1/2' : formatDeeds(points * 2)
+}
+
 export function formatDeeds(halfPoints) {
     const whole = Math.floor(halfPoints / 2)
     return `${whole}${halfPoints % 2 === 1 ? '.5' : ''}`

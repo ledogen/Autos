@@ -18,6 +18,8 @@
 //     driven, and is re-seeded on each story-mode entry (the next run's jalopy). Once runs have
 //     a persistent jalopy identity, seed/save should key off that instead (noted in FEAT-49).
 
+import { isMetric } from './units.js'   // FEAT-408 (DEC-743)
+
 // Angle convention (canvas, y-down): increasing angle sweeps CLOCKWISE on screen.
 // 135° = bottom-left, 270° = top, 405° = bottom-right — so every gauge maps
 // frac → startDeg + frac * sweepDeg with the scale reading left-to-right over the top.
@@ -68,14 +70,14 @@ const DEG = Math.PI / 180
 // tach's last numeral clears the speedo's 20 and 40), not typed. The tach's scale now ends at 2 o'clock (TACH.sweep 130 → 170) and its four lamps
 // (brake, tire, check engine, headlamp) share one row along its bottom (LAMP_*).
 const GAP = 12, TACH_SPEEDO = 135
-const KMH_DY = 38, MPH_DY = 47
+const MPH_DY = 47
 const LAMP_DY = 47, LAMP_PITCH = 24   // the row's drop below the tach hub, and the spacing
 // FEAT-34 round 8 (owner, 2026-11-15, DEC-285): km/h and MPH labels ×1.2 (7 → 8.4, 9 → 10.8 px); the frame's right edge
 // moves halfway to the key (FRAME_IN; the key stays put, so it is 17 right of the corner arcs' center); the tach's redline
 // arc sits REDLINE_R beyond the scale (was 2.5) so it clears the tick ends; the lamps are re-scaled so their visual
 // bounding boxes match (LAMP_K, glyph scale per slot: brake, tire, check engine, headlamp); dial numerals and pod letters
 // move NUM_IN inward off the ticks; the fuel and temp symbols drop ICON_DY (13 → 16) clear of the needles' heels.
-const KMH_PX = 7 * 1.2, MPH_PX = 9 * 1.2
+const MPH_PX = 9 * 1.2
 const REDLINE_R = 4.5
 const LAMP_K = { brake: 1.10, flat: 0.88, engine: 1.42, head: 1.28 }
 const NUM_IN = 1.5
@@ -183,7 +185,6 @@ const FACE_LIGHT = '#575049'   // the light face (the owner guide's white appliq
 
 const FACE   = '#171412'   // gauge face / panel
 const WHITE  = '#e8e6e0'
-const DIM    = '#9a958f'   // inner km/h ring
 const RED    = '#d8402c'
 const NEEDLE = '#f2f0ea'
 
@@ -256,6 +257,9 @@ export class GaugeCluster {
     this._bg.addEventListener('contextrestored', () => { this._paintFace(); this._drawn = {} })
     canvas.addEventListener('contextrestored', () => { this._ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0); this._drawn = {} })
   }
+
+  /** FEAT-408: the units setting changed: repaint the faces. */
+  repaintUnits () { this._paintFace(); this._drawn = {} }
 
   /** The fitted engine's redline (rpm). Dial top = next 1000 above redline + 250: V6 5500 → 6, I4 6250 → 7. */
   setRedline (rpm) {
@@ -348,7 +352,7 @@ export class GaugeCluster {
     const d = this._drawn
     const qs = Math.round(gaugeAngle(SPEEDO, this._speedMph / SPEEDO.max) * 69 * 4), qr = Math.round(gaugeAngle(TACH, this._rpm / (this._tachMax * 1000)) * 58 * 4)
     const qt = Math.round(gaugeAngle(TEMP, this._tempShown) * 22 * 4), qf = Math.round(gaugeAngle(FUEL, this._fuelShown) * 22 * 4)
-    const qo = Math.round(this._odoMiles * ODO.h * 4)
+    const qo = Math.round((isMetric() ? this._odoMiles * 1.609344 : this._odoMiles) * ODO.h * 4)
     if (d.speed === qs && d.rpm === qr && d.temp === qt
         && d.fuel === qf && d.odo === qo
         && d.key === this._keyAngle && d.keyPos === this._keyPos && d.low === this._lowLit() && d.flat === this._flatLit() && d.gear === this._gear
@@ -597,36 +601,24 @@ export class GaugeCluster {
 
   _paintSpeedo (ctx) {
     const g = SPEEDO
-    for (let n = 0; n <= g.max; n += 5) {            // minor every 5 mph, major every 10
+    // FEAT-408 (DEC-743): one scale, in the units setting's system (the old inner km/h ring is gone: no mixing). The needle's
+    // angle stays on mph; `k` is units per mph, so km/h marks land at their true places on the same dial.
+    const k = isMetric() ? 1.609344 : 1
+    const top = g.max * k
+    for (let n = 0; n <= top; n += 5) {            // minor every 5, major every 10
       const major = n % 10 === 0
-      this._tick(ctx, g, n / g.max, g.scaleR, major ? 7 : 4, WHITE, major ? 2 : 1)
+      this._tick(ctx, g, n / top, g.scaleR, major ? 7 : 4, WHITE, major ? 2 : 1)
     }
     ctx.fillStyle = WHITE
     ctx.font = 'bold 9.5px Arial, sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    // Numerals every 20 mph from 0 (round 3, owner 2026-11-08: "skip every other 10 mph too. so 0-20-40-60").
-    for (let n = 0; n <= g.max; n += 20) {
-      this._numeralAt(ctx, g, n / g.max, String(n), 6.8)
+    // Numerals every 20 from 0 (round 3, owner 2026-11-08: "skip every other 10 mph too. so 0-20-40-60").
+    for (let n = 0; n <= top; n += 20) {
+      this._numeralAt(ctx, g, n / top, String(n), 6.8)
     }
-    // Inner km/h ring: same angular scale, kmh label sits at frac (kmh/1.609)/120. Inside the mph numerals' widest
-    // reach (the 100 at 3 o'clock), so 160 km/h does not run into it. Labels that would land behind the odometer box
-    // are skipped, not overdrawn.
-    ctx.fillStyle = DIM
-    ctx.font = '6px Arial, sans-serif'
-    for (let kmh = 20; kmh <= 180; kmh += 20) {
-      const a = gaugeAngle(g, (kmh / 1.60934) / g.max)
-      const lx = g.cx + Math.cos(a) * (g.scaleR - 32)
-      const ly = g.cy + Math.sin(a) * (g.scaleR - 32)
-      if (Math.abs(lx - g.cx) < ODO.w / 2 + 6 && ly > g.cy + ODO.y - 3 && ly < g.cy + ODO.y + ODO.h + 3) continue
-      ctx.fillText(String(kmh), lx, ly)
-    }
-    ctx.fillStyle = WHITE
     ctx.font = `bold ${MPH_PX}px Arial, sans-serif`
-    ctx.fillText('MPH', g.cx, g.cy + MPH_DY)
-    ctx.fillStyle = DIM
-    ctx.font = `${KMH_PX}px Arial, sans-serif`
-    ctx.fillText('km/h', g.cx, g.cy + KMH_DY)
+    ctx.fillText(isMetric() ? 'KM/H' : 'MPH', g.cx, g.cy + MPH_DY)
     // Odometer bezel (digits are live — see _drawOdometer). Sits in the trip-drum slot
     // of the reference, top-center inside the speedo face.
     ctx.fillStyle = '#060606'
@@ -942,8 +934,9 @@ export class GaugeCluster {
   _drawOdometer (ctx) {
     const g = SPEEDO
     const x0 = g.cx + ODO.x; const y0 = g.cy + ODO.y; const cellW = ODO.w / 6; const cellH = ODO.h
-    const whole = Math.floor(this._odoMiles) % 1000000
-    const rollFrac = this._odoMiles - Math.floor(this._odoMiles)
+    const odo = isMetric() ? this._odoMiles * 1.609344 : this._odoMiles   // FEAT-408: the drum counts the shown unit
+    const whole = Math.floor(odo) % 1000000
+    const rollFrac = odo - Math.floor(odo)
     ctx.font = 'bold 10px "Courier New", monospace'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'

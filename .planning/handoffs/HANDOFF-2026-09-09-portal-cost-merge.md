@@ -6,7 +6,7 @@ turned out to be the WRONG one and is left untouched at 250, and four of the fiv
 along the way had no defect behind them at all. Clean merge — verified with `merge-tree`; main has
 moved one commit (`ba48edd`, ASSET-34) but it touches only `assets/models/*`, which is disjoint.**
 
-Branch `feature/portal-cost` @ `8c2d3a1`, worktree `/Users/ledogen/CodeShit/CarGame-portal-cost`,
+Branch `feature/portal-cost` @ `8c2d3a1`, worktree `~/CodeShit/CarGame-portal-cost`,
 dev on :8021.
 
 ---

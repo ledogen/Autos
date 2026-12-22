@@ -44,8 +44,10 @@ import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stock
 import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
-import { formatDistance } from '../src/units.js'
-import { basePay, payRange, formatMoney, rankTable } from '../src/economy.js'
+import { formatDistance, formatMass, formatSpeed, formatVolume, setUnits } from '../src/units.js'
+import { basePay, payRange, formatMoney, rankTable, EconomySystem, runEconomy } from '../src/economy.js'
+import { logBoard } from '../src/save.js'
+import { TUT_JOB } from '../data/tutorial.js'
 import { NAME_FORMS, HOUSEHOLDS, BUSINESS_TYPES, POI_ADJECTIVES, PLACE_NOUNS } from '../data/offer-names.js'
 
 // Could POI `q`'s rolled name have come from one of its class's forms? Each form becomes a regex
@@ -462,8 +464,13 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('FEAT-332 (DEC-519): distances read in miles, feet under 0.1 mi',
         formatDistance(2400) === '1.5 mi' && formatDistance(100) === '330 ft' && formatDistance(161) === '0.1 mi' && !/\bkm\b/.test(cp.dist))
     check('gate text: "S only" / "X or better"', gateText('S') === 'S only' && gateText('B') === 'B or better')
+    // FEAT-408 (DEC-743): the one units setting converts every formatter; imperial is the default.
+    check('units: imperial default (lb/mph/gal/mi), metric flips every formatter (kg/km/h/L/km), then back',
+        formatMass(100) === '220 lb' && formatSpeed(20) === '45 mph' && formatVolume(2) === '2.0 gal'
+        && (setUnits('metric'), formatMass(100) === '100 kg' && formatSpeed(20) === '72 km/h' && formatVolume(1) === '3.8 L' && formatDistance(2400) === '2.4 km' && formatDistance(50) === '50 m')
+        && (setUnits('imperial'), formatDistance(2400) === '1.5 mi'))
     check('the card states distance, then weight and pay, then "available for:" and "mission timer:" on their own row (R-10; FEAT-359)',
-        cp.dist === '1.5 mi' && /^[\d.]+ kg · pays: /.test(cp.facts[0]) && cp.times.length === 2
+        cp.dist === '1.5 mi' && /^[\d.]+ lb · pays: /.test(cp.facts[0]) && cp.times.length === 2
         && cp.times[0] === `available for: ${formatGameDuration(plain.o.expiresH - plain.t)}`
         && cp.times[1] === `mission timer: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [cp.dist, ...cp.facts, ...cp.times].join(' | '))
     check('a roadside drop names its rolled place', cp.sentence.some(r => r.t === b.spec(plain.o).placeName))
@@ -991,6 +998,30 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
   check('DEC-514: every pad is one pool (one reward category)', ['bubbleWrap', 'furniturePad', 'heavyDutyPad'].every(id => row(id).cat === 'protPad'))
   check('DEC-514: bubble wrap and the heavy-duty pad are A-S rewards, the furniture pad B-A', row('bubbleWrap').gates.join() === 'A,S' && row('heavyDutyPad').gates.join() === 'A,S' && row('furniturePad').gates.join() === 'B,A')
   check('DEC-514: the pool is rewarded by the work site, the general store and residences, nowhere else', ['bubbleWrap', 'furniturePad', 'heavyDutyPad'].every(id => giversOf(id) === 'generalStore,residence,workSite'))
+}
+
+// FEAT-395 part 1 (DEC-713): the tutorial's fixed job at mom's — posted once, invisible to the board's own readers, its spec
+// never rolled (a re-plan keeps it), its card quoting TUT_JOB.pay, its plan wish Larry's alone; it survives a save's replay
+// (postTutorial is a logged op) through take and complete; and mom's top-up brings the wallet to a line, never down.
+{
+  const mom = POIS.find(q => q.type === 'momsHouse'), larry = POIS.find(q => q.type === 'larrysHouse')
+  const spec = { ...TUT_JOB.spec, pay: TUT_JOB.pay }
+  const b = make(7), log = logBoard(b, T0)
+  check('FEAT-395: postTutorial posts once', b.postTutorial(mom.id, larry.id, spec, T0) && !b.postTutorial(mom.id, larry.id, spec, T0))
+  const o = b.tutOffer()
+  check('FEAT-395: the tutorial offer is hidden from the board (no offers(), no slot states)', !!o && !b.offers(mom.id, T0).length && !b.slotStates(mom.id, T0).length)
+  const w = b.destWish(o, POIS, new Set())
+  check("FEAT-395: its plan wish is Larry's alone, strict", w.kind === 'poi' && w.strict && w.pois.length === 1 && w.pois[0].id === larry.id)
+  const card = b.card(o, { nowH: T0, route: { par: 120, distance: 1500 } })
+  check('FEAT-395: the card quotes TUT_JOB.pay, D to S, and names no place for mom', card.rows.some(r => r.label === 'Pays' && r.value.startsWith(`$${formatMoney(TUT_JOB.pay.D)} – $${formatMoney(TUT_JOB.pay.S)}`))
+    && card.sentence.map(x => x.t).join('').startsWith('Mom needs'), JSON.stringify(card.sentence))
+  b.replan(o, { n: 3, exclude: [] }, () => ({ par: 120 }))
+  check('FEAT-395: a re-plan keeps its fixed spec', b.spec(o).tut && b.spec(o).destId === larry.id)
+  check('FEAT-395: take, then complete', !!b.take(o.id, T0 + 0.1, 120) && !b.tutOffer() && b.complete(o.id, T0 + 0.5))
+  const r = make(7), rl = logBoard(r, log.t0H, JSON.parse(JSON.stringify(log.events)))
+  check('FEAT-395: a save replays post, take and complete', rl.events.length === log.events.length && !r.tutOffer() && !r.taken(o.id) && r._tutSlot?.state === 'locked')
+  const e = new EconomySystem(); e.withholdPaycheck(2.5)
+  check('FEAT-395: topUp gives the difference, as pocket money, and never takes', e.topUp(5) === 2.5 && runEconomy.money === 5 && runEconomy.pocket === 5 && e.topUp(3) === 0 && runEconomy.money === 5)
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall offer-board checks passed')

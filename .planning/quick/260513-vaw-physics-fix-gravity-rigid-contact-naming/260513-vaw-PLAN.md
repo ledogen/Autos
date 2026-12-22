@@ -50,13 +50,13 @@ Output: Four modified files. No new files. No spring-damper added.
 </objective>
 
 <execution_context>
-@/Users/ledogen/.claude/get-shit-done/workflows/execute-plan.md
-@/Users/ledogen/.claude/get-shit-done/templates/summary.md
+@~/.claude/get-shit-done/workflows/execute-plan.md
+@~/.claude/get-shit-done/templates/summary.md
 </execution_context>
 
 <context>
-@/Users/ledogen/CodeShit/CarGame/.planning/STATE.md
-@/Users/ledogen/CodeShit/CarGame/CLAUDE.md
+@~/CodeShit/CarGame/.planning/STATE.md
+@~/CodeShit/CarGame/CLAUDE.md
 
 Physics coordinate system: Three.js Y-up. Ground plane is y=0. Positive y is up.
 Wheel contact point y = wheelCenterY - wheelRadius. The car's CG starts above ground;
@@ -79,7 +79,7 @@ DO NOT add a new module or new export signatures.
     mentions the old one. No other changes.
   </action>
   <verify>
-    <automated>grep "rollingResistanceCoeff" /Users/ledogen/CodeShit/CarGame/data/ranger.js | grep "20," && grep "maxDriveTorque" /Users/ledogen/CodeShit/CarGame/data/ranger.js | grep "400,"</automated>
+    <automated>grep "rollingResistanceCoeff" ~/CodeShit/CarGame/data/ranger.js | grep "20," && grep "maxDriveTorque" ~/CodeShit/CarGame/data/ranger.js | grep "400,"</automated>
   </verify>
   <done>ranger.js exports rollingResistanceCoeff: 20 and maxDriveTorque: 400.</done>
 </task>
@@ -110,7 +110,7 @@ DO NOT add a new module or new export signatures.
       "spring-damper Fn".
   </action>
   <verify>
-    <automated>grep -n "Fz\|Fy\|Fx" /Users/ledogen/CodeShit/CarGame/src/tire.js /Users/ledogen/CodeShit/CarGame/src/suspension.js</automated>
+    <automated>grep -n "Fz\|Fy\|Fx" ~/CodeShit/CarGame/src/tire.js ~/CodeShit/CarGame/src/suspension.js</automated>
   </verify>
   <done>
     grep finds no remaining Fz/Fy/Fx in tire.js or suspension.js (except in the
@@ -189,7 +189,7 @@ DO NOT add a new module or new export signatures.
   <verify>
     <automated>node -e "
 const fs = require('fs');
-const src = fs.readFileSync('/Users/ledogen/CodeShit/CarGame/src/physics.js','utf8');
+const src = fs.readFileSync('~/CodeShit/CarGame/src/physics.js','utf8');
 const checks = [
   [/params\.mass \* 9\.81/, 'gravity present'],
   [/penetrationDepth/, 'rigid contact present'],

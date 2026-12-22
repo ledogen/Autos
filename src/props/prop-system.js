@@ -24,7 +24,8 @@ import { buildPalette, blobRadii, COVER_CATS, COVER_FAR_CAT, FADE_CATS } from '.
 import { scatterChunk, scatterChunkGen, scatterLitterGen } from './prop-scatter.js'
 import { sphereVsCapsule, sphereVsMeshInstance, bushDrag } from './prop-collider.js'
 import { BAKE_LAYER, shadowShearScale } from './prop-shadow-bake.js'   // PERF-07: baked prop-shadow atlas (main.js owns the system)
-import { PropImpostors } from './prop-impostor.js'                     // PERF-21: distant-prop billboards
+import { PropImpostors, IMPOSTOR_CATS } from './prop-impostor.js'                     // PERF-21: distant-prop billboards
+import { FAR_TREE_STRIDE } from '../terrain-far.js'                     // PERF-59 F: the far forest's record layout
 import { FLORA_PARAMS } from '../../data/flora.js'
 import { perfEvent, perfAdd } from '../perf.js'   // PERF-26: streaming-event tags + timed buckets (zero-dep module; no-op unless ?hitch)
 import { streamScore } from '../stream-priority.js'   // PERF-33: near-then-ahead queue ordering
@@ -51,6 +52,16 @@ const CAPACITY = {
 }
 // FEAT-85: "cat#v" → is this a cover key (grass/brush)? Cover skips the shadow bake and the
 // road-intrusion sweep (it stands beside the road ON PURPOSE).
+// PERF-59 option F (DEC-732): THE FAR FOREST — billboard trees past the billboard ring, out to `reach` (main.js:
+// 0.9 × the far ring's reach, where the haze is ~97 % closed). Records come from the terrain Worker (terrain-far.js
+// farTreesOfChunk: the near tree pass on raw height(), based on the far ring's grid); the road, pond, stream and tunnel
+// keep-outs are applied here at commit, FAR_COMMIT_PER_FRAME chunks a frame so a 64 m step never hitches. A chunk's far
+// trees draw only while the near system does not hold that chunk (_commitChunk hides them, releaseChunk shows them), so
+// the hand-off at the billboard ring has no gap and no double. Past FAR_THIN_R m (chunk centre, ±FAR_THIN_HYST) a chunk
+// keeps one tree in two at FAR_THIN_SCALE, holding the canopy cover. Same pools as the near billboards: no new draw call.
+const FAR_THIN_R = 300, FAR_THIN_HYST = 16, FAR_THIN_SCALE = 1.2
+const FAR_COMMIT_PER_FRAME = 3   // chunks (~30 trees each: a few hundred road / water queries a frame at most)
+const FAR_BATCH = 16             // chunks per Worker request (~0.05 ms each, measured: perf59 probe)
 const isCoverKey = (key) => COVER_CATS.has(key.slice(0, key.indexOf('#')))
 // Near cover (grass/rye/sage, not the far-ring *Lo stand-ins) ALWAYS casts into the sun's realtime
 // near map, whatever the PERF-07 mode: the bake is 0.25 m/texel (a clump is mush there) and the
@@ -102,9 +113,10 @@ export class PropSystem {
     this._params = params
     this._chunkSize = params.chunkSize
 
-    const { variants, material, coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms } = buildPalette(this._seed, params)
+    const { variants, material, treeMaterial, coverMaterial, coverDepthMaterial, groundMaterial, coverUniforms } = buildPalette(this._seed, params)
     this._samplers = { ...samplers, blobRadius: blobRadii(variants) }   // BUG-54: each rock sinks by its own size
     this._material = material
+    this._treeMaterial = treeMaterial   // PERF-59 F: aspen + pine, the trees' own dissolve (TREE_EDGE)
     this._coverMaterial = coverMaterial   // FEAT-85: wind + distance fade (uniforms shared below)
     this._coverDepthMaterial = coverDepthMaterial   // near-cover shadow pass: the same wind, no fade
     this._groundMaterial = groundMaterial // small/medium rocks: the fade alone
@@ -122,10 +134,13 @@ export class PropSystem {
     this._collision = new Map()
     for (const cat of Object.keys(variants)) {
       const entries = variants[cat]
-      const perVariant = Math.max(1, Math.floor((CAPACITY[cat] ?? 1000) / entries.length))
+      // FEAT-418: the gravel option's extra small rocks (≤ ~2200 per litter chunk) get room of their own.
+      const cap = (CAPACITY[cat] ?? 1000) + (cat === 'smallRock' ? 25 * (params.scatter?.zoneRocks?.gravel ?? 0) : 0)
+      const perVariant = Math.max(1, Math.floor(cap / entries.length))
       const isCover = COVER_CATS.has(cat)  // FEAT-85: cover material, no bake
       entries.forEach((entry, v) => {
-        const mesh = new THREE.InstancedMesh(entry.geo, isCover ? coverMaterial : (FADE_CATS.has(cat) ? groundMaterial : material), perVariant)
+        const mesh = new THREE.InstancedMesh(entry.geo, isCover ? coverMaterial : FADE_CATS.has(cat) ? groundMaterial
+          : IMPOSTOR_CATS.includes(cat) ? treeMaterial : material, perVariant)
         mesh.frustumCulled = false           // PERF-05: chunk streaming bounds these
         if (castsNearShadow(cat + '#')) mesh.customDepthMaterial = coverDepthMaterial
         mesh.castShadow = false              // set by setShadowCasting() below
@@ -171,6 +186,7 @@ export class PropSystem {
     this._impostors = null
     this._impMeshes = null         // key "cat#v" -> { mesh, aPos, aSize, aTint, size, free, occ, top, cap, dirtyLo, dirtyHi }
     this._impDirty = new Set()
+    this._far = null               // PERF-59 F: the far forest (setFarForest); null = off
     this._lodRing = (params.lod && params.lod.ring3d != null) ? params.lod.ring3d : 2
     this._lodHyst = LOD_HYSTERESIS   // BUG-133 (a field so a headless harness can pin pure rings with 0)
     this._fullRing = Infinity      // full-prop radius (set each update); beyond → billboard-only
@@ -372,7 +388,7 @@ export class PropSystem {
     for (const [key, e] of entries) {
       const rec3d = this._meshes.get(key)
       if (!rec3d) continue
-      const cap = rec3d.cap
+      const cap = rec3d.cap * 2   // PERF-59 F: the far forest shares these pools (Ultra: ≤ ~4.6 k kept far trees)
       const geo = new THREE.InstancedBufferGeometry()
       geo.index = base.index
       geo.setAttribute('position', base.getAttribute('position'))
@@ -408,6 +424,100 @@ export class PropSystem {
 
   /** Live billboard sun-side brightening (GUI slider). No-op when impostors are off. */
   setImpostorLitGain(v) { if (this._impostors) this._impostors.setLitGain(v) }
+
+  // ── PERF-59 F: the far forest (see FAR_THIN_R above) ─────────────────────────────────────
+  /**
+   * Turn the far forest on (reach > 0, and impostors active) or off. Re-armed by main.js on every tier change.
+   * @param {(chunks: Int32Array, params: object, cb: (chunks: Int32Array, offs: Int32Array, data: Float32Array) => void) => void} source
+   *        asks the terrain Worker for chunks [cx0, cz0, cx1, cz1, …]; cb gets per-chunk spans of data (offs: n + 1 float offsets)
+   * @param {number} reach  m from the camera: trees out to here (the chunks whose corner reaches it are held); 0 = off
+   * @param {() => boolean} ready  the far LAND is drawn (terrain far ring up): no commits before, so no tree stands on sky
+   */
+  setFarForest(source, reach, ready = () => true) {
+    if (this._far) for (const fc of this._far.chunks.values()) this._farUnplace(fc)
+    this._far = source && reach > 0 ? { source, reach, ready, chunks: new Map(), pending: new Set(), inbox: [], scanKey: '' } : null
+  }
+
+  /** PERF-59 F: request, commit, thin and drop far chunks (update(); a no-op without impostors). @private */
+  _syncFarForest(wx, wz, ccx, ccz, inner) {
+    const F = this._far
+    if (!F || !this._impMeshes) return
+    const cs = this._chunkSize, R = F.reach + cs * Math.SQRT1_2, K = Math.ceil(R / cs)   // + half a chunk diagonal: trees to `reach`
+    const wanted = (cx, cz) => {
+      const dx = cx - ccx, dz = cz - ccz
+      return Math.max(Math.abs(dx), Math.abs(dz)) >= inner && Math.hypot(dx, dz) * cs <= R
+    }
+    const scanKey = ccx + ',' + ccz + ',' + inner
+    if (scanKey !== F.scanKey) {
+      F.scanKey = scanKey
+      for (const [ck, fc] of F.chunks) if (!wanted(fc.cx, fc.cz)) { this._farUnplace(fc); F.chunks.delete(ck) }
+      for (const ck of F.pending) { const c = ck.indexOf(','); if (!wanted(+ck.slice(0, c), +ck.slice(c + 1))) F.pending.delete(ck) }
+      const want = []
+      for (let dz = -K; dz <= K; dz++) for (let dx = -K; dx <= K; dx++) {
+        const cx = ccx + dx, cz = ccz + dz, ck = cx + ',' + cz
+        if (wanted(cx, cz) && !F.chunks.has(ck) && !F.pending.has(ck)) { want.push([dx * dx + dz * dz, cx, cz]); F.pending.add(ck) }
+      }
+      want.sort((a, b) => a[0] - b[0])   // nearest first: the hand-off ring before the haze
+      for (let i = 0; i < want.length; i += FAR_BATCH) {
+        const list = new Int32Array(want.slice(i, i + FAR_BATCH).flatMap(([, cx, cz]) => [cx, cz]))
+        F.source(list, this._params, (chunks, offs, data) => {
+          if (this._far !== F) return   // turned off, or a newer setFarForest
+          for (let c = 0; c < chunks.length / 2; c++) F.inbox.push([chunks[2 * c], chunks[2 * c + 1], data.subarray(offs[c], offs[c + 1])])
+        })
+      }
+    }
+    // Commit a few chunks a frame: the keep-outs the Worker cannot know (roads, POI pads, ponds, streams, tunnel mouths).
+    for (let n = 0; n < FAR_COMMIT_PER_FRAME && F.inbox.length && F.ready(); n++) {
+      const [cx, cz, d] = F.inbox.shift(), ck = cx + ',' + cz
+      if (!F.pending.delete(ck)) continue   // scrolled out while in flight
+      const S = this._samplers, x0 = cx * cs, z0 = cz * cs
+      const near = S.waterNear ? S.waterNear(x0, z0, x0 + cs, z0 + cs) : { ponds: !!S.waterAt, streams: !!S.streamAt }
+      const trees = []
+      for (let i = 0, o = 0; o < d.length; i++, o += FAR_TREE_STRIDE) {
+        const x = d[o], z = d[o + 2]
+        if (S.roadBlocked(x, z) || (S.skinCut && S.skinCut(x, z))) continue
+        if (near.ponds && S.waterAt?.(x, z)?.inWater) continue
+        if (near.streams && S.streamAt?.(x, z)?.inChannel) continue
+        const kind = d[o + 8], key = (kind >= 16 ? 'pine#' : 'aspen#') + (kind & 15)
+        if (this._impMeshes.has(key)) trees.push({ key, odd: i & 1, x, y: d[o + 1], z, scale: d[o + 3], b: d[o + 4], ax: d[o + 5], ay: d[o + 6], az: d[o + 7] })
+      }
+      const fc = { cx, cz, trees, owned: [], thin: false }
+      F.chunks.set(ck, fc)
+      if (!this._chunks.has(ck)) this._farPlace(fc)
+    }
+    // Thin by distance (a whole chunk at once, with hysteresis so a camera on the line never flip-flops).
+    for (const fc of F.chunks.values()) {
+      if (!fc.owned.length) continue
+      const d = Math.hypot((fc.cx + 0.5) * cs - wx, (fc.cz + 0.5) * cs - wz)
+      if (fc.thin ? d < FAR_THIN_R - FAR_THIN_HYST : d > FAR_THIN_R + FAR_THIN_HYST) { this._farUnplace(fc); fc.thin = !fc.thin; this._farPlace(fc) }
+    }
+  }
+
+  /** PERF-59 F: give a far chunk's trees billboard slots (thinned when fc.thin). A full pool skips the tree. @private */
+  _farPlace(fc) {
+    if (fc.owned.length) return
+    const k = fc.thin ? FAR_THIN_SCALE : 1
+    for (const t of fc.trees) {
+      if (fc.thin && t.odd) continue
+      const irec = this._impMeshes.get(t.key)
+      if (!irec || !irec.free.length) continue
+      fc.owned.push(t.key, this._impPut(t.key, irec, t.x, t.y, t.z, irec.size * t.scale * k, t.b, t.b, t.b, t.ax, t.ay, t.az))
+    }
+    if (!fc.owned.length) fc.owned.push(null, -1)   // placed, with nothing to draw (all trees on roads, or none)
+  }
+
+  /** PERF-59 F: free a far chunk's billboard slots (keeps its trees for the next _farPlace). @private */
+  _farUnplace(fc) {
+    for (let i = 0; i < fc.owned.length; i += 2) if (fc.owned[i] !== null) this._impFree(fc.owned[i], fc.owned[i + 1])
+    fc.owned.length = 0
+  }
+
+  /** PERF-59 F: far trees drawn now, and far chunks held (gates, the perf probe). */
+  farForestStats() {
+    let trees = 0, shown = 0
+    if (this._far) for (const fc of this._far.chunks.values()) if (fc.owned.length) { shown++; for (let i = 0; i < fc.owned.length; i += 2) if (fc.owned[i] !== null) trees++ }
+    return { chunks: this._far?.chunks.size ?? 0, shown, trees, pending: this._far?.pending.size ?? 0 }
+  }
 
 
   /** 3D-prop ring radius in chunks (quality tier / GUI). Chunks beyond it billboard. */
@@ -619,6 +729,8 @@ export class PropSystem {
     // when the vehicle's 3×3 reaches it (update()).
     const chunk = { places, cols: collidables, owned: [], mode: this._chunkMode(cx, cz), litter: withLitter, cx, cz, bakeEnd }
     this._chunks.set(ck, chunk)
+    const fc = this._far?.chunks.get(ck)
+    if (fc) this._farUnplace(fc)   // PERF-59 F: the near chunk takes over from its far trees
     this._placeChunk(chunk, chunk.mode)
     const _c2 = performance.now(); perfAdd('props.commit.place', _c2 - _c1)
     if (chunk.mode !== 'bbonly') this._registerCollidables(ck, chunk)
@@ -712,21 +824,11 @@ export class PropSystem {
       if ((mode === 'far' || mode === 'bbonly') && this._impMeshes) {
         const irec = this._impMeshes.get(pr.key)
         if (irec && irec.free.length > 0) {
-          const slot = irec.free.pop()
-          irec.occ[slot] = 1
-          if (slot >= irec.top) irec.top = slot + 1
-          const i3 = slot * 3
-          irec.aPos.array[i3] = pr.x; irec.aPos.array[i3 + 1] = pr.y; irec.aPos.array[i3 + 2] = pr.z
-          irec.aSize.array[slot] = irec.size * pr.scale
-          irec.aTint.array[i3] = pr.tint[0]; irec.aTint.array[i3 + 1] = pr.tint[1]; irec.aTint.array[i3 + 2] = pr.tint[2]
           // Trunk axis = the placement matrix's local +Y column, normalized — carries the
           // per-tree parametric lean into the billboard so the LOD swap doesn't snap upright.
           const m = pr.mat
           const al = Math.hypot(m[4], m[5], m[6]) || 1
-          irec.aAxis.array[i3] = m[4] / al; irec.aAxis.array[i3 + 1] = m[5] / al; irec.aAxis.array[i3 + 2] = m[6] / al
-          if (slot < irec.dirtyLo) irec.dirtyLo = slot
-          if (slot > irec.dirtyHi) irec.dirtyHi = slot
-          this._impDirty.add(pr.key)
+          const slot = this._impPut(pr.key, irec, pr.x, pr.y, pr.z, irec.size * pr.scale, pr.tint[0], pr.tint[1], pr.tint[2], m[4] / al, m[5] / al, m[6] / al)
           chunk.owned.push({ key: pr.key, slot, imp: true })
           continue
         }
@@ -764,19 +866,40 @@ export class PropSystem {
     }
   }
 
+  /** PERF-21: write one billboard into a free slot of pool `irec` (the caller checked irec.free.length). @returns the slot */
+  _impPut(key, irec, x, y, z, size, r, g, b, ax, ay, az) {
+    const slot = irec.free.pop()
+    irec.occ[slot] = 1
+    if (slot >= irec.top) irec.top = slot + 1
+    const i3 = slot * 3
+    irec.aPos.array[i3] = x; irec.aPos.array[i3 + 1] = y; irec.aPos.array[i3 + 2] = z
+    irec.aSize.array[slot] = size
+    irec.aTint.array[i3] = r; irec.aTint.array[i3 + 1] = g; irec.aTint.array[i3 + 2] = b
+    irec.aAxis.array[i3] = ax; irec.aAxis.array[i3 + 1] = ay; irec.aAxis.array[i3 + 2] = az
+    if (slot < irec.dirtyLo) irec.dirtyLo = slot
+    if (slot > irec.dirtyHi) irec.dirtyHi = slot
+    this._impDirty.add(key)
+    return slot
+  }
+
+  /** PERF-21: free one billboard slot (a degenerate quad: no fragments). */
+  _impFree(key, slot) {
+    const irec = this._impMeshes.get(key)
+    if (!irec) return
+    irec.aSize.array[slot] = 0
+    irec.free.push(slot)
+    irec.occ[slot] = 0
+    while (irec.top > 0 && !irec.occ[irec.top - 1]) irec.top--
+    this._impDirty.add(key)
+    if (slot < irec.dirtyLo) irec.dirtyLo = slot
+    if (slot > irec.dirtyHi) irec.dirtyHi = slot
+  }
+
   /** Free a chunk's render-pool slots (both pools). Retains `places` — LOD swaps re-place. */
   _unplaceChunk(chunk) {
     for (const { key, slot, imp } of chunk.owned) {
       if (imp) {
-        const irec = this._impMeshes.get(key)
-        if (!irec) continue
-        irec.aSize.array[slot] = 0                       // degenerate quad — no fragments
-        irec.free.push(slot)
-        irec.occ[slot] = 0
-        while (irec.top > 0 && !irec.occ[irec.top - 1]) irec.top--
-        this._impDirty.add(key)
-        if (slot < irec.dirtyLo) irec.dirtyLo = slot
-        if (slot > irec.dirtyHi) irec.dirtyHi = slot
+        this._impFree(key, slot)
         continue
       }
       const rec = this._meshes.get(key)
@@ -843,6 +966,8 @@ export class PropSystem {
     this._unplaceChunk(chunk)
     const wasBBOnly = chunk.mode === 'bbonly'
     this._chunks.delete(ck)
+    const fc = this._far?.chunks.get(ck)
+    if (fc) this._farPlace(fc)   // PERF-59 F: …and hands back to them, the same frame (no gap)
     this._unregisterCollidables(ck)
     // PERF-07: this chunk's props are gone → re-bake still-live neighbors so their tiles drop the
     // departed silhouettes (a neighbor still in-ring re-bakes without them; its own tile is reused
@@ -1028,6 +1153,7 @@ export class PropSystem {
     }
     // Map iteration survives deleting the visited entry (releaseChunk deletes only that one, adds none).
     for (const chunk of this._chunks.values()) if (!inRing(chunk.cx, chunk.cz)) this.releaseChunk(chunk.cx, chunk.cz)
+    this._syncFarForest(worldX, worldZ, ccx, ccz, outer)   // PERF-59 F
 
     // Hard radius: the truck's 3×3 must be collision-complete THIS frame (rare synchronous
     // scatter — only when driving outruns the drip feed).
@@ -1361,6 +1487,7 @@ export class PropSystem {
     }
     if (this._impostors) { this._impostors.dispose(); this._impostors = null }
     this._material.dispose()
+    this._treeMaterial.dispose()
     this._coverMaterial.dispose()   // FEAT-85
     this._coverDepthMaterial.dispose()
     this._groundMaterial.dispose()

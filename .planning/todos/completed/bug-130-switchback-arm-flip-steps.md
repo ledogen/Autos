@@ -92,7 +92,7 @@ turns round the point, so the minimum slides; no flip involved). Not chased here
 **Gate:** `test/bank-steps.mjs` (two of the census seeds, R 900): no arm-flip site over 0.5 m, the other sites
 ≤ CEIL 7. Main fails it: 12 arm-flip sites (worst 10.09 m) and 14 others.
 
-**Shot:** https://claude.ai/artifact/1zPxKn5RNTxiDuFmzYjzVk (seed 861989012, the 10 m example, from road height:
+**Shot:** [link removed] (seed 861989012, the 10 m example, from road height:
 the rock spike between the arms becomes a lower mound).
 
 **Gates** (main 06a4d9f3 merged in, merge 704c3a47): affected 62/62 green, bank-steps among them (cdp-smoke held

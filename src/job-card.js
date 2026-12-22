@@ -11,6 +11,7 @@ import { formatDue } from './offer-board.js'
 import { playSample } from './sample-audio.js'
 import { playStinger, playClack } from './result-audio.js'
 import { formatTime } from './par.js'
+import { RANK_COLOR } from './ui-colors.js'
 import { runParts } from './parts.js'
 import { PARTS } from '../data/parts.js'
 import { jalopyStart } from './jalopy.js'
@@ -26,10 +27,10 @@ export function _familyDiamond (family, badge) {
 /** FEAT-342 (DEC-554): the job card's band, "JOB OFFER" and the job type with its diamond. */
 export const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><span class="jc-type">${_familyDiamond(family, badge)}${family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[family] ?? family.toUpperCase()}</span>`
 /** An item with more to say: a dotted underline, a small + box, its detail opening on hover or a controller's rest (menu-nav.js). */
-export const _expand = (html, detail) => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">+</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
+export const _expand = (html, detail, glyph = '+') => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">${glyph}</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
 /** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */
 export function _jobCardHtml (card, notes = '') {
-  const mods = (card.traits ?? []).map(t => _expand(`<b class="jc-mod-name">${_esc(t.split(':')[0].toUpperCase())}</b>`, t))
+  const mods = (card.traits ?? []).map(t => _expand(`<b class="jc-mod-name">${_esc(t.split(':')[0].toUpperCase())}</b>`, t, '?'))   // FEAT-405 (row 4): a modifier tag wears '?' and a dotted underline — the hover is invited, not hidden
   return (card.flavor != null ? `<div class="jc-flavor">&ldquo;${_esc(card.flavor)}&rdquo;</div>` : '')
     + `<div class="jc-sentence">${card.sentence.map(r => r.b ? `<b>${_esc(r.t)}</b>` : _esc(r.t)).join('')}</div>`
     + `<div class="jc-table">${card.rows.map(r => `<div class="jc-row${r.lead ? ' jc-lead' : ''}"><span class="jc-l">${_esc(r.label)}</span>`
@@ -122,9 +123,11 @@ export function _revealResult (body, letter = null) {
  * FEAT-113: the result card of a job signed off past its deadline (POI job and paper route alike). DEC-403: a demolition
  * job (`site` = { smashed, of }) keeps the shares its hits paid (`kept`), and gets no tip.
  */
-export function _expiredCard (dueH, site = null, kept = 0) {
-  if (!site) return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no pay</span>`
-  return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no tip</span>`
+export function _expiredCard (dueH, site = null, kept = 0, cleanupH = 0) {
+  // BUG-335: taking a strapped load off costs clock time (CLEANUP_H); the card says so instead of the clock just jumping.
+  const clean = cleanupH > 0 ? `<br><span class="mp-dim">${cleanupH} h to unstrap the load</span>` : ''
+  if (!site) return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no pay</span>` + clean
+  return `<span class="mp-big">Expired</span><br><span class="mp-dim">was due ${formatDue(dueH)} &mdash; no tip</span>` + clean
     + `<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>`
     + `<br><span class="mp-dim">Paid per target</span> <span class="mp-pay${kept > 0 ? '' : ' mp-bad'}">$${formatMoney(kept)}</span>`
     + ` <span class="mp-dim">yours to keep</span>`
@@ -142,11 +145,12 @@ export function _abandonedCard (r, extra = '') {
       : '<br><span class="mp-bad">Firewood all lost</span>')
     : c.kind === 'fragile' ? (c.health > 0
       ? dim(`Cargo condition</span> <span class="mp-pay">${Math.round(c.health * 100)}%`)
-      : '<br><span class="mp-bad">Cargo destroyed</span>')
+      : '')   // the heading says it (FEAT-405)
     : dim('Cargo remaining</span> <span class="mp-pay">1 / 1')
   // FEAT-114 §5b: the stock was bought at accept and is not refunded.
   const bought = c?.bought > 0 ? `<br><span class="mp-dim">Stock bought</span> <span class="mp-pay mp-bad">&minus;$${formatMoney(c.bought)}</span>` : ''
-  return `<span class="mp-big mp-bad">Abandoned</span>`
+  const lost = c?.kind === 'fragile' && !(c.health > 0)   // FEAT-405: the word says what happened to the load
+  return `<span class="mp-big mp-bad">${lost ? 'Cargo destroyed' : 'Abandoned'}</span>`
     + ` &nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${formatTime(r.elapsed)}</span>`
     + extra + cargo + bought
     // DEC-403: a demolition job's hits already paid their shares (r.payout), and they stay paid.
@@ -162,3 +166,6 @@ export function _upgradeRows (row) {
   if (!ups.length) return row('truck', 'stock', true)
   return ups.map((id, i) => row(i ? '' : 'truck', PARTS[id].name + (n[id] > 1 ? ` ×${n[id]}` : ''), !i)).join('')
 }
+
+/** FEAT-405 (DEC-768): the rank as the scroller's own coloured cell, ahead of the time on a result card. */
+export const _rankChip = (letter) => RANK_COLOR[letter] ? `<span class="mp-big mp-rank" style="background:${RANK_COLOR[letter]}">${letter}</span> &nbsp;` : ''

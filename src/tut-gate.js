@@ -76,6 +76,49 @@ function paint () {
     for (const el of document.querySelectorAll('.' + cls)) if (!want.has(el)) el.classList.remove(cls)
     for (const el of want) el.classList.add(cls)
   }
+  placeCard(s, hi)
+}
+
+/** FEAT-403 s8: ONE placement rule for the lesson card. It never covers what it teaches: the ringed controls (`hi`) and the
+ *  screen each sits in (the offer panel round Accept, the shop round its rows, the gauge cluster). Tries the default spot,
+ *  then slid sideways, then the top of the screen; every spot is fully in view (8 px gutter) and the least-overlap one wins. The skip badge is an obstacle too. Rects are viewport px; a card inside the --ui-zoom layer takes
+ *  its translate in zoomed px, so the shift divides by z = rect width / offsetWidth. */
+const FILLS = 0.6   // a screen this much of the viewport (the map, the shop at Big) cannot be cleared
+const ROWS = '#mission-panel'
+const SCREEN = '#mission-panel, #svc-screen, #inv-screen, #dmg-screen, #map-window, #camp-panel, #recovery-card'
+let _shift = [0, 0]   // viewport px the card is now moved by (so the next look measures where it WOULD sit)
+const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+function placeCard (s, hi) {
+  const dp = document.getElementById('dialogue-panel')
+  if (!dp || dp.style.display !== 'block' || dp.getAnimations().length) return
+  const me = dp.getBoundingClientRect()
+  if (!me.width) return
+  const z = me.width / dp.offsetWidth
+  const home = { left: me.left - _shift[0], right: me.right - _shift[0], top: me.top - _shift[1], bottom: me.bottom - _shift[1] }
+  const rings = s?.hi ? [...hi] : []
+  const fills = e => { const r = e.getBoundingClientRect(); return r.width * r.height >= FILLS * innerWidth * innerHeight }
+  // Obstacles: what the card teaches, and what is drawn over a card (the skip badge). The offer panel's rows (title, pays, accept) are
+  // read as a whole, so they count even when the panel fills the view.
+  const parts = e => e.matches(ROWS) && fills(e) ? [...e.children] : [e]
+  const teach = [...new Set([...rings, ...rings.map(e => e.closest(SCREEN))].filter(Boolean))]
+    .filter(e => e.checkVisibility() && (rings.includes(e) || !fills(e) || e.matches(ROWS))).flatMap(e => rings.includes(e) ? [e] : parts(e))
+    .map(e => e.getBoundingClientRect())
+  const prot = teach.concat(['skip-hint', 'hint-toast'].map(id => document.getElementById(id)).filter(e => e?.checkVisibility() && getComputedStyle(e).opacity > 0.1).map(e => e.getBoundingClientRect()))
+  const g = 8, gap = 12, w = home.right - home.left, h = home.bottom - home.top   // g: gutter to the viewport edge, gap: to anything it must not cover
+  const clamp = ([dx, dy]) => [Math.min(Math.max(dx, g - home.left), innerWidth - g - w - home.left), Math.min(Math.max(dy, g - home.top), innerHeight - g - h - home.top)]
+  const cost = ([dx, dy]) => prot.reduce((n, p) => n + Math.max(0, Math.min(home.right + dx, p.right + gap) - Math.max(home.left + dx, p.left - gap)) * Math.max(0, Math.min(home.bottom + dy, p.bottom + gap) - Math.max(home.top + dy, p.top - gap)), 0)
+  // Every candidate lies fully in view; the least-overlap one wins, the earlier on a tie (the default spot first). The top
+  // spot also comes slid clear of the skip badge (centred at the top) and under it.
+  let to = [[0, 0]]
+  if (prot.length) {
+    const L = Math.min(...(teach.length ? teach : prot).map(p => p.left)), R = Math.max(...(teach.length ? teach : prot).map(p => p.right)), B = document.getElementById('skip-hint')?.getBoundingClientRect()
+    to = [[0, 0], [L - gap - home.right, 0], [R + gap - home.left, 0], [0, g - home.top]]
+    if (B?.width) to.push([0, B.bottom + gap - home.top], [B.left - gap - home.right, g - home.top], [B.right + gap - home.left, g - home.top])
+  }
+  to = to.map(clamp).reduce((best, c) => cost(c) < cost(best) ? c : best)
+  if (to[0] === _shift[0] && to[1] === _shift[1]) return
+  _shift = to
+  dp.style.translate = to[0] || to[1] ? `${to[0] / z}px ${to[1] / z}px` : ''
 }
 
 /** Install once. `getStep()` → null (no tutorial: nothing locked) or the step ({ allow?, hi? }). */

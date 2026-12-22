@@ -1,6 +1,6 @@
 # HANDOFF 2026-08-23 — SM-3 damage model, READY TO MERGE
 
-**Worktree:** `/Users/ledogen/CodeShit/CarGame-damage` · **branch** `feature/damage` · **dev server**
+**Worktree:** `~/CodeShit/CarGame-damage` · **branch** `feature/damage` · **dev server**
 `http://localhost:3686`. 39 commits ahead of main, 47 files, ~5.0k insertions.
 
 **Gate status: `npm run test:all` green, 61/61** at the last full run; every commit since has been

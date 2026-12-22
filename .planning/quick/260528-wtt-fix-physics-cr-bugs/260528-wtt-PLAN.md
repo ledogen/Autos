@@ -123,12 +123,12 @@ Fixed: wrap click + removeChild + revokeObjectURL in try/finally so revokeObject
   </action>
   <verify>
     <automated>
-      grep -n "inertiaRoll\|inertiaPitch\|inertiaYaw" /Users/ledogen/CodeShit/CarGame/src/physics.js
+      grep -n "inertiaRoll\|inertiaPitch\|inertiaYaw" ~/CodeShit/CarGame/src/physics.js
       # Expected output shows:
       #   angularVelocity.x line contains inertiaRoll
       #   angularVelocity.y line contains inertiaYaw
       #   angularVelocity.z line contains inertiaPitch
-      grep -n "DRIVE_DEAD_ZONE" /Users/ledogen/CodeShit/CarGame/src/physics.js
+      grep -n "DRIVE_DEAD_ZONE" ~/CodeShit/CarGame/src/physics.js
       # Expected: the longVel < -DRIVE_DEAD_ZONE line includes isRear ? ... : 0
     </automated>
   </verify>
@@ -166,11 +166,11 @@ Fixed: wrap click + removeChild + revokeObjectURL in try/finally so revokeObject
   </action>
   <verify>
     <automated>
-      grep -n "slipAngleCalc\|atan2.*latVel" /Users/ledogen/CodeShit/CarGame/src/tire.js
+      grep -n "slipAngleCalc\|atan2.*latVel" ~/CodeShit/CarGame/src/tire.js
       # Expected: no matches (internal recomputation removed)
-      grep -n "slipAngle" /Users/ledogen/CodeShit/CarGame/src/tire.js
+      grep -n "slipAngle" ~/CodeShit/CarGame/src/tire.js
       # Expected: only the parameter name and its use in the raw = line
-      grep -n "computeLateralForce" /Users/ledogen/CodeShit/CarGame/src/physics.js
+      grep -n "computeLateralForce" ~/CodeShit/CarGame/src/physics.js
       # Expected: call site now passes a computed slipAngle variable, not literal 0
     </automated>
   </verify>
@@ -204,7 +204,7 @@ Fixed: wrap click + removeChild + revokeObjectURL in try/finally so revokeObject
   </action>
   <verify>
     <automated>
-      grep -n "revokeObjectURL\|try\|finally" /Users/ledogen/CodeShit/CarGame/src/logger.js
+      grep -n "revokeObjectURL\|try\|finally" ~/CodeShit/CarGame/src/logger.js
       # Expected: revokeObjectURL appears inside a finally block, not after a.click()
     </automated>
   </verify>

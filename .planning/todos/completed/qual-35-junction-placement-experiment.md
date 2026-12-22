@@ -110,7 +110,7 @@ touches `src/` until the owner rules.
 
 ## Phase 0 result (Spare, 2026-11-06) — measured; recommendation: leave it
 
-**Page:** https://claude.ai/artifact/H96gBEYDd85r4jZPiz97G4: the report, bill first; the full-redesign view (item 7);
+**Page:** [link removed]: the report, bill first; the full-redesign view (item 7);
 15 maps (10 biggest movers + 5 typical, random seeds, T = 500), with the router's own lines from the new junction.
 **Data:** `wip/qual-35/out/` (`report.txt`, `report.json`, `*.jsonl`); the first pass is kept in `out-v1/` (timing and
 invariance). Tools: `place.mjs`, `report.mjs`, `split.mjs` (thread split), `sheet-data.mjs`, `gen-page.mjs`,

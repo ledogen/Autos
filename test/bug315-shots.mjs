@@ -2,20 +2,22 @@
 // set 'jank', the 8 worst set-back pads by its combined score (bank, ground over the roofline, driveway grade and tilt, a
 // bend, the pad's angle), each captioned with its numbers. Older census files carry per-SETTING picks (cut / fill).
 //   tools/chrome-slot.sh node test/bug315-shots.mjs [--census=<census.json>] [--out=<dir>] [--port=<vite port>] [--only=<set>] [--seed=<s>]
-//   (BUG-320, one site: --only=jank --seed=3743571790 --out=/Users/ledogen/CodeShit/CarGame/wip/bug-320/shots)
+//   (BUG-320, one site: --only=jank --seed=3743571790 --out=~/CodeShit/CarGame/wip/bug-320/shots)
 // Starts its own Vite on --port (this checkout) unless one already answers there. Per (setting, seed) it boots a story run
 // on the seed with the setting's knobs in the live params (RANGER_PARAMS, what the debug panel's sliders write) BEFORE the
 // run's POIs build, skips the tutorial card, holds the clock at 13:00, hides every DOM overlay and the POI halos, and frames
 // each pick twice: ROAD, a driver's eye 25 m back along the road in the pad's lane; HIGH, 35 deg down from the road side at
 // 40 deg off square, near enough that the pad is a third of the frame. Files: <out>/<setting>/<cut|fill>-<seed>-<road|high>.png,
 // a contact sheet <out>/<setting>.png (two per row, captioned), and shots.json.
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { launchChrome, connect, sleep, until } from './lib/cdp.mjs'
 
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
-const CENSUS = arg('census', '/Users/ledogen/CodeShit/CarGame/wip/bug-315/census3.json')
-const OUT = arg('out', '/Users/ledogen/CodeShit/CarGame/wip/bug-315/shots'), PORT = +arg('port', 8315), CDP = +arg('cdp', 9315)
+const CENSUS = arg('census', join(homedir(), 'CodeShit/CarGame/wip/bug-315/census3.json'))
+const OUT = arg('out', join(homedir(), 'CodeShit/CarGame/wip/bug-315/shots')), PORT = +arg('port', 8315), CDP = +arg('cdp', 9315)
 const { shots } = JSON.parse(readFileSync(CENSUS, 'utf8'))
 const only = arg('only', null)
 const seedOnly = arg('seed', null)

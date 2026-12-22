@@ -1,0 +1,444 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PERF-59 LOD strategy</title>
+<!-- Dive for PERF-59 (DEC-726, DEC-729): the paper study of a strategic LOD system. Built from the code on
+     land/perf-59-far-draw @ e9bbbf74 (option A, the far ring) and the measured numbers in the repo: PERF-41, PERF-55,
+     PERF-56, the option-A view-cost run (wip/perf-59/view-cost/results.json) and .planning/perf/history.jsonl.
+     Every number not marked "measured" is an estimate. Public repo: design questions only, nothing private.
+     Rules for the prose: CLAUDE.md, Communicating with the owner. -->
+<h1>PERF-59: turning the bare-minimum LOD into a strategic one</h1>
+<p>LOD means level of detail: drawing a thing more cheaply the further away it is. Today the game has two LOD steps.
+Trees go from 3D to one flat billboard, and the land goes from the detailed chunks to one coarse far ring (option A,
+built on the branch). You asked for three things at once: see further (Normal and Low first), look better, and keep
+the frame cost where it is. This page prices each technique against the measured cost of today's frame. It then
+proposes a plan per quality tier and a build order.</p>
+<p><b>The short answer.</b></p>
+<ul>
+<li>The near half of today's system is fine. The 3D trees, the billboards and the detailed chunks are where they
+should be for this GPU.</li>
+<li>Impostors moved closer to the player would <i>not</i> win back performance on an Apple GPU (section 3). The
+frame's cost is per pixel, and triangles are nearly free.</li>
+<li>The far half is where the gain is. Three pieces get Normal from 184 m to about 3 km:
+  <ul>
+  <li>nested coarse terrain rings;</li>
+  <li>a fog that thins with height, so ridges stand clear of hazy valleys;</li>
+  <li>a "far forest" of billboards and a canopy shell, so distant hills are not bare.</li>
+  </ul></li>
+<li>Expected cost: Normal about +2 to +8 % GPU against today's main. Low about 4 to 10 % <i>cheaper</i>, because far
+land costs less to draw than the sky it covers (measured on Low).</li>
+<li>Most of option A's measured +6.5 % on Normal is probably gone already, or cheap to remove. It looks like the
+cost of a <code>discard</code> that ended up in materials that never needed it (section 2). If so, that funds most of
+the plan.</li>
+</ul>
+
+<h2>0. Measured on 2026-12-15 (the browser run you asked for)</h2>
+<p>Three runs on the MacBook Air, quiet machine, after the stripe fix (e9bbbf74). GPU load is active cycles (busy share × clock), the
+project's rule; it is not watts. Two reps, seed 1172941705 plus two more seeds for the A/B. Run-to-run noise is about ±3 % (±5 % on Low,
+where the numbers are small), so a gap under that is no gap.</p>
+<p><b>Option A (the far ring) against main, after the fix:</b></p>
+<table>
+<tr><th>Tier</th><th>Near view</th><th>Vista view</th></tr>
+<tr><td>Low</td><td>−4.9 %</td><td>−10.0 %</td></tr>
+<tr><td>Normal</td><td>+3.8 %</td><td>+3.7 %</td></tr>
+<tr><td>High</td><td>+1.4 %</td><td>−0.9 %</td></tr>
+<tr><td>Ultra</td><td>+2.6 %</td><td>+1.1 %</td></tr>
+</table>
+<p>So the fix took A's Normal cost from +6.5 % to about +3.8 %. Low is cheaper than today, as predicted: far land costs less than sky.
+High is inside the noise. Draw calls are within ±1 of main on Normal and above; Low has 8 fewer.</p>
+<p><b>Where the GPU time goes (share lost when one layer is hidden), option A build:</b></p>
+<table>
+<tr><th>Layer</th><th>Low</th><th>Normal</th><th>High</th></tr>
+<tr><td>Near terrain chunks</td><td>28–38 %</td><td>49–57 %</td><td>48–56 %</td></tr>
+<tr><td>Ground cover (grass)</td><td>10–11 %</td><td>6–8 %</td><td>14–15 %</td></tr>
+<tr><td>Props (rocks, bushes, logs, signs)</td><td>10–11 %</td><td>4–5 %</td><td>8–10 %</td></tr>
+<tr><td>3D trees</td><td>2–3 %</td><td>0–1 %</td><td>2 %</td></tr>
+<tr><td>Tree billboards</td><td>about 0 %</td><td>about 0–2 %</td><td>about 0–2 %</td></tr>
+<tr><td>Far ring</td><td>about 0 %</td><td>about 2–5 %</td><td>about 0–1 %</td></tr>
+</table>
+<p>(Near and vista views; the sky view is left out because it is mostly sky.) The headline: <b>trees are cheap</b> (3D and billboards
+together under about 5 % on every tier), and <b>the near terrain is half the GPU frame</b> on Normal and High. So better billboards or
+impostors can be judged on looks, not cost; and if frame time is to be won back, the lever is the near terrain's shading, not the
+trees. This supports section 3's finding that moving impostors closer would not pay.</p>
+<p><b>The grass cover's discard</b> (the per-pixel cut-out section 2 suspected): not settled. Its share was +4 points higher than
+main's in the near view, +3 in the vista and 6 lower in the sky view, which is inside the noise. Its cost is under about 4 %, if
+any; removing the discard stays a cheap fix, not a big win.</p>
+<p>Raw logs: wip/perf-59/measure-12-15.log, results in wip/perf-59/view-cost-e9bb, lod-split-ab, lod-split-tiers (not in git).</p>
+
+<h2>1. Where today's frame goes (measured)</h2>
+<p>All GPU numbers are <b>active cycles</b>: GPU busy share × clock in MHz, the PERF-40 metric. The M4's GPU changes its
+clock with load (DVFS, dynamic voltage and frequency scaling), so milliseconds mislead. As a conversion, 1 Mcycle per
+frame is about 0.68 ms of GPU time at the M4's top clock of 1470 MHz, and more at lower clocks.</p>
+<table>
+<tr><th>tier</th><th>render lines</th><th>GPU, drive (owner canvas, PERF-55)</th><th>per frame</th><th>Air thermal</th><th>fixed views, main → A (view-cost, measured)</th><th>draw calls (A)</th><th>triangles (A)</th></tr>
+<tr><td>Low</td><td>720</td><td>181 Mcyc/s</td><td>3.0 Mcyc</td><td>level 0</td><td>154 → 142 (−8 %)</td><td>106</td><td>370 k</td></tr>
+<tr><td>Normal</td><td>1200</td><td>674 Mcyc/s</td><td>11.3 Mcyc (≈ 7.7 ms at top clock)</td><td>level 0</td><td>382 → 407 (+6.5 %)</td><td>122</td><td>561 k</td></tr>
+<tr><td>High</td><td>1400 (DEC-485)</td><td>1062 Mcyc/s</td><td>17.7 Mcyc</td><td>level 0</td><td>531 → 546 (+3 %)</td><td>174</td><td>1.25 M</td></tr>
+<tr><td>Ultra</td><td>native</td><td>not measured at the owner canvas</td><td></td><td></td><td>716 → 736 (+3 %)</td><td>218</td><td>1.69 M</td></tr>
+</table>
+<p>What the frame is made of (PERF-41, switches turned off one at a time on Normal, two seeds):</p>
+<ul>
+<li>Hiding the terrain saves 50–60 %. Its <b>fragment shader</b> is the big item. A fragment is one pixel's run of the
+shader, so this cost scales with pixels covered, not with triangles.</li>
+<li>All props hidden saves 12–28 %. The grass, sage and rye cover alone is 7–20 % of that.</li>
+<li>Hiding 400 k+ prop triangles saved less than the terrain shader did. On this GPU triangles are cheap.</li>
+<li>Resolution is the largest single lever: 76 % of High's extra cost over Normal (PERF-55).</li>
+</ul>
+<p><b>The Air's budget for High.</b> High at 1400 lines runs at 1062 Mcyc/s and stays at thermal level 0. At 1600 lines
+(1242 Mcyc/s) one seed reached level 2, which is the throttling state. So High has roughly +5 % of headroom on the
+Air before it starts to throttle. That is the hard number every High item below has to fit inside.</p>
+
+<h2>2. Today's layers per tier, and what option A costs</h2>
+<table>
+<tr><th>tier</th><th>chunks built (ring + warm)</th><th>3D trees to</th><th>billboards to</th><th>content dissolves</th><th>far ring land to (A)</th><th>fog density (exp²)</th><th>other</th></tr>
+<tr><td>Low</td><td>5×5 (1 + 1)</td><td>32 m</td><td>120 m</td><td>60–120 m</td><td>247 m, 8 m grid</td><td>0.008</td><td>no shadows, no detail shader, no bake, no cover, no clouds</td></tr>
+<tr><td>Normal</td><td>7×7 (2 + 1)</td><td>96 m</td><td>184 m</td><td>120–184 m</td><td>494 m, 8 m grid</td><td>0.004</td><td>cover fades 50–110 m</td></tr>
+<tr><td>High</td><td>13×13 (3 + 3)</td><td>160 m</td><td>376 m</td><td>312–376 m</td><td>733 m, 16 m grid</td><td>0.0027</td><td>cover ×1.6, 80–150 m</td></tr>
+<tr><td>Ultra</td><td>17×17 (4 + 4)</td><td>160 m</td><td>504 m</td><td>440–504 m</td><td>989 m (the 1 km far plane), 16 m grid</td><td>0.002</td><td>cover ×2.2, 100–190 m</td></tr>
+</table>
+<p>Each chunk is 64 m square at 1 m spacing (8,192 triangles), the same everywhere it is built. Props are one
+instanced mesh per variant. <b>Instancing</b> means one draw call draws every copy of a mesh. There are about 62 of
+these meshes, whatever the ring size. Rocks, bushes and logs end at the prop ring, inside the dissolve band, so they
+still pop (a known limit of A).</p>
+<figure>
+<svg viewBox="0 0 620 290" role="img" aria-label="Layers by distance for each tier, today and proposed, on a log distance axis from 10 m to 12 km">
+<g font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#8b94a3">
+<line x1="70" y1="238" x2="600" y2="238" stroke="#646c7a"/>
+<line x1="70" y1="234" x2="70" y2="242" stroke="#646c7a"/><text x="60" y="254">10 m</text>
+<line x1="240" y1="234" x2="240" y2="242" stroke="#646c7a"/><text x="226" y="254">100 m</text>
+<line x1="410" y1="234" x2="410" y2="242" stroke="#646c7a"/><text x="400" y="254">1 km</text>
+<line x1="580" y1="234" x2="580" y2="242" stroke="#646c7a"/><text x="568" y="254">10 km</text>
+<text x="0" y="21">Low now</text><text x="0" y="41">Low plan</text>
+<text x="0" y="76">Norm now</text><text x="0" y="96">Norm plan</text>
+<text x="0" y="131">High now</text><text x="0" y="151">High plan</text>
+<text x="0" y="186">Ultra now</text><text x="0" y="206">Ultra plan</text>
+</g>
+<g>
+<!-- Low now: 3D 32, bb 120, land 247 -->
+<rect x="70" y="10" width="86" height="14" fill="#2f8f4e"/><rect x="156" y="10" width="98" height="14" fill="#7ccf8a"/><rect x="254" y="10" width="53" height="14" fill="#c9a66b"/>
+<!-- Low plan: 3D 32, bb 120, canopy rings 1.5 km, ridges optional -->
+<rect x="70" y="30" width="86" height="14" fill="#2f8f4e"/><rect x="156" y="30" width="98" height="14" fill="#7ccf8a"/><rect x="254" y="30" width="186" height="14" fill="#5f7f4f"/><rect x="440" y="30" width="154" height="14" fill="none" stroke="#8b94a3" stroke-dasharray="4 3"/>
+<!-- Normal now: 3D 96, bb 184, land 494 -->
+<rect x="70" y="65" width="167" height="14" fill="#2f8f4e"/><rect x="237" y="65" width="48" height="14" fill="#7ccf8a"/><rect x="285" y="65" width="73" height="14" fill="#c9a66b"/>
+<!-- Normal plan: 3D 96, bb 184, far bb 450, canopy 3 km, ridges 12 km -->
+<rect x="70" y="85" width="167" height="14" fill="#2f8f4e"/><rect x="237" y="85" width="48" height="14" fill="#7ccf8a"/><rect x="285" y="85" width="66" height="14" fill="#c4ecb0"/><rect x="351" y="85" width="140" height="14" fill="#5f7f4f"/><rect x="491" y="85" width="103" height="14" fill="#8b94a3"/>
+<!-- High now: 3D 160, bb 376, land 733 -->
+<rect x="70" y="120" width="205" height="14" fill="#2f8f4e"/><rect x="275" y="120" width="63" height="14" fill="#7ccf8a"/><rect x="338" y="120" width="49" height="14" fill="#c9a66b"/>
+<!-- High plan: 3D 160, bb 376, far bb 700, canopy 4 km, ridges -->
+<rect x="70" y="140" width="205" height="14" fill="#2f8f4e"/><rect x="275" y="140" width="63" height="14" fill="#7ccf8a"/><rect x="338" y="140" width="46" height="14" fill="#c4ecb0"/><rect x="384" y="140" width="128" height="14" fill="#5f7f4f"/><rect x="512" y="140" width="82" height="14" fill="#8b94a3"/>
+<!-- Ultra now: 3D 160, bb 504, land 989 -->
+<rect x="70" y="175" width="205" height="14" fill="#2f8f4e"/><rect x="275" y="175" width="84" height="14" fill="#7ccf8a"/><rect x="359" y="175" width="50" height="14" fill="#c9a66b"/>
+<!-- Ultra plan: 3D 160, bb 504, far bb 1 km, canopy 6 km, ridges -->
+<rect x="70" y="195" width="205" height="14" fill="#2f8f4e"/><rect x="275" y="195" width="84" height="14" fill="#7ccf8a"/><rect x="359" y="195" width="51" height="14" fill="#c4ecb0"/><rect x="410" y="195" width="132" height="14" fill="#5f7f4f"/><rect x="542" y="195" width="52" height="14" fill="#8b94a3"/>
+</g>
+<g font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#8b94a3">
+<rect x="0" y="266" width="10" height="10" fill="#2f8f4e"/><text x="14" y="275">3D trees</text>
+<rect x="80" y="266" width="10" height="10" fill="#7ccf8a"/><text x="94" y="275">billboards</text>
+<rect x="176" y="266" width="10" height="10" fill="#c4ecb0"/><text x="190" y="275">far billboards</text>
+<rect x="296" y="266" width="10" height="10" fill="#c9a66b"/><text x="310" y="275">bare land</text>
+<rect x="384" y="266" width="10" height="10" fill="#5f7f4f"/><text x="398" y="275">rings + canopy</text>
+<rect x="510" y="266" width="10" height="10" fill="#8b94a3"/><text x="524" y="275">ridge bands</text>
+</g>
+</svg>
+<figcaption>Log distance axis. "Now" is the branch with option A. The dashed box on Low is optional ridge bands. Every
+"plan" distance is a proposal (section 5 and the questions).</figcaption>
+</figure>
+<p><b>Why A costs +6.5 % on Normal but −8 % on Low.</b> The far ring itself is cheap. It is 25 k triangles, one draw
+call, and a plain lit vertex-colour material. On Low it covers sky pixels, and those turned out to cost more than the
+land drawn over them. The suspect on Normal is the <b>content dissolve</b>. A puts a <code>discard</code> (a shader
+instruction that throws a pixel away) into every material not marked as land.</p>
+<p>On Apple GPUs a material that <i>can</i> discard loses <b>hidden-surface removal</b>, so the GPU then shades pixels
+that end up hidden behind others. Hidden-surface removal is the tile-based GPU's trick of shading only the frontmost
+pixel. Two materials carried that discard without needing it:</p>
+<ol>
+<li><b>The baked terrain, at the time of the measurement.</b> The cost run (12-14, 11:58) came before the stripe fix
+e9bbbf74 (12-15). That fix restored the land mark on the baked chunk materials, which had lost it in a material copy.
+So on the measured build, every baked chunk, the most expensive material in the scene, carried the discard. That
+fits the pattern: Low has no bake and got 8 % cheaper. Normal, whose chunks are all inside the bake window, rose most.
+Ultra, whose outer chunks are unbaked, rose least. This one may already be fixed.</li>
+<li><b>The grass cover, still today.</b> The cover never reaches the dissolve band: it ends at 110 m, and the band
+starts at 120 m. Compiling the dissolve only into materials that can reach the band is a small change with no change
+to the look.</li>
+</ol>
+<p>Expected: most of the +6.5 % comes back (estimate). Two runs in the appendix settle it. The first re-runs the
+existing cost tool on e9bbbf74. The second compares the grass layer's cost on main and on A.</p>
+
+<h2>3. Trees and props: distance tiers</h2>
+<h3>3a. What each tree tier costs</h3>
+<p>Pixel size sets everything here. A typical tree is about 13 m tall and 5 m wide (pine and aspen sizes in
+<code>data/flora.js</code>). On Normal (1200 lines, 60° field of view) a 13 m tree is:</p>
+<table>
+<tr><th>distance</th><th>64 m</th><th>100 m</th><th>184 m</th><th>300 m</th><th>500 m</th><th>1 km</th><th>2 km</th></tr>
+<tr><td>height on screen, Normal</td><td>211 px</td><td>135 px</td><td>73 px</td><td>45 px</td><td>27 px</td><td>14 px</td><td>7 px</td></tr>
+</table>
+<p>Low (720 lines) is 0.6× these, and High is 1.17×. Individual trees read to about 1 km. Past that a forest is a
+texture.</p>
+<table>
+<tr><th>tier of tree</th><th>cost per tree</th><th>where its cost goes</th><th>visual limit</th></tr>
+<tr><td>3D (today, to 96 m on Normal)</td><td>146–206 triangles, opaque</td><td>vertex work, which is cheap here; pixels are cheap opaque Lambert shading</td><td>none</td></tr>
+<tr><td>single-view billboard (today)</td><td>2 triangles, 2 texture reads per pixel, alpha cut-out</td><td>pixels. The quad is <i>square</i> (side = the tree's height), so about two thirds of it is thrown away by <code>discard</code></td><td>turns to face you as you pass; wrong from above (a vertical card seen from 45 m up)</td></tr>
+<tr><td>multi-view impostor (3b)</td><td>2 triangles, 4–6 texture reads per pixel</td><td>pixels, plus texture memory</td><td>blur when the tree is taller on screen than one baked view</td></tr>
+<tr><td>canopy shell (3d)</td><td>0 extra: lifted far-ring vertices</td><td>nothing new</td><td>a forest carpet, no single trees; fine below ~20 px tall</td></tr>
+</table>
+<p><b>Can impostors move closer and cut 3D tree cost? Probably not, on this GPU.</b> Three reasons:</p>
+<ol>
+<li>The 3D trees are a small part of the frame. All props together are 12–28 %, and the cover is 7–20 % of that.
+That leaves the 3D trees, rocks and bushes at a few percent. Even replacing every 3D tree with an impostor buys at
+most that few percent.</li>
+<li>Near the player an impostor is <i>large</i> on screen. A cut-out quad then costs more per pixel than the opaque 3D
+tree it replaces, because the cut-out loses hidden-surface removal and the 3D tree does not.</li>
+<li>Sharpness. At 64 m a tree is 211 px tall. A crisp impostor at that range needs 256 px views. An 8×8 set of those
+for 8 variants is about 350 MB of texture memory. The faceted art style shows the blur first.</li>
+</ol>
+<p>The probe in the appendix measures the 3D tree share directly. If it comes back at 5 % or more on Normal, this is
+worth revisiting.</p>
+
+<h3>3b. Multi-view and octahedral impostors</h3>
+<p>An <b>impostor</b> is a picture of a 3D object, baked from several directions, drawn on a quad. The quad shows the
+baked view nearest the real view direction and blends between neighbours. <b>Octahedral</b> means the views sit on a
+grid folded over a half sphere, so one texture holds every direction from the horizon to straight down. Each pixel
+then blends the three nearest views.</p>
+<table>
+<tr><th>kind</th><th>views per variant</th><th>texture memory, 8 tree variants (colour + normal + mips)</th><th>texture reads per pixel</th><th>sharp up to</th><th>fixes</th></tr>
+<tr><td>today: 1 side view, relit live</td><td>1</td><td>~10 MB</td><td>2</td><td>256 px</td><td>—</td></tr>
+<tr><td>8 directions round, one height ("the eight views")</td><td>8 at 128 px</td><td>~11–17 MB</td><td>4 (2 views blended)</td><td>128 px: Normal past ~105 m</td><td>trees no longer turn as you pass</td></tr>
+<tr><td>half-sphere octahedral 6×6</td><td>36 at 96 px</td><td>~28 MB</td><td>6 (3 views)</td><td>96 px: Normal past ~140 m</td><td>correct from any height, including the 45 m vista</td></tr>
+<tr><td>half-sphere octahedral 8×8</td><td>64 at 128 px</td><td>~89 MB</td><td>6</td><td>Normal past ~105 m</td><td>same, sharper</td></tr>
+</table>
+<p>Cost, all estimates:</p>
+<ul>
+<li>The view choice and blend weights are worked out per quad corner in the vertex shader, so the pixel cost is only
+the extra texture reads.</li>
+<li>That roughly doubles a billboard pixel's cost. With billboards at an estimated 2–8 % of Normal today, the switch
+adds about +1 to +4 %.</li>
+<li>The bake happens once at boot: 8 variants × 36–64 small renders, about 50–200 ms.</li>
+<li>Blending three views of an asymmetric aspen ghosts slightly mid-blend. A depth channel in the bake reduces it.</li>
+</ul>
+<p><b>Verdict:</b> a look upgrade for the 100–500 m band. It wins no performance. Pines and aspens are nearly
+round, so the single view is a fair stand-in from the road. The gain is mostly from high viewpoints. It fits High and
+Ultra later, and not Low.</p>
+<dive-q id="multiview" options="skip for now, revisit after the far forest (recommended) | build the 6×6 octahedral on High and Ultra after the far forest | prototype it now"></dive-q>
+
+<h3>3c. The far forest: billboards past the built edge</h3>
+<p>Today trees end at the built edge (184 m on Normal), and the far ring carries only a green tint. The far forest puts
+billboard trees on the far ring itself. Here is how it works:</p>
+<ul>
+<li>The terrain Worker runs the same pure tree scatter the near chunks use (<code>scatterTreePositions</code>), with the
+raw <code>height()</code>. So a tree's position is identical on both sides of the hand-off.</li>
+<li>Each tree's base height is read off the far ring's own grid, so the trunk sits on the land that is drawn.</li>
+<li>The road keep-out is applied on the main thread as the trees are committed, so none stand on a road.</li>
+<li>Beyond 300 m only one tree in two is kept, scaled up 1.2× to hold the canopy cover.</li>
+<li>The trees go into today's billboard pools. That means no new draw calls and no new texture.</li>
+</ul>
+<table>
+<tr><th>tier</th><th>far billboards to</th><th>instances (est.)</th><th>in view (est.)</th><th>GPU (est.)</th><th>Worker (est.)</th></tr>
+<tr><td>Low (option)</td><td>250 m</td><td>~1 k</td><td>~250</td><td>+1 to +3 %</td><td>2–4 ms per 64 m step</td></tr>
+<tr><td>Normal</td><td>450 m</td><td>~2.6–2.9 k</td><td>~700</td><td>+2 to +6 %</td><td>3–8 ms per 64 m step</td></tr>
+<tr><td>High</td><td>700 m</td><td>~4–5 k</td><td>~1.2 k</td><td>+2 to +4 % (smaller trees on screen)</td><td>4–10 ms</td></tr>
+<tr><td>Ultra</td><td>1 km</td><td>~9 k</td><td>~2 k</td><td>+3 to +6 %</td><td>6–14 ms</td></tr>
+</table>
+<p>Instances come from about 30 trees per chunk (<code>data/flora.js</code>: 4 clusters of 4–11). About a quarter of a
+ring is in view. Main-thread cost is the instance upload plus the road check, about 0.5–2 ms per 64 m step, spread
+over frames (estimate).</p>
+
+<h3>3d. The canopy shell: forest as terrain</h3>
+<p>Past the far billboards, forest vertices of the coarse rings are lifted by about 10 m and coloured canopy green, with
+a ±2 m per-vertex jitter for a broken top. It uses the same <code>biomeAt</code> rule the far ring already tints with.
+On a ridgeline that gives a fringe of treetops against the sky, not a bald hill.</p>
+<ul>
+<li>Cost: one more per-vertex value and about 0.5 ms more Worker time per rebuild. No GPU change.</li>
+<li>Limit: up close it reads as a carpet. It is used only where a tree is under about 25 px tall.</li>
+<li>Hand-off: over a 50 m band the billboards dissolve out while the shell rises in. The vertex shader does that by
+distance, so nothing pops.</li>
+</ul>
+<dive-q id="far-trees" options="far billboards to the table's distances, canopy shell beyond (recommended) | canopy shell only, no far billboards (cheapest, about 0 %) | far billboards all the way to the fog's end (most cost)"></dive-q>
+<dive-q id="low-trees" options="Low gets the canopy shell only (recommended: Low stays cheaper than today) | Low also gets far billboards to 250 m (+1 to +3 %)"></dive-q>
+
+<h3>3e. Two cheap fixes inside the existing billboards</h3>
+<ul>
+<li><b>Trim the quad.</b> The quad is square, with its side set by the tree's height. A 13 × 5 m tree fills about a
+third of it. Cutting the quad to the tree's own width (per variant, from the bake) removes about 60 % of billboard
+pixels. Expected −1 to −4 % on Normal (estimate). It looks identical. It also funds most of the far forest.</li>
+<li><b>Choose 3D or billboard in the shader.</b> Today a chunk's trees move between the 3D pool and the billboard pool
+when the camera crosses a chunk line. That is a main-thread re-commit, and it pops. Instead, trees within one chunk of
+the line can live in both pools. The vertex shader then shows each copy by its own distance, with a dither crossfade
+(a pixel pattern that mixes the two). That kills the swap pop and the re-commit work. It may also be part of what the
+owner's Windows machine stutters on (PERF-50, not yet attributed). Cost: the extra vertex work of the doubled band,
+under 1 % (estimate).</li>
+</ul>
+
+<h2>4. Terrain: one far ring, nested rings, or a clipmap</h2>
+<p>Today's far ring is one grid (8 m on Low and Normal, 16 m on High and Ultra) from the built edge to where the fog
+closes. To reach kilometres, the grid has to coarsen with distance. Spacing = distance ÷ 32 keeps the height error
+at 2–5 px on screen (the branch's probe: 8 m spacing has a 0.48 m p95 error, 16 m has 1.41 m). The three ways to
+organise that:</p>
+<table>
+<tr><th>scheme</th><th>what it is</th><th>fit here</th></tr>
+<tr><td>one ring (A)</td><td>one spacing to the end</td><td>fine to ~1 km. Past that the triangle count grows with the square of the reach.</td></tr>
+<tr><td>nested rings (B)</td><td>rings at 8, 16, 32, 64, 128 m, each twice the size of the one inside. Each is a plain mesh built in the terrain Worker, snapped to its own grid, rebuilt only when the camera crosses that grid's spacing.</td><td><b>good.</b> The same code as A, run once per level.</td></tr>
+<tr><td>GPU clipmap</td><td>the same rings, but one fixed grid mesh per level, with heights read from a texture in the vertex shader. Only an L-shaped strip of that texture is updated as you move.</td><td>no gain. Its advantage is a smaller upload per step, and our uploads are already small. It needs a height texture we would have to build anyway.</td></tr>
+</table>
+<p>Nested rings by tier (estimates from the branch's probe, spacing = distance ÷ 32, about 18 k triangles per
+doubling of distance). Each starts at the edge of the built chunk square, as A does:</p>
+<table>
+<tr><th>tier</th><th>rings from → to</th><th>levels</th><th>triangles (A's ring included)</th><th>draw calls vs A</th><th>Worker, full rebuild</th><th>Worker, per 64 m step</th><th>vertex memory</th></tr>
+<tr><td>Low (÷ 16, coarser)</td><td>160 m → 1.5 km</td><td>4</td><td>~15 k</td><td>+1</td><td>~5 ms</td><td>~3 ms</td><td>~0.6 MB</td></tr>
+<tr><td>Normal</td><td>224 m → 3 km</td><td>5</td><td>~68 k</td><td>+1 to +2</td><td>~13 ms</td><td>~6.5 ms (A measured)</td><td>~1.6 MB</td></tr>
+<tr><td>High</td><td>416 m → 4 km</td><td>4</td><td>~60 k</td><td>+1 to +2</td><td>~12 ms</td><td>~3 ms (A measured 2.9)</td><td>~1.5 MB</td></tr>
+<tr><td>Ultra</td><td>544 m → 6 km</td><td>4–5</td><td>~63 k</td><td>+1 to +2</td><td>~13 ms</td><td>~5 ms (A measured 4.7)</td><td>~1.6 MB</td></tr>
+</table>
+<p>GPU: about −1 to +1 % (estimate). The rings cover sky pixels with a cheap material, and on Low A measured that as a
+saving. The inner ring stays its own mesh, because it changes every 64 m. The outer levels can be merged into one
+mesh and one draw call, since they change only every few hundred metres.</p>
+<p><b>Joining the levels.</b></p>
+<ul>
+<li><b>Geomorphing</b> blends each vertex's height toward the coarser level's height over a band at the ring's outer
+edge. The Worker stores the coarse height as one extra value per vertex (4 bytes), and the vertex shader mixes by
+distance. So the outer edge of every level matches the next level exactly, and a re-centre never pops.</li>
+<li><b>Seams.</b> Morphing makes the edges match, but the edge vertex counts still differ, so hairline cracks can
+show. Two fixes exist:
+  <ul>
+  <li><b>stitching</b>: a strip of triangles that joins the two vertex counts. Exact, but one more mesh rule per
+  level pair.</li>
+  <li><b>skirts</b>: a short wall hanging down from each ring's edge (A already has a 40 m one at the near seam).</li>
+  </ul>
+  Recommended: morph plus a short 2–5 m skirt. Stitching costs more code for no visible difference.</li>
+<li><b>Far plane.</b> The camera's far clipping distance is 1 km today and has to go to about 4–6 km. Depth precision
+barely moves. With the near plane at 0.1 m, the depth step at distance z is about z² ÷ (0.1 m × 2²⁴), whatever the
+far plane: 2 cm at 184 m, 1.3 m at 1.5 km, 9.5 m at 4 km. That is fine for land.
+  <ul>
+  <li>The branch ticket's reversed-depth or two-pass ideas are not needed.</li>
+  <li>The cloud layer's depth trick (<code>clouds.js</code>) is written against today's far plane and has to be
+  re-derived.</li>
+  <li>Avoid a logarithmic depth buffer. It writes depth from the pixel shader, which costs hidden-surface removal on
+  every material.</li>
+  </ul></li>
+<li><b>Shade past 256 m.</b> The terrain's sun shadow ends at ±256 m. At low sun, km-distant valleys would glow where
+they should be dark. A per-vertex horizon shadow fixes it: the Worker marches each ring vertex toward the sun across
+the ring's own grid. That is about 10–20 ms per update, redone every ~1° of sun movement, at 0 GPU cost (estimate).
+It matters most at dawn and dusk.</li>
+</ul>
+
+<h2>5. Fog: haze that thins with height</h2>
+<p>The fog colour is already right. It is the sky's own colour in each view direction (the fog cube, DEC-286), so fogged
+land fades into the sky behind it. What reads as a teal wall is the <i>curve</i>. On Normal the exp² haze is 47 %
+opaque at 200 m, and it closes completely at the ring.</p>
+<p>The proposal is a <b>height fog</b>. Fog density falls off exponentially with altitude, with a scale height of about
+200 m (tuned on the look). The fog along a view ray then has a closed form:
+<code>τ = σ₀·e^(−(y₀ − y_ref)/H) · H/k · (1 − e^(−k·d/H))</code>, for a ray rising k metres per metre over distance d.
+The opacity is 1 − e^(−τ). An edge term then closes it to 100 % between 60 % and 100 % of the last ring's reach, so
+the end of the land is never seen. Valleys and level views fill with haze; ridges above you stay clear.</p>
+<figure>
+<svg viewBox="0 0 600 210" role="img" aria-label="Fog opacity against distance: main closes at 184 m, A at 494 m, the proposed level ray reaches 50 percent at 1 km and a ridge ray only about 50 percent at 2 km">
+<g font-family="ui-monospace,Menlo,monospace" font-size="11" fill="#8b94a3">
+<line x1="60" y1="170" x2="580" y2="170" stroke="#646c7a"/><line x1="60" y1="30" x2="60" y2="170" stroke="#646c7a"/>
+<text x="54" y="186">0</text><text x="220" y="186">1 km</text><text x="393" y="186">2 km</text><text x="562" y="186">3 km</text>
+<text x="20" y="34">100 %</text><text x="26" y="104">50 %</text><text x="34" y="174">0 %</text>
+<line x1="60" y1="100" x2="580" y2="100" stroke="#646c7a" stroke-dasharray="2 4"/>
+<text x="96" y="22" fill="#ffc25c">main (184 m)</text><text x="196" y="22" fill="#6fb3ff">A (494 m)</text>
+<text x="300" y="22" fill="#7ccf8a">plan, level ray</text><text x="430" y="22" fill="#c4ecb0">plan, ridge ray</text>
+</g>
+<polyline fill="none" stroke="#ffc25c" stroke-width="2" points="60,170 69,165 77,149 86,62 95,30 580,30"/>
+<polyline fill="none" stroke="#6fb3ff" stroke-width="2" points="60,170 69,165 77,149 86,128 95,104 103,82 112,63 121,50 129,41 138,35 147,30 580,30"/>
+<polyline fill="none" stroke="#7ccf8a" stroke-width="2" points="60,170 77,161 95,152 112,144 129,136 147,129 164,123 181,116 199,111 216,105 233,100 251,96 268,91 285,87 303,83 320,80 337,76 355,73 372,70 389,68 407,65 424,63 441,61 459,59 476,57 493,55 511,53 528,52 537,46 545,40 554,36 563,33 571,31 580,30"/>
+<polyline fill="none" stroke="#c4ecb0" stroke-width="2" points="60,170 77,161 95,153 112,146 129,140 147,135 164,130 181,126 199,122 216,119 233,116 251,113 268,111 285,109 303,107 320,105 337,104 355,102 372,101 389,100 407,99 424,97 441,97 459,96 476,95 485,91 493,83 502,74 511,66 519,59 528,52 537,46 545,40 554,36 563,33 571,31 580,30"/>
+</svg>
+<figcaption>Normal, the plan's starting tune: σ₀ = 0.00069 per m, H = 200 m, closing at 3 km. "Ridge ray" looks at land
+rising 0.15 m per m (300 m higher at 2 km). The plan is 13 % opaque at 200 m, 50 % at 1 km on a level ray, and 51 %
+for a ridge at 2 km. Today's Normal is 47 % at 200 m and fully closed by 494 m.</figcaption>
+</figure>
+<p><b>Cost.</b> One extra exponential, one division and a few multiplies per fogged pixel, in the shared fog code. That
+is under 1 % on every tier (estimate). The fog cube tap stays as it is. This is a curve change inside the rebuilt
+lighting (DEC-196), so it needs your look at several hours of the day, as FEAT-180's fog did.</p>
+<dive-q id="fog-shape" options="height fog with an edge close (recommended) | distance-only haze, just lighter (uniform, simpler) | prototype both side by side"></dive-q>
+<p><b>How far each tier sees.</b> The fog's closing distance and the rings' reach are one number per tier. Costs on Low
+and Normal barely change between the three settings below. Ring triangles grow by about 18 k per doubling, and the
+rings replace sky.</p>
+<dive-q id="reach" options="Low 1 km, Normal 2 km, High 3 km, Ultra 4 km | Low 1.5 km, Normal 3 km, High 4 km, Ultra 6 km (recommended) | Low 2 km, Normal 4 km, High 6 km, Ultra 8 km"></dive-q>
+
+<h2>6. Other browser tricks, priced</h2>
+<table>
+<tr><th>trick</th><th>what it is</th><th>status / verdict</th><th>cost or gain (est.)</th></tr>
+<tr><td>instancing</td><td>one draw call per mesh, many copies</td><td>already used for every prop and billboard; the far forest reuses those pools</td><td>0 new draw calls</td></tr>
+<tr><td>merged far meshes</td><td>one mesh, one draw call per layer</td><td>already: the far ring is one call; merge the outer ring levels too</td><td>2–3 calls for all rings</td></tr>
+<tr><td>horizon cards (C, FEAT-188)</td><td>flat ridge-silhouette bands out to 12 km</td><td>worth it <i>behind</i> real rings, beyond 3–6 km</td><td>6 k triangles, 1 call, ~23 ms Worker per 250 m</td></tr>
+<tr><td>GPU culling</td><td>the GPU decides what to draw</td><td>not available: WebGL2 has no compute shaders and no indirect draws (draws whose counts the GPU writes itself)</td><td>—</td></tr>
+<tr><td>CPU culling of prop instances</td><td>skip instances behind the camera</td><td>prop pools draw every instance in the ring, about three quarters of them off-screen. Drawing only the chunks in view means one draw per chunk range (many more draw calls) or re-packing the instance buffer. The options cost main-thread time: four quadrant pools (~+60–100 draw calls) or three's BatchedMesh with a per-instance test (~0.3–1 ms a frame). Worth it only if the probe's "sky" view shows a 3 %+ vertex cost.</td><td>0 to −3 %, unknown</td></tr>
+<tr><td>scoped <code>discard</code></td><td>compile a cut-out only into materials that need it</td><td>the dissolve (section 2). The terrain's tunnel cut is the same pattern on the most expensive material: compile it only into chunks that have a tunnel mouth.</td><td>dissolve −3 to −6 % on Normal; tunnel cut unknown, worth one A/B</td></tr>
+<tr><td>low-rate far updates</td><td>rebuild far layers rarely</td><td>already: rings rebuild only when crossing their own spacing; the horizon shadow redoes per ~1° of sun</td><td>Worker only</td></tr>
+<tr><td>far-field cubemap</td><td>render the distant world into a cached cubemap every few frames, and draw it as the sky</td><td>not worth it: it pays only when far layers are expensive per pixel, and ours are the cheapest material in the scene</td><td>—</td></tr>
+<tr><td>far POI cards</td><td>one baked billboard per building beyond the built edge</td><td>not in this plan; buildings still end at the built edge (DEC-135). A later option.</td><td>—</td></tr>
+</table>
+
+<h2>7. The plan per tier</h2>
+<table>
+<tr><th></th><th>Low</th><th>Normal</th><th>High (the Air)</th><th>Ultra</th></tr>
+<tr><td>land seen to (today on main / A / plan)</td><td>120 / 247 m / 1.5 km</td><td>184 / 494 m / 3 km</td><td>376 / 733 m / 4 km</td><td>504 / 989 m / 6 km, ridge bands to 12 km</td></tr>
+<tr><td>trees as trees to</td><td>120 m (as today), canopy beyond</td><td>450 m, canopy beyond</td><td>700 m, canopy beyond</td><td>1 km, canopy beyond</td></tr>
+<tr><td>ridge bands (C)</td><td>optional</td><td>3–12 km</td><td>4–12 km</td><td>6–12 km</td></tr>
+<tr><td>multi-view impostors</td><td>no</td><td>no</td><td>later, if picked</td><td>later, if picked</td></tr>
+<tr><td>GPU vs today's main (est., central band)</td><td><b>−10 to −4 %</b></td><td><b>+2 to +8 %</b></td><td><b>+1 to +6 %</b></td><td>+2 to +8 %</td></tr>
+<tr><td>draw calls vs A</td><td>+1 (+1 with ridge bands)</td><td>+2 to +3</td><td>+2 to +3</td><td>+2 to +3</td></tr>
+<tr><td>triangles vs A</td><td>+8 k (+6 k with ridge bands)</td><td>+55 k</td><td>+65 k</td><td>+70 k</td></tr>
+<tr><td>texture memory</td><td>0</td><td>0</td><td>0 (+28 MB with 6×6 impostors)</td><td>0 (+28–89 MB with impostors)</td></tr>
+<tr><td>Worker, per 64 m driven</td><td>~3–7 ms</td><td>~10–15 ms</td><td>~7–13 ms</td><td>~11–19 ms</td></tr>
+</table>
+<p>How the Normal range adds up (all estimates except A):</p>
+<ul>
+<li>A measured +6.5 %;</li>
+<li>the scoped dissolve −3 to −6 %;</li>
+<li>trimmed billboard quads −1 to −4 %;</li>
+<li>rings and fog −1 to +2 %;</li>
+<li>the far forest +2 to +6 %.</li>
+</ul>
+<p>The table gives the central band of that sum. The full spread of the estimates runs from about −3 % to +11 % on
+Normal, which is why the appendix run comes before any build.</p>
+<p>High has the least room: about +5 % before the Air throttles. If High's prototype lands above that, two levers fit
+without touching the look: pull High's far billboards in from 700 m, or thin them harder. The grass cover's fade
+distance is a third lever, but that one is a look call.</p>
+<dive-q id="air-budget" options="High must stay within +5 % on the Air; shorten High's far forest until it does (recommended) | High may take up to +10 % | High may grow; the Air can drop to Normal"></dive-q>
+
+<h2>8. Build order against DEC-726</h2>
+<p>DEC-726 set A → C → B → D. The proposal keeps every piece and changes the order. It adds two new steps (A′ and the
+far forest) and one optional one:</p>
+<table>
+<tr><th>step</th><th>what</th><th>effort (est.)</th><th>why here</th></tr>
+<tr><td>A (built)</td><td>far ring to the haze</td><td>done, at the look</td><td>—</td></tr>
+<tr><td>A′</td><td>scope the dissolve off cover and litter; fold boulders, bushes and logs into the dissolve (A's pops); trim the billboard quads; 3D/billboard choice in the shader</td><td>S, 2–3 days</td><td>buys back A's cost, and funds the rest. No look change, except the pops going away.</td></tr>
+<tr><td>B</td><td>nested rings + geomorph + short skirts, far plane to 4–6 km, height fog, horizon shadow</td><td>M, 1.5–2 weeks</td><td><b>moved ahead of C.</b> This is the view distance you asked for first. C's bands have to be tuned against the fog curve, so tuning C before the curve changes means tuning it twice.</td></tr>
+<tr><td>F (new)</td><td>far forest: Worker scatter onto the rings, far billboards, canopy shell, crossfade</td><td>M, ~1 week</td><td>the hills B shows would be bare without it. It needs B's fog to judge.</td></tr>
+<tr><td>C</td><td>FEAT-188 ridge bands beyond the last ring</td><td>S–M, 1–2 days</td><td>now only for 3–12 km</td></tr>
+<tr><td>D</td><td>far roads as lines (story mode)</td><td>S</td><td>unchanged</td></tr>
+<tr><td>E (optional)</td><td>octahedral impostors on High and Ultra</td><td>M, ~1 week</td><td>a look upgrade, last</td></tr>
+</table>
+<p>A′ needs no owner call beyond this page. B and F each end in a look: shots at several hours, before and after, on
+random seeds.</p>
+<dive-q id="order" options="A′ → B → F → C → D, E optional (recommended) | keep A → C → B → D, then F and E | A′ → F → B → C → D (trees on today's ring first)"></dive-q>
+
+<h2>9. Anything this misses</h2>
+<dive-q id="misses"></dive-q>
+
+<h2>Appendix: the one browser run that settles the key numbers</h2>
+<p>First, re-run option A's own cost tool on the stripe-fixed head (e9bbbf74), into a new folder so the old run is
+kept. About 15 min:</p>
+<pre>cd ~/CodeShit/CarGame-content &amp;&amp; node test/perf59-view-cost.mjs --b=~/CodeShit/CarGame --reps=2 --out=~/CodeShit/CarGame/wip/perf-59/view-cost-e9bb</pre>
+<p>If Normal comes back near 0 % against main, the baked-terrain discard was the cost, and section 2's first point is
+settled.</p>
+<p>Then three numbers above are estimates that one more probe can measure:</p>
+<ol>
+<li>the grass dissolve's cost (section 2, second point);</li>
+<li>today's billboard share, which sizes the quad trim and the far forest;</li>
+<li>the prop vertex cost, which decides CPU culling.</li>
+</ol>
+<p>The probe is <code>wip/perf-59/lod-split.mjs</code> in the main checkout (git-invisible). It hides one layer at a
+time at three fixed views and reads GPU active cycles: near, vista, and a "sky" view pitched up, where a layer's
+saving is pure vertex work. It starts its own Vites. Run it on a quiet machine:</p>
+<pre>node ~/CodeShit/CarGame/wip/perf-59/lod-split.mjs --b=~/CodeShit/CarGame --tiers=Normal
+node ~/CodeShit/CarGame/wip/perf-59/lod-split.mjs --tiers=Low,Normal,High</pre>
+<p>The first command is about 15 min: A against main on Normal. If the cover's share is clearly larger on A than on
+main, the dissolve hypothesis holds. The second is about 20 min: the layer split per tier on A. Results go to
+<code>wip/perf-59/lod-split/results.json</code>, plus one base shot per view.</p>
+<p>Sources for the measured numbers: PERF-41 and PERF-55 (completed tickets), PERF-56,
+<code>wip/perf-59/view-cost/results.json</code> (option A against main, 2 seeds × 2 reps per tier), and the
+branch's <code>test/perf59-far-lod-probe.mjs</code> (far-mesh error and Worker ms).</p>
+
+<script src="/dive.js"></script>

@@ -29,5 +29,5 @@ is the reason.
 **Replaces.** Nothing by supersession: DEC-304's order stands. How DEC-306, DEC-323 and DEC-324 read alongside it is
 recorded by the build (DEC-346..348).
 
-**Source.** ledorepo `answered/tutorial-test-drives.answer-2026-11-16.json`. The ranch is spelled "McGill" and "McGil"
+**Source.** tracker `answered/tutorial-test-drives.answer-2026-11-16.json`. The ranch is spelled "McGill" and "McGil"
 in the note; "McGill" is used.

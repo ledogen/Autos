@@ -20,7 +20,7 @@ re-investigating. Owner has approved **Option A** (below). Date: 2026-07-25.
 
 ## Where the work lives
 
-- **Worktree:** `/Users/ledogen/CodeShit/CarGame-story-mode`, branch **`feature/story-mode`** (off
+- **Worktree:** `~/CodeShit/CarGame-story-mode`, branch **`feature/story-mode`** (off
   `origin/main`). `node_modules` is installed here. Dev server was run on port **8011**
   (`npm run dev -- --port 8011 --strictPort`).
 - **Uncommitted:** all Phase-1 changes below are in the working tree, **NOT committed yet**. Don't

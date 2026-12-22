@@ -15,6 +15,28 @@ export const TUTORIAL = { seed: '3260616168' }
 // Measured off the GLB; test/tutorial-seed.mjs holds it in reach of the road. dropZoneWorld's box shape (src/poi.js).
 export const PACK_TOSS = { x: 2.2, z: -5.6, y: 1.2 }
 
+// FEAT-395 part 1 (DEC-713): the tutorial's first job, Larry's pack from mom's to his. Forced (the tutorial gate locks the
+// abandon; a decline re-opens the card) and no-fail (`pay` makes it noFail: it never expires), it pays by its rank on time.
+// `pay` [DEFAULT] is $ by letter: D is the base, the rest the tip. It is also mom's top-up line: the morning after, she brings
+// the wallet up to pay.S (main.js), and a skip starts there (withholdPaycheck), so every run opens on the same money: the
+// last paycheck (economy.js startCash) + pay.S. `spec` is the board offer's fixed content (offer-board.js postTutorial);
+// postTutorial adds destId (Larry's POI). Off the books: no deed, no mission count.
+/** FEAT-403 (DEC-802): mom tops a played run up to this at breakfast; the manager's fixed $10 paycheck (economy.js
+ *  startCash) then brings every run to $20, and a skip starts on the same pocket + paycheck. */
+export const TUT_TOPUP = 10
+
+export const TUT_JOB = {
+    // FEAT-403 (DEC-779 -> DEC-802: "let the mission pay out properly"): $1 base, a $1 (D) to $5 (S) tip on top, so no rank
+    // reads a zero tip; all of it under TUT_TOPUP, so mom's top-up still levels every run.
+    base: 1,
+    pay: { D: 2, C: 3, B: 4, A: 5, S: 6 },
+    spec: { family: 'delivery', thingId: 'larrysPack', phrase: "Uncle Larry's old pack", person: { first: 'Mom' }, tut: true,
+        bonus: null, bonusPick: null, massKg: 1.5, stock: null, payMult: 1, deadlineSlack: 1, traits: [], tipMult: 1,
+        thresholdScale: 1, deeds: 'none', shape: 'courier', from: null, stops: null, multiPhrase: null, destKind: 'poi',
+        placeName: "Larry's", to: null, passenger: false, own: false, load: null, loose: null, atPickup: null, targets: null,
+        fragile: null },
+}
+
 // FEAT-288 P4 (DEC-422: "Move the flat to be a little bit earlier in the sequence before you go into the tunnel"; DEC-426
 // Q5: about 250 m into the drive home, "depending on the seed"): the flat goes off once the truck is closer to mom's, by
 // crow, than the point alongM meters along the drive home's own line (the plan _homeGuide draws, the camping area's door to

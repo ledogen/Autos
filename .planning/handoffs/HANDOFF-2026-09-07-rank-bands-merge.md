@@ -5,7 +5,7 @@ possible: main has not moved since the branch point (`2a5e275`) and none of the 
 worktrees touch any file here. §1 is the thing to read before merging — the numbers moved because
 the OLD ones had never once been reachable, and you should agree with that before it lands.**
 
-Branch `feature/rank-weights` @ `9414962`, worktree `/Users/ledogen/CodeShit/CarGame-rank-weights`,
+Branch `feature/rank-weights` @ `9414962`, worktree `~/CodeShit/CarGame-rank-weights`,
 dev on :3311.
 
 Two commits:

@@ -262,6 +262,7 @@ export function initDebug (params, callbacks = {}, options = {}) {
   driveFolder.add(params, 'kickdownDelay', 0, 1.5, 0.05).name('Kickdown delay (s)')
   driveFolder.add(params, 'shiftDownRPM', 800, 3500, 50).name('Downshift RPM (cruise)')
   driveFolder.add(params, 'kickdownRPM', 1200, 4000, 50).name('Downshift RPM (WOT kickdown)')
+  driveFolder.add(params, 'lockupRPM', 0, 3000, 50).name('Converter lock-up RPM (0 = off)')   // DEC-749
   driveFolder.add(params, 'shiftHysteresis', 200, 2000, 50).name('Shift Hysteresis (RPM)')
   driveFolder.add(params, 'shiftHysteresisLight', 0, 1500, 50).name('Shift Hysteresis, light foot (RPM)')
   driveFolder.add(params, 'shiftHoldTime', 0.1, 1.5, 0.05).name('Shift Hold (s)')
@@ -784,6 +785,11 @@ export function initDebug (params, callbacks = {}, options = {}) {
   lookFolder.add(params, 'terrainTexTileGrass', 0.5, 6, 0.1).name('Grass tile (m)').onChange(v => _setU('uSurfScale.x', 1 / v))
   lookFolder.add(params, 'terrainTexTileDirt', 0.5, 8, 0.1).name('Dirt tile (m)').onChange(v => _setU('uSurfScale.y', 1 / v))
   lookFolder.add(params, 'terrainTexTileRock', 1, 16, 0.25).name('Rock tile (m)').onChange(v => _setU('uSurfScale.z', 1 / v))
+  // FEAT-418: the ground-look options (terrain.js GROUND_LOOKS) — uniforms + a map re-bake, never a recompile.
+  lookFolder.add(params, 'terrainGroundLook', { Current: 0, Bands: 1, 'Fade near': 2, 'Sharp maps': 3, 'Fade near + gravel': 4, 'Bands finer': 5, 'Bands coarser': 6 })
+    .name('Ground look (FEAT-418)').onChange(v => callbacks.setGroundLook?.(Number(v)))
+  lookFolder.add(params, 'terrainNearFadeLo', 0, 20, 0.5).name('Near fade: flat inside (m)').onChange(v => _setU('uGroundNear.y', v))
+  lookFolder.add(params, 'terrainNearFadeHi', 1, 40, 0.5).name('Near fade: full from (m)').onChange(v => _setU('uGroundNear.z', v))
 
   // ── Water folder (FEAT-24 meadow meander streams; FEAT-17/18 rarity dials) ────────────
   // Every dial reshapes the deterministic water records + the terrain stream carve, so all
@@ -1174,6 +1180,39 @@ export function initDebug (params, callbacks = {}, options = {}) {
   aiFolder.add(_ai, 'reset').name('Reset when stuck')
   aiFolder.add(_ai, 'status').name('Status').disable().listen()
   aiFolder.close()
+
+  // FEAT-399 (DEC-724): the filming rigs. Pad while on: sticks fly + look (fly rig), A records, B exits.
+  const film = callbacks.film
+  if (film) {
+    const fc = gui.addFolder('Filming (FEAT-399)')
+    fc.add(film, 'on').name('Filming mode (HUD off)').listen().onChange(v => film.setOn(v))
+    fc.add(film, 'rig', ['chase', 'tripod', 'orbit', 'fly']).name('Rig').listen().onChange(r => film.setRig(r))
+    fc.add(film, 'fov', 15, 110, 1).name('FOV').listen()
+    fc.add(film, 'weight', 0, 1, 0.01).name('Camera weight (s, 0 = raw)')
+    fc.add(film, 'scale', 0.05, 1, 0.01).name('Time scale')
+    fc.add(film, 'paused').name('Pause (camera still flies)')
+    const cf = fc.addFolder('Chase offsets'); cf.add(film.chase, 'dist', 2, 30, 0.1).name('Behind (m)'); cf.add(film.chase, 'height', 0, 15, 0.1).name('Up (m)'); cf.add(film.chase, 'side', -10, 10, 0.1).name('Right (m)')
+    const of = fc.addFolder('Orbit'); of.add(film.orbit, 'radius', 3, 40, 0.1).name('Radius (m)'); of.add(film.orbit, 'height', 0, 20, 0.1).name('Height (m)'); of.add(film.orbit, 'degPerS', -90, 90, 1).name('Deg / s')
+    fc.add(film, 'flySpeed', 2, 100, 1).name('Fly speed (m/s)')
+    fc.add({ place: () => film.placeTripod() }, 'place').name('Tripod: place at camera')
+    fc.add({ rec: () => film.toggleRecord() }, 'rec').name('Record / stop (1080p60)')
+    fc.add(film, 'status').name('Recorder').disable().listen()
+    // FEAT-391: replay. Record a take while driving, place cameras along the route, then re-film the take from each.
+    const rf = fc.addFolder('Replay (FEAT-391)')
+    rf.add({ t: () => film.toggleTake() }, 't').name('Record take / stop')
+    rf.add(film, 'replayOn').name('Play take (sim held)').listen().onChange(v => film.setReplay(v))
+    rf.add({ r: () => film.restart() }, 'r').name('Restart')
+    rf.add(film, 'scrub', 0, 1, 0.001).name('Scrub').listen()
+    rf.add(film, 'loop').name('Loop')
+    rf.add({ a: () => film.addCam() }, 'a').name('Add camera here')
+    rf.add({ n: () => film.nextCam() }, 'n').name('Next camera')
+    rf.add({ d: () => film.deleteCam() }, 'd').name('Delete this camera')
+    rf.add({ s: () => film.shootAll() }, 's').name('Shoot every camera')
+    rf.add({ dl: () => film.downloadTake() }, 'dl').name('Download take (.json)')
+    rf.add({ ul: () => film.uploadTake() }, 'ul').name('Load take (.json)')
+    rf.add(film, 'takeStatus').name('Take').disable().listen()
+    fc.close()
+  }
 
   const runLogFolder = gui.addFolder('Run logging (FEAT-242)')
   const _rl = { get on () { return runLog.enabled }, set on (v) { runLog.setOn(v) }, now: () => runLog.saveNow(),

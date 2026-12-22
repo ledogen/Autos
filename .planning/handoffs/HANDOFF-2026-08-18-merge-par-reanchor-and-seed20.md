@@ -184,7 +184,7 @@ Order matters only because par-reanchor is verified and self-contained; do it fi
 seed20-road cannot be confused with one in it.
 
 ```bash
-ROOT=/Users/ledogen/CodeShit/CarGame
+ROOT=~/CodeShit/CarGame
 
 # 1. par-reanchor
 git -C "$ROOT" checkout main

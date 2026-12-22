@@ -58,7 +58,7 @@ for (const kmh of [60, 80]) {
   while (t < 40) {
     const c = ap.step(vs, DT)
     if (c.trouble) seat(30)
-    vs.throttle = vs.smoothThrottle = c.throttle; vs.brake = vs.smoothBrake = c.brake; vs.steerAngle = c.steer; vs.wheelSteerAngles = ackermann(c.steer, P)
+    vs.throttle = vs.smoothThrottle = c.throttle; vs.throttleDemand = Math.max(c.throttle, c.throttleDemand ?? 0); vs.brake = vs.smoothBrake = c.brake; vs.steerAngle = c.steer; vs.wheelSteerAngles = ackermann(c.steer, P)
     if (Math.floor(t * 2) !== Math.floor((t + DT) * 2)) w.stream(vs.position.x, vs.position.z)
     stepPhysics(vs, P, DT, w.queryContacts, w.ctx)
     const hit = readRimStrikes(w.engine, w.chassis, vs.rimForce, DT, vs.rimHazard)

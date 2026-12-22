@@ -154,8 +154,10 @@ export class InventoryScreen {
    *   (null when none): main.js draws the hunger it recovers on the hunger bar.
    */
   constructor (inventory, vehicleState, { isSuppressed = () => false, isBlocked = () => false, actions = () => [],
-    ground = { list: () => [], pick: () => {} }, eatPreview = () => {} } = {}) {
+    ground = { list: () => [], pick: () => {} }, eatPreview = () => {}, onOpen = () => {}, onQuick = () => {} } = {}) {
     this.eatPreview = eatPreview
+    this.onOpen = onOpen   // FEAT-395: the first-time hints' hooks (the screen opened / a quick key used)
+    this.onQuick = onQuick
     this.inventory = inventory
     this.vehicleState = vehicleState
     this.isSuppressed = isSuppressed
@@ -231,7 +233,7 @@ export class InventoryScreen {
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
       if (e.key === 'Tab') { e.preventDefault(); this.request(); return }
       const slot = '1234'.indexOf(e.key)
-      if (slot >= 0 && !this.isSuppressed()) this.inventory.useQuick(slot)
+      if (slot >= 0 && !this.isSuppressed()) { this.inventory.useQuick(slot); this.onQuick() }
     })
   }
 
@@ -251,6 +253,7 @@ export class InventoryScreen {
 
   open () {
     this.isOpen = true
+    this.onOpen()
     this.sel = null
     this.packSel = -1
     this.groundSel = null

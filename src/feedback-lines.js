@@ -1,0 +1,47 @@
+// FEAT-410 / BUG-334 (DEC-765, DEC-767): the plain System lines that say what just happened: the docked pay, the tow bill, the
+// morning after a sleep, a time skip, food about to rot. PURE: strings from numbers the owning systems hand in (economy.js the
+// pay and the tow, day.js the clock and energy, inventory.js the spoil time). Words are the lane's, awaiting the owner's check (DEC-767).
+import { formatMoney } from './economy.js'
+import { formatDistance } from './units.js'
+import { formatGameDuration } from './offer-board.js'
+
+/** Food spoiling within this many game hours is warned about, once, as it crosses the line. */
+export const ROT_WARN_H = 2
+/** A time skip shorter than this stays silent (a 30 min chore, a 10 min pour). */
+export const SKIP_SAY_H = 2
+
+export const dockedLine = (docked) => docked > 0 ? `docked $${formatMoney(docked)} for damage` : 'docked for damage'
+
+export const towLine = (km, price, hours) =>
+  `Towed ${formatDistance(km * 1000)} · ${price > 0 ? '$' + formatMoney(price) : 'free'} · ${formatGameDuration(hours)}`
+
+const hourOf = (clockH) => ((clockH % 24) + 24) % 24
+/** "6:30 am", "12:05 pm". */
+export function clockText (clockH) {
+  const m = Math.round(hourOf(clockH) * 60) % 1440, h = Math.floor(m / 60)
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+}
+
+/** After sleep: `hours` slept, the clock now, the energy stage read off day.js (rested / sleepy / tired / exhausted). */
+export const morningLine = (hours, clockH, stage) => `Slept ${formatGameDuration(hours)} · woke ${clockText(clockH)} · ${stage}`
+
+const periodOf = (clockH) => { const h = hourOf(clockH); return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : h >= 17 && h < 21 ? 'evening' : 'night' }
+/** After an awake skip from clock `fromH` of `hours` game hours: null when short. Named by the middle of the span. */
+export const skipLine = (fromH, hours) =>
+  hours >= SKIP_SAY_H ? `You spent the ${periodOf(fromH + hours / 2)} · ${formatGameDuration(hours)} passed` : null
+
+/**
+ * Food about to rot. `rows` are InventorySystem.list() rows ({id, name, spoilH}); `warned` the Set of ids already warned.
+ * Mutates `warned` (adds a crossing id, drops one that is safe again) and returns the lines to say now.
+ */
+export function rotLines (rows, warned) {
+  const out = [], near = new Set()
+  for (const r of rows) {
+    if (r.spoilH == null || r.spoilH > ROT_WARN_H) continue
+    near.add(r.id)
+    if (!warned.has(r.id)) { warned.add(r.id); out.push(`${r.name} spoils in ${formatGameDuration(r.spoilH)}`) }
+  }
+  for (const id of warned) if (!near.has(id)) warned.delete(id)
+  return out
+}
+
