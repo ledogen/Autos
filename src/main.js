@@ -144,7 +144,7 @@ import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
 import { FuelStop, towPrice, towHours, fuelDeliveryQuote, stationPriceFactor, drumPositions } from './fuel-stop.js'   // FEAT-50: the pump visit + the tow; FEAT-209 each station's price
 import { playGallonClick, playShutoff, playRegister, setPumpFlow, setPumpMotor, playGlug } from './pump-audio.js'
-import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playHandbrake, stepShopAmbience, shopAmbienceAt } from './sample-audio.js'   // FEAT-344: the recorded takes
+import { ensureSamples, playSample, setBed, playStrapTighten, playStrapBreak, playPianoHit, playHandbrake, stepShopAmbience, shopAmbienceAt } from './sample-audio.js'   // FEAT-344: the recorded takes
 import { makeBirdsFade, stepBirdsFade } from './birds-fade.js'
 import { playGearGrind, ensureReverseWhine, setReverseWhine, updateReverseWhine } from './gearbox-audio.js'   // FEAT-126: a missed shift grinds
 import { ensureKnockAudio, setKnockAudio, updateKnockAudio, playSeizeBang, KNOCK_FROM } from './knock-audio.js'   // FEAT-162: the dying engine
@@ -157,7 +157,7 @@ import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's r
 import { stepRockSlideAudio, playRockBlast } from './rockslide-audio.js'   // FEAT-379: the slides' beds, impacts and the recorded blast
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
-import { makeFragile, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
+import { makeFragile, makePianoRing, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
 import { loadMenuBake, decodeMenuBake, menuBakeFits } from './menu-bake.js'   // PERF-58: the menu seat's baked road network
@@ -3481,6 +3481,7 @@ async function _loadFreight (key, massKg, mission = null, health = null) {
       ownMaterials: !!fragile })
   const joint = physicsEngine.createWeldJoint(vehicleChassis, body, _fP)
   _freight = { body, joint, key, massKg, mission, blink: 0, sound: fragile?.sound ?? null,
+               ring: fragile?.sound === 'piano' ? makePianoRing(fragile) : null,   // DEC-820
                health: fragile ? (health ?? makeFragile(fragile, mission?.fragileRed ?? 0)) : null }
 }
 /**
@@ -3609,9 +3610,11 @@ function _fragileStep () {
   physicsEngine.getVelocity(f.body, _fv1, _fw)
   const g = feltG(_fv0, _fv1, PHYSICS_DT)
   f.gPeak = Math.max(f.gPeak ?? 0, g)   // FEAT-139: the g bar reads the peak since its last frame
+  const note = f.ring?.step(g)
+  if (note) playPianoHit(note)
   const ev = f.health.step(g)
   if (!ev) return
-  playCargoHit(f.sound, ev.cost)
+  if (!f.ring) playCargoHit(f.sound, ev.cost)
   f.blink = Math.max(f.blink, Math.min(1, 0.4 + 2 * ev.cost))
   if (f.health.health <= 0 && f.mission) { f.mission.failed = true; _disarmJobCancel() }
 }

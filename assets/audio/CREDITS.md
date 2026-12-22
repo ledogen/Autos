@@ -42,3 +42,7 @@ FEAT-379 (rock slides; cuts: wip/audio/rock-slide/cut.sh, mono 44.1 kHz FLAC):
 - `rockslide/bed.flac`, `bed-boss.flac` (the boss bed under a 350 Hz lowpass of the thunder tail): GDC 2018 Part 5of8, Soundrangers - Foley Elements Rocks, Dirt And Stone, "rockslide_02" (1.0-4.3 s, looped); boss bed adds Soundrangers - Thunder, "thunder_mountainous_big_crack_02" (6.0-9.7 s)
 - `rockslide/impact-1..4.flac`: same Foley pack, "boulder_impact_on_stones_14" (0-0.4 s), "brick_impact_debris_02" (0-0.35 s, 0.22-0.52 s); and GDC 2018 Part 1of8, Antisample - Rocks and Stones, "Rock_Impact_Slide_Various_Garbage_MONO_09" (0.08-0.4 s)
 - `rockslide/blast.flac`: GDC 2018 Part 5of8, Soundrangers - Thunder, "thunder_mountainous_big_crack_02" (first 1.8 s)
+
+DEC-820 (the piano in the bed), GDC 2019 Part 2of8, Matt Script - Destroyed Piano (mono 44.1 kHz FLAC):
+- `piano/crash-1.flac`, `crash-2.flac`: "Piano_Destroyed_demolished_broken_Wurlitzer_Upright_Impact_string_note_hit_ringing out_buzzing_string_01" and "..._03" (silence trimmed)
+- `piano/plink-1.flac`, `plink-2.flac`: the same two takes from 0.28 s and 0.24 s (the strings ringing on after the blow), pitched up 1.5x

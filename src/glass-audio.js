@@ -89,7 +89,7 @@ export function playGlassBreak (level = 1, world = false) {
 
 /**
  * FEAT-97: a fragile load taking a hit. `sound` is the load's kind (data/offers.js: 'glass' |
- * 'thud' | 'piano'); `cost` is the health the hit took (0..1), and the gain follows it — a near
+ * 'thud'; a piano rings recorded takes instead, sample-audio.js playPianoHit); `cost` is the health the hit took (0..1), and the gain follows it — a near
  * miss is a tick, a bad one a crash (√cost, so the small hits stay audible). A glass hit that costs
  * a third or more is the full break.
  */
@@ -119,16 +119,11 @@ export function playCargoHit (sound, cost) {
   osc.connect(g); g.connect(out)
   osc.start(t); osc.stop(t + 0.18)
   _noiseHit(ctx, out, t, 0.06, 'lowpass', 400, 0.7, 0.6)
-  // PIANO — the strings jangling on top: a handful of detuned partials ringing out for a second.
-  if (sound === 'piano') {
-    for (let i = 0; i < 6; i++) _ping(ctx, out, t + 0.005 * i, 110 * 2 ** (Math.floor(Math.random() * 36) / 12), 0.12, 0.6 + Math.random() * 0.6, 'triangle')
-  }
 }
 
-/** One decaying oscillator note: `freq` Hz, peak `g`, ringing out over `dur` s. */
-function _ping (ctx, out, t0, freq, g, dur, type = 'sine') {
+/** One decaying sine note: `freq` Hz, peak `g`, ringing out over `dur` s. */
+function _ping (ctx, out, t0, freq, g, dur) {
   const p = ctx.createOscillator()
-  p.type = type
   p.frequency.value = freq
   const pg = ctx.createGain()
   pg.gain.setValueAtTime(0.0001, t0)
