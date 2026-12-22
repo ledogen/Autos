@@ -79,7 +79,48 @@ function _rankOf(H) {
   return rank
 }
 
-/** Central-difference tangent-space normal map of a wrapped heightfield: RG = xy, B = `rank` when given (see _rankOf). */
+/** 3×3 tent blur of the first `ch` of 4 interleaved channels, on the torus. A rasterised shard edge is a staircase and,
+ *  magnified next to the truck, each stair read as a pixel block; a texel of blur makes it a clean diagonal. */
+function _tent(A, size, ch) {
+  const pass = (src, rows) => {
+    const out = new Float32Array(src.length), m = size - 1
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+      const i = (z * size + x) * 4
+      const a = (rows ? ((z + m) % size) * size + x : z * size + (x + m) % size) * 4
+      const b = (rows ? ((z + 1) % size) * size + x : z * size + (x + 1) % size) * 4
+      for (let k = 0; k < ch; k++) out[i + k] = src[i + k] * 0.5 + (src[a + k] + src[b + k]) * 0.25
+    }
+    return out
+  }
+  return pass(pass(A, false), true)
+}
+
+/**
+ * Flat FACET normals (dirt, rock): every texel of a shard takes the shard's own tilt, so neighbours differ by one flat shade
+ * (ART-STYLE: "the facets are the look"). A height difference across a shard's edge instead drew a dark saw-toothed outline
+ * round every one: the "camouflage" shoulder. `soil` scales the relief of the ground between dirt's pebbles (rock: none).
+ */
+function _facetBytes({ H, owner, tilt, facet, soil = 0, rank = _rankOf(H) }, size) {
+  const xy = new Float32Array(size * size * 4), m = size - 1, k = soil * size / 256
+  const slope = (a, b) => owner[a] < 0 && owner[b] < 0 ? (H[a] - H[b]) * k : 0
+  for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+    const i = z * size + x, t = tilt[owner[i]]
+    const dx = t ? -t[0] * facet : slope(z * size + (x + m) % size, z * size + (x + 1) % size)
+    const dz = t ? -t[1] * facet : slope(((z + m) % size) * size + x, ((z + 1) % size) * size + x)
+    const inv = 1 / Math.sqrt(dx * dx + dz * dz + 1)
+    xy[i * 4] = dx * inv; xy[i * 4 + 1] = dz * inv
+  }
+  const sm = _tent(xy, size, 2), out = new Uint8Array(size * size * 4)
+  for (let i = 0; i < size * size; i++) {
+    out[i * 4]     = (sm[i * 4] * 0.5 + 0.5) * 255
+    out[i * 4 + 1] = (sm[i * 4 + 1] * 0.5 + 0.5) * 255
+    out[i * 4 + 2] = rank[i] * 255   // B = height RANK (see _rankOf)
+    out[i * 4 + 3] = 255
+  }
+  return out
+}
+
+/** Central-difference tangent-space normal map of a wrapped heightfield (grass): RG = xy, B = `rank` when given (see _rankOf). */
 function _normalBytes(H, size, strength, rank = null) {
   const out = new Uint8Array(size * size * 4)
   const at = (x, z) => H[(((z % size) + size) % size) * size + (((x % size) + size) % size)]
@@ -231,7 +272,7 @@ export function dirtFields(seed, size, base = _hexLin(0x69481b)) {
   // crumbs"), packed to ~half the tile, and PATCHY: an in-tile fbm mask gates where they land so
   // the tile has gravelly stretches and bare clod stretches (~0.6 m patches at the 2.4 m tile).
   const PEBBLE_COVER = 0.5
-  const tint = []
+  const tint = [], tilt = []
   const N2 = size * size
   const covered = () => { let n = 0; for (let i = 0; i < N2; i++) if (owner[i] >= 0) n++; return n / N2 }
   let p = 0
@@ -242,7 +283,9 @@ export function dirtFields(seed, size, base = _hexLin(0x69481b)) {
     const stone = rng() < 0.06
     const r = stone ? size * (0.03 + rng() * 0.03) : size * (0.008 + rng() * rng() * 0.024)   // 8–15 px / 2–8 px
     const verts = _convexPoly(rng, px, pz, r)
-    _rasterPoly(H, size, verts, 0.5 + rng() * 0.5, [(rng() - 0.5) * 0.16, (rng() - 0.5) * 0.16], owner, tint.length)
+    const h = 0.5 + rng() * 0.5, tl = [(rng() - 0.5) * 0.16, (rng() - 0.5) * 0.16]
+    _rasterPoly(H, size, verts, h, tl, owner, tint.length)
+    tilt.push(tl)
     const pick = PEBBLES[Math.min(PEBBLES.length - 1, Math.floor(rng() * rng() * 2 * PEBBLES.length) % PEBBLES.length)]
     const v = 0.9 + rng() * 0.2
     tint.push(_toward([pick[0] * v, pick[1] * v, pick[2] * v], base))
@@ -278,7 +321,7 @@ export function dirtFields(seed, size, base = _hexLin(0x69481b)) {
   for (const k of order) { cum += area[k]; pebRank[k] = total > 0 ? 0.05 + 0.95 * (cum / total) : 1 }
   const rank = new Float32Array(N)
   for (let i = 0; i < N; i++) { const o = owner[i]; rank[i] = o >= 0 ? pebRank[o] : 0 }
-  return { H: _normalise(H), mod, normalStrength: 2.2, pebbleCover, rank }
+  return { H: _normalise(H), mod, owner, tilt, facet: 2.5, soil: 1.4, pebbleCover, rank }
 }
 
 // ── ROCK: fractured plates + fissures + angular rubble ────────────────────────────────────────
@@ -407,7 +450,7 @@ export function rockFields(seed, size) {
   //    Big ones first (they set the structure), small ones fill in — each stands above the field
   //    (h ≥ 0.5) so a fragment always wins over the gap beneath it.
   const RUBBLE_COVER = 0.8
-  const rubTint = []
+  const rubTint = [], tilt = []
   const N4 = size * size
   const covered = () => { let n = 0; for (let i = 0; i < N4; i++) if (owner[i] >= 0) n++; return n / N4 }
   let p = 0, cover = 0
@@ -418,10 +461,12 @@ export function rockFields(seed, size) {
     if (!big) for (let tries = 0; tries < 4 && jointDist(px, pz) > size * 0.04 && rng() < 0.5; tries++) { px = rng() * size; pz = rng() * size }
     const verts = _convexPoly(rng, px, pz, r)
     const h = 0.5 + rng() * 0.5
-    _rasterPoly(H, size, verts, h, [(rng() - 0.5) * 0.14, (rng() - 0.5) * 0.14], owner, p)
-    const v = 0.75 + rng() * 0.5
+    const tl = [(rng() - 0.5) * 0.14, (rng() - 0.5) * 0.14]
+    _rasterPoly(H, size, verts, h, tl, owner, p)
+    tilt.push(tl)
+    const v = 0.91 + rng() * 0.18   // ±9 % (was ±25 %, with the warm shift below: neighbouring shards read as camouflage)
     const warm = rng() < 0.3
-    rubTint.push([v * (warm ? 1.06 : 0.98), v, v * (warm ? 0.9 : 1.03)])
+    rubTint.push([v * (warm ? 1.02 : 0.995), v, v * (warm ? 0.96 : 1.01)])
     if ((p & 63) === 63) { cover = covered(); if (cover >= RUBBLE_COVER) break }
   }
   cover = covered()
@@ -430,12 +475,10 @@ export function rockFields(seed, size) {
     const j = i * 4
     const o = owner[i]
     if (o >= 0) { const t = rubTint[o]; mod[j] = t[0]; mod[j + 1] = t[1]; mod[j + 2] = t[2] }
-    else { const f = plateTint[i]; mod[j] = f; mod[j + 1] = f; mod[j + 2] = f * 1.02 }   // joints: relief shading only
+    else { const f = 0.84 + 0.12 * plateTint[i]; mod[j] = f; mod[j + 1] = f; mod[j + 2] = f * 1.02 }   // joints: relief shading only
   }
-  // Normal scale in physical terms: the height unit is ~0.25 m and a texel is 3 cm at the 8 m
-  // tile, so ~12 puts a 0.3-high facet across a 1.5 m plate at ~6°; joints and rubble edges
-  // saturate to steps, which is what they are. (2.4 left the facets under 2° — flat tiles.)
-  return { H: _normalise(H), mod, normalStrength: 12, rubbleCover: cover }
+  // facet 3: a shard's tilt (up to ±0.07 a side) becomes a slope of up to ±0.2, ~12°.
+  return { H: _normalise(H), mod: _tent(mod, size, 3), owner, tilt, facet: 3, rubbleCover: cover }
 }
 
 /**
@@ -452,7 +495,7 @@ export function makeSurfaceTextures(seed = 8401, size = 256, bases = {}, fine = 
   // bake is the same pattern with half-size texels.
   const build = (fields, size) => ({
     map:       _tex(_packAlbedo(fields.mod, fields.H, size), size),
-    normalMap: _tex(_normalBytes(fields.H, size, fields.normalStrength * size / 256, fields.rank ?? _rankOf(fields.H)), size),   // × size/256: the same world slope at any texel size (strengths were tuned at 256)
+    normalMap: _tex(fields.owner ? _facetBytes(fields, size) : _normalBytes(fields.H, size, fields.normalStrength * size / 256, _rankOf(fields.H)), size),   // × size/256: the same world slope at any texel size (strengths were tuned at 256)
   })
   return {
     grass: build(grassFields(seed, size), size),

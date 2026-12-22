@@ -283,7 +283,7 @@ export class TerrainSystem {
                 'uniform vec3 uSurfScale, uSurfAlbW; uniform float uSurfDepth, uSurfNormal;\n' +
                 'uniform float uUnderRockGreen, uSurfOn, uRockSparsity, uDirtRockFloor, uDirtPebbleGrey; uniform vec2 uRockGreenSlope, uBiomeDither;\n' +
                 'uniform vec3 uColGrass, uColDirt, uColRock, uRockGapGreen;\n' +
-                'uniform float uGroundBands; uniform vec3 uGroundNear; float gNear = 1.0;\n' +
+                'uniform float uGroundBands; uniform vec3 uGroundNear; float gNear = 1.0, gSoft = 0.0;\n' +
                 'varying vec4 vSurf;\nvarying float vEdge;\nuniform vec2 uDriveEdge;\n' +
                 // FEAT-84: blended tangent-space normal (xy), written at <color_fragment> where the
                 // blend weights are computed, consumed at <normal_fragment_begin> (separate scope).
@@ -396,7 +396,7 @@ export class TerrainSystem {
                     // Rock by COVERAGE, not by contest (owner 2026-09-25): the rock share s admits
                     // s^γ of the tile, and the map's own heights rank the texels — tallest fragments
                     // claim it first, the joint filler last — so thinning rock gets SPARSER, not
-                    // fainter. A short smoothstep anti-aliases the cut.
+                    // fainter. A short smoothstep anti-aliases the cut (gSoft widens it in the far bake, terrain-bake.js).
                     // Dithered rock share: two noise octaves (~8 m and ~2 m) push the share up
                     // and down across the boundary band; the s·(1−s) weight pins the pure ends.
                     float ts_s0 = clamp(vSurf.z, 0.0, 1.0);
@@ -408,7 +408,7 @@ export class TerrainSystem {
                     // 0–2× so pure dirt carries drifts of plates, not a uniform sprinkle; s^γ is the
                     // amplification and takes over as soon as the rock share exceeds the floor.
                     float ts_cov = max(pow(ts_s, uRockSparsity), vSurf.y * uDirtRockFloor * clamp(1.0 + 2.0 * ts_dn0, 0.0, 2.0));
-                    float ts_rw = (1.0 - smoothstep(ts_cov - 0.04, ts_cov + 0.04, 1.0 - ts_rq)) * step(0.001, ts_cov);
+                    float ts_rw = (1.0 - smoothstep(ts_cov - 0.04 - gSoft, ts_cov + 0.04 + gSoft, 1.0 - ts_rq)) * step(0.001, ts_cov);
                     // Grass and dirt contest the remainder by height as before.
                     vec2 ts_h2 = vSurf.xy * (1.0 + vec2(ts_g.a, ts_d.a));
                     float ts_ma = max(ts_h2.x, ts_h2.y) - uSurfDepth;
@@ -437,7 +437,7 @@ export class TerrainSystem {
                     // brown skirt. Engineered fill keeps its own look.
                     float ts_pr = ts_nD.b;
                     float ts_pcov = mix(uDirtPebbleGrey, 1.0, clamp(ts_s * 3.0, 0.0, 1.0));
-                    float ts_pg = (1.0 - smoothstep(ts_pcov - 0.05, ts_pcov + 0.05, 1.0 - ts_pr)) * step(0.02, ts_pr);
+                    float ts_pg = (1.0 - smoothstep(ts_pcov - 0.05 - gSoft, ts_pcov + 0.05 + gSoft, 1.0 - ts_pr)) * step(0.02, ts_pr);
                     diffuseColor.rgb = mix(diffuseColor.rgb, uColRock, ts_b.y * ts_pg * (1.0 - vSurf.w));
                     // Local colouring for the two soft zones: the share grass/dirt GAINED over its
                     // vertex weight pulls the fragment toward that zone's own palette colour.
@@ -1517,7 +1517,7 @@ export class TerrainSystem {
                 perfEvent('terrain.recarve')   // PERF-26: full-grid Y rewrite + re-upload of a LIVE chunk
                 chunk.mesh.geometry.computeBoundingSphere()  // PERF-05 pooling fix: keep frustum-cull bounds in sync with re-carved Y
                 this._computeGridNormals(chunk.mesh.geometry, cx, cz)  // PERF-03: grid-FD normals (BUG-75: border rows need the chunk coords)
-                this._writeChunkVertexColors(chunk.mesh.geometry, newCarveData, chunk.heights, chunk.localMean)
+                this._writeChunkVertexColors(chunk.mesh.geometry, newCarveData, chunk.heights, chunk.localMean, chunk.cx, chunk.cz)
                 if (this._onRecarve && !_sameCarve(chunk.carveData, newCarveData)) this._onRecarve(cx, cz)   // BUG-132
                 // Stamp the inputs this carve was BUILT against (generation + coverage at its start), so a
                 // change that landed while it was in flight is still seen as stale by the next pass.
@@ -1589,7 +1589,7 @@ export class TerrainSystem {
         this._far.wantLook++   // PERF-59: the far ring re-colours too (re-requested; the old one stays until it lands)
         for (const chunk of this._chunkMap.values()) {
             chunk.localMean = this._localMeanGrid(chunk.cx, chunk.cz)
-            this._writeChunkVertexColors(chunk.mesh.geometry, chunk.carveData, chunk.heights, chunk.localMean)
+            this._writeChunkVertexColors(chunk.mesh.geometry, chunk.carveData, chunk.heights, chunk.localMean, chunk.cx, chunk.cz)
         }
     }
 
@@ -1987,6 +1987,14 @@ export class TerrainSystem {
         return out
     }
 
+    /** 1 − normal.y of the RAW (carve-free) ground at grid vertex i of the chunk whose corner is (ox, oz). A neighbour outside
+     *  the grid is sampled from the same raw surface, so two chunks agree along their border (BUG-75). */
+    _rawSlope(heights, i, ox, oz) {
+        const N = GRID_SAMPLES, cell = CHUNK_SIZE / (N - 1), xi = i % N, zi = (i / N) | 0
+        const h = (x, z) => x < 0 || z < 0 || x >= N || z >= N ? this.rawHeightWorld(ox + x * cell, oz + z * cell) : heights[z * N + x]
+        return 1 - 1 / Math.hypot(1, (h(xi + 1, zi) - h(xi - 1, zi)) / (2 * cell), (h(xi, zi + 1) - h(xi, zi - 1)) / (2 * cell))
+    }
+
     /**
      * Write per-vertex colors for the 5-zone feathered material system (D-09/D-10/D-11).
      *
@@ -2010,10 +2018,12 @@ export class TerrainSystem {
      * @param {Float32Array|null}    carveData — [blendW, gradeY, ...] per vertex (or null)
      * @param {Float32Array}         heights   — raw (carve-free) heights per vertex
      * @param {Float32Array}         localMean — the chunk's _localMeanGrid (cached on the chunk record)
+     * @param {number} cx, cz        — the chunk
      * @private
      */
-    _writeChunkVertexColors(geom, carveData, heights, localMean) {
+    _writeChunkVertexColors(geom, carveData, heights, localMean, cx, cz) {
         const N = GRID_SAMPLES
+        const ox = cx * CHUNK_SIZE, oz = cz * CHUNK_SIZE
 
         // Cliff thresholds from params (D-11). Fall back to defaults if not in params.
         const cliffLo = this._params.roadCliffSlopeLo ?? 0.3
@@ -2109,7 +2119,9 @@ export class TerrainSystem {
             const worldH = heights[i]
             // Vegetated where it's both flat enough AND below treeline (vegBlendOf — the ONE
             // definition; groundAt()/groundClassify() serve the same rule to the prop scatter, FEAT-85).
-            const vegBlend = vegBlendOf(slope, worldH, grassSlopeMax, treeLo, treeHi)
+            // Graded ground is only as green as the hill it was cut from: a carve's feathered edge planes a steep dirt slope
+            // flat, and on the carved slope alone that read as meadow (the lime blobs beside mom's pad).
+            const vegBlend = vegBlendOf(carveZoneBlend > 0 ? Math.max(slope, this._rawSlope(heights, i, ox, oz)) : slope, worldH, grassSlopeMax, treeLo, treeHi)
             // Within vegetated ground, relative elevation splits MEADOW (local basin, water collects)
             // from FERTILE/forest (flat bench). rel below relLo → full meadow; at/above relHi → fertile.
             const rel = worldH - localMean[i]
@@ -2437,7 +2449,7 @@ export class TerrainSystem {
             // Asphalt lives on the road-mesh.js ribbon (not on terrain chunks).
             _pt = performance.now()
             const localMean = this._localMeanGrid(cx, cz)   // carve-free: cached on the record for re-carves
-            this._writeChunkVertexColors(geom, carveData, heights, localMean)
+            this._writeChunkVertexColors(geom, carveData, heights, localMean, cx, cz)
             perfAdd('flush.writeVertexColors', performance.now() - _pt)
 
             const mesh = new THREE.Mesh(geom, this._material)

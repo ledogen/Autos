@@ -13,7 +13,7 @@
  * the time of day by construction (it stores surface, never light).
  *
  * Hybrid by distance (DEC-207: the owner rejected the all-baked look nearby). Ground at BAKE_FAR_M and farther
- * from the truck (horizontal distance) uses the bake; nearer ground keeps the live shader. Across the
+ * from the viewer (horizontal distance; the truck, or the free camera) uses the bake; nearer ground keeps the live shader. Across the
  * BAKE_BLEND_M band inside BAKE_FAR_M the two are cross-faded per pixel (albedo and normal, smoothstep weight),
  * so there is no line. Each chunk gets the cheapest material that is exact for it: wholly inside the band → the
  * live material; wholly past BAKE_FAR_M → the baked one; touching the band → the blend one, which taps the atlas
@@ -44,6 +44,10 @@ const BAKES_PER_FRAME = 4    // chunks baked per frame while streaming; the full
 const BAKE_FAR_M = 70        // DEC-207: ground this far (m, horizontal) from the truck and farther is fully baked
 const BAKE_BLEND_M = 15      // cross-fade band just inside BAKE_FAR_M: live at 55 m, baked at 70 m
 const TILE_PX = 256          // atlas texels per chunk side → 0.25 m/texel, atlas 3072² (the look the owner shipped)
+
+// A bake texel (0.25 m) is wider than a pebble, so it reads the shader's rank maps mip-averaged: a sharp coverage cut on that
+// average turned chance highs into metre-wide dark smudges. The wide cut paints the average share instead.
+const SOFT = 'gSoft = 0.4;'
 
 const pmod = (a, n) => ((a % n) + n) % n
 
@@ -109,10 +113,10 @@ export class TerrainBake {
             return m
         }
         this._bakeAlb = variant('perf48-bake-alb', (s) => {
-            s.fragmentShader = s.fragmentShader.replace('// @bake-b', 'gl_FragColor = vec4(diffuseColor.rgb, 1.0); return;')
+            s.fragmentShader = s.fragmentShader.replace('// @bake-a', SOFT).replace('// @bake-b', 'gl_FragColor = vec4(diffuseColor.rgb, 1.0); return;')
         })
         this._bakeNrm = variant('perf48-bake-nrm', (s) => {
-            s.fragmentShader = s.fragmentShader.replace('// @bake-d',
+            s.fragmentShader = s.fragmentShader.replace('// @bake-a', SOFT).replace('// @bake-d',
                 'gl_FragColor = vec4(normalize(transpose(mat3(viewMatrix)) * normal) * 0.5 + 0.5, 1.0); return;')
         })
         const scale = 1 / (CHUNK_SIZE * BAKE_N)
@@ -147,11 +151,11 @@ if (bkW < 1.0) {\n`)
 
     /**
      * Per frame: queue chunks whose mesh or vertex data changed since their bake, bake a few, and give every
-     * chunk its material by its distance from the truck (live / blend / baked, see the header; live before its bake
+     * chunk its material by its distance from it (live / blend / baked, see the header; live before its bake
      * or while disabled).
      * @param {THREE.Material} liveMat  terrainSystem's shared material (a new TerrainSystem → new clones)
      * @param {Map} chunkMap  terrainSystem's chunk records ({ cx, cz, mesh })
-     * @param {THREE.Vector3} truck  the vehicle position
+     * @param {THREE.Vector3} truck  the stream center: the truck, or the free camera while it flies
      * @param {number} ccx  stream-center chunk x (Math.floor(x / CHUNK_SIZE)): center of the baked window
      * @param {number} ccz  stream-center chunk z
      */
