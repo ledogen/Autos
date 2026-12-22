@@ -208,7 +208,7 @@ export const GATES = [
   { file: 'freight-strap.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-96: a freight load welded in the bed pays and scores as specified' },
   { file: 'fragile-cargo.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
-    desc: 'FEAT-97: a strapped fragile load is scored on the g it feels (BUG-166)' },
+    desc: 'FEAT-97: a strapped fragile load feels its g (BUG-166); it ranks on time and its damage docks the pay (DEC-822, DEC-823)' },
   { file: 'cargo-park.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/firewood-bundle-a.glb', 'assets/models/firewood-bundle-b.glb', 'assets/models/firewood-bundle-c.glb', 'src/main.js'],
     desc: 'BUG-279: parked cargo in the bed freezes with the truck and never explodes out' },
   { file: 'cargo-bed.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['assets/models/test-rock.glb'],
@@ -507,6 +507,8 @@ export const GATES = [
     desc: 'FEAT-125/FEAT-41: the pad contract in the real app (fake gamepad drives pedals and steering)' },
   { file: 'tut-gate.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['index.html', 'src/main.js'],
     desc: 'FEAT-288 P2: the tutorial gate (src/tut-gate.js) covers every lesson card in data/dialogue.js' },
+  { file: 'autoplay-lib.mjs', subsystem: 'infra', cost: 'fast', extraDeps: ['test/autoplay.mjs', 'test/lib/playtest.mjs', 'test/lib/autoplay-needs.mjs', 'test/lib/autoplay-jobs.mjs', 'test/lib/autoplay-halt.mjs', 'test/lib/autoplay-rec.mjs', 'src/autopilot.js'],
+    desc: 'FEAT-400: the autoplay harness\'s decisions (needs, jobs, tutorial walk, stop, demolition line) and its page scripts pass their self-checks' },
   { file: 'privacy-scrub.mjs', subsystem: 'infra', cost: 'fast', extraDeps: ['.planning', '.claude', 'tools', 'test', 'data', 'src', 'CLAUDE.md', 'README.md', '.gitignore'],
     desc: 'INFRA-23 / DEC-754: no host name, home path, private tracker repo or claude.ai link in any tracked text file' },
 ]

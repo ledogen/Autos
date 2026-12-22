@@ -71,7 +71,7 @@ const HOUSEWARES = ['generalStore', 'residence']
 // ~1.3 g, a 1 m drop at speed ~4.7 g, a rollover 6–13 g. Free fall reads 1 g, so no floor sits
 // below 1 — airtime is free, the landing is what costs. A floor AT 1 g took damage constantly
 // (owner, 2026-10-15): very fragile and fragile were pulled toward sturdy.
-// `tier` keys the tier's health lines (economy.js RANK_TABLE.fragile); `tierName` is how the card and
+// `tier` keys the tier's dock lines (economy.js DOCK_LINES, DEC-823); `tierName` is how the card and
 // every doc say it — Very fragile / Fragile / Sturdy (owner, 2026-10-23: one set of words everywhere).
 // `careMult` — GAME-FEEL REVIEW 2026-10-23 (R-05): a CARE PREMIUM on the whole pay line, by tier. Pay
 // rode par alone, so a very fragile mirror over 0.8 km quoted $1.56 against a courier note over the

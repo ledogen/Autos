@@ -46,6 +46,18 @@ Owner's 12-22 try-out: parked view good, truck front good, pad prompt loved; the
 loaded PC (re-evaluate; if the cream is long on a quiet machine, shorten the shader warm-up or bake the terrain ring). Left alone by owner ruling: the empty portrait box (DEC-745), the
 far fog (DEC-807), the menu spot (DEC-711).
 
+## 1c. The 12-22 playtest follow-up (owner reopened wording, grading and the bot; DEC-821)
+
+All on main, checked by gates; the full smoke and pad test passed at a04a3318 (before the last two rows).
+- BUG-340 black screen at Mom's door, and the parked prompt at small windows: fixed (d1f1d704, 70a7d1a7).
+- Piano has its own damage sound (DEC-820, fd812559).
+- Wording polish from the review (01105779): worn-tire toast with a number, priced goals, the handbrake in the first hint, seed line, result buttons.
+- A teaching phone call on each of the tutorial's three silent drives (a04a3318). The lines are drafts for the owner to edit, in `data/dialogue.js` under the DEC-821 comment.
+- The 13 test-bot fixes (cd544250). None proven live: the proof is the next PC playtest.
+- A fragile job ranks on time, damage docks the pay 10 % per condition line, deed pips on the bar (DEC-822, DEC-823; 96050789). Shots in `wip/polish/grade/`.
+- Open from this batch: one full smoke + pad test on the final build; one PC playtest; Katie's picnic line "the cargo there in one piece is all that matters" is now out of date (owner's words).
+- Post-alpha by the owner's call: animals, traffic (DEC-821).
+
 ## 2. Release (after the builds land)
 
 | Step | Who | Status |
@@ -54,9 +66,10 @@ far fog (DEC-807), the menu spot (DEC-711).
 | Steamworks account, app fee, tax/bank forms | **owner** | NOT started (owner 12-22). The one step with a wait nobody can shorten |
 | Domain + social accounts | **owner** | after the name |
 | Full gate suite + smoke + one autoplay run on the release build | agent | ✅ gates 233/233 on the PC (7e2029c2), `cdp-smoke` 51 steps and `pad-e2e` green on a quiet Mac (6dd18ca0, and again at d1f1d704 after the two playtest fixes). The one playtest capture ran on the PC at 7e2029c2 (60 min): the tutorial ended on its own after 1652 s, 0 console errors, 38.6 km, 0 tows, 59.4 fps, p99 24 ms. Package `wip/playtest/pc-2026-12-22T13-45-48/`; the blind review is filed on FEAT-400 (sim fan thumbs up with reservations, sandbox fan thumbs down "not yet"). Its two defects are fixed on main: BUG-340, a black screen at Mom's door for as long as her cards were up (the tired blink froze shut), and the parked prompt wrapping one word a line at small windows. Everything else in it is design feedback, cut to Later |
-| Trailer rough cut (replay cameras + autopilot + ffmpeg) | agent; owner picks music and approves the cut | ✅ rough cut v1 built (f515cf22): `wip/trailer/roamer-rough-v1.mp4`, 45 s, 1080p60, game sound only, cut on a 100 bpm grid from 12.0 s; shot list, music timing map and re-film commands in `wip/trailer/SHOTS.md` (`test/trailer-film.mjs`, `test/trailer-cut.mjs`). Waits on the owner: music, and the cut. Weakest shots, to re-film first: the roll at 39.0 s, the pond at 4.2 s, the valley at 0.0 s. Brief is DEC-815: starts quiet (ambiance, realism), modding shown briefly, then hauling fast with suspension motion and bump-stop hits; ~45 s; ends on the title. Film with the truck in frame: ground detail streams around the truck, not the camera |
+| Trailer rough cut (replay cameras + autopilot + ffmpeg) | agent; owner picks music and approves the cut | rough cut v2 built (73ed1a65): `wip/trailer/roamer-rough-v2.mp4`, 59 s, 1080p60, game sound only, the owner's eight banners (DEC-818), dolly and zoom cameras, black with sound. v3 is filming to the owner's notes (DEC-824): every driving shot on a road, one continuous skid before the black with its own sound, 25 bundles spilling on their own, the piano's red flash, menus shown tight and under 1.5 s. Kit: `test/trailer-film.mjs`, `test/trailer-shots.mjs`, `test/trailer-cut.mjs`; shot list `wip/trailer/SHOTS.md`. Waits on the owner: music, the wording of the banners, the final cut |
 | Store copy draft | agent; owner approves | drafted: `.planning/release/steam-store-draft.md` (3 open points for the owner: how the alpha reaches players, Early Access, price) |
 | Steam capsule art (in-game shots) | agent; owner approves | first pass built from the trailer's 1080p stills, in `wip/capsule/`: `roamer-header.png` 920×430, `roamer-main.png` 1232×706, `roamer-small.png` 462×174, `roamer-vertical.png` 748×896, `roamer-library.png` 600×900. Layout is `wip/capsule/capsule.html`, re-rendered by `wip/capsule/shoot.sh`. Not made: the 3840×1240 library hero (needs a 4K shot). Sizes are from memory: check them against Steamworks at upload |
+| Windows desktop wrapper for Steam (DEC-819) | agent builds; owner tests pads | built and on main (371eace8): `desktop/`, our own 0.2 MB window around WebView2 (the Chromium that ships with Windows); depot folder 43.6 MB, zip 30.2 MB, built from the Mac by `node desktop/build.mjs` into `wip/desktop/`. Proven only under an emulator: page, WASM, workers, sound, saves across a restart, quit. NOT proven: any picture, frame rate, pads, fullscreen, launch through Steam. The zip, `check.mjs` and `TEST-WINDOWS.md` are on the PC; its automatic check waits for the owner's yes in the PC session, pads are the owner's by hand. Biggest risk: pads when launched through Steam |
 | Repo rename + web address move | agent, at the owner's command (push) | after the domain |
 | Go/no-go drive | **owner** | last |
 

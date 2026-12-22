@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Run a headless-Chrome job (cdp-smoke, pad-e2e, run-soak, CDP screenshots) in one of $CHROME_SLOTS (default 2)
+# Run a headless-Chrome job (cdp-smoke, pad-e2e, run-soak, CDP screenshots) in one of $CHROME_SLOTS (default 1)
 # machine-wide slots, so parallel lanes never stack browsers past what the box can judge. Waits for a free slot.
 # The lock is lockf(1)'s, released when the job exits (crash included), so a slot never goes stale.
 #   tools/chrome-slot.sh node test/cdp-smoke.mjs
 # ponytail: a job that itself exits 75 (EX_TEMPFAIL, lockf's "busy") would be re-queued; none of ours do.
-n=${CHROME_SLOTS:-2}
+n=${CHROME_SLOTS:-1}   # default 1 (2026-12-22): two browsers at once starve each other, and "chrome-slot.sh env CHROME_SLOTS=1 cmd" never reached this line
 # FIRST COME, FIRST SERVED (2026-12-04): each waiter takes a ticket (a file named by arrival time + pid) and only tries
 # for a slot while its ticket is among the $n oldest whose process is still alive. Polling alone let late arrivals win
 # the 5 s race: with twelve waiting, early jobs sat 45 min while newcomers ran.

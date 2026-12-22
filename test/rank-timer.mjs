@@ -16,7 +16,7 @@
 //   5. rank-timer.js imports nothing (pure; headless by construction).
 //
 // Pure node: no THREE, no worldgen, no DOM.
-import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
+import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, deedPips, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
 import { gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
 import { bonusEarned } from '../src/economy.js'
 import { readFileSync } from 'node:fs'
@@ -132,13 +132,18 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('the rank timer driver exists in run-hud.js', start > 0 && end > start)
   const block = hud.slice(start, end)
   // QUAL-36 (DEC-399 superseding DEC-178; DEC-181): demolition (targets) is hurried — never in the calm set.
-  // FEAT-361 (DEC-626, DEC-628): every calm job (haul, fragile, freight) gets the tip-only bar (no deed gate mark), whoever the giver.
+  // FEAT-361 (DEC-626, DEC-628): haul and freight get the tip-only bar (no marks), whoever the giver. DEC-822: fragile (strapped, so it
+  // carries a cargoKg) ranks on time and gets the courier's full bar.
   const imp = ['impatient']
   const bar = [['haul plain', { bundles: 8 }, 'tip'], ['haul impatient', { bundles: 8, traits: imp }, 'tip'],
-    ['fragile plain', { fragile: true }, 'tip'], ['freight plain', { cargoKg: 400 }, 'tip'],
-    ['fragile impatient', { fragile: true, traits: imp }, 'tip'], ['freight impatient', { cargoKg: 400, traits: imp }, 'tip'],
+    ['fragile plain', { fragile: {}, cargoKg: 40 }, 'full'], ['freight plain', { cargoKg: 400 }, 'tip'],
+    ['fragile impatient', { fragile: {}, cargoKg: 40, traits: imp }, 'full'], ['freight impatient', { cargoKg: 400, traits: imp }, 'tip'],
     ['courier', {}, 'full'], ['courier impatient', { traits: imp }, 'full'], ['demolition', { targets: [1] }, 'full']]
   for (const [n, j, want] of bar) check(`rankBarMode: ${n} -> ${want}`, rankBarMode(j) === want, String(rankBarMode(j)))
+  const poi = { fromPoi: true }
+  check('DEC-822: the deed pips ride the bar where its letter earns the deed: courier, fragile, demolition, +1/2; not haul, freight, off the books, a requisition line, a test job',
+    [poi, { ...poi, fragile: {}, cargoKg: 40 }, { ...poi, targets: [1] }, { ...poi, deeds: 'extraHalf' }].every(deedPips)
+      && ![{ ...poi, bundles: 8 }, { ...poi, cargoKg: 400 }, { ...poi, deeds: 'none' }, { ...poi, line: 'fuel' }, {}].some(deedPips))
   check('the driver takes its mode from rankBarMode; a tip-only bar carries no gate; demolition is hurried',
     /const mode = rankBarMode\(m\.mission\)/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))
   check('the driver never calls formatTime (no m:ss on the bar)', !/formatTime\s*\(/.test(block))

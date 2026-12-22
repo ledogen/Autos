@@ -49,7 +49,7 @@
 //   (never digits); nothing here renders, and no consumer may derive an ETA/countdown from these
 //   values.
 // SM-INV-14 — progress is MISSION POINTS: 1 at B or better, ½ at C, 0 at D, on EVERY type's own
-//   letter (FEAT-138 — haul's count, freight's kg, fragile's health, courier's time). Run-layer,
+//   letter (FEAT-138 — haul's count, freight's kg, courier's and (DEC-822) fragile's time). Run-layer,
 //   resets with the run. Points buy access (region gating, SM-4); money buys parts (SM-3).
 //
 // Isolation discipline (the story.js / day.js rule): imports only the leaf par.js (rankBand, DEC-572; par.js imports nothing). Day arrives through the
@@ -98,8 +98,19 @@ export const ECONOMY_PARAMS = {
     // rank lines (the job's frozen time thresholds). Past `tipZero` (the D band's end) the tip is 0.
     TIP_SHARE:    { S: 1, A: 0.88, B: 0.72, C: 0.57, D: 0.25 },
     tipZero:      1.348,  // the D band's end: past this ratio a job pays base only
-    // FEAT-139: health a fragile line eases per km of route, per tier (owner, 2026-10-24: 3 / 2 / 1 points/km).
-    fragileLinePerKm: { veryFragile: 0.03, fragile: 0.02, sturdy: 0.01 },
+    // DEC-823 (owner, 2026-12-22): THE DOCK. A fragile load's condition on arrival (health 0..1) against its tier's four
+    // lines, best first; each line it is BELOW docks the whole pay `dockPct` percent. Read through dockLines(), which
+    // eases every line by `dockLinePerKm` per km of route. The numbers are the old letter lines (owner, 2026-10-23, lever
+    // A: the harder cargo gets the easier line; very fragile and sturdy signed off 2026-10-24); DEC-822 moved them from
+    // the letter to the pay. The tier is data/offers.js `tier`. Whole percents: the card and the HUD print them.
+    DOCK_LINES: {
+        veryFragile: [0.80, 0.72, 0.64, 0.56],
+        fragile:     [0.90, 0.83, 0.77, 0.70],
+        sturdy:      [0.95, 0.90, 0.85, 0.80],
+    },
+    dockPct:      10,
+    // FEAT-139: the condition a dock line eases per km of route, per tier (owner, 2026-10-24: 3 / 2 / 1 points/km).
+    dockLinePerKm: { veryFragile: 0.03, fragile: 0.02, sturdy: 0.01 },
 
     // GAME-FEEL REVIEW 2026-10-23 (R-01): the run opens with the LAST PAYCHECK from the burger joint —
     // opening.md's own proposed flavor ("a closing door, not a floor"). One max day-1 job's worth. It
@@ -153,18 +164,6 @@ export const ECONOMY_PARAMS = {
             { S: 712, A: 570, B: 300, C: 0 },   // PROVISIONAL
             { S: 712, A: 570, B: 300, C: 0 },   // PROVISIONAL
         ],
-        // CONDITION ON ARRIVAL (health 0..1), higher is better, PER FRAGILITY TIER (owner, 2026-10-23,
-        // lever A: the harder cargo gets the easier line; the tier is data/offers.js `tier`). Read
-        // through fragileLines(), which eases every line by fragileLinePerKm per km of route. The
-        // same in every region (§11b: later regions post more sensitive cargo instead), so ONE row
-        // each. Whole percents: the card and the HUD print them, so "83%" is exactly 0.83. Fragile is
-        // the old single row (FEAT-97, a letter per ~1/15 below 90 %); very fragile and sturdy signed
-        // off by the owner, 2026-10-24.
-        fragile: {
-            veryFragile: [{ S: 0.80, A: 0.72, B: 0.64, C: 0.56 }],
-            fragile:     [{ S: 0.90, A: 0.83, B: 0.77, C: 0.70 }],
-            sturdy:      [{ S: 0.95, A: 0.90, B: 0.85, C: 0.80 }],
-        },
     },
 
     // COST multiplier per run day, 1-based; day 31+ holds the last entry. tier(1) === 1 is the anchor:
@@ -206,28 +205,33 @@ export function dayTier(day) {
 }
 
 /**
- * FEAT-138: a type's rank thresholds in a region — `kind` 'time' | 'freight', or 'haul' / 'fragile' with the
- * cargo id. Region clamps: <1 reads as 1, past the list holds the last entry.
+ * FEAT-138: a type's rank thresholds in a region — `kind` 'time' (courier, papers, demolition and, since DEC-822,
+ * fragile) | 'freight', or 'haul' with the cargo id. Region clamps: <1 reads as 1, past the list holds the last entry.
  */
 export function rankTable (kind, region, cargoId) {
     const T = ECONOMY_PARAMS.RANK_TABLE
-    const rows = Array.isArray(T[kind]) ? T[kind] : T[kind][cargoId]   // haul by cargo, fragile by tier
+    const rows = Array.isArray(T[kind]) ? T[kind] : T[kind][cargoId]
     return rows[Math.min(Math.max(1, Math.floor(region || 1)), rows.length) - 1]
 }
 
 /**
- * FEAT-139: a fragile job's {S, A, B, C} health lines — its tier's row, each line eased by
- * its tier's fragileLinePerKm per km of the planned route (owner, 2026-10-23; per tier 2026-10-24). More road is more chances at the
- * few big hits that dominate damage, so a long drive is a little more forgiving; a short one, the most
- * lucrative per minute, keeps the full line. Whole percents, floored at 0. `km` is frozen with the
- * route, so the card, the HUD and the settle read the same lines.
+ * DEC-823: a fragile job's four dock lines, best first — its tier's row, each line eased by its tier's dockLinePerKm
+ * per km of the planned route (FEAT-139; owner, 2026-10-23, per tier 2026-10-24). More road is more chances at the
+ * few big hits that dominate damage, so a long drive is a little more forgiving. Whole percents, floored at 0. `km` is
+ * frozen with the route, so the card, the HUD and the settle read the same lines.
  * ponytail: linear in km, uncapped — a region-1 route is a few km; cap it if long routes reach 0.
  */
-export function fragileLines (region, tier, km) {
-    const t = rankTable('fragile', region, tier)
-    const d = ECONOMY_PARAMS.fragileLinePerKm[tier] * Math.max(0, km || 0)
-    const ease = (x) => Math.max(0, Math.round((x - d) * 100) / 100)
-    return { S: ease(t.S), A: ease(t.A), B: ease(t.B), C: ease(t.C) }
+export function dockLines (tier, km) {
+    const d = ECONOMY_PARAMS.dockLinePerKm[tier] * Math.max(0, km || 0)
+    return ECONOMY_PARAMS.DOCK_LINES[tier].map(x => Math.max(0, Math.round((x - d) * 100) / 100))
+}
+/** The dock lines of a mission in hand (`fragile.tier`, `distance` m), or null: nothing on this job is docked. */
+export const missionDockLines = (j) => j?.fragile ? dockLines(j.fragile.tier, (j.distance ?? 0) / 1000) : null
+/** DEC-823: what `health` costs against `lines` — `{ pct, next }`: the percent of the pay docked, and the line it falls
+ *  below next (null under the last). On a line is not below it. */
+export function dockAt (health, lines) {
+    const n = lines.filter(x => health < x).length
+    return { pct: n * ECONOMY_PARAMS.dockPct, next: lines[n] ?? null }
 }
 
 /** DEC-572: the share of the full tip a drive at `ratio` earns — TIP_SHARE of its rank band, 0 past `tipZero`. */
@@ -270,10 +274,12 @@ export function basePay (par, payTier, payMult = 1) {
  * card" (struck 2026-09-30 for a base-only quote): a tip the player can see is a tip they can plan
  * toward; one they can't is a surprise, which is nice once and then just hidden information.
  */
-export function payRange (par, payTier, payMult = 1, tipMult = 1) {
+export function payRange (par, payTier, payMult = 1, tipMult = 1, lines = null) {
     // QUAL-41 GAME-03: the max IS an S drive's settle (ratio 0, the whole tip), through splitPayout's integer-cent
     // rounding. Its own float-dollar sum rounded a half cent of a × 0.5 freight tip down: the card said $3.97, S paid $3.98.
-    return { base: basePay(par, payTier, payMult), max: splitPayout(par, 0, payTier, payMult, tipMult).total }
+    // DEC-823: `min` is the least a DELIVERED job settles for — no tip, and on a fragile job (`lines`) every dock.
+    const at = (ratio, health) => splitPayout(par, ratio, payTier, payMult, tipMult, undefined, health, lines).total
+    return { base: basePay(par, payTier, payMult), min: at(ECONOMY_PARAMS.tipZero + 1, Number.EPSILON), max: at(0, 1) }
 }
 
 /**
@@ -284,29 +290,17 @@ export function payRange (par, payTier, payMult = 1, tipMult = 1) {
  * paid. The subtraction runs in integer cents: in float dollars 7.33 − 5.17 is not 2.16. tip ≥ 0
  * by construction: the line never pays below its floor, and rounding is monotone.
  */
-export function splitPayout (par, ratio, payTier, payMult = 1, tipMult = 1, thresholds) {
+export function splitPayout (par, ratio, payTier, payMult = 1, tipMult = 1, thresholds, health = 1, lines = null) {
     const lineC = Math.round(payoutFor(par, ratio, payTier, thresholds) * payMult * 100)
     const baseC = Math.min(lineC, Math.round(basePay(par, payTier, payMult) * 100))   // min: a non-finite ratio pays 0 for both
     // FEAT-96: `tipMult` scales the tip ALONE (freight tips less — data/offers.js FREIGHT_TIP_MULT).
     const tipC  = Math.round((lineC - baseC) * tipMult)
-    return { base: baseC / 100, tip: tipC / 100, total: (baseC + tipC) / 100 }
-}
-
-/**
- * FEAT-97 / FEAT-138: fragile pay (owner, 2026-10-21 — design-amendments-2026-10-21-mission-recut.md
- * §3–4, reversing the 10-14/10-15 condition tip and guaranteed base). HALF the base is guaranteed and
- * the other half × health: "the cargo is always worth delivering as long as it's not destroyed". The
- * tip is SPEED, the time line's tip at `ratio` like every other type — speed pays, and speed breaks
- * the load. Destroyed (health 0) has failed and pays nothing. Integer cents, so base + tip === total
- * exactly, as splitPayout guarantees.
- */
-export function splitFragilePayout (par, ratio, health, payTier, payMult = 1, tipMult = 1, thresholds) {
-    const h = isFinite(health) ? Math.min(1, Math.max(0, health)) : 0
-    if (h <= 0) return { base: 0, tip: 0, total: 0 }
-    const line = splitPayout(par, ratio, payTier, payMult, tipMult, thresholds)
-    const baseC = Math.round(line.base * 100 * (0.5 + 0.5 * h))
-    const tipC = Math.round(line.tip * 100)
-    return { base: baseC / 100, tip: tipC / 100, total: (baseC + tipC) / 100 }
+    // DEC-822 / DEC-823: a fragile job (`lines`, its dockLines) pays this same line, then its condition docks the WHOLE of
+    // it: base + tip − dock === total. Destroyed (health 0, or not a number) has failed the job and pays nothing.
+    if (lines && !(health > 0)) return { base: 0, tip: 0, dock: 0, dockPct: 0, total: 0 }
+    const dockPct = lines ? dockAt(health, lines).pct : 0
+    const dockC = Math.round((baseC + tipC) * dockPct / 100)
+    return { base: baseC / 100, tip: tipC / 100, dock: dockC / 100, dockPct, total: (baseC + tipC - dockC) / 100 }
 }
 
 /**
@@ -487,12 +481,11 @@ export class EconomySystem {
         // cash line like any job. Its item is optional — main.js's result card takes its cost off this
         // payout only if the player picks it (offer-board.js itemCost).
         const tipMult = isFinite(mission?.tipMult) ? mission.tipMult : 1
-        // FEAT-97: a fragile job (result.health set by main.js) cuts half its base by condition.
-        const { base, tip, total: payout } = result.health != null
-            ? splitFragilePayout(result.par, result.ratio, result.health, tier, mult, tipMult, mission?.terms?.thresholds)
-            : splitPayout(result.par, result.ratio, tier, mult, tipMult, mission?.terms?.thresholds)
+        // DEC-823: a fragile job (mission.fragile, its condition in result.health, set by main.js) is docked for damage.
+        const { base, tip, dock, dockPct, total: payout } = splitPayout(result.par, result.ratio, tier, mult, tipMult,
+            mission?.terms?.thresholds, result.health ?? undefined, missionDockLines(mission))
         // FEAT-138: good deeds read the letter on EVERY type — and the letter is already the type's
-        // own axis (haul's count, freight's kg, fragile's health). The share and health bands retired.
+        // own axis (haul's count, freight's kg, else the clock; DEC-822 put fragile there). The share and health bands retired.
         // FEAT-142: Off the books earns no deed; The right thing to do adds ½ at C or better.
         const points = mission?.deeds === 'none' ? 0
             : pointsFor(result.letter) + (mission?.deeds === 'extraHalf' && pointsFor(result.letter) > 0 ? 0.5 : 0)
@@ -502,9 +495,7 @@ export class EconomySystem {
         runEconomy.halfPoints += points * 2
         runEconomy.missions += 1
         if (result.letter in runEconomy.ranks) runEconomy.ranks[result.letter]++
-        // BUG-334 (DEC-765): the card prints what the damage cost — the undamaged base less the base paid (0 off a fragile job).
-        const docked = result.health != null ? _cents(splitPayout(result.par, result.ratio, tier, mult, tipMult, mission?.terms?.thresholds).base - base) : 0
-        return { payout, base, tip, points, docked, award: this._award(mission?.bonus, result.letter) }
+        return { payout, base, tip, points, dock, dockPct, award: this._award(mission?.bonus, result.letter) }   // BUG-334: the card prints the dock
     }
 
     /**
