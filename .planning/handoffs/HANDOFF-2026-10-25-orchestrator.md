@@ -173,12 +173,13 @@ run-12-20 harness fixes (b10c7e0d), FEAT-403 slice 8 card placement (c1d35c70: c
 Windows path fix (d7eab11a).
 
 **In flight:**
-- Blind review of the PC's 60-min run (tutorial ended on its own at 1969 s): package
-  wip/playtest/pc-2026-12-20T23-53-12/2026-12-20T23-53-12 (main checkout, git-ignored). Both readers done and collected
-  (sandbox: thumbs up barely; sim: thumbs down for now). The synthesis agent writes SYNTHESIS.md there. Still to do (skill steps 5-7):
-  publish the page (the run-12-20 page key is playtest-run-1220 in local-links.md; make a new page), merge findings into
-  .planning/dives/FEAT-400-playtest-game-findings.html (bump run counts), harness findings to a lane brief, log on FEAT-400.
-  The previous synthesis is CarGame-land-pt1220/wip/playtest/2026-12-20T23-16-57/SYNTHESIS.md.
+- Blind review of the PC's 60-min run (tutorial ended on its own at 1969 s), package
+  wip/playtest/pc-2026-12-20T23-53-12/2026-12-20T23-53-12 (main checkout, git-ignored): readers + SYNTHESIS.md done, page PUBLISHED
+  (local-links key playtest-run-pc1220). STILL TO DO, skill steps 6-7, a Sonnet bookkeeping agent: merge its GAME findings into
+  .planning/dives/FEAT-400-playtest-game-findings.html (same problem = bump the run count), put its harness fixes (SYNTHESIS § 9, items
+  1-9: teleports may damage cargo, nearest-giver repetition, stuck-time miscount, no frames during parkNow) in one autoplay-lane brief,
+  log the run on the FEAT-400 ticket. Note: the code and seed matched run 12-20 (53aff37e == 6d0e95b3); the shop-loop fix (12f08bf3)
+  came after it.
 - Long browser jobs run ALONE (export CHROME_SLOTS=1) from a spare worktree, never the main checkout.
 
 **Follow-ups not yet dispatched:** slice-8 leftovers (camp panel slivers at Big, #13 job block at big-1280, hint toast under the skip
