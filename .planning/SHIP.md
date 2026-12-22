@@ -27,7 +27,7 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 
 | Step | Who | Status |
 |---|---|---|
-| Game name | **owner** (card `ship-game-name`) | open — blocks the rest of this table |
+| Game name | **owner** | ✅ **The Roamer** (DEC-812, 2026-12-22); the title screen already reads it |
 | Steamworks account, app fee, tax/bank forms | **owner** | open — start now, it has lead time |
 | Domain + social accounts | **owner** | after the name |
 | Full gate suite + smoke + one autoplay run on the release build | agent | after section 1 |
