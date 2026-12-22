@@ -717,6 +717,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   let steeringWheel = null
   const _swRest = new THREE.Quaternion(), _swQ = new THREE.Quaternion()
   let dash = null                 // the cockpit's cluster quad — syncDashCluster
+  const cabinMats = []            // [material, its .glb color, its cockpit-view color], from the spec's `cabin`
 
   // ── Mesh sync ──────────────────────────────────────────────────────────────
   // Called every render frame to update mesh transforms from vehicleState.
@@ -834,7 +835,9 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     const lensBase = headlightMode === 0 ? 0 : (headlightMode === 2 ? HEAD_TUNE.lensHigh : HEAD_TUNE.lensLow)
     for (const m of modelHeadMats) m.emissiveIntensity = lensBase * lampGain(m.userData.lamp)
     const tailCast = braking ? REAR_TUNE.tailBrakeIntensity : (lightsRunning ? REAR_TUNE.tailRunIntensity : 0)
-    for (const s of tailSpots) s.intensity = tailCast * castScale
+    // The red pool is a NIGHT thing (DEC-748 keeps it at full strength there): by day none at all, not dayScale's tenth.
+    // Parked counts as braking, so a tenth of 120 cd stood as a pink pool behind the truck at noon. The lenses light by day.
+    for (const s of tailSpots) s.intensity = tailCast * nightFactor
     for (const s of reverseSpots) s.intensity = (reversing ? REAR_TUNE.reverseIntensity : 0) * castScale
     // PERF-21: a spotlight at intensity 0 still occupies the per-fragment spotlight loop of EVERY
     // lit material in the scene (terrain, all prop meshes, road, water) — 6 spots + 2 cookie samples
@@ -953,6 +956,9 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // 2–2.6 cm (main.js tiers) and the light has no bias, which the ground never needed. A truck-only normal offset,
   // ~2 texels, so the ground and the truck's shadow on it are untouched. FEAT-223 pictures: 0 still streaked the bed.
   const TRUCK_SHADOW_NORMAL_BIAS = 0.05   // m
+  // The cabin's own offset, 0 in the cockpit view: 5 cm up from the dash is outside the raked windshield, so the sun leaked in
+  // as a sawtooth band along the glass's foot (and over the visors).
+  const bodyBiasU = { value: TRUCK_SHADOW_NORMAL_BIAS }, cabinBiasU = { value: TRUCK_SHADOW_NORMAL_BIAS }
   const NB_HOOK = 'directionalLightShadows[ i ].shadowNormalBias'
   const BAKED_FN = `
 uniform sampler2D uRsAtlas; uniform float uRsAtlasN, uRsTilePx, uRsShadeK, uRsGroundY; uniform vec2 uRsShear; varying vec3 vRsWorld;
@@ -976,15 +982,16 @@ float rsBakedShade () {
         m.onBeforeCompile = (sh, r) => {
           prev.call(m, sh, r)
           sh.uniforms.uBoreShade = boreShadeU
+          sh.uniforms.uTruckBias = cabinMats.some((c) => c[0] === m) ? cabinBiasU : bodyBiasU
           sh.fragmentShader = 'uniform float uBoreShade;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= uBoreShade;')
           // FEAT-223: the baked tree shade, on the far cascade only (index 1 = sunFar, as terrain.js).
           const LFB = THREE.ShaderChunk.lights_fragment_begin
           if (!LFB.includes(LFB_HOOK)) { console.warn('[vehicle-model] lights_fragment_begin shape changed — no baked tree shade on the truck'); return }
           Object.assign(sh.uniforms, bakedU)
-          sh.vertexShader = 'varying vec3 vRsWorld;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
+          sh.vertexShader = 'uniform float uTruckBias;\nvarying vec3 vRsWorld;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
             '#include <worldpos_vertex>\n\tvRsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
             .replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace(NB_HOOK,
-              '( ' + NB_HOOK + ' + ' + TRUCK_SHADOW_NORMAL_BIAS.toFixed(3) + ' )'))
+              '( ' + NB_HOOK + ' + uTruckBias )'))
           sh.fragmentShader = sh.fragmentShader
             .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + BAKED_FN)
             .replace('#include <lights_fragment_begin>', 'float rsBaked = rsBakedShade();\n' + LFB.replace(LFB_HOOK,
@@ -1042,6 +1049,7 @@ float rsBakedShade () {
         if (spec.paint && m.name.includes(spec.paint)) paintMaterials.push(m)
         if (spec.tail && m.name.includes(spec.tail) && !modelTailMats.includes(m)) modelTailMats.push(m)
         if (spec.reverse && m.name.includes(spec.reverse.material)) lensMeshes.push(o)
+        if (spec.cabin?.[m.name] && !cabinMats.some((c) => c[0] === m)) cabinMats.push([m, m.color.clone(), new THREE.Color(...spec.cabin[m.name])])
         if (spec.antenna && !antennaMat && m.name.includes(spec.antenna.material)) antennaMat = m
       }
     })
@@ -1244,6 +1252,8 @@ float rsBakedShade () {
       dash = { mesh, map, paints: -1 }
     }
     dash.mesh.visible = on
+    for (const [m, dark, lit] of cabinMats) m.color.copy(on ? lit : dark)   // `cabin` (data/vehicle-models.js)
+    cabinBiasU.value = on ? 0 : TRUCK_SHADOW_NORMAL_BIAS
     if (on && paints !== dash.paints) { dash.paints = paints; dash.map.needsUpdate = true }
   }
 

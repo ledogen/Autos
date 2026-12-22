@@ -328,13 +328,16 @@ W_TUNNEL = 0.195
 SEAT_X = 0.355                   # seat centres; driver at -SEAT_X (LHD)
 Z_CUSHION = 0.855
 Z_SEATBACK = 1.375               # MUST clear Z_BELT or the cabin reads as empty
-SW_AT = (-0.355, 0.291, 1.048)   # steering-wheel hub
+# Steering-wheel hub.  30 mm down and 30 mm back from the first pass (FEAT-75, 2026-12-22): from
+# the cockpit camera's eye the hub and the 9/3 spokes sat across the middle of the cluster; here
+# the spokes pass under it and the dials read through the upper opening, as in the real cab.
+SW_AT = (-0.355, 0.261, 1.018)
 SW_TILT = math.radians(66.0)     # Euler-X of the wheel node.  66 deg puts the
                                  # column axis 24 deg off horizontal, i.e. the wheel
                                  # 24 deg off vertical — matched to the ref interior.
 SW_R = 0.183                     # rim centreline radius
 SW_TUBE = 0.024
-SW_SEG = 10
+SW_SEG = 16                      # 10 read as a decagon from the driver's eye, 0.6 m away
 
 # ---------------------------------------------------------------------------
 # MATERIALS — the name is the runtime API (ASSETS.md, substring match).
@@ -356,6 +359,9 @@ MATS = {
     # cabin is far darker than a real grey interior.  Doubles as the wheel-well and
     # underbody colour: same role, a shadowed cavity, and it saves a draw call.
     "RangerInterior": ((0.030, 0.029, 0.028, 1.0), 0.95, 1.0),
+    # The steering wheel: the tub's dark from outside, its own name so the cockpit view can lift
+    # it a different step from the dash behind it (data/vehicle-models.js `cabin`).
+    "RangerWheel":    ((0.030, 0.029, 0.028, 1.0), 0.95, 1.0),
     # 0.062, not the 0.088 the first pass used: seen through glass under a bright
     # sky the higher value went pale and the cabin read as full of white boxes.
     # It still clears the 0.030 tub by enough to separate.
@@ -2535,7 +2541,7 @@ def build_interior(p):
     for x0, x1 in ((-0.680, -0.576), (-0.098, -0.012), (0.012, 0.098), (0.576, 0.680)):
         box(p, x0, x1, Y_DASH - 0.032, Y_DASH - 0.012, 1.086, 1.126, "RangerTrim")
     # Steering column shroud (the wheel itself is a separate, animatable object).
-    strut(p, (-0.355, 0.355, 1.019), (-0.355, 0.557, 0.933), 0.086, 0.078, DARK)
+    strut(p, (-0.355, 0.325, 0.989), (-0.355, 0.557, 0.890), 0.086, 0.078, DARK)
 
     # --- Console + shifter --------------------------------------------------
     hexa(p, [(-0.168, 0.043, Z_TUNNEL - 0.040), (0.168, 0.043, Z_TUNNEL - 0.040),
@@ -2627,14 +2633,14 @@ def build_steering_wheel():
         rings.append([(cx + ux * t, cy + uy * t, t), (cx - ux * t, cy - uy * t, t),
                       (cx - ux * t, cy - uy * t, -t), (cx + ux * t, cy + uy * t, -t)])
     rings.append(rings[0])
-    loft(p, rings, DARK, cap_first=False, cap_last=False)
+    loft(p, rings, "RangerWheel", cap_first=False, cap_last=False)
 
     # Hub + three spokes, the '90s Ford airbag layout: two at 9 and 3, one at 6.
-    box(p, -0.062, 0.062, -0.058, 0.058, -0.030, 0.024, DARK)
+    box(p, -0.052, 0.052, -0.044, 0.044, -0.030, 0.014, "RangerWheel")
     for a in (0.0, math.pi, -math.pi / 2):
         strut(p, (0.050 * math.cos(a), 0.050 * math.sin(a), -0.004),
               (SW_R * math.cos(a), SW_R * math.sin(a), -0.004),
-              0.038, 0.020, DARK)
+              0.038, 0.020, "RangerWheel")
 
     ob = bake(p)
     ob.location = SW_AT
@@ -3128,12 +3134,14 @@ def build_greenhouse(p):
     # has the chamfer spliced in after outer-front.  So the SKIN bands — paint, not
     # interior dark — are 3 on the A, and 1 (the chamfer) and 2 (the rear face) on the C.
     SKIN_BAND = ((3,), (1, 2))
+    # The A-pillar's INNER face (band 2) is dark for its whole height: it is the driver's trim, and
+    # nothing outside the cab can see it except across the cabin.
     for sx in (1, -1):
         for n_p, (foot, head, w, t) in enumerate(PILLARS):
             ch = CAB_END_EDGE if n_p else 0.0
             loft(p, pillar_frame(foot, head, w, t, sx, ch)[0], "RangerPaint",
-                 band_mats=lambda seg, k, b=SKIN_BAND[n_p]:
-                     None if (not seg or k in b) else DARK,
+                 band_mats=lambda seg, k, b=SKIN_BAND[n_p], n=n_p:
+                     None if (k in b or (not seg and (n or k != 2))) else DARK,
                  cap_last_mat=DARK)
 
     # QUARTER PANEL — the painted body between the window's trailing edge and the
