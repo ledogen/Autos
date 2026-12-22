@@ -38,3 +38,4 @@ worktree). Normal UI at 1280 and Big at 1600 fit. A player on a 720p screen at B
 
 ## Log
 - 2026-12-21 captured from the slice 8 card shots.
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): UI scale at or above 130 % at 720p only.

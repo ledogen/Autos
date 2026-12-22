@@ -48,3 +48,6 @@ So the low-res far terrain is a **post-alpha, higher-quality-settings-only** opt
       against the fogged land, no band against the sky).
 - [ ] The profile is a pure function of seed and position: a headless gate.
 - [ ] Frame cost: the rebuild runs off the main thread; drawing is one draw call; measured ms stated.
+
+## Log
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): optional (owner 2026-11-08: "optional pre-alpha").

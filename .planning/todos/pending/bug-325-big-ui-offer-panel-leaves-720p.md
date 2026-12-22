@@ -40,3 +40,4 @@ Big cannot see the panel's top.
 ## Log
 - 2026-12-11: minted from the overnight smoke; bisected to pre-existing.
 - 2026-12-11: fix: `max-height: calc((100vh - 12px) / var(--ui-zoom) - 26px); overflow-y: auto` on the job card panels (index.html, next to the 620 px width rule); the smoke's uiscale offer shot now laps all offers (mp-pager n) and shoots the one with the largest scrollHeight. Browser proof (old vs new smoke) owed to the orchestrator.
+- 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): UI scale at or above 130 % at 720p only.

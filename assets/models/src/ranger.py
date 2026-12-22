@@ -444,7 +444,7 @@ def frame(part, outer, inner, mat, facing=(0.0, 1.0, 0.0)):
     n = len(outer)
     verts = list(outer) + list(inner)
     want = mathutils.Vector(facing)
-    out = []
+    quads, cos = [], []
     for k in range(n):
         fc = [k, (k + 1) % n, n + (k + 1) % n, n + k]
         # PER-FACE, not once for the whole frame.  The nose frame is not planar — its
@@ -457,7 +457,17 @@ def frame(part, outer, inner, mat, facing=(0.0, 1.0, 0.0)):
         if cr.length <= 1e-9:                      # collapsed corner; keep as-is
             a, b, c = (mathutils.Vector(verts[i]) for i in (fc[0], fc[2], fc[3]))
             cr = (b - a).cross(c - a)
-        if cr.length > 1e-9 and cr.normalized().dot(want) < 0:
+        quads.append(fc)
+        cos.append(cr.normalized().dot(want) if cr.length > 1e-9 else 0.0)
+    # ...EXCEPT A FACE STANDING EDGE-ON TO `facing`, whose sign is noise.  The nose's
+    # lower DARK frame has one: a sliver in the pan's side plane, where the cut lifts a
+    # point straight up the outline.  Per-face it came out backwards and showed sky
+    # (2026-12-22).  The ring's own winding is consistent along the strip, so such a
+    # face takes the decision the clearly-facing quads agree on.
+    flip_all = sum(c for c in cos if abs(c) >= 0.25) < 0
+    out = []
+    for fc, c in zip(quads, cos):
+        if (c < 0) if abs(c) >= 0.25 else flip_all:
             fc = list(reversed(fc))
         out.append(fc)
     part.add(verts, out, mat)
@@ -1768,20 +1778,42 @@ def build_front_end(p):
         "nose frame inner ring must match clip_ring()'s point count"
     # NOSE_RIM[-1], not [1]: the frame has to sit on the OUTERMOST rim ring, and that
     # index moved when the rim went from two rings to four.
-    frame(p, nose_rim_ring(NOSE_RIM[-1]),
-          [(x, nose_y(x, z), z) for x, z in inner], "RangerPaint")
+    #
+    # THE PAINT STOPS BEHIND THE BUMPER (owner, 2026-12-22: "a weird body colored strip
+    # underneath the front bumper that we could trim back").  The frame's outer ring is
+    # the whole nose outline, and on the centreline that runs down to the underbody pan
+    # — 100 mm below the chrome.  A proud dark band used to be laid over it, typed down
+    # to z 0.432 when the pan sat at 0.415; the pan then dropped to Z_UNDER and left a
+    # 40 mm strip of body colour hanging under the bumper.  Cut, not covered: the frame
+    # is split at Z_PAINT_CUT into a DARK lower frame and the painted one above it, so
+    # the paint's lower edge is a line on the nose that only the bumper can see.
+    # The bumper's MID-HEIGHT, not its lower edge: the blade's underside rolls up into
+    # the sheet metal ~3 mm above Z_BUMP0, so a cut there would leave a hairline of red.
+    Z_PAINT_CUT = 0.5 * (Z_BUMP0 + Z_BUMP1)
+    rim = nose_rim_ring(NOSE_RIM[-1])
+    cut = [q if q[2] >= Z_PAINT_CUT else (q[0], nose_y(q[0], Z_PAINT_CUT), Z_PAINT_CUT)
+           for q in rim]
+    frame(p, rim, cut, DARK)
+    frame(p, cut, [(x, nose_y(x, z), z) for x, z in inner], "RangerPaint")
 
-    # Dark backing behind the opening — the thing the grille bars and bezels read
-    # against, and the reason you cannot see through into the engine bay.  It has to
-    # be SWEPT, not a box: on a bullet nose a flat slab at a fixed y is ahead of the
-    # sheet metal at the corners even while it is behind it at the centre, and it
-    # punched through the fenders as two dark notches.  Constant setback behind
-    # nose_y() instead, so it is parallel to the face everywhere.
-    # It only has to cover the GRILLE now — it used to span 1.55 m because the aperture
-    # did, and everything past 0.45 was buried in the fascia doing nothing.
-    _sweep(p, [-0.450, -0.220, 0.0, 0.220, 0.450],
-           lambda x: [(0.150, OPEN_Z0 - 0.030), (0.150, OPEN_Z1 + 0.006),
-                      (0.112, OPEN_Z1 + 0.006), (0.112, OPEN_Z0 - 0.030)], DARK)
+    # THE THROAT — the opening's walls and its back, as ONE closed-off cavity (owner,
+    # 2026-12-22: "slight gaps around the radiator grill").  There used to be a dark
+    # slab 112 mm behind the face and nothing between it and the frame's inner edge, so
+    # from any angle off-axis the eye looked past the slab's edge into the inside of the
+    # clip shell — back-face culled, i.e. invisible — and saw sky through slits along
+    # the top and bottom of the grille and down behind the surround uprights.
+    # Now the walls run from the frame's inner edge, on the SAME six vertices (they weld),
+    # straight back to the back plane: nothing to look past.  Both rings are the frame's
+    # inner outline taken through nose_y() and set back by a constant, so the back plane
+    # is parallel to the face as the old slab was.
+    def throat_ring(d):
+        pts = [(OPEN_X, OPEN_Z0), (OPEN_X, OPEN_Z1), (0.0, OPEN_Z1),
+               (-OPEN_X, OPEN_Z1), (-OPEN_X, OPEN_Z0), (0.0, OPEN_Z0)]
+        return [(x, nose_y(x, z) - d, z) for x, z in pts]
+    throat = Part("throat")
+    loft(throat, [throat_ring(0.0), throat_ring(0.112)], DARK, cap_first=False)
+    # loft() winds a shell to be seen from OUTSIDE; a cavity is seen from inside it.
+    p.add(throat.v, [list(reversed(f)) for f in throat.f], DARK)
 
     # Grille: a body-colour surround with four chrome bars, every one of them swept
     # along the barrel curve so the grille reads ROUNDED, not flat (owner: "the
@@ -1810,12 +1842,20 @@ def build_front_end(p):
     # Only the outer edge is at gx + SURROUND_W.  The inner one stays at gx because the
     # grille bars die into it, and widening the surround there would open a second gap
     # behind them.
+    # TWO FACES, NOT A BOX (2026-12-22).  Only the front face (4 mm behind the frame's
+    # edge, the shut line) and the inner face the bars die into are ever seen.  The
+    # outer, top and bottom faces of the old box lay in the THROAT's wall planes, back
+    # to back with them — a coplanar pair the audit flags — so the throat walls are now
+    # those three sides, and the box's back faced the throat's back plane, unseen.
     for sx in (1, -1):
-        prof = ((0.060, OPEN_Z0), (0.060, OPEN_Z1), (0.004, OPEN_Z1), (0.004, OPEN_Z0))
-        rings = []
-        for x in (gx, OPEN_X):
-            rings.append([(sx * x, nose_y(x, z) - dy, z) for dy, z in prof])
-        loft(p, rings, "RangerPaint")
+        def at(x, dy, z, sx=sx):
+            return (sx * x, nose_y(x, z) - dy, z)
+        oriented_quad(p, at(gx, 0.004, OPEN_Z0), at(OPEN_X, 0.004, OPEN_Z0),
+                      at(OPEN_X, 0.004, OPEN_Z1), at(gx, 0.004, OPEN_Z1),
+                      "RangerPaint", (0.0, 1.0, 0.0))
+        oriented_quad(p, at(gx, 0.004, OPEN_Z0), at(gx, 0.004, OPEN_Z1),
+                      at(gx, 0.060, OPEN_Z1), at(gx, 0.060, OPEN_Z0),
+                      "RangerPaint", (-sx, 0.0, 0.0))
 
     # ONE CLUSTER, ONE LOFT (2026-09-05).
     #
@@ -2194,20 +2234,9 @@ def build_front_end(p):
                 (x, bump_back(x, yf), Z_BUMP1)]
     loft(p, [bprof(x, dy) for x, dy in zip(xs, dys)], "RangerChrome")
 
-    # DARK BAND UNDER THE BUMPER, on the centre section only.
-    #
-    # The bumper is the front's lowest part everywhere the FENDER used to be, because
-    # clip_ring cuts the flank to Z_BUMP1 forward of the arch.  It is not the lowest
-    # thing on the CENTRELINE though: the underbody pan reaches down to Z_UNDER for
-    # |x| <= W_UNDER, and the nose frame's paint runs down over it.  With the air dam
-    # deleted that paint is what shows under the chrome, in body colour — on the
-    # reference that band is shadow and black plastic.
-    #
-    # It stops at W_UNDER because that is where the pan stops; outboard of it there is
-    # nothing to cover, the fender having already been cut away.
-    _sweep(p, [-0.560, -0.300, 0.0, 0.300, 0.560],
-           lambda x: [(-0.010, 0.432), (-0.010, Z_BUMP0 + 0.006),
-                      (0.014, Z_BUMP0 + 0.006), (0.014, 0.432)], DARK)
+    # UNDER THE BUMPER there is no added part: the nose frame itself turns DARK below
+    # Z_PAINT_CUT (see the frame above), which is what the reference shows there —
+    # shadow and black plastic.
 
     # Licence-plate bracket, dead centre on the BUMPER'S OWN FACE (as on the ref car).
     # It used to hang off the air dam; with the dam merged into the bumper its datum is
@@ -3542,7 +3571,8 @@ def audit(objs, budget=TRI_BUDGET):
         # EXPECTED, not faults.  The 10 non-manifold edges are the cowl ring, where the
         # firewall (an interior partition) is welded into the outer skin and three
         # surfaces meet on one edge.  The border edges are all deliberate openings:
-        # ~54 at the nose, which is a real hole with the dark recess box behind it;
+        # some at the nose — the grille opening itself is closed by its throat since
+        # 2026-12-22, but the surround uprights are open quads standing in it;
         # ~44 at the tails, the boundary of the back plane each lamp sweep skips
         # (TAIL_LAMP_BURIED — it is buried 28 mm inside a 54 mm panel, and the count
         # scales with the sweep's station count, so extending the lamp moves it);
