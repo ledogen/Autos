@@ -29,7 +29,7 @@ export const GATES = [
   { file: 'terrain-far.mjs', subsystem: 'terrain', cost: 'fast', extraDeps: [],
     desc: 'PERF-59: the far ring is height() at its vertices, closes the seam with a skirt, never reaches into the built square, and re-centres only over built ground' },
   { file: 'far-forest.mjs', subsystem: 'props', cost: 'fast', extraDeps: [],
-    desc: 'PERF-59 F: far-forest trees are the near scatter\'s trees on the drawn far land, Worker == main, the near/far hand-off never gaps or doubles, thinning past 300 m, road keep-out' },
+    desc: 'PERF-59 F: far-forest trees, rocks and bushes are the near scatter\'s own on the drawn far land, Worker == main, the near/far hand-off never gaps or doubles, thinning past 300 m, road keep-out' },
   { file: 'terrain-bake-slots.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],
     desc: 'BUG-202: every terrain-bake chunk finds its own pixels in its toroidal atlas slot over the Ultra ring' },
   { file: 'frame-cap.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],
