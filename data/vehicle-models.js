@@ -45,7 +45,10 @@ export const VEHICLE_MODELS = {
   // The steering wheel ships as its own node named `SteeringWheel`, parented to the body with its
   // origin ON the column axis. To animate it later: root.getObjectByName('SteeringWheel') and set
   // `.rotation.y` — node-local Y, NOT z, because the exporter's +Y-up conversion maps the Blender
-  // local Z it was built about onto glTF local Y.
+  // local Z it was built about onto glTF local Y. src/vehicle-model.js does exactly that (steer × `steeringRatio`).
+  //
+  // `cluster` (optional) — the dash's cluster face, in the glTF scene's own frame (x = Blender x, y = Blender Z,
+  // z = −Blender Y): the cockpit view shows the live #cluster canvas there. Omit it and the 2D overlay stays.
   ranger: {
     url: 'assets/models/ranger.glb',
     targetLength: 4.705,
@@ -60,6 +63,14 @@ export const VEHICLE_MODELS = {
     // the truck would have sat 38 mm high.  Anything that changes what hangs lowest
     // changes this: re-run the generator and copy its printout.
     shiftDown: -0.045,
+    // ranger.py build_interior's instrument binnacle: its driver-facing side, x -0.566..-0.144, Z 0.965..1.152, at
+    // Y_DASH - 0.086 = 0.341 (bottom) leaning to 0.361 (top). The modelled "cluster face" box (Y 0.383) sits INSIDE that
+    // solid and never shows, so the live cluster goes on the binnacle's face instead: 6 mm proud of its bottom edge
+    // (z -0.335, toward the driver), 1 cm in from each edge.
+    cluster: { x0: -0.552, x1: -0.158, y0: 0.975, y1: 1.142, z: -0.335 },
+    // SteeringWheel turn per front-wheel steer angle. [DEFAULT] ~17:1, a typical early-2000s power rack (data/ranger.js
+    // has no ratio; physics never needs one): maxSteerAngle 0.52 rad at the wheels = 8.8 rad = 1.4 turns at the rim.
+    steeringRatio: 17,
     // The OPEN-BED collider (physics.js createVehicleChassis `bed`): floor, walls, tailgate and
     // wheelhouse boxes, in body-local meters (forward = -Z, origin at the CG). Every number is a
     // named constant from ranger.py mapped through the loader's transform: the glTF export puts

@@ -6,7 +6,7 @@
  * road / streaming code that also lives in main.js.
  *
  * Public surface:
- *   createVehicleModel(scene, params) -> { carGroup, wheelMeshes, syncMeshesToState, setBodyColor,
+ *   createVehicleModel(scene, params) -> { carGroup, wheelMeshes, syncMeshesToState, syncDashCluster, setBodyColor,
  *     addLightGui, setNightFactor, setHeadlightMode, prewarmLightPrograms }
  *
  *   - carGroup            parent Object3D; position/quaternion driven each frame
@@ -712,6 +712,11 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // (modelHeadMats declared earlier — front split of the white-lens material, driven as headlights)
   let pendingBodyColor = COLOR_BODY
   let antenna = null              // createAntenna's { mesh, step }, once the GLB has loaded
+  // The model's `SteeringWheel` node (data/vehicle-models.js), turned about its column axis — node-local Y — by the steer
+  // angle × spec.steeringRatio (positive steer = left = counter-clockwise to the driver). null on a model without one.
+  let steeringWheel = null
+  const _swRest = new THREE.Quaternion(), _swQ = new THREE.Quaternion()
+  let dash = null                 // the cockpit's cluster quad — syncDashCluster
 
   // ── Mesh sync ──────────────────────────────────────────────────────────────
   // Called every render frame to update mesh transforms from vehicleState.
@@ -790,6 +795,8 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
       contactShadow.update(_contacts, loaded, _csFwd.set(0, 0, -1).applyQuaternion(state.quaternion),
         (params.trackFront + params.trackRear) / 2, params.wheelbase)
     }
+
+    if (steeringWheel) steeringWheel.quaternion.copy(_swRest).multiply(_swQ.setFromAxisAngle(_AXIS_Y, (state.steerAngle ?? 0) * spec.steeringRatio))
 
     // ── Light response ──────────────────────────────────────────────────────
     // Longitudinal velocity along the car's forward axis (-Z local). Negative = reversing.
@@ -1075,6 +1082,9 @@ float rsBakedShade () {
       }
     }
     for (const w of wheelMeshes) w.visible = stripped > 0   // show procedural wheels only if we removed the model's
+    steeringWheel = root.getObjectByName('SteeringWheel') ?? null
+    if (steeringWheel && spec.steeringRatio) _swRest.copy(steeringWheel.quaternion)
+    else steeringWheel = null
     modBody = root   // FEAT-204: AFTER the strip above, which would hide a small root child
     setMods(modWant)
     setBedLook(...bedWant)   // FEAT-231
@@ -1214,7 +1224,30 @@ float rsBakedShade () {
     restore()
   }
 
+  /**
+   * The cockpit's live cluster: `canvas` (#cluster, src/cluster.js) as a texture on a quad at the spec's `cluster` face.
+   * Per frame from main.js. Built on the first frame it is wanted; re-uploaded only when `paints` (the cluster's repaint
+   * count) moved, so a parked or cruising truck costs nothing. Hidden whenever `on` is false. No-op without a face.
+   */
+  function syncDashCluster (canvas, on, paints) {
+    if (!dash) {
+      if (!on || !modBody || !spec.cluster) return
+      const c = spec.cluster, aspect = canvas.width / canvas.height
+      const w = Math.min(c.x1 - c.x0, (c.y1 - c.y0) * aspect)   // fit the canvas in the face, its aspect kept
+      const map = new THREE.CanvasTexture(canvas)
+      map.colorSpace = THREE.SRGBColorSpace
+      // Unlit and untone-mapped, as the 2D overlay: the cluster is backlit, and reads the same day or night.
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w / aspect),
+        new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }))
+      mesh.position.set((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, c.z)   // PlaneGeometry faces +z: toward the driver
+      modBody.add(mesh)
+      dash = { mesh, map, paints: -1 }
+    }
+    dash.mesh.visible = on
+    if (on && paints !== dash.paints) { dash.paints = paints; dash.map.needsUpdate = true }
+  }
+
   shadeInBore(carGroup)   // BUG-112: the procedural parts (the wheels)
-  return { carGroup, wheelMeshes, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
+  return { carGroup, syncDashCluster, wheelMeshes, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
     prewarmLightPrograms, compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook }   // BUG-133: the billboards read the head spots
 }

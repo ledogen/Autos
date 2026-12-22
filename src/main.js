@@ -42,7 +42,7 @@ import { parkPrompt, leavePrompt, keycap, hintPark } from './park-badge.js'     
 import { updateVehicle, setLaunchHold, setParkLock, setThrottleCut, setControlAttenuation, setSteerRateScale } from './vehicle.js'
 import { PARK_SPEED } from './park-brake.js'
 import { makeIgnitionState, keyPosition, seized, catchTime, OFF as IGN_OFF, RUNNING as IGN_RUNNING, CRANKING as IGN_CRANKING } from './ignition.js'
-import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles } from './camera.js'
+import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles, getDrawnView } from './camera.js'
 // Dev handle (mirrors window.terrain / window.sky): jump the freecam to a spot for visual troubleshooting.
 // window.__view(x, y, z, yaw, pitch) — used by test/screenshot.mjs (headless CDP) and the browser console.
 window.__view = placeFreecam
@@ -2436,7 +2436,7 @@ const dirtSpraySystem = new DirtSpraySystem(scene, RANGER_PARAMS)
 
 // Vehicle visual model (body, wheels, lights) + per-frame mesh sync now live in
 // src/vehicle-model.js. syncMeshesToState(state) is called once per render frame below.
-const { carGroup, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode, prewarmLightPrograms,
+const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode, prewarmLightPrograms,
   compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook } = createVehicleModel(scene, RANGER_PARAMS)
 FAR_SHADOW_HIDE.push(carGroup)   // BUG-78: the truck never casts into the far shadow cascade
 
@@ -2594,7 +2594,9 @@ window.__simT = () => simTime   // INFRA-08 test hook (a read-only getter — no
 // FEAT-49: gauge cluster (bottom-right canvas overlay). The odometer seeds to a random jalopy
 // mileage at boot and RE-seeds on every story-mode entry — "the next run's jalopy". The temp needle
 // reads damageModel's engine temperature (FEAT-51); fuel is a placeholder until FEAT-50.
-const gaugeCluster = new GaugeCluster(document.getElementById('cluster'))
+const _clusterCanvas = document.getElementById('cluster')
+const gaugeCluster = new GaugeCluster(_clusterCanvas)
+let _dashWas = false   // the cockpit's dash cluster was shown last frame (the 2D overlay hidden)
 gaugeCluster.seedOdometer()
 
 // ── Lab ramp ──────────────────────────────────────────────────────────────────
@@ -12159,7 +12161,7 @@ function loop (t) {
   if (dtrain) {
     setEngineAudioEnabled(heard && RANGER_PARAMS.engineAudioEnabled !== false)
     setEngineAudioVolume(RANGER_PARAMS.engineAudioVolume ?? 0.5)
-    setEngineAudioTuning(RANGER_PARAMS.engineAudioDynamics, getCameraMode() !== 'hood', RANGER_PARAMS.engineChaseBrightDb, RANGER_PARAMS.engineChaseBoomDb, RANGER_PARAMS.starterAudioLevel, RANGER_PARAMS.engineAudioCompRatio)
+    setEngineAudioTuning(RANGER_PARAMS.engineAudioDynamics, getCameraMode() !== 'hood' && getCameraMode() !== 'cockpit', RANGER_PARAMS.engineChaseBrightDb, RANGER_PARAMS.engineChaseBoomDb, RANGER_PARAMS.starterAudioLevel, RANGER_PARAMS.engineAudioCompRatio)
     setExhaustIr(RANGER_PARAMS.exhaustIr)   // FEAT-189: the fitted exhaust's IR (null = stock)
     // FEAT-50: a low-fuel stumble drops the drone out for its length, with one pop per stumble.
     const fuel = vehicleState.fuel
@@ -12222,7 +12224,7 @@ function loop (t) {
   setWindAudioEnabled(heard && RANGER_PARAMS.windAudioEnabled !== false)
   setWindAudioVolume(RANGER_PARAMS.windVolume ?? 0.4)
   updateWindAudio(vehicleState)
-  setCabView(getCameraMode() === 'hood')   // FEAT-120 camera-aware mix: the cab hears the world through the glass
+  setCabView(getCameraMode() === 'hood' || getCameraMode() === 'cockpit')   // FEAT-120 camera-aware mix: the cab hears the world through the glass
   setTunnelReverb(RANGER_PARAMS.tunnelReverbEnabled !== false, RANGER_PARAMS.tunnelReverbLevel ?? 0.9)
   setInTunnel(_listenerInBore())           // FEAT-163: the camera is the listener — it leaves a portal after the truck
   setContactAudio(heard && RANGER_PARAMS.contactAudioEnabled !== false, RANGER_PARAMS.contactVolume ?? 0.6)
@@ -12458,6 +12460,13 @@ function loop (t) {
       : (dtr?.activeGear === 0 ? 'R' : 'D' + (dtr?.gear ?? 1)))
   }
   gaugeCluster.update(frameTime, vehicleState.velocity.length(), vehicleState.drivetrain?.engineRPM ?? 0)
+  {
+    // The cockpit view reads the cluster off the dash (syncDashCluster), so the 2D overlay steps aside. visibility, not
+    // setVisible: a hidden cluster stops drawing, and the dash shows this same canvas.
+    const dash = getDrawnView() === 'cockpit'
+    syncDashCluster(_clusterCanvas, dash, gaugeCluster.paints)
+    if (dash !== _dashWas) { _dashWas = dash; _clusterCanvas.style.visibility = dash ? 'hidden' : '' }
+  }
 
   // feature/teleport: show the "teleport here" button only in free-cam, where isTeleportEnabled()
   // (free roam or story). Toggle on change to avoid touching the DOM every frame.
