@@ -10,11 +10,12 @@
  *     terrain rises above waterLevel toward the rim and occludes the disc via the depth
  *     buffer, so a flat disc of radius = pond.radius shows water only where terrain is
  *     below it. No shader clip needed for v1.
- *   - Stream: a thin ribbon strip following the centerline at bed+waterDepth (DESCENDING,
- *     not a flat plane), width = 2·p.w (the FEAT-24 per-point half-width).
+ *   - Stream: a strip following the centerline at bed+waterDepth (DESCENDING, not a flat plane),
+ *     width = 2·p.w (the FEAT-24 per-point half-width), then DRESSED into the drawn sheet
+ *     (buildStreamSheet): its edges reach the bank, its ends run into the ground.
  *
- * A single shared, lightly-tinted transparent material is enough for the first cut; a
- * scrolling normal/flow map + sky (src/sky.js) tie-in is a later polish pass.
+ * One shared material. The ripple is GEOMETRY (ART-STYLE: no texture): every triangle carries its own
+ * slightly tilted normal, so the sun and the grazing-angle lightening pick facets out one by one.
  */
 
 import * as THREE from 'three'
@@ -27,24 +28,73 @@ let _cobbleTex = null
 
 // Simple shared water material (transparency + tint). depthWrite off so overlapping water
 // surfaces don't z-fight; terrain (opaque, drawn first) still occludes submerged areas.
+// Seen from above it is a dark teal; at a grazing angle it pales and closes up (a fresnel-style mix on
+// the DIFFUSE color, so it dims at dusk with everything else — no reflection pass).
 export function makeWaterMaterial(opts = {}) {
-    return new THREE.MeshStandardMaterial({
-        color:       opts.color ?? 0x2f6d8c,
+    const material = new THREE.MeshStandardMaterial({
+        color:       opts.color ?? 0x2a5a68,
         transparent: true,
-        opacity:     opts.opacity ?? 0.72,
-        roughness:   opts.roughness ?? 0.15,
+        opacity:     opts.opacity ?? 0.78,
+        roughness:   opts.roughness ?? 0.3,
         metalness:   opts.metalness ?? 0.0,
         depthWrite:  false,
         side:        THREE.DoubleSide,
     })
+    material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+            float graze = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.21, 0.23), 0.6 * graze);
+            diffuseColor.a = mix(diffuseColor.a, 0.95, graze);`)
+    }
+    return material
+}
+
+// ── The faceted ripple, shared by ponds and streams ───────────────────────────────────────
+const RIPPLE_TILT = 0.10   // the most one facet leans off its own plane, per axis (slope)
+// 0..1 from a position: the same place always ripples the same way (window-invariant).
+const hash01 = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return h - Math.floor(h) }
+
+/** Append one upward-wound triangle (points [x, y, z]) with a flat, slightly tilted normal of its own. */
+function pushFacet(pos, nrm, a, b, c) {
+    let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])
+    let ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])
+    let nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    const l = Math.hypot(nx, ny, nz)
+    if (l < 1e-6) return
+    if (ny < 0) { [b, c] = [c, b]; nx = -nx; ny = -ny; nz = -nz }
+    const mx = a[0] + b[0] + c[0], mz = a[2] + b[2] + c[2]
+    nx = nx / l + (hash01(mx, mz) * 2 - 1) * RIPPLE_TILT
+    nz = nz / l + (hash01(mz, mx) * 2 - 1) * RIPPLE_TILT
+    ny /= l
+    const k = 1 / Math.hypot(nx, ny, nz)
+    for (const p of [a, b, c]) { pos.push(p[0], p[1], p[2]); nrm.push(nx * k, ny * k, nz * k) }
+}
+
+function facetGeometry(pos, nrm) {
+    const geom = new THREE.BufferGeometry()
+    geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3))
+    geom.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3))
+    return geom
 }
 
 // ── Pond disc at waterLevel ───────────────────────────────────────────────────────────────
-// CircleGeometry in XZ (rotated from its default XY), centered on the basin floor.
-export function buildPondMesh(pond, material, segments = 48) {
-    const geom = new THREE.CircleGeometry(pond.radius, segments)
-    geom.rotateX(-Math.PI / 2)                                   // XY disc → XZ plane
-    const mesh = new THREE.Mesh(geom, material)
+// Concentric rings of 6k segments (even triangles, 384 over 8 rings), centered on the basin floor; the
+// inner vertices are nudged so the facets do not read as rings. The rim is a plain 48-gon.
+export function buildPondMesh(pond, material, rings = 8) {
+    const step = pond.radius / rings
+    const at = (k, i) => {
+        if (k === 0) return [0, 0, 0]
+        const a = (i % (6 * k)) / (6 * k) * Math.PI * 2, x = Math.cos(a) * k * step, z = Math.sin(a) * k * step
+        if (k === rings) return [x, 0, z]
+        return [x + (hash01(x + pond.floorX, z) - 0.5) * step * 0.7, 0, z + (hash01(z + pond.floorZ, x) - 0.5) * step * 0.7]
+    }
+    const pos = [], nrm = []
+    for (let k = 1; k <= rings; k++) for (let s = 0; s < 6; s++) for (let j = 0; j < k; j++) {
+        const o = s * k + j, i = s * (k - 1) + j
+        pushFacet(pos, nrm, at(k, o), at(k, o + 1), at(k - 1, i))
+        if (j < k - 1) pushFacet(pos, nrm, at(k - 1, i), at(k, o + 1), at(k - 1, i + 1))
+    }
+    const mesh = new THREE.Mesh(facetGeometry(pos, nrm), material)
     mesh.position.set(pond.floorX, pond.waterLevel, pond.floorZ)
     mesh.renderOrder = 1                                         // draw after terrain
     mesh.userData.water = { kind: 'pond', key: pond.key }
@@ -333,6 +383,96 @@ export function buildStreamBedMesh(stream, material, bbox, surfaceAt, sp = strea
     return mesh
 }
 
+// ── The DRAWN stream surface: the water strip dressed to its channel ─────────────────────────
+// The strip (buildStreamMesh) stops dead at the channel lip ±w, 0.6 m above the bed, and one centerline
+// point short of a road, so on its own it is a flat rectangle hanging over the grass. The sheet keeps its
+// rows and changes only what is drawn, from the heights the bed ribbon already sampled (bed column 0/4 =
+// w + bankWidth/2 out, 1/3 = the lip, 2 = center; each + 6 cm):
+//   - EDGE: pushed out to where the bank rises through the water level, plus a tuck: the ground hides it.
+//   - LEVEL: never above the LOWER bank (on a side slope the low side holds the water), never climbing
+//     downstream, at least SHALLOW over the bed. No bank to meet at all → the edge dips to the bed.
+//   - END at a road, and at the stream's own source and mouth: carried on in END_STEP steps until the
+//     ground rises through it or a road core starts; the last row goes under the ground either way.
+//     A window cut (its row was never probed) stays as it is, under fog.
+//   - inPond(x, z, y): true where a pond stands over the point; the sheet stops there (no double tint).
+const SHALLOW = 0.25, EDGE_TUCK = 0.4, END_STEP = 2, END_REACH = 18   // m
+export function buildStreamSheet(stream, material, sp, strip, bed, surfaceAt, inPond = () => false) {
+    const pts = stream.points, S = strip.geometry.attributes.position.array, B = bed.geometry.attributes.position.array
+    const margin = (stream.bankWidth ?? 5) * 0.5, lift = stream.waterDepth - stream.depth
+    const pos = [], nrm = []
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+    // One drawn row, left bank → right bank; the two inner points wander so the triangles are not a ladder.
+    const cross = (r) => [r.L, mix(r.C, r.L, 0.2 + 0.5 * hash01(r.C[0], r.C[2])), mix(r.C, r.R, 0.2 + 0.5 * hash01(r.C[2], r.C[0])), r.R]
+    const band = (p, q) => {
+        const a = cross(p), b = cross(q)
+        for (let c = 0; c < 3; c++) {
+            if (hash01(a[c][0], b[c][2]) < 0.5) { pushFacet(pos, nrm, a[c], a[c + 1], b[c]); pushFacet(pos, nrm, a[c + 1], b[c + 1], b[c]) }
+            else { pushFacet(pos, nrm, a[c], a[c + 1], b[c + 1]); pushFacet(pos, nrm, a[c], b[c + 1], b[c]) }
+        }
+    }
+    // The rows that carry an end row on: dir +1 downstream, −1 upstream.
+    const runOut = (i, row, dir) => {
+        const out = [], nx = (row.L[0] - row.C[0]) / row.dL, nz = (row.L[2] - row.C[2]) / row.dL
+        let level = row.C[1], a = pts[i], b = pts[i + dir], reach = END_REACH
+        if (!b) {                                              // the stream's own source / mouth: a bowl of radius w
+            const o = pts[i - dir], l = Math.hypot(a.x - o.x, a.z - o.z) || 1
+            reach = Math.min(reach, Math.max(row.dL, row.dR) + margin)
+            b = { x: a.x + (a.x - o.x) / l * END_REACH, z: a.z + (a.z - o.z) / l * END_REACH, y: a.y }
+        }
+        let base = 0
+        for (let d = END_STEP; ; d += END_STEP) {
+            let len = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6
+            while (d - base > len && pts[i + 2 * dir]) {
+                base += len; i += dir; a = pts[i]; b = pts[i + dir]
+                len = Math.hypot(b.x - a.x, b.z - a.z) || 1e-6
+            }
+            const t = Math.min(1, (d - base) / len), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
+            level = Math.min(level, a.y + (b.y - a.y) * t + lift)
+            const at = [[x + nx * row.dL, z + nz * row.dL], [x, z], [x - nx * row.dR, z - nz * row.dR]].map(([px, pz]) => ({ px, pz, g: surfaceAt(px, pz) }))
+            const c = at[1].g.h
+            const last = d >= reach || c >= level || c < level - stream.waterDepth - 0.3 || at.some(v => v.g.blendW > 0.5)
+            const [L, C, R] = at.map(({ px, pz, g }) => [px, last || g.h < level - stream.waterDepth ? Math.min(level, g.h - 0.35) : g.h > level ? level - 0.35 : level, pz])
+            out.push({ L, C, R })
+            if (last) return out
+        }
+    }
+
+    let r = 0
+    for (const [i0, i1] of sp.spans) {
+        const rows = []
+        let prev = Infinity
+        for (let i = i0; i <= i1; i++, r++) {
+            const s = r * 6, h = (c) => B[(r * 5 + c) * 3 + 1] - 0.06
+            const cx = (S[s] + S[s + 3]) / 2, cz = (S[s + 2] + S[s + 5]) / 2, w = Math.hypot(S[s] - cx, S[s + 2] - cz) || 1
+            const level = prev = Math.min(S[s + 1], Math.max(h(2) + SHALLOW, Math.min(h(0) - 0.05, h(4) - 0.05, prev)))
+            const side = (lip, bank, o) => {
+                const held = bank > level, t = held ? Math.max(0, Math.min(1, (level - lip) / (bank - lip || 1))) : 0
+                const d = w + (held ? margin * t + EDGE_TUCK : 0), k = d / w
+                return { d, p: [cx + (S[o] - cx) * k, held ? level : Math.min(level, lip - 0.1), cz + (S[o + 2] - cz) * k] }
+            }
+            const L = side(h(1), h(0), s), R = side(h(3), h(4), s + 3)
+            rows.push({ L: L.p, C: [cx, level, cz], R: R.p, dL: L.d, dR: R.d, under: inPond(cx, cz, level) })
+        }
+        for (let a = 1; a < rows.length; a++) {
+            const p = rows[a - 1], q = rows[a]
+            if (p.under && q.under) continue
+            const mid = { L: mix(p.L, q.L, 0.5), C: mix(p.C, q.C, 0.5), R: mix(p.R, q.R, 0.5) }
+            const under = inPond(mid.C[0], mid.C[2], mid.C[1])
+            if (!(p.under && under)) band(p, mid)
+            if (!(under && q.under)) band(mid, q)
+        }
+        for (const [i, row, dir] of [[i0, rows[0], -1], [i1, rows.at(-1), 1]]) {
+            if (row.under || Number.isNaN(sp.ground[i * 3 + 1])) continue
+            let p = row
+            for (const q of runOut(i, row, dir)) { band(p, q); p = q }
+        }
+    }
+    const mesh = new THREE.Mesh(facetGeometry(pos, nrm), material)
+    mesh.renderOrder = 1
+    mesh.userData.water = { kind: 'stream', key: stream.key }
+    return mesh
+}
+
 /**
  * WaterRenderer — owns a THREE.Group of pond + stream meshes and rebuilds them for the
  * streamed region. Rebuild is keyed so unchanged features are reused across updates
@@ -352,11 +492,13 @@ export class WaterRenderer {
         this.bedMaterial = new THREE.MeshStandardMaterial({
             map: _cobbleTex.map, normalMap: _cobbleTex.normalMap,
             roughness: 0.95, metalness: 0.0,
-        })
+        })   // NOTE: the ribbon's triangles wind face DOWN, so front-side culling hides this bed from above. Turned visible
+             // (side: BackSide) it is a hard-edged dark band on the bank and a stripe under ponds; the bank reads better bare.
         this._meshes = new Map()   // feature key -> mesh (dedup / reuse); bed ribbons keyed "<key>|bed"
         this._winKey = ''          // BUG-32: chunk-quantized clip window of the current stream meshes
         this._surfaceRev = null    // the road-surface revision the stream meshes were built against
         this._contentGen = -1      // PERF-19.1: water content-generation stamp at the last sync
+        this._inPond = (x, z, y) => (water.pondAt(x, z)?.waterLevel ?? -Infinity) > y
         this._surfaceAt = opts.surfaceAt ?? null   // BUG-33: (x, z) → { h: composed surface, blendW: road-carve blend }
     }
 
@@ -420,12 +562,13 @@ export class WaterRenderer {
             if (!needWater && !needBed) continue
             perfEvent('water.ribbon')   // PERF-50: commit point — a stream's ribbon/bed (re)builds on this frame
             const sp = streamSpans(st, bbox, this._surfaceAt)   // once, for both
+            const bm = buildStreamBedMesh(st, this.bedMaterial, bbox, this._surfaceAt, sp)
             if (needWater) {
-                const m = buildStreamMesh(st, this.material, bbox, this._surfaceAt, sp)
+                const strip = buildStreamMesh(st, this.material, bbox, this._surfaceAt, sp)
+                const m = strip && this._surfaceAt ? buildStreamSheet(st, this.material, sp, strip, bm, this._surfaceAt, this._inPond) : strip
                 if (m) { m.userData.water.win = win; this._meshes.set(st.key, m); this.group.add(m) }
             }
             if (needBed) {
-                const bm = buildStreamBedMesh(st, this.bedMaterial, bbox, this._surfaceAt, sp)
                 if (bm) { bm.userData.water.win = win; this._meshes.set(bedKey, bm); this.group.add(bm) }
             }
         }
