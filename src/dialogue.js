@@ -27,6 +27,15 @@ export function cardSlide (prev, next) {
     return { out: prev ? 1 : 0, in: next ? -1 : 0 }
 }
 
+/**
+ * A card whose whole text is one `<word>` (authored HTML-escaped, `&lt;click&gt;`: DEC-354's hang-up, data/dialogue.js
+ * PHONE) is a sound cue, not a spoken line: returns the word, else null. The view draws it as a stage direction
+ * (italic, no speaker); the card keeps its speaker and its `call` mark, so the slide and the sound are unchanged.
+ */
+export function soundCue (text) {
+    return /^\s*(?:<|&lt;)([a-z][a-z -]*)(?:>|&gt;)\s*$/i.exec(text ?? '')?.[1] ?? null
+}
+
 export class DialogueSystem {
     /** `phone` (DEC-354): `{ ring, click }`, the two framing cards' words (data/dialogue.js PHONE); see _frame. */
     constructor (phone = null) {
