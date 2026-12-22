@@ -91,8 +91,8 @@ function PAGE () {
     base(vs, dt, drawn)
     T.each?.(drawn)
     const q = vs.quaternion
-    // telemetry: t, x, y, z, heading, m/s, vy, body-up·y, strut travel ×4 (m), bump-stop force ×4 (N), brake, throttle, steer, the strapped load's health (-1: none), loose bundles aboard
-    if (T.logOn) T.log.push([drawn, vs.position.x, vs.position.y, vs.position.z, yawOf(q), Math.hypot(vs.velocity.x, vs.velocity.z), vs.velocity.y, 1 - 2 * (q.x * q.x + q.z * q.z), ...(vs.strutComp ?? [0, 0, 0, 0]), ...(vs.bumpForce ?? [0, 0, 0, 0]), vs.brake, vs.throttle, vs.steerAngle, window.__cargo?.().freight?.health ?? -1, T.aboard()].map(v => +(+v).toFixed(3)))
+    // telemetry: t, x, y, z, heading, m/s, vy, body-up·y, strut travel ×4 (m), bump-stop force ×4 (N), brake, throttle, steer, the strapped load's health (-1: none), loose bundles aboard, rear slip (m/s)
+    if (T.logOn) T.log.push([drawn, vs.position.x, vs.position.y, vs.position.z, yawOf(q), Math.hypot(vs.velocity.x, vs.velocity.z), vs.velocity.y, 1 - 2 * (q.x * q.x + q.z * q.z), ...(vs.strutComp ?? [0, 0, 0, 0]), ...(vs.bumpForce ?? [0, 0, 0, 0]), vs.brake, vs.throttle, vs.steerAngle, window.__cargo?.().freight?.health ?? -1, T.aboard(), Math.max(vs.slipVel?.[2] ?? 0, vs.slipVel?.[3] ?? 0)].map(v => +(+v).toFixed(3)))
     const r = T.rig; if (!r) return
     st ??= { t0: drawn }
     const t = drawn - st.t0, o = RIGS[r.t](r, vs, t, dt, st)
@@ -115,7 +115,10 @@ function PAGE () {
     } else { f.setRig('tripod'); f.setOn(true) }
     document.body.classList.add('ui-hidden')
   }
-  T.hour = h => { window.sky._playH = h; window.sky.setTimeOfDay(h) }
+  T.hour = h => {   // in a story run the day clock owns the sky and would push its own hour back: set the clock
+    const d = window.__day?.()
+    if (d?._running) { d._hour = h; d._push(true) } else { window.sky._playH = h; window.sky.setTimeOfDay(h) }
+  }
   T.seat = async (x, z, h, drop = 0.3) => { T.hands(null); await window.__teleport(x, z, h, drop); window.__damage.setAll(1); window.__damage.publish() }   // undamaged: the last take's knocks would steer this one
   /** fn(vs, t, s) → { steer, throttle, brake, hand }: a scripted driver in the AI's seat (steer = road-wheel rad, + left). null = hands off. */
   T.hands = fn => {

@@ -5,9 +5,9 @@
  */
 import { parkAtAutoShop } from './lib/story-boot.mjs'
 
-const STOCK = `for (const p of ['liftNone', 'tireStandard', 'bullBarNone', 'lightBarNone']) window.__parts.fit(p)`
-const BLUE = `window.__bodyColor('#3f6a94')`
-const MODS = `${BLUE}; for (const p of ['liftKit', 'tireOffroad', 'bullBar', 'lightBar']) window.__parts.fit(p)`
+export const STOCK = `for (const p of ['liftNone', 'tireStandard', 'bullBarNone', 'lightBarNone']) window.__parts.fit(p)`
+export const BLUE = `window.__bodyColor('#3f6a94')`
+const MODS = `${BLUE}; for (const c of ['tireFL', 'tireFR', 'tireRL', 'tireRR']) window.__parts.fit('tireOffroad', null, c); for (const p of ['liftKit', 'bullBar', 'lightBar']) window.__parts.fit(p)`
 // beside the truck at wheel height; off → off2 over `over` s, so the camera slides along it
 const side = (r, u, b, b2 = b, over = 4, more) => ({ t: 'side', off: [r, u, b], off2: [r, u, b2], over, aim: [0, 0.6, -0.4], fov: 46, ...more })
 const WHEEL = { t: 'side', off: [2.1, 0.34, -0.1], aim: [0, 0.1, -1.7], fov: 46 }   // the front right wheel and its arch
@@ -45,7 +45,7 @@ const STORE = 'poi:-3,1,2|', YARD = 'poi:-1120943,-889907'
 const cardOnly = (zoom, right, top = '50%') => `(() => { window.__fs ??= document.head.appendChild(document.createElement('style')); window.__fs.textContent =
   'body *{visibility:hidden!important} body>canvas,#mission-panel,#mission-panel *{visibility:visible!important} #cluster{visibility:hidden!important} #mission-panel{zoom:${zoom};left:auto!important;right:${right}px!important;top:${top}!important;bottom:auto!important;transform:translateY(-50%)!important}' })()`
 /** Park at a giver and put up its first offer card. roll = which roll of the board's own stream that offer is (0: as it was posted). Repeatable. */
-const offerUp = async (T, giver, roll = 0, seat = null) => {
+export const offerUp = async (T, giver, roll = 0, seat = null) => {
   await T.js(`window.__fs && (window.__fs.textContent = ''); document.body.classList.remove('ui-hidden'); (() => {
     const M = window.__mission(); if (M.isOnJob()) M.cancel(); if (M.state !== 'idle') M.exit()
     const b = window.__board(), q = window.__poi().list().find(q => q.id.startsWith(${JSON.stringify(giver)})), K = window.__kept ??= {}
@@ -64,7 +64,7 @@ const offerUp = async (T, giver, roll = 0, seat = null) => {
   return at
 }
 /** The piano job taken: the piano is strapped in the bed. */
-const pianoAboard = async T => {
+export const pianoAboard = async T => {
   if (await T.js('window.__cargo().freight?.key === "uprightPiano" && window.__mission().isOnJob()')) return
   await offerUp(T, STORE, 4); await T.js('document.getElementById("mp-accept").click()')
   if (!await T.until(() => T.js('window.__cargo().freight?.key'), 8000)) throw new Error('no piano')
