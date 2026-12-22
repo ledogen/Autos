@@ -19,7 +19,7 @@
  * whenever the sun crossed the view axis (owner 2026-10-26). Square capture region of side
  * S = max(width, height) so the quad never stretches.
  *
- * RENDER: one InstancedMesh per billboardable variant (IMPOSTOR_CATS × variants = 8 extra draw
+ * RENDER: one InstancedMesh per billboardable variant (IMPOSTOR_CATS × variants = 17 extra draw
  * calls, capacity-shared with the 3D pools' slot bookkeeping in prop-system). Cylindrical
  * billboard in the vertex shader (rotates about world +Y around the trunk-base anchor — trees
  * must not tip back when the camera looks down). alphaTest cutout, no blending, depth-tested and
@@ -35,14 +35,16 @@
 import * as THREE from 'three'
 
 /**
- * Categories worth billboarding: tall + numerous. Rocks/bushes are squat and cheap — excluded.
- * Boulders excluded (final user call 2026-07-18): a wide, mostly-horizontal mass reads badly as
- * a vertical quad from above; instead they render FULL 3D out to the billboard ring (see
- * prop-system BBONLY_3D_CATS) — ≤200 exist world-wide, so the tri cost is noise.
+ * Categories with a billboard. The trees swap at the 3D ring (`lodRing`); rocks and bushes (owner 2026-12-22) are squat
+ * and cheap, so they stay 3D through the whole prop ring and billboard only past it.
+ * Boulders have none (final user call 2026-07-18): a wide, mostly-horizontal mass reads badly as a vertical quad
+ * from above; they render FULL 3D all the way out (prop-system BBONLY_3D_CATS) — ≤200 exist, so the tri cost is noise.
  */
-export const IMPOSTOR_CATS = ['aspen', 'pine']
+export const TREE_CATS = ['aspen', 'pine']
+export const BLOB_CATS = ['rock', 'bush']
+export const IMPOSTOR_CATS = [...TREE_CATS, ...BLOB_CATS]
 
-const TILE_PX = 256            // px per variant tile (3×3 atlas, 768² RGBA16F = 4.7 MB + mips + a 2.4 MB depth buffer; 128 showed
+const TILE_PX = 256            // px per variant tile (17 tiles in 5×4: RGBA16F = 10.5 MB + mips + a 5 MB depth buffer; 128 showed
                                // visible stair-step cutout edges on mid-distance trees at 1200p)
 const LIT_GAIN = 1             // sun-term scale (1 = the 3D trees' own Lambert) — live-tunable via the
                                // Props GUI 'billboard sun contrast' slider (data/flora.js lod.litGain)
@@ -55,7 +57,8 @@ export class PropImpostors {
    *        system's canonical key-light DIRECTION (sun.position is the shadow-follow's business —
    *        at boot it still holds a placeholder, so it must not be used for the bake direction).
    */
-  constructor (renderer, lights) {
+  constructor (renderer, lights, blobEdge = null) {
+    this._blobEdge = blobEdge    // rocks + bushes: their own dissolve band, a uniform prop-system owns (null = the trees')
     this._renderer = renderer
     this._lights = lights
     this._entries = new Map()    // key "cat#v" -> { geo, size:S, height, uTile:Vector4, material, tilesIx }
@@ -148,7 +151,7 @@ export class PropImpostors {
         const S = Math.max(2 * halfW, height) * 1.02          // square capture side (+2% guard band)
         this._entries.set(cat + '#' + v, {
           geo, size: S, height, tilesIx: ix++,
-          uTile: new THREE.Vector4(), material: null,
+          uTile: new THREE.Vector4(), material: null, blob: BLOB_CATS.includes(cat),
         })
       })
     }
@@ -180,6 +183,7 @@ export class PropImpostors {
       // the anchor, floating wide props by up to half the width/height difference.
       e.y0n = (e.height - e.size) / (2 * e.size)          // capture-bottom offset ÷ S (≤ 0)
       e.material = this._makeBillboardMaterial(e.uTile, e.y0n)
+      if (e.blob && this._blobEdge) e.material.uniforms.skyTreeEdge = this._blobEdge
     }
     this._bake()
     this._updateLightUniforms()

@@ -61,7 +61,7 @@ import { ensureEngineAudio, updateEngineAudio, setEngineAudioEnabled, setEngineA
 import { ensureTireAudio, updateTireAudio, setTireAudioEnabled, setTireAudioVolumes, playTireBlowout } from './tire-audio.js'
 import { ensureWindAudio, updateWindAudio, setWindAudioEnabled, setWindAudioVolume } from './wind-audio.js'
 import { TerrainSystem, GROUND_LOOKS } from './terrain.js'
-import { FAR_HAZE_K } from './terrain-far.js'   // PERF-59: where the far ring's fog closes
+import { FAR_HAZE_K, farLook } from './terrain-far.js'   // PERF-59: where the far ring's fog closes; the ground reading its rocks stand by
 import { RoadSystem, CHUNK_SIZE, ROAD_ROUTER_VERSION, BORE_SHADE_DEEP } from './road.js'
 import { perfAdd, perfMark, perfDump, perfReset, perfSnapshot, perfEnableUserTiming, perfFrameDt,
          perfEnableHitchLog, perfFrameBegin, perfFrameEnd, perfHitchReport, perfHitchDump, perfHitchReset, perfEvent } from './perf.js'  // ?prof / ?hitch profiler (D-arc / PERF-08 / PERF-26)
@@ -386,6 +386,7 @@ const makePropSamplers = () => Object.fromEntries(Object.entries({
   roadWalk:    (cx, cz, stepM) => roadSystem.walkTileRoads(cx, cz, stepM),
   groundAt:    (x, z) => terrainSystem.groundAt(x, z),
   groundClassify: (slope, h) => terrainSystem.groundClassify(slope, h),   // PERF-34: the litter grid's own slope
+  groundLook:  () => farLook(RANGER_PARAMS),   // the same reading, for the terrain Worker's far rocks (prop-system _syncFarForest)
   padBlocked:  (x, z, keepOut) => roadSystem.poiPadBlocked(x, z, keepOut) || roadSystem.junctionPadBlocked(x, z, keepOut),
   // BUG-93: a tunnel mouth cuts the skin away (terrain.js tunnelCutAt — the shader's own capsule).
   // Its analytic height there is the mouth-funnel notch: rocks and grass stood on it hung in the bore.
@@ -9478,7 +9479,7 @@ const applyPropImpostors = () => {
   // PERF-59 F (DEC-732/733): the far forest, billboards past the billboard ring out to the tier's farTrees (_syncFogEdge
   // caps it at the far ring). Trees from the terrain Worker, committed only once the far land is drawn.
   propSystem.setFarForest((chunks, params, cb) => terrainSystem.requestFarTrees(chunks, params, cb),
-    _farTreeReach, () => !!terrainSystem._far.mesh)
+    _farTreeReach, () => !!terrainSystem._far.mesh, _builtEdge())
 }
 _syncImpostors = applyPropImpostors
 applyPropImpostors()
