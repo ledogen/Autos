@@ -163,7 +163,7 @@ we haven't earned.
 
 ## Where we are — build state 2026-08-03
 
-**2026-12-21: ship mode (DEC-810).** The live ship list is [.planning/SHIP.md](../SHIP.md); this section is history below it.
+**2026-12-21: ship mode (DEC-810).** The live ship list is [.planning/SHIP.md](../SHIP.md); what follows in this section is older history.
 
 Keep this honest; it is the thing that makes the rule checkable.
 
