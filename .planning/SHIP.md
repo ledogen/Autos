@@ -25,6 +25,13 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 | F | Tracker bookkeeping: 60 built tickets closed, 17 cut to Later in MILESTONES.md | ✅ landed |
 | — | FEAT-167 the 16 shop descriptions cut to two lines; FEAT-148 the empty giver lines | to write |
 
+## 1b. Visual polish (owner 12-22: tokens to spend before the 12-24 reset; CPU is the limit)
+
+- A visual audit captures ~50 frames on 3 random seeds and ranks the top ~15 issues by player exposure × ugliness → polish lanes on disjoint files.
+- Testing for polish: look-only changes check by screenshots, not heavy gates (DEC-097). ONE full smoke per landing batch, not per lane.
+  Heavy suites go to the Windows PC (DEC-761) in its window.
+- The audit's best frames feed the trailer and the Steam capsule.
+
 ## 2. Release (after the builds land)
 
 | Step | Who | Status |
