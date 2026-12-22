@@ -1,5 +1,5 @@
 // DEC-822 / DEC-823 look: a fragile job's offer card, live bar and result card, and a courier's offer card. Not a gate.
-//   tools/chrome-slot.sh env CHROME_SLOTS=1 node test/dec822-shots.mjs --out=<dir> [--tag=after] [--seed=6]
+//   tools/chrome-slot.sh node test/dec822-shots.mjs --out=<dir> [--tag=after] [--seed=6]
 // Real jobs taken from real givers. Only the job's clock, the load's condition and the truck's seat are set by the script. Prints
 // each job's result object and the texts it photographed.
 import { mkdirSync } from 'node:fs'

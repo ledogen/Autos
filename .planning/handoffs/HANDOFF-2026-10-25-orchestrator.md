@@ -65,7 +65,7 @@ One owed card: `claude-projects-migration` (the plan: `PLAN-2026-12-22-claude-pr
 **Standing notes:**
 - **Trap:** Agent `isolation: "worktree"` branches from `origin/main` (stale, 12-11: pushes are owner-only). Every lane brief
   starts with `git reset --hard main`, a `node_modules` symlink and a copy of `.planning/local.json`.
-- **Browser jobs** go through `tools/chrome-slot.sh env CHROME_SLOTS=1 <cmd>`, one at a time, never while gates run.
+- **Browser jobs** go through `tools/chrome-slot.sh <cmd>`, one at a time, never while gates run.
 - **Owner's play server:** worktree `~/CodeShit/CarGame-play`, DETACHED at main, Vite on the tailnet address port 3940
   (`node node_modules/.bin/vite --host <tailnet ip> --port 3940 --strictPort`; needs a copy of `.planning/local.json`). A
   snapshot, so a landing never reloads the owner mid-drive: after each landing batch run
