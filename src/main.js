@@ -6070,7 +6070,7 @@ function _checkOpeningEnd () {
   if (!skipped && !dialogueSystem.has(DLG.paycheck)) return
   if (dialogueSystem.active || _tutQueue.length || missionSystem?.isActive() || dialogueSystem.has(DLG.runIntro)) return
   if (daySystem.clockH() < FREE_WILL_H) daySystem.start(FREE_WILL.day, FREE_WILL.hour)   // a fresh start, fed and rested, as a skip's run
-  economySystem.payPaycheck()
+  if (economySystem.payPaycheck()) _renderMissionUI()   // the tutorial's drive is over, so the HUD poll stops repainting its line: "collect your last paycheck" goes as the money lands
   if (_returnSeed) { _returnToRunWorld(); return }
   if (skipped && !dialogueSystem.has(DLG.bossCheck)) { _tut(DLG.bossCheck, BOSS_CHECK, null, true); return }
   _topUpLunches()
