@@ -1615,6 +1615,7 @@
        Only in a story run (body.story-run): camp and tow are story features; the paper look is everywhere (DEC-637). */
     body.story-run :is(#camp-row, #recovery-row) { display: flex !important; }
     :is(#camp-row, #recovery-row)[style*="none"] .hud-icon { opacity: 0.38 !important; }
+    #camp-row[style*="none"] #camp-prompt { display: none !important; }   /* the row stays but its box goes: the last site's "park again to make camp" stood over a shop's prompt (playtest 12-22) */
     body:is(.hud-menu-on, .hud-list) #camp-row[style*="none"]::before { content: 'no site here'; order: 3; padding-right: 8px; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
     body:is(.hud-menu-on, .hud-list) #recovery-row[style*="none"]:not(:has(.hud-icon.ready))::before { content: 'not here'; order: 3; padding-right: 8px; color: var(--r-dim); font-size: 12px; white-space: nowrap; }
     body:is(.hud-menu-on, .hud-list) :is(#camp-row, #recovery-row)[style*="none"]::after { color: var(--r-dim); }

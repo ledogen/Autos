@@ -131,6 +131,9 @@ export const drivingStall = S => !S.screens?.length && !S.menus?.length
  * except the few named in `why` (the tutorial's phase, to know the hour has reached free roam).
  */
 export function decide (S, tried = new Set()) {
+  // 12-22 (PC 21-30, 8 min and the skip): the game opens the camp card on the PULL of the brake. The Driving AI ends its line parked, so the truck was seated on the site already
+  // latched, the box said "park again", and every park step here stood down for a parked truck. At the camp stop a parked truck on a site still has to be parked (parkNow lets go, then pulls).
+  const unparked = !S.parked || (S.campSite && S.tut?.stop === 'camp')
   if (S.loading) return { do: 'wait', why: 'a loading screen' }
   if (S.live === false && !S.title && !S.dlg && !S.tutCard) return { do: 'wait', why: 'the run is not live yet' }
   if (S.title === 'root') return pick([btn(S, /^new game$/i)], tried, 'the title screen: new game')
@@ -147,7 +150,7 @@ export function decide (S, tried = new Set()) {
   if (d && S.quest) c.push({ do: 'assist', what: 'quest' })   // "park next to it": the marked thing first
   { const left = objectiveLeftM(S.strings)   // "park" with the objective still a distance away: drive the line to its end first (a player rolls on)
     if (/\bpark\b/i.test(text) && S.gps && left != null && left > PARK_REACH_M) c.push({ do: 'drive', text: 'the line to its end' }) }
-  if (/\bstop\b|handbrake|\bpark\b/i.test(text) && !S.parked) c.push({ do: 'park' })
+  if (/\bstop\b|handbrake|\bpark\b/i.test(text) && unparked) c.push({ do: 'park' })
   // run 5f: Katie's shelf card ("↑ ↓ to the row, Enter to open it") came up with the truck still rolling in, "park Space to shop" on the HUD
   // and no shop open: ↑ ↓ Enter had nothing to act on, 11 min. A card's menu keys with no screen up and a park prompt in reach: park first.
   if (!S.parked && /\bpark\b/i.test(S.prompt ?? '') && !(S.screens?.length) && /[↑↓]|\benter\b|\bshelf\b|\bcart\b/i.test(text)) c.push({ do: 'park' })   // a card that says stop or park: first, or its keys find no screen
@@ -209,17 +212,17 @@ export function decide (S, tried = new Set()) {
   // run 5b: Esc never closes a pump (src/main.js _topWindowClose has no pump entry, so Esc fell through to the pause menu, 10 times); only the brake does.
   if (S.pump && wantsFuel(S)) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
   if (S.pump && !tried.has('key:Space::')) return pick([{ do: 'key', label: 'Space' }], tried, 'the pump face is up and nothing asks for fuel: handbrake off closes it')
-  // FEAT-403 round 2 (DEC-801): her gas call is a live card, so the ask can be the objective line alone ("pump gas")
-  const pumpAsk = /\bpump\b/i.test(S.lastCard ?? '') || (S.strings ?? []).some(t => /^pump gas\b/i.test(t))
+  // FEAT-403 round 2 (DEC-801): her gas call is a live card, so the ask can be the objective line alone
+  const pumpAsk = /\bpump\b/i.test(S.lastCard ?? '') || ((S.strings ?? []).includes('OBJECTIVE') && objectiveLeftM(S.strings) == null)   // at the stop the objective is its action alone, no distance, whatever its words
   if (pumpAsk && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card or the objective said pump gas')
   // run 4 fix 4: a park prompt far from the objective (the pump the lesson just paid at) does not beat the GPS line; near it, or with no line, it does
   { const left = objectiveLeftM(S.strings)
-    if (S.prompt && /\bpark\b/i.test(S.prompt) && !S.parked && !(S.gps && left != null && left > PARK_PROMPT_FAR_M)) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt) }
-  if (S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => /^make camp/i.test(x.text)); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'the camp card offers "make camp": the one live button') }   // run 3 fix 4
+    if ((S.campSite || /\bpark\b/i.test(S.prompt ?? '')) && unparked && !(S.gps && left != null && left > PARK_PROMPT_FAR_M)) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt) }
+  if (S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => x.act === 'camp-make'); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'the camp card offers "make camp": the one live button') }   // run 3 fix 4
   if (S.campRow && S.tut?.stop === 'camp' && !S.screens?.length && !tried.has(akey({ do: 'assist', what: 'campsite' }))) return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')   // run 3 fix 3: before the GPS line, which won and left toCampsite unrun
   // 12-20: mom's card in the morning says "leave" (the 12-15 run drove against it for 4 min); 3 s with no card, so a card still to come (breakfast) is not left
   if (S.gps && S.screens?.includes('camp-panel')) {
-    const b = (S.buttons ?? []).find(x => /break camp|leave\s*$/i.test(x.text))
+    const b = (S.buttons ?? []).find(x => x.act === 'camp-break')
     if (b && S.quietMs < 3000) return { do: 'wait', why: 'a camp card just came up: a card may still follow (breakfast)' }
     if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'camp is done and the line goes on')
   }
@@ -497,8 +500,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }, new Set(['assist:::campsite'])).do === 'drive', 'the hunt tried: the line')
-  ok(decide({ ...base, screens: ['camp-panel'], campRow: true, tut: { stop: 'camp' }, buttons: [{ i: 5, text: 'make camp · 30 min' }, { i: 6, text: 'back' }] }).i === 5, 'run 3 fix 4: an open camp card: make camp')
-  ok(decide({ ...base, gps: true, screens: ['camp-panel'], buttons: [{ i: 3, text: 'Spaceleave' }, { i: 4, text: 'sleep' }, { i: 5, text: 'inventory' }] }).i === 3, 'run 21dd32aa: Mom\'s house card with the line on: Space leave, not a drive under the open card')
+  ok(decide({ ...base, screens: ['camp-panel'], campRow: true, tut: { stop: 'camp' }, buttons: [{ i: 5, text: 'make camp · 30 min', act: 'camp-make' }, { i: 6, text: 'back' }] }).i === 5, 'run 3 fix 4: an open camp card: make camp')
+  ok(decide({ ...base, gps: true, screens: ['camp-panel'], buttons: [{ i: 3, text: 'Spaceleave', act: 'camp-break' }, { i: 4, text: 'sleep' }, { i: 5, text: 'inventory' }] }).i === 3, 'run 21dd32aa: Mom\'s house card with the line on: Space leave, not a drive under the open card')
   const rowOn = { ...base, dlg: { typed: true, waits: true, text: 'Press N on the row.', keys: ['↓', 'N'] }, rings: [{ i: 2, text: 'row', row: true, on: true }] }
   ok(decide(rowOn).label === 'N', 'run 3 fix 9: the row is on: no arrow, N')
   ok(decide({ ...base, tut: { phase: 'free' } }).do === 'free', 'free roam')
@@ -547,7 +550,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(decide({ ...bf, screens: ['camp-panel'] }).label === 'Tab', 'breakfast: the inventory shut: Tab')
     const cl = decide({ ...base, menus: ['map'], dlg: { typed: true, waits: true, text: 'And the key to all those little marks is down in the corner. Close the map ( M ) and holler.', keys: ['M'] } })
     ok(cl.label === 'M', 'a card that says close presses the key over its open screen: ' + JSON.stringify(cl)) }
-  { const moms = { ...base, gps: true, screens: ['camp-panel'], buttons: [{ i: 3, text: 'Space leave' }, { i: 4, text: 'sleep' }], quietMs: 5000 }
+  { const moms = { ...base, gps: true, screens: ['camp-panel'], buttons: [{ i: 3, text: 'Space leave', act: 'camp-break' }, { i: 4, text: 'sleep' }], quietMs: 5000 }
     ok(decide(moms).i === 3 && decide({ ...moms, quietMs: 800 }).do === 'wait', 'the 12-15 morning stall: mom\'s card says leave, once no card has come for 3 s') }
   ok(slideTarget('Set your alarm clock for 06:30: pick sleep and slide it until it reads wake 06:30, then sleep.') === 'wake 06:30', 'slideTarget: wake 06:30 whole')
   ok(objectiveName(['OBJECTIVE', '1.2 mi - the gas station']) === 'the gas station' && objectiveName(['360 ft Drive to Mom\'s']) === 'Drive to Mom\'s' && objectiveName(['take the pack']) === null, 'objectiveName')
@@ -589,6 +592,13 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(seatAtLineEnd(9.1) && seatAtLineEnd(30) && !seatAtLineEnd(31) && !seatAtLineEnd(null), 'fix 1 (run 5b): at the line end, objective within 30 m seats; none or far does not')
   ok(preSkipStep({ campRow: true, campOn: true }, false, false) === 'z' && preSkipStep({ campRow: true, campOn: true }, true, false) === 'esc' && preSkipStep({ campRow: false, campOn: true }, false, false) === 'esc' && preSkipStep({}, false, true) === 'skip', 'run 5g fixes 17/21: before the skip Z (hunt lit), then Esc, then the skip')
   ok(disarmStep(true, { campRow: false, campOn: true }) === 'wait' && disarmStep(true, { campRow: true, campOn: true }) === 'press' && disarmStep(true, { campRow: true, campOn: false }) === 'done' && disarmStep(false, { campRow: true, campOn: true }) === 'done', 'fix 10 (run 4): Z only once the tent row shows, never when the hunt is already off')
+  // 12-22 (PC 21-30): the stalled screen itself: seated on the site already parked, the box says "park Space again to make camp", the line refuses ("already at the line's end")
+  { const site = { ...base, prompt: 'park Space again to make camp', parked: true, campSite: true, campRow: true, campOn: true, gps: true, tut: { phase: 'day', stop: 'camp' }, strings: ['OBJECTIVE', 'make camp'] }, seated = new Set(['assist:::campsite'])
+    ok(decide(site, seated).do === 'park', 'PC 21-30: parked on a campsite at the camp stop: the brake is pulled again, not the line driven: ' + JSON.stringify(decide(site, seated)))
+    ok(decide({ ...site, prompt: 'any other words', strings: ['OBJECTIVE', 'pitch the tent'] }, seated).do === 'park', 'PC 21-30: whatever the box and the objective say')
+    ok(decide({ ...site, dlg: { typed: true, waits: true, live: true, text: 'See that bar?', keys: [] } }, seated).do === 'park', 'PC 21-30: her live card over it changes nothing')
+    ok(decide({ ...site, campSite: false }, seated).do !== 'park' && decide({ ...site, tut: { phase: 'free' } }).do === 'free', 'PC 21-30: not off a site, and never in free roam (a parked truck stays parked)')
+    ok(decide({ ...site, screens: ['camp-panel'], campSite: false, prompt: null, buttons: [{ i: 7, text: 'pitch it', act: 'camp-make' }] }, seated).i === 7, 'PC 21-30: then the camp card\'s make button, by its id') }
   { const camp = { ...base, prompt: 'park Space to make camp', parked: false, strings: ['240 ft Make camp'] }
     ok(decide(camp).do === 'park', 'fix 5: the camp box reads as a park prompt')
     ok(decide({ ...camp, dlg: { typed: true, waits: false, any: true, text: 'Katie: wow' } }).label === 'Enter', 'fix 6: cards turn first, the park comes after them (Space would turn a card)') }
