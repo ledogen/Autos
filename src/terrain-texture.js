@@ -79,6 +79,23 @@ function _rankOf(H) {
   return rank
 }
 
+/** Blur the first `ch` of 4 interleaved byte channels by one texel (¼ ½ ¼ each way, on the torus). Shard edges are rasterised
+ *  as staircases, and magnified beside the truck each stair read as a pixel block (worst on the title screen: low camera,
+ *  low sun). Heights and ranks (.a, normal .b) stay sharp: the coverage rules read them. */
+function _soften(A, size, ch) {
+  const m = size - 1
+  for (const rows of [false, true]) {
+    const src = A.slice()
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+      const i = (z * size + x) * 4
+      const a = (rows ? ((z + m) % size) * size + x : z * size + (x + m) % size) * 4
+      const b = (rows ? ((z + 1) % size) * size + x : z * size + (x + 1) % size) * 4
+      for (let k = 0; k < ch; k++) A[i + k] = (src[a + k] + 2 * src[i + k] + src[b + k] + 2) >> 2
+    }
+  }
+  return A
+}
+
 /** Central-difference tangent-space normal map of a wrapped heightfield: RG = xy, B = `rank` when given (see _rankOf). */
 function _normalBytes(H, size, strength, rank = null) {
   const out = new Uint8Array(size * size * 4)
@@ -451,8 +468,8 @@ export function makeSurfaceTextures(seed = 8401, size = 256, bases = {}, fine = 
   // `fine` / `fineRock` (FEAT-418 'sharp maps' / 'sharp rock'): the dirt / rock edge in px; the recipes are in tile fractions, so a finer
   // bake is the same pattern with half-size texels.
   const build = (fields, size) => ({
-    map:       _tex(_packAlbedo(fields.mod, fields.H, size), size),
-    normalMap: _tex(_normalBytes(fields.H, size, fields.normalStrength * size / 256, fields.rank ?? _rankOf(fields.H)), size),   // × size/256: the same world slope at any texel size (strengths were tuned at 256)
+    map:       _tex(_soften(_packAlbedo(fields.mod, fields.H, size), size, 3), size),
+    normalMap: _tex(_soften(_normalBytes(fields.H, size, fields.normalStrength * size / 256, fields.rank ?? _rankOf(fields.H)), size, 2), size),   // × size/256: the same world slope at any texel size (strengths were tuned at 256)
   })
   return {
     grass: build(grassFields(seed, size), size),

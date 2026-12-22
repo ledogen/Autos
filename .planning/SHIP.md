@@ -13,13 +13,13 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 
 | Lane | Item | Status |
 |---|---|---|
-| A | Story run is closed to debug cheats and map teleport (FEAT-43, FEAT-407 row 9, FEAT-41) | building |
+| A | Story run is closed to debug cheats and map teleport (FEAT-43, FEAT-407 row 9, FEAT-41) | ✅ landed a7d87666; `?debug=1` lifts both (DEC-045) |
 | B | Parked on a POI pad, engine off: the prompt says how to start and drive off (playtest soft-lock loop) | ✅ landed |
 | C | Phone calls' `<click>` card draws as a sound cue, not a spoken line | ✅ landed |
 | D | Menu loads straight into nature: no void, no truck drop (owner 12-21; PERF-58) | ✅ landed 7cac8d30 |
 | E | Hero truck: grille gaps closed, body-coloured strip under the front bumper trimmed (owner inbox 12-22) | ✅ landed 6fc62a50 |
 | G | The dragged view holds while parked, recenters only when driving (FEAT-420 redo; owner 12-22) | ✅ landed |
-| H | Cockpit camera at the driver's eye, steering wheel turns, live cluster on the dash if cheap (owner 12-22) | ✅ landed; interior too dark, follow-up in P5 |
+| H | Cockpit camera at the driver's eye, steering wheel turns, live cluster on the dash if cheap (owner 12-22) | ✅ landed; interior fixed in P5 69665fd5 |
 | — | FEAT-397 exhaust ladder + FEAT-379 rock-slide sounds | ✅ landed e43ddf58 |
 | — | FEAT-402 contact shadow, no sky probe (DEC-811) | ✅ landed 44f158e8 |
 | F | Tracker bookkeeping: 60 built tickets closed, 17 cut to Later in MILESTONES.md | ✅ landed |
@@ -33,12 +33,12 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 - The audit's best frames feed the trailer and the Steam capsule.
 
 Polish lanes running (Opus 5.6, the `lane` agent type), from the audit in `wip/visual-audit/2026-12-22/`:
-P1 the dither dots on boulders and trees (its dusk retune is DROPPED: DEC-814, the owner likes dusk as built) · P2 lime patches on
-carved dirt, and the ground mottle ONLY if it still shows with the truck at the spot (the audit shot far from the truck, where
-ground maps stream at low resolution: owner 12-22) ·
-P3 stream water follows its channel · P4 POI dressing + aspen variety. P5 (running): the cockpit interior reads as a cab, not a black silhouette; the brake-light pool fades out in daylight;
-zone strands fade near the camera. P6 (running): the pad's drive-off prompt restyled (owner: "margins too small. use
-project styles").
+Landed 12-22 (night): P2 ground (lime patches gone, ground maps softened) 56c8e317 · P3 stream water 029fb3a7 · P4 place
+dressing + aspens · P5 cockpit reads as a cab, brake pool fades by day, zone strands fade near the camera 69665fd5 · P6 the
+drive-off prompt restyled c93ee559 · the owner's 12-22 notes (DEC-816): pad steering 4.8 → 2.0 rad/s, screech from 2.5 m/s of
+slip, BUG-339 D-pad on the Shop / Jobs chooser 7dc71890.
+Still running: P1 the dither dots on boulders and trees + FEAT-421 the road drawn out to the fog (its dusk retune is DROPPED:
+DEC-814) · P7 FEAT-422 far billboards for rocks and bushes.
 Owner's 12-22 try-out: parked view good, truck front good, pad prompt loved; the menu still shows cream for a while on a
 loaded PC (re-evaluate; if the cream is long on a quiet machine, shorten the shader warm-up or bake the terrain ring). Left alone by owner ruling: the empty portrait box (DEC-745), the
 far fog (DEC-807), the menu spot (DEC-711).

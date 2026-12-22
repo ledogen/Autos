@@ -569,6 +569,16 @@ const STEPS = [
     const c = await car()
     check(c.y > await js(`window.terrain(${c.x}, ${c.z})`) - 1, `truck under the world after leaving the lab: y ${c.y.toFixed(1)}`)
   }],
+  ['backtick', async () => {
+    // R-13: one gate for the panel and the wireframes — they flip together, and flip back. Free roam: the panel is open
+    // there (FEAT-43); storyLock below checks a story run keeps it shut.
+    const st = () => js('[document.querySelector(".lil-gui.root").style.display === "none", window.__physWireframes.enabled]')
+    const [h0, w0] = await st()
+    await tap('`'); const [h1, w1] = await st()
+    await tap('`'); const [h2, w2] = await st()
+    check(h1 !== h0 && w1 !== w0, `backtick flipped panel ${h0}→${h1}, wireframes ${w0}→${w1} (must flip both)`)
+    check(h2 === h0 && w2 === w0, 'second backtick did not restore the panel and wireframes')
+  }],
   ['menuModes', async () => {
     // BUG-295: free roam's pause menu has no "story mode" row (the lab and scenarios keep it), and no hole in what is left.
     // BUG-296: the new-game page's mode row (button[data-key=gameMode]) sits at the same rect in every mode, at 1600x900 and
@@ -1473,14 +1483,13 @@ const STEPS = [
     await tap('Escape')
     check(await until(async () => !await inv(), 1000), 'Esc left the inventory open')
   }],
-  ['backtick', async () => {
-    // R-13: one gate for the panel and the wireframes — they flip together, and flip back.
+  ['storyLock', async () => {
+    // FEAT-43 (DEC-810): a story run locks the debug panel out — the backtick is inert and the panel stays hidden. Runs
+    // after story: SMOKE_STEPS=boot,story,storyLock.
     const st = () => js('[document.querySelector(".lil-gui.root").style.display === "none", window.__physWireframes.enabled]')
     const [h0, w0] = await st()
     await tap('`'); const [h1, w1] = await st()
-    await tap('`'); const [h2, w2] = await st()
-    check(h1 !== h0 && w1 !== w0, `backtick flipped panel ${h0}→${h1}, wireframes ${w0}→${w1} (must flip both)`)
-    check(h2 === h0 && w2 === w0, 'second backtick did not restore the panel and wireframes')
+    check(h0 && h1 && w1 === w0, `story mode's lockout let the backtick through: panel hidden ${h0}→${h1}, wireframes ${w0}→${w1}`)
   }],
   ['uibatch', async () => {
     // FEAT-216 / FEAT-237 / BUG-188 pictures + checks. Runs after story: SMOKE_STEPS=boot,story,uibatch. Pictures: wip/ui-batch/.

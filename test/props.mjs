@@ -8,6 +8,8 @@
 //      different "stream orders") yields byte-identical placements (D-16 discipline).
 //   5. PropSystem allocates/frees instance slots correctly across update()/release.
 //
+//   6. The POI dressing is additive, whole across a chunk seam, and never on a pad or by a road.
+//
 // Run: node test/props.mjs   (exit 0 = pass)
 
 import * as THREE from 'three'
@@ -18,6 +20,7 @@ import { PropSystem } from '../src/props/prop-system.js'
 import { sphereVsSphere, sphereVsCapsule, bushDrag } from '../src/props/prop-collider.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { mulberry32 } from '../src/seed.js'
+import { padSd } from '../src/road-carve.js'
 
 let fails = 0
 const ok = (cond, msg) => { if (!cond) { console.error('  ✗', msg); fails++ } else console.log('  ✓', msg) }
@@ -334,6 +337,38 @@ console.log('9. litter deferral: scatter without litter + litter alone == the in
   const A = inline.map(key), B = base.concat(litter).map(key)
   ok(litter.length > 50 && base.length > 20, `fixture yields base ${base.length} + litter ${litter.length} placements`)
   ok(A.length === B.length && A.every((k, i) => k === B[i]), `deferred litter reproduces the inline scatter (${A.length} records)`)
+}
+
+console.log('10. POI dressing: per pad, additive, off the pad, whole across the chunk seam')
+{
+  // A POI pad astride the seam between chunks (0,0) and (1,0), its road at z = 12 on the near side.
+  const q = { x: 64, z: 26, tx: 1, tz: 0, nx: 0, nz: 1, halfLen: 8, halfWid: 4.5, cornerR: 1.5 }
+  const road = (z) => Math.abs(z - 12), pad = (x, z, k) => padSd(q, x - q.x, z - q.z) <= k
+  const samplers = (poi, slope = 0.35) => ({
+    heightAt: () => 20, normalAt: () => ({ x: 0, y: 1 - slope, z: 0 }),   // 0.35: a cut, where the plain cover stands nothing
+    groundClassify: (sl) => ({ green: sl < 0.16 ? 1 : 0, rock: 0 }),
+    roadBlocked: (x, z) => road(z) < 9 || pad(x, z, 9), roadClear: (x, z, k) => road(z) >= k && !pad(x, z, k), roadDist: (x, z) => road(z),
+    groundAt: () => ({ green: slope < 0.16 ? 1 : 0, rock: 0, slope }), padBlocked: pad, ...(poi ? { poiPads: () => [q] } : {}),
+  })
+  const id = (p) => `${p.cat}@${p.x},${p.z},${p.scale}`
+  const run = (s) => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cz]) => scatterChunk(cx, cz, 77, s))
+  const bare = run(samplers(false)), full = run(samplers(true)), had = new Set(bare.flat().map(id))
+  const add = full.map(c => c.filter(p => !had.has(id(p)))), all = add.flat(), n = (re) => all.filter(p => re.test(p.cat)).length
+  ok(full.flat().length === bare.flat().length + all.length, `purely additive: ${all.length} placements, every other one unchanged`)
+  ok(n(/aspen|pine/) >= 5 && n(/bush/) >= 3 && n(/grass|rye|sage/) >= 80, `a backdrop of ${n(/aspen|pine/)} trees, ${n(/bush/)} bushes, ${n(/grass|rye|sage/)} clumps on the cut`)
+  ok(add.every((c, i) => c.every(p => Math.floor(p.x / 64) === i % 2 && Math.floor(p.z / 64) === i >> 1)) && add[0].length > 0 && add[1].length > 0, 'both sides of the seam, each chunk only its own')
+  ok(all.every(p => padSd(q, p.x - q.x, p.z - q.z) >= (/grass|rye|sage/.test(p.cat) ? 2 : 9) && road(p.z) >= 9), 'nothing on the pad or its rim, no solid within 9 m of it, nothing within 9 m of the road')
+  ok(run(samplers(true, 0.05)).flat().map(id).join() === run(samplers(false, 0.05)).flat().map(id).join(), 'a pad on ground the plain scatter covers is left alone')
+}
+
+console.log('11. aspens: the scars cost no triangles')
+{
+  const A = FLORA_PARAMS.aspen, base = 20 * 4 ** A.canopy.subdiv
+  const over = [1, 42, 777].flatMap(s => buildPalette(s).variants.aspen).filter(v => {
+    const tris = v.geo.attributes.position.count / 3 - base, seg = (tris - 6) / 12
+    return !Number.isInteger(seg) || seg > A.trunk.segCount[1]
+  })
+  ok(over.length === 0, `every trunk with its scars is 12 n + 6 triangles, the old six-sided one's count (${over.length} off)`)
 }
 
 console.log(fails === 0 ? '\nPROPS GATE: PASS' : `\nPROPS GATE: FAIL (${fails})`)

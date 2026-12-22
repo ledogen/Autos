@@ -64,10 +64,14 @@ Teleport and debug tooling are deliberately ON in story mode right now — they 
 what the frozen region built (owner request 2026-07-26). The lockout mechanism stays fully wired,
 so re-closing is exactly two changes:
 
-- [ ] `DEBUG_LOCKOUT = false` → `true` in `src/story.js`.
-- [ ] `isTeleportEnabled()` stops admitting `'story'` (`src/main.js`). Note `notifyTeleport()`
+- [x] `DEBUG_LOCKOUT = false` → `true` in `src/story.js`.
+- [x] `isTeleportEnabled()` stops admitting `'story'` (`src/main.js`). Note `notifyTeleport()`
       exists because the wall would otherwise clamp the truck straight back — keep that seam, the
       Quick Job path uses the same disarm.
+
+**Built 2026-12-21 (lane feat43-lock, DEC-810 ship mode).** Decision: DEC-045's "cheat or debug mode" is the URL flag
+`?debug=1` (main.js `_DEBUG_MODE`), which lifts both for a tester's story run. Harnesses need neither: they seat with
+`window.__teleport` and press panel buttons through the DOM; the smoke's storyLock step checks the lockout holds (backtick runs in free roam).
 
 Do this when the mode stops being a construction sandbox, not before. DESIGN.md "Game modes" is
 the standing intent; story mode has no do-overs.

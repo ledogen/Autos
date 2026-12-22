@@ -72,7 +72,7 @@ export async function buildWorld (seed, P, vs, { center = { x: 0, z: 0 }, radius
     waterAt: (x, z) => water.pondSkirtAt(x, z), streamAt: (x, z) => water.streamChannelAt(x, z),
     waterNear: (a, b, c, d) => water.waterNearBBox(a, b, c, d), roadWalk: (tx, tz, st) => road.walkTileRoads(tx, tz, st),
     groundAt: (x, z) => TerrainSystem.prototype.groundAt.call(T, x, z), groundClassify: (sl, y) => T.groundClassify(sl, y),
-    padBlocked: (x, z, kk) => road.poiPadBlocked(x, z, kk) || road.junctionPadBlocked(x, z, kk),
+    padBlocked: (x, z, kk) => road.poiPadBlocked(x, z, kk) || road.junctionPadBlocked(x, z, kk), poiPads: () => road._poiPads ?? [],
   } })
   props.setPhysicsHook(propPhysics)
 
