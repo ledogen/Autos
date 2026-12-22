@@ -123,7 +123,8 @@ async function run (i) {
       await client.cmd('Page.stopScreencast')
       const t0 = pl2.truck[0], ys = pl2.truck.map(r => r[1])
       truck = { frames: pl2.truck.length, yAtShown: +t0[1].toFixed(3), maxDropM: +(t0[1] - Math.min(...ys)).toFixed(3), maxRiseM: +(Math.max(...ys) - t0[1]).toFixed(3),
-        maxSpeed: +Math.max(...pl2.truck.map(r => r[2])).toFixed(3), speedAtShown: +t0[2].toFixed(3) }
+        maxSpeed: +Math.max(...pl2.truck.map(r => r[2])).toFixed(3), speedAtShown: +t0[2].toFixed(3),
+        series: pl2.truck.slice(0, 60).map(([t, y, v]) => [Math.round(t - t0[0]), +y.toFixed(3), +v.toFixed(3)]) }
       mkdirSync(FRAMES, { recursive: true })
       let kept = 0
       for (const f of frames) {

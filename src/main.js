@@ -1110,12 +1110,13 @@ let _menuWorld = false
 let _show = null   // the menu world's show while it runs (_menuShow): { fov, hour, eye, target, rocks, t, acc, x0, z0 (where it found the truck) }
 // PERF-58 (owner, 2026-12-21: "It's jank the way it loads into the void and then drops the truck again in a scene. It needs to
 // load straight into nature"): the stage stays up until the scene around the seated truck is BUILT: the visible terrain ring
-// carved against the adopted network, the far ring, the road tiles and the prop scatter all drained. Latched, so a later
-// re-carve (a quality change on the settings page) never drops the menu back to the stage; every seat and reseed clears it.
+// carved against the adopted network, the far ring, the road tiles and the prop scatter all drained, and the truck settled
+// on it behind the stage (_menuSettle). Latched, so a later re-carve (a quality change on the settings page) never drops the
+// menu back to the stage; every seat and reseed clears it.
 let _menuBuilt = false
 const _menuSceneBuilt = () => (!terrainSystem || (terrainSystem.isRingSettled() && (!terrainSystem._far.R || !!terrainSystem._far.mesh)))
   && !propSystem?.isFilling() && !roadMeshSystem?.isFilling()
-const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit && (_menuBuilt ||= _menuSceneBuilt())
+const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit && _menuBuilt
 const _heldEl = document.getElementById('menu-held')   // PERF-58: the menu world's last frame over a load (_holdMenuFrame)
 let _held = false
 function _menuSeat () {
@@ -11454,6 +11455,28 @@ const _mcLocal = menuCamLocal(RANGER_PARAMS), _mcBodyY = computeStaticEquilibriu
 // DEC-640/641: the menu camera drags with the mouse (and the pad's right stick), parallax and bed-pivot slide included,
 // exactly as the old stage did: ONE implementation, createMenuOrbit in src/stage.js (the shot is the same ~6.8 m).
 const _drag = createMenuOrbit(() => !!_show)
+// PERF-58 (owner, 2026-12-21: no drop): the seat stands the truck on the road's TOP (_groundSampleY), and the menu place is
+// the shoulder, ~0.18 m lower, so a truck shown at the seat fell that far on the first frames. Once the scene is built, the
+// truck is parked and stepped HERE, behind the stage, until it is at rest on the real colliders; the menu world shows from
+// the next frame. Called after the frame's render, so a frame never flips from stage to world half way (the old first frame
+// drew the world before _menuShow had placed the camera: a sky-and-tree-trunks view from under the ground).
+const SETTLE_V = 0.01, SETTLE_N = 30, SETTLE_MAX = 600   // m/s and rad/s held for 0.5 s; at most 10 s of sim
+function _menuSettle () {
+  if (_menuBuilt || !_menuWorld || !_menuOpen || !_worldInit || !_menuSceneBuilt()) return
+  const vs = vehicleState
+  vs.velocity.set(0, 0, 0); vs.angularVelocity.set(0, 0, 0)
+  vs.ignition = makeIgnitionState(IGN_OFF); vs.drivetrain.engineRPM = 0   // a truck that has been sitting (stage.js reset)
+  vs.handbrake = true; vs.parked = true; vs.throttle = 0; vs.brake = 0; vs.steerAngle = 0
+  let n = 0, still = 0
+  while (still < SETTLE_N && n < SETTLE_MAX) {
+    debrisSystem.beforeStep(vehicleChassis, DEFAULT_VEHICLE_MODEL.bed ?? null)
+    stepPhysics(vs, RANGER_PARAMS, PHYSICS_DT, queryContacts, engineCtx)
+    n++
+    still = vs.velocity.length() < SETTLE_V && vs.angularVelocity.length() < SETTLE_V ? still + 1 : 0
+  }
+  perfMark(`menu: truck settled in ${n} steps`)
+  _menuBuilt = true
+}
 function _menuShow (on, dt) {
   if (!on) {
     _drag.reset()
@@ -11470,9 +11493,6 @@ function _menuShow (on, dt) {
     _show = { fov: camera.fov, hour: SKY_CYCLE.hour, eye, target, rocks: [], t: 0, acc: 0, x0: p.x, z0: p.z }
     camera.fov = MENU_CAM.fov
     skySystem.setTimeOfDay(MENU_PLACE.hour)
-    vehicleState.velocity.set(0, 0, 0); vehicleState.angularVelocity.set(0, 0, 0)
-    vehicleState.ignition = makeIgnitionState(IGN_OFF); vehicleState.drivetrain.engineRPM = 0   // a truck that has been sitting (stage.js reset)
-    vehicleState.handbrake = true; vehicleState.parked = true; vehicleState.throttle = 0; vehicleState.brake = 0; vehicleState.steerAngle = 0
   }
   // The stage's catch-up policy: at most 4 steps a frame, the rest dropped (slow motion, never a burst).
   _show.acc = showSteps(_show.acc, dt, () => {
@@ -12463,6 +12483,7 @@ function loop (t) {
   // PERF-26: stamp the frame's CPU span + the program count, so a shader compile shows up as a
   // +N on the hitch record rather than as unexplained time outside every bucket.
   perfFrameEnd(renderer.info.programs?.length ?? -1)
+  _menuSettle()   // PERF-58: after the render, so the menu world shows from the NEXT frame, whole
   if (_worldInit && !menuStage.isActive()) _lampSweepStep()
 
   // FEAT-63: THE SPARE-TIME PUMP. Dead last in the frame, on purpose — by here everything that
