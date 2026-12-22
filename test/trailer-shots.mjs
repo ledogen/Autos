@@ -14,6 +14,8 @@ const WHEEL = { t: 'side', off: [2.1, 0.34, -0.1], aim: [0, 0.1, -1.7], fov: 46 
 const NOSE = { t: 'side', off: [2.3, 0.55, -6.2], aim: [0, 0.65, 0], fov: 40, tau: 0.35 }   // ahead of it, looking back
 const pan = (x, z, h = 0.7, fov = 38, more) => ({ t: 'pan', g: 1, p: [x, h, z], fov, ...more })
 const road = { seed: 1193926225, at: [-166.2, 13.5, 0.555], hour: 9, prep: MODS, drive: 'window.__T.ai(1, 1)' }
+/** The fly meadow with 14 loose firewood bundles, held at v km/h. */
+const wood = v => ({ ...fly, pre: 3, prep: `${MODS}; window.__T.bundles(14)`, drive: `window.__T.line(-250, -400, -0.393, vs => ({ throttle: Math.hypot(vs.velocity.x, vs.velocity.z) * 3.6 < ${v} ? 1 : 0.1 }))` })
 const fly = { seed: 3235915338, at: [-250, -400, -0.393], hour: 9, prep: MODS, drive: 'window.__T.line(-250, -400, -0.393)', pre: 4, secs: 8 }
 const dip = { seed: 777123941, at: [-612.4, -212.7, -0.13], hour: 9, prep: MODS, pre: 21, secs: 7,
   drive: `window.__T.follow([[-612,-224,82],[-613,-238,81],[-615,-252,84],[-618,-266,83],[-623,-279,82],[-629,-292,86],[-634,-306,84],[-637,-319,80],[-638,-333,78],[-638,-348,76],[-635,-362,73],[-631,-375,73],[-626,-388,74],[-619,-401,69],[-611,-413,59],[-601,-423,58],[-592,-433,60],[-583,-445,60],[-576,-457,64],[-568,-469,69],[-561,-481,73],[-554,-493,78],[-548,-506,83],[-542,-519,88],[-538,-533,92],[-535,-547,96],[-533,-561,95],[-532,-575,89],[-532,-589,85],[-533,-604,87],[-534,-618,90],[-535,-632,89],[-535,-646,83],[-535,-660,75],[-535,-674,68],[-536,-688,65]], { brake: 0.7 })` }
@@ -125,8 +127,9 @@ export const SHOTS = {
     await T.filmUI(n, { secs: 6, reset: ready, acts: [[1.2, () => T.js('document.getElementById("mp-accept").click()')]] })
     await T.js(`window.__fs.textContent = ''`)
   } },
-  spill: { ...road, desc: 'firewood in the bed through the twisty descent: a couple of bundles go over the side', pre: 3, secs: 26, prep: `${MODS}; window.__T.bundles(12)`,
-    view: { t: 'side', off: [2.6, 2.4, 6.4], aim: [0, 0.9, 0], fov: 48, tau: 0.35 } },
+  spill: { ...wood(45), secs: 7, desc: 'firewood in the bed off the crest at 45 km/h: three or four bundles go over the side',
+    view: { t: 'side', off: [5.2, 2.3, 3], aim: [0, 0.7, 0.9], fov: 50, tau: 0.3 } },
+  wreck: { ...wood(55), secs: 9, desc: 'the same load at 55 km/h: off the bank, on the nose, over', cuts: [[0, { t: 'side', off: [4.6, 1.1, -3.4], aim: [0, 0.6, 0.3], fov: 50, tau: 0.3 }], [7.4, pan(-193.5, -511, 0.9, 25, { fov2: 50, over: 1.6 })]] },
   // 0-12 s, quiet
   pond: park(3321769050, 2410.5, 235.8, 0.2, -37 * Math.PI / 180, 18, 7, { back: 15, right: 0.5, up: 1.1, fov: 34, aim: 1.2, side: 0.5 }, { desc: 'parked by the pond, low sun' }),
   valley: park(1193926225, 900, 540, 5.89, 1.8, 8.4, 7, { back: 11, right: 3, up: 1.9, fov: 42, side: 1.5 }, { desc: 'the truck in the grass over the valley road' }),
