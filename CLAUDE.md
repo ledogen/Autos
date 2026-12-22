@@ -255,6 +255,11 @@ the `design-amendments-*.md` records (provenance only; DESIGN.md carries every d
 
 ## Workflow
 
+> **SHIP MODE is in force until the alpha is public (DEC-810).** Built + green = done; every `[DEFAULT]` is final; the agent
+> decides everything except the game name, public-facing copy/cuts, money/accounts and the go/no-go drive; cut rather than
+> polish; parallel lanes land when green. Where anything below says "ask the owner", "owed card", "deep dive" or "held for
+> the owner's look", DEC-810 overrides it. The live ship list is `.planning/SHIP.md`.
+
 The engine is in **maintenance / polish**; new gameplay lands via the **story-mode roadmap**
 (`.planning/story-mode/MILESTONES.md`). Either way, work the lightweight loop — direct edits are
 the norm.
