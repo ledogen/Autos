@@ -1505,9 +1505,11 @@ const _MACHINE_WORD = [
   [null, 'the rear springs are worn', 'the rear springs are badly worn'],
   [null, 'the front shocks are worn', 'the front shocks are badly worn'],
   [null, 'the rear shocks are worn', 'the rear shocks are badly worn'],
-  // FEAT-377 (owner, 2026-12-09): a tire at 40 % says so, a separate non-critical slot below flat/failed. Words [DEFAULT].
-  ...(_CORNER_NAME.map(c => [null, `the ${c} tire is worn`])),
+  // FEAT-377 (owner, 2026-12-09): a tire at 40 % says so, a separate non-critical slot below flat/failed. Its words carry the
+  // condition now and, under the puncture line, what it means: _tireWornWord, written per poll (_machineWords).
+  ...(_CORNER_NAME.map(() => [null, ''])),
 ]
+const _tireWornWord = (i, c) => `the ${_CORNER_NAME[i]} tire is worn: ${Math.round(c * 100)}%${c <= DAMAGE_PARAMS.punctureCond ? ', may puncture' : ''}`
 // FEAT-216 / DEC-327: critical failures stay up while true (a failed wheel, a flat or failed tire); the other words
 // re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks · 19-22 tire worn (not critical).
 const _isCrit = (i, l) => (i === 0 && l > 0) || (i >= 1 && i <= 4 && l === 2) || (i >= 9 && i <= 12 && l > 0)
@@ -1533,6 +1535,7 @@ function _machineWords () {
     ...TIRE_IDS.map((id, i) => cond[9 + i] <= 0 ? 2 : damageModel.flat[i] ? 1 : 0),
     wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18]),
     ...TIRE_IDS.map((id, i) => tireWornLevel(cond[19 + i]))]
+  TIRE_IDS.forEach((id, i) => { _MACHINE_WORD[19 + i][1] = _tireWornWord(i, cond[19 + i]) })
   const steps = cond.map(stepOf)
   pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
