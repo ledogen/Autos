@@ -20,6 +20,8 @@
 // FLAGS: --n=N runs (5) · --story (start a story run from the menu after it shows) · --story-seed=S (6, the test seed)
 //        --dev (Vite dev server instead of the built app; default builds and serves `vite preview`, what players get)
 //        --nobuild (serve the dist/ already there) · --noprof (no ?prof=1: no marks, no ring; checks the marks' own cost)
+//        --frames=DIR (screencast every composited frame from 1.5 s before the menu world shows to 3 s after, named by ms
+//        from SHOWN, plus the truck's height and speed per frame after it: the 'no void, no drop' check, PERF-58 2026-12-21)
 //        --port=P (8058) --cdp=P (9258) --headed --timeout=S (180 per wait) --out=FILE
 // Not a gate. Never run by npm test.
 
@@ -33,7 +35,7 @@ const flag = (k, d) => { const f = argv.find(a => a.startsWith(`--${k}=`)); retu
 const has = k => argv.includes(`--${k}`)
 const N = Number(flag('n', 5)), PORT = Number(flag('port', 8058)), CDP = Number(flag('cdp', 9258))
 const STORY = has('story'), STORY_SEED = flag('story-seed', '6'), PROF = !has('noprof'), HEADED = has('headed')
-const TIMEOUT = Number(flag('timeout', 180)) * 1000, OUT = flag('out', '')
+const TIMEOUT = Number(flag('timeout', 180)) * 1000, OUT = flag('out', ''), FRAMES = flag('frames', '')
 const ROOT = join(import.meta.dirname, '..')
 const vite = join(ROOT, 'node_modules/vite/bin/vite.js')
 
@@ -73,6 +75,8 @@ const RECORDER = `(() => {
     st.cream = st.stageOn && !st.shown && !st.held && !st.splash
     const t = now()
     for (const k in st) if (st[k] !== prev[k]) { P.tr.push([t, k, st[k]]); prev[k] = st[k] }
+    if (st.shown && !P.t.shownWall) { P.t.shownWall = Date.now(); P.truck = []; }
+    if (st.shown && P.truck.length < 400) { const w = window.__world?.(); if (w) P.truck.push([t, w.pos.y, w.speed]) }
     requestAnimationFrame(tick)
   }
   requestAnimationFrame(tick)
@@ -87,6 +91,11 @@ async function run (i) {
   try {
     const client = await connect({ port: CDP })
     await client.cmd('Page.addScriptToEvaluateOnNewDocument', { source: RECORDER })
+    const frames = []
+    if (FRAMES) {
+      client.on('Page.screencastFrame', f => { frames.push({ wall: f.metadata.timestamp * 1000, data: f.data }); client.cmd('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {}) })
+      await client.cmd('Page.startScreencast', { format: 'jpeg', quality: 70, maxWidth: 960, maxHeight: 600, everyNthFrame: 1 })
+    }
     await client.cmd('Page.navigate', { url: URL_ })
     const js = e => jsOrThrow(client, e)
     if (!await until(() => js('window.__menuWorld?.().shown'), TIMEOUT)) throw new Error(`run ${i}: the menu world never showed: ${JSON.stringify(await client.evalJS('window.__menuWorld?.()'))}`)
@@ -107,6 +116,24 @@ async function run (i) {
       const t = on ? firstOn(pl.tr, k) : firstOff(pl.tr, k, firstOn(pl.tr, k) ?? -1)
       if (t != null) st[name] = t
     }
+    let truck = null
+    if (FRAMES) {
+      await sleep(3200)
+      const pl2 = await js('({ t: window.__pl.t, truck: window.__pl.truck })')
+      await client.cmd('Page.stopScreencast')
+      const t0 = pl2.truck[0], ys = pl2.truck.map(r => r[1])
+      truck = { frames: pl2.truck.length, yAtShown: +t0[1].toFixed(3), maxDropM: +(t0[1] - Math.min(...ys)).toFixed(3), maxRiseM: +(Math.max(...ys) - t0[1]).toFixed(3),
+        maxSpeed: +Math.max(...pl2.truck.map(r => r[2])).toFixed(3), speedAtShown: +t0[2].toFixed(3),
+        series: pl2.truck.slice(0, 60).map(([t, y, v]) => [Math.round(t - t0[0]), +y.toFixed(3), +v.toFixed(3)]) }
+      mkdirSync(FRAMES, { recursive: true })
+      let kept = 0
+      for (const f of frames) {
+        const rel = Math.round(f.wall - pl2.t.shownWall)
+        if (rel < -1500 || rel > 3000) continue
+        writeFileSync(join(FRAMES, `run${i + 1}-${rel < 0 ? 'cover' : 'shown'}${rel >= 0 ? '+' : ''}${rel}ms.jpg`), Buffer.from(f.data, 'base64')); kept++
+      }
+      truck.framesSaved = kept
+    }
     let story = null
     if (STORY) {
       const tClick = await js(`(() => { window.__settings.playedBefore = true; document.getElementById('mm-new').click()
@@ -119,7 +146,7 @@ async function run (i) {
         'cream off (world handed)': rel(firstOff(tr, 'cream', firstOn(tr, 'cream') ?? -1)), 'run HUD on': rel(firstOn(tr, 'runHud')), trace: tr.map(([t, k, v]) => [Math.round(t - tClick), k, v]) }
     }
     client.close()
-    return { stages: st, kb: page.kb, trace: pl.tr.map(([t, k, v]) => [Math.round(t), k, v]), story }
+    return { stages: st, kb: page.kb, trace: pl.tr.map(([t, k, v]) => [Math.round(t), k, v]), truck, story }
   } finally { cleanup(); await sleep(500) }
 }
 
@@ -138,7 +165,7 @@ function table (title, runs) {
 console.log(`PERF-58 menu cold load: ${N} runs, ${has('dev') ? 'dev server' : 'built app'}, ${URL_}${STORY ? `, then story seed ${STORY_SEED}` : ''}`)
 const results = []
 for (let i = 0; i < N; i++) {
-  try { const r = await run(i); results.push(r); console.log(`  run ${i + 1}: shown ${fmt(r.stages.SHOWN)} s${r.story ? ` · story: cream ${fmt(r.story['cream on'])} → ${fmt(r.story['cream off (world handed)'])} s after the click` : ''}`) }
+  try { const r = await run(i); results.push(r); console.log(`  run ${i + 1}: shown ${fmt(r.stages.SHOWN)} s${r.truck ? ` · truck after shown: drop ${r.truck.maxDropM} m, rise ${r.truck.maxRiseM} m, max speed ${r.truck.maxSpeed} m/s (${r.truck.framesSaved} frames saved)` : ''}${r.story ? ` · story: cream ${fmt(r.story['cream on'])} → ${fmt(r.story['cream off (world handed)'])} s after the click` : ''}`) }
   catch (e) { console.log(`  run ${i + 1}: FAILED ${e.message}`) }
 }
 if (!results.length) process.exit(1)

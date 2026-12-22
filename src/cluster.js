@@ -244,6 +244,7 @@ export class GaugeCluster {
     this._keyTarget = KEY_ANGLE.on
     this._keyAngle = KEY_ANGLE.on
     this._drawn = {}   // the inputs of the last repaint (update()'s early-out)
+    this.paints = 0    // repaints so far
     this._redline = 5500   // rpm — setRedline() repaints the tach face when the fitted engine changes
     this._tachMax = 6      // ×1000 rpm — the dial's top numeral
 
@@ -357,6 +358,7 @@ export class GaugeCluster {
         && d.key === this._keyAngle && d.keyPos === this._keyPos && d.low === this._lowLit() && d.flat === this._flatLit() && d.gear === this._gear
         && d.brake === this._brakeLit() && d.lamp === this._headlampState()
         && d.ce === this._checkEngineLit() && d.hot === this._overheatLit()) return
+    this.paints++   // the cockpit's dash texture re-uploads only when this moves (vehicle-model.js syncDashCluster)
     d.speed = qs; d.rpm = qr; d.temp = qt
     d.fuel = qf; d.odo = qo; d.key = this._keyAngle; d.keyPos = this._keyPos
     d.low = this._lowLit()

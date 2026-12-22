@@ -33,10 +33,13 @@ Steamworks, a domain, social handles, the go/no-go drive.
 - **Next after the lanes:** polish lanes from the audit (look-only changes check by screenshots, DEC-097; one smoke per batch),
   FEAT-167's 16 shop descriptions and FEAT-148's empty giver lines (agent writes), then SHIP.md section 2 (trailer rough cut
   from the FEAT-391 replay cameras, Steam capsule + store copy).
-- **Models:** the owner wants lanes on **Opus 5.6** (`claude-opus-5-6`). `ANTHROPIC_DEFAULT_OPUS_MODEL` is set in the user
-  settings and a `lane` agent type pinned to 5.6 sits in the user agents folder; both need a session RESTART to load (the
-  12-21 session still resolved `opus` to 5.5). After a restart: spawn a one-line `model: opus` agent asking its model ID to
-  confirm. Always pass `model: opus` (the orchestrator may be on Fable; DEC-730 keeps repeated work off Fable).
+- **Owner's play server (12-22):** worktree `~/CodeShit/CarGame-play`, DETACHED at main, Vite on the tailnet address port 3940
+  (`node node_modules/.bin/vite --host <tailnet ip> --port 3940 --strictPort`; needs a copy of `.planning/local.json` for
+  the allowed host names). It is a snapshot so a landing never reloads the owner mid-drive: after each landing batch run
+  `git -C ../CarGame-play checkout --detach main` and tell the owner to reload.
+- **Models (DEC-813):** the ORCHESTRATOR is **Fable** (`model: fable` in this checkout's git-ignored local settings); lanes on **Opus 5.6** (`claude-opus-5-6`). `ANTHROPIC_DEFAULT_OPUS_MODEL` is set in the user
+  settings and a `lane` agent type pinned to 5.6 sits in the user agents folder; the `lane` type loaded mid-session and reports claude-opus-5-6 (use `subagent_type: lane` for every lane);
+  the env pin needs a session restart (`model: opus` still gave 5.5 on 12-22). Never leave the model unset (the orchestrator may be on Fable; DEC-730 keeps repeated work off Fable).
 
 ## Lanes are YOUR subagents (owner, 2026-11-09)
 The owner no longer talks to lanes, pastes their prompts or clears them. **You run each lane as a background

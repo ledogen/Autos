@@ -14,9 +14,11 @@
 // 4.40 m at 20 fps, 3.59 m at 8 fps, 3.12 m right after a 250 ms frame) and pumped on uneven frames.
 //
 // Pure node: three + a one-line `document` stub (camera.js registers its input listeners at load).
-globalThis.document ??= { addEventListener () {}, querySelector: () => null, exitPointerLock () {} }
+// The stub keeps the keydown listeners so the view key can be pressed (the cockpit block at the end).
+const _keydown = []
+globalThis.document ??= { addEventListener (t, f) { if (t === 'keydown') _keydown.push(f) }, querySelector: () => null, exitPointerLock () {} }
 const THREE = await import('three')
-const { updateCamera, snapCamera, setAimMode } = await import('../src/camera.js')
+const { updateCamera, snapCamera, setAimMode, getCameraMode } = await import('../src/camera.js')
 
 let fails = 0
 const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -78,6 +80,19 @@ for (const [name, sched] of Object.entries(SCHED)) {
   const orbiting = dist(); setAimMode(false); const before = cam.position.clone(); vs.position.z -= 25 * STEP; updateCamera(cam, vs, STEP, STEP)
   const jump = cam.position.distanceTo(before) - 25 * STEP
   ok(orbiting > slow + 1 && Math.abs(jump) < 0.5, `orbit tracks speed: ${slow.toFixed(2)} m at 10 m/s → ${orbiting.toFixed(2)} m at 25 m/s while orbiting, recentre step off by ${jump.toFixed(2)} m`)
+}
+
+// Owner 2026-12-22: the view key cycles chase → hood → cockpit → chase; the cockpit sits at the driver's eye (body −X,
+// behind the wheel) on a near plane short enough for the headliner, and hands the near plane back on leaving.
+{
+  const cam = new THREE.PerspectiveCamera()
+  const vs = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3(),
+    angularVelocity: new THREE.Vector3(), throttle: 0, brake: 0 }
+  const press = () => { for (const f of _keydown) f({ key: 'c', shiftKey: false }) }
+  const seen = [getCameraMode()], eye = []
+  for (let i = 0; i < 3; i++) { press(); updateCamera(cam, vs, STEP, STEP); seen.push(getCameraMode()); eye.push([cam.position.x, cam.near]) }
+  ok(seen.join() === 'chase,hood,cockpit,chase', `the view key cycles ${seen.join(' → ')}`)
+  ok(eye[1][0] < -0.3 && eye[1][1] < 0.1 && eye[2][1] === 0.1, `cockpit eye on the driver's side (x ${eye[1][0].toFixed(3)} m), near ${eye[1][1]} → ${eye[2][1]} back in the chase`)
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\ncamera-follow-clock: ALL OK')
