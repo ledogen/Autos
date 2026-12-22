@@ -431,8 +431,6 @@ export const RANGER_PARAMS = {
   steerRate:      0.96,  // rad/s (1.2 → 0.96, owner 2026-10-21: −20 %) — accumulation rate while steering key is held
   steerDecayRate: 2.0,   // rad/s — return-to-zero rate when key is released
   speedSteerRef:  15,    // m/s — reference speed at which max steer is halved (M1-08)
-  steeringRatio:  17,    // [-] steering-wheel angle / front-wheel angle — VISUAL only (the cockpit's SteeringWheel node,
-                         // src/vehicle-model.js). [DEFAULT] ~17:1, a typical early-2000s power rack: 0.52 rad lock = 1.4 turns.
 
   // ── Weight Distribution ───────────────────────────────────────────────────
   weightFront:  0.55,   // fraction — 55% of weight on front axle (estimate)

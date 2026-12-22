@@ -710,7 +710,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   let pendingBodyColor = COLOR_BODY
   let antenna = null              // createAntenna's { mesh, step }, once the GLB has loaded
   // The model's `SteeringWheel` node (data/vehicle-models.js), turned about its column axis — node-local Y — by the steer
-  // angle × params.steeringRatio (positive steer = left = counter-clockwise to the driver). null on a model without one.
+  // angle × spec.steeringRatio (positive steer = left = counter-clockwise to the driver). null on a model without one.
   let steeringWheel = null
   const _swRest = new THREE.Quaternion(), _swQ = new THREE.Quaternion()
   let dash = null                 // the cockpit's cluster quad — syncDashCluster
@@ -782,7 +782,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
       }
     }
 
-    if (steeringWheel) steeringWheel.quaternion.copy(_swRest).multiply(_swQ.setFromAxisAngle(_AXIS_Y, (state.steerAngle ?? 0) * params.steeringRatio))
+    if (steeringWheel) steeringWheel.quaternion.copy(_swRest).multiply(_swQ.setFromAxisAngle(_AXIS_Y, (state.steerAngle ?? 0) * spec.steeringRatio))
 
     // ── Light response ──────────────────────────────────────────────────────
     // Longitudinal velocity along the car's forward axis (-Z local). Negative = reversing.
@@ -1064,7 +1064,8 @@ float rsBakedShade () {
     }
     for (const w of wheelMeshes) w.visible = stripped > 0   // show procedural wheels only if we removed the model's
     steeringWheel = root.getObjectByName('SteeringWheel') ?? null
-    if (steeringWheel) _swRest.copy(steeringWheel.quaternion)
+    if (steeringWheel && spec.steeringRatio) _swRest.copy(steeringWheel.quaternion)
+    else steeringWheel = null
     modBody = root   // FEAT-204: AFTER the strip above, which would hide a small root child
     setMods(modWant)
     setBedLook(...bedWant)   // FEAT-231
