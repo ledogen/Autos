@@ -57,6 +57,7 @@ Useful flags:
 | `--pace=K` | the driver's pace (default 1.3: about 25 % faster than the debug panel's default driver; 1.25 measured +20 %) |
 | `--needs` | FEAT-393 stage 2, OFF until proven: fuel, hunger and energy run down for real (nothing held full, no granted money); the AI answers them through the game's own UI (see below). Adds `needs.jsonl` and `summary.json` `needs`. |
 | `--jobs` | FEAT-393 stage 3, OFF until proven (wants `--needs`, else the wallet is granted and earnings hide): the AI reads the offer board and delivers plain deliveries through the game's own UI (see below). `summary.json` `jobs`, events `job.take` / `job.done` / `job.fail`, money-over-time in `needs.jsonl`. |
+| `--fastjob=NAME` / `--fastjob-n=N` | the N-th courier job is driven by that preset, the rest by `--driver` / `--pace`. Under `--playtest`: `touge`, the 2nd courier; `--fastjob=none` switches it off |
 | `--playtest` | FEAT-400: a new player's first hour, captured for AI readers (see the last section). Turns on `--needs` and `--jobs`, one run, one world. |
 | `--chrome=<path>` | the Chrome binary, if it is not found on its own |
 | `--out=<folder>` | where the output goes (default below) |
@@ -135,8 +136,10 @@ folders merge the same way.
 
 Without the flag, hunger and energy are held full and the tank and wallet never run out (DEC-682). With it, nothing is held and
 nothing is granted. Once a second while driving, `needPlan` (`test/lib/autoplay-needs.mjs`, pure) reads the HUD values and picks
-one chore, in this order: **fuel** (tank under 25 %, wallet at least $3), **eat** (last meal's hold under 1 h left, food aboard or
-at least $2), **sleep** (energy at or below 3 h; the game calls SLEEPY at 4, TIRED at 2). The three knobs are `NEED` in that file.
+one chore, in this order: **fuel** (tank under 40 % between jobs, wallet at least $3; with a job in hand only under 6 %), **eat** (last
+meal's hold under 2 h left, food aboard or at least $2; with a job in hand only from the bag, where the truck stands), **sleep** (energy
+at or below 3 h; 1 h with a job), then, between jobs, the **auto shop**: a worn part ($10 up), one upgrade a run ($40 up, $20 kept), the
+oil at 50 %, and one look at the power mods. The knobs are `NEED` in that file. Every seat is at ride height (drop 0), so cargo aboard is not dropped.
 A need that is due but cannot be paid for counts under `blockedPolls` (seconds): the run is broke, which is a finding.
 
 Each chore parks the AI (mode `chore`, which the recorders treat like a tow: no distance, no par window), seats the truck at the
@@ -146,6 +149,8 @@ right place, and then does what a player does:
 |---|---|---|
 | fuel | the nearest POI with `pumpZones` (the tow's own `__towSeat`) | Space until the pump opens, hold F until full or no more flow, Space (the brake off pays) |
 | eat | in place, or the nearest general store when the bag has no food | store: Space, the shop's cheapest-per-satiety rows, stow, checkout, Esc. Then Tab, a slot, the use button (until the hold is up to the satiety cap) |
+| stock | the nearest general store, between jobs, when under half a day's food is aboard | as the store row above, a day's food |
+| service | the nearest auto shop | Space, Service & parts: the power mods row once, the oil change, a worn tire or filter off the shelf, one sport part, checkout. The timeline says what was done |
 | sleep | 9 m off the nearest road (the cab needs the truck's centre off the ribbon) | Z, Space, `cp-truck` if the card says camp, `cp-sleep`, the hours slider (8), `cp-sleep-go` |
 
 A failed chore waits 2 minutes before it is tried again; it is an event `need.<kind>Failed` with its reason. Recorders: `needs.jsonl`
@@ -166,13 +171,15 @@ and the driver driving again after each chore (`km` still growing, no `frozen`).
 
 ## Jobs (FEAT-393 stage 3, `--jobs`)
 
-Once a second while driving and with no need due, the page picks the nearest giver POI with a live delivery, seats the truck at its
+Once a second while driving and with no need due, the page picks a giver POI with a live offer (one not yet visited first, one offering freight or
+demolition before the rest while that kind is still to play, then the nearest), seats the truck at its
 pad (TRAVEL-FREE like a chore: the Driving AI has no destination, so the way TO the giver is not driven: a finding) and parks. The card
 opens as a player sees it: the shop's Shop / Jobs chooser (FEAT-394) then `[data-act=jobs]`, or the offers directly (`mp-accept`). Every
-offer is read with `mp-next` (km, par, the Pays row); `pickJob` (`test/lib/autoplay-jobs.mjs`, pure, self-checked) takes the best base
-pay per km among plain deliveries of 0.4-6 km (no fetch, load, haul, site or paper tour yet), `mp-accept` takes it. The truck is seated on the
+offer is read with `mp-next` (km, par, the Pays row); `pickJob` (`test/lib/autoplay-jobs.mjs`, pure, self-checked) takes, among jobs
+of 0.4-10 km that fit the energy, food and light, one freight and one demolition job a run first, then the best base pay per km (no fetch, haul or paper tour), `mp-accept` takes it. The truck is seated on the
 mission's own polyline (the line its map draws) and the Driving AI drives that line as a one-edge route to the drop; the game's arrival test
-settles it; `mp-accept` ('continue') closes the result card. A need that comes due mid-job is answered first, and the truck returns to where it stood.
+settles it; `mp-accept` ('continue') closes the result card. A demolition site is rammed: from 150 m before its first target the route becomes a
+slow line bent through the ones still standing (`ramLine`), along the site and back, six passes at most. A need that comes due mid-job is answered first, and the truck returns to where it stood.
 Failures are events with a reason: expired (signed off parked), towed (the job is abandoned), abandoned after 25 min, parking or
 accept that opened nothing. `summary.json` `jobs`: taken, delivered, failed by reason, grades, payout, tips, km, $ per km, median time/par,
 board reads (empty / nothing takeable) and every job's row. Trial: `node test/autoplay.mjs --minutes=20 --needs --jobs --fake-audio`.
@@ -208,12 +215,13 @@ Stuck for 2 minutes, or 40 minutes into the tutorial, it holds M to skip the tut
 
 ```
 store.md          one line: "A game where you drive a truck around." Nothing else about the project.
-frames/NNNN.jpg   960 px wide (the window is 960 x 600 at scale 1): one every 15 s, plus one at every card, dialogue line, menu,
+frames/NNNN.jpg   960 px wide (a 1440 x 900 window, shrunk): one every 15 s, plus one at every card, dialogue line, menu,
                   screen, prompt, toast, damage event, load screen and hiddenKnowledge line
 timeline.jsonl    one line per frame or event: rt (s since start), t (ISO), game (the HUD clock), frame, ev (frame | input |
                   hiddenKnowledge | assist | span | end), why, input (the player's input in words: "held I", clicked "start"),
                   screen (every visible string), sounds (recorded takes by name as they start, and the phone's ring; the
-                  synthesized engine, tires and wind are not named), kmh, driver; spans: load, drive (a GPS leg), stuck
+                  synthesized engine, tires and wind are not named), kmh, driver; `flat` on a frame that came out black or blank
+                  (taken again once, 1 s later: the text says whether it stayed so); spans: load, drive (a GPS leg), stuck
 _withheld/        for the synthesis agent only, never the personas: autoplay/ (summary.json with a `playtest` block,
                   runlog-<n>.jsonl the game's run log, events, needs, perf, captures)
 ```

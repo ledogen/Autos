@@ -507,6 +507,8 @@ export const GATES = [
     desc: 'FEAT-125/FEAT-41: the pad contract in the real app (fake gamepad drives pedals and steering)' },
   { file: 'tut-gate.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['index.html', 'src/main.js'],
     desc: 'FEAT-288 P2: the tutorial gate (src/tut-gate.js) covers every lesson card in data/dialogue.js' },
+  { file: 'autoplay-lib.mjs', subsystem: 'infra', cost: 'fast', extraDeps: ['test/autoplay.mjs', 'test/lib/playtest.mjs', 'test/lib/autoplay-needs.mjs', 'test/lib/autoplay-jobs.mjs', 'test/lib/autoplay-halt.mjs', 'test/lib/autoplay-rec.mjs', 'src/autopilot.js'],
+    desc: 'FEAT-400: the autoplay harness\'s decisions (needs, jobs, tutorial walk, stop, demolition line) and its page scripts pass their self-checks' },
   { file: 'privacy-scrub.mjs', subsystem: 'infra', cost: 'fast', extraDeps: ['.planning', '.claude', 'tools', 'test', 'data', 'src', 'CLAUDE.md', 'README.md', '.gitignore'],
     desc: 'INFRA-23 / DEC-754: no host name, home path, private tracker repo or claude.ai link in any tracked text file' },
 ]

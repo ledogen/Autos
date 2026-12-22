@@ -241,7 +241,9 @@ export function createRecorders ({ mu = 0.8, emit = () => {}, plan = null } = {}
     const where = ['deck', 'pad', 'off'][s.w] ?? 'off'
     const world = s.w !== 2 && cause !== 'rollover' && recent(3000).every(h => h.w !== 2 && h.ap === 'drive')
     const nums = { where, cause, world, dmg: +dmg.toFixed(4), popped: e.popped?.length ? e.popped : undefined,
-      forceN: e.forceN ?? e.peakN ?? e.hazardN ?? e.impulseNs, mph: e.mph, threshold: e.yieldN ?? e.floorN ?? e.popN ?? e.triggerMph, region: e.region, corner: e.corner }
+      forceN: e.forceN ?? e.peakN ?? e.hazardN ?? e.impulseNs, mph: e.mph, threshold: e.yieldN ?? e.floorN ?? e.popN ?? e.triggerMph, region: e.region, corner: e.corner,
+      // owner 2026-12-16: the landing's speeds: ground speed (km/h) and the fall's peak vertical speed over the last 1 s (m/s, down < 0)
+      landKmh: cause === 'landing' ? Math.round(s.v * 3.6) : undefined, landVy: cause === 'landing' ? +Math.min(...recent(1000).map(h => h.vy)).toFixed(1) : undefined }
     for (const k in nums) if (nums[k] === undefined) delete nums[k]
     out({ ...s, x: e.pos?.[0] ?? s.x, z: e.pos?.[2] ?? s.z, v: e.spd ?? s.v }, 'damage', e.e, nums)
   }
@@ -312,6 +314,8 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (aw
   drive(80, i => ({ v: Math.max(1, 8 - i * 0.1), gr: 14, th: 1 }))           // a climb it cannot make
   drive(30, () => ({ v: 15, gr: 0, w: 2 }))                                   // off the pavement 3 s
   R.logLine({ e: 'bumpStop', peakN: 30000, floorN: 20000, dmg: { shockFL: [1, 0.97] } })   // on the grass: no world signal
+  drive(3, () => ({ v: 25, gr: 0, vy: -4.2 }))                               // airborne, falling 4.2 m/s at 90 km/h
+  R.logLine({ e: 'bumpStop', peakN: 30000, floorN: 20000, dmg: { shockFL: [1, 0.97] } })   // the landing: its speeds on the event
   drive(40, () => ({ v: 15, gr: 0 }))
   R.logLine({ e: 'impact', mph: 12, triggerMph: 5, dmg: { body: [1, 0.9] } })   // on the deck after 4 s of it: world signal
   drive(20, () => ({ v: 15, gr: 0, w: 1, st: 1 }))                            // a pad at full lock 2 s
@@ -352,7 +356,8 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url === (aw
   const s = R.summary(), k = ev.map(e => e.kind)
   const tr = ev.find(e => e.kind === 'stuck').trail
   console.log(JSON.stringify(s), '\n', ev.map(e => `${e.rec}.${e.kind}${e.cause ? `(${e.cause}, ${e.where}${e.world ? ', world' : ''})` : ''}`).join(' '))
-  const ok = wdOk && sts.length === 6 && sts[0].sim === 50 && pwin > 20 && pwin < 120 && pwNo === null && tp.stretches === 6 && tp.median > 0.3 && tp.median < 2 && tp.sShare >= 0 && R2.takeStretches().length === 0 &&
+  const land = ev.find(e => e.kind === 'bumpStop' && e.cause === 'landing'), landOk = land?.landKmh === 90 && land?.landVy === -4.2 && ev.find(e => e.kind === 'impact').landKmh === undefined
+  const ok = landOk && wdOk && sts.length === 6 && sts[0].sim === 50 && pwin > 20 && pwin < 120 && pwNo === null && tp.stretches === 6 && tp.median > 0.3 && tp.median < 2 && tp.sShare >= 0 && R2.takeStretches().length === 0 &&
     s.km > 1.9 && s.km < 2.1 && s.grade.sPerKm.over12 > 10 && s.grade.steepest200m.pct >= 12.9 && s.grade.steepest200m.pct <= 14 &&
     s.workload.reversalsPerKm > 5 && ['climb', 'offPavement', 'bumpStop', 'impact', 'tightExit', 'stuck'].every(x => k.includes(x)) &&
     ev.find(e => e.kind === 'bumpStop').world === false && ev.find(e => e.kind === 'impact').world === true && ev.find(e => e.kind === 'impact').cause === 'prop' &&
