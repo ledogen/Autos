@@ -22,7 +22,7 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 | H | Cockpit camera at the driver's eye, steering wheel turns, live cluster on the dash if cheap (owner 12-22) | building |
 | — | FEAT-397 exhaust ladder + FEAT-379 rock-slide sounds | ✅ landed e43ddf58 |
 | — | FEAT-402 contact shadow, no sky probe (DEC-811) | ✅ landed 44f158e8 |
-| F | Tracker bookkeeping: ~45 built tickets closed, the cuts listed under Later in MILESTONES.md | running |
+| F | Tracker bookkeeping: 60 built tickets closed, 17 cut to Later in MILESTONES.md | ✅ landed |
 | — | FEAT-167 the 16 shop descriptions cut to two lines; FEAT-148 the empty giver lines | to write |
 
 ## 2. Release (after the builds land)
