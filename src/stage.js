@@ -242,7 +242,7 @@ export function dropBedRock (debris, vs, i) {
 }
 
 // The show's timing, for the menu world (main.js) to run the same beats.
-export const SHOW = { dropH: DROP_H, rocksAt: ROCKS_AT, rockN: ROCK_N, rockGap: ROCK_GAP }
+export const SHOW = { rocksAt: ROCKS_AT, rockN: ROCK_N, rockGap: ROCK_GAP }
 
 export class MenuStage {
   /**
