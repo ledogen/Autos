@@ -585,7 +585,7 @@ if (skyGlare.w > 0.5) {
   float edgeK = skyTreeEdge.y > skyTreeEdge.x ? 1.0 - smoothstep(skyTreeEdge.x, skyTreeEdge.y, length(fogW.xz)) : 1.0;
   #elif !defined(FOG_LAND) && !defined(NO_EDGE_DISSOLVE)   // NO_EDGE_DISSOLVE: ground cover + litter, which end inside the band (prop-palette.js)
   // PERF-59 THE BUILT EDGE: the land (FOG_LAND: chunks, far ring) runs on to the fog's close; everything that
-  // stands on the built chunks (trees, POIs, road tiles, water…) ends at the built edge, dissolving over its last
+  // stands on the built chunks (rocks, POIs, water…; not the road, which the far ring carries on) ends at the built edge, dissolving over its last
   // stretch so it fades in rather than pops.
   float edgeK = skyEdge.y > skyEdge.x ? 1.0 - smoothstep(skyEdge.x, skyEdge.y, length(fogW.xz)) : 1.0;
   #else
@@ -595,7 +595,7 @@ if (skyGlare.w > 0.5) {
   // HOW IT DISSOLVES (polish P1): through alpha, so it reads as translucent, not as a dot screen. A transparent material
   // blends; an opaque one with alphaToCoverage hands alpha to the MSAA (the hardware keeps that share of the pixel's 4
   // samples; it is snapped to those 1/4 steps because Apple's hardware dots between them). Everything big carries that
-  // flag (props, road, stream bed, models); any other opaque material falls back to the 1-pixel screen door.
+  // flag (props, stream bed, models); any other opaque material falls back to the 1-pixel screen door.
   #ifdef OPAQUE
   if (edgeK < 1.0 && edgeK <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
   #else
