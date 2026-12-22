@@ -31,7 +31,7 @@ import { amountGrade } from '../src/par.js'
 import { gateLine } from '../src/offer-board.js'
 const fragileGrade = (h) => amountGrade(h, rankTable('fragile', 1, 'fragile'))
 import { ITEMS } from '../data/items.js'
-import { protectRow, padWarning, makeFragile, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
+import { protectRow, padWarning, makeFragile, makePianoRing, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
 
 const DT = 1 / 60
 const BED = DEFAULT_VEHICLE_MODEL.bed
@@ -141,6 +141,7 @@ async function run (thing, { amp = 0, speed = 0, drop = 0, roll = 0, steer = 0, 
   vs.velocity.set(0, 0, -speed)
   vs.wheelOmega = [0, 1, 2, 3].map(() => speed / P.wheelRadius)
   const load = makeFragile(thing), v0 = { x: 0, y: 0, z: 0 }, v1 = { x: 0, y: 0, z: 0 }, w = { x: 0, y: 0, z: 0 }
+  const ring = makePianoRing(thing), notes = []   // DEC-820
   let peak = 0, g = 0
   for (let i = 0; i < steps; i++) {
     vs.throttle = speed ? 0.3 : 0
@@ -154,9 +155,11 @@ async function run (thing, { amp = 0, speed = 0, drop = 0, roll = 0, steer = 0, 
     g = i ? feltG(v0, v1, DT) : 0
     peak = Math.max(peak, g)
     load.step(g)
+    const n = ring.step(g)
+    if (n) notes.push({ ...n, i })
   }
   engine.dispose()
-  return { health: load.health, peak, last: g }
+  return { health: load.health, peak, last: g, notes }
 }
 const pct = (h) => `${(h * 100).toFixed(0)} %`
 const SCEN = {
@@ -174,6 +177,17 @@ for (const [tk, thing] of Object.entries(TIERS)) {
   console.log(`    ${tk.padEnd(9)} ` + Object.entries(res[tk]).map(([sk, r]) => `${sk} ${pct(r.health)} (${r.peak.toFixed(2)} g)`).join(' · '))
 }
 const all = Object.values(res)
+// DEC-820: the piano rings quietly on a bump that costs nothing, crashes on a hard hit, and pads soften it.
+{
+  const p = res.sturdy, n = p.washboard.notes
+  for (const [k, r] of Object.entries(p)) console.log(`    piano ${k}: ` + (r.notes.map(x => `${x.hard ? 'CRASH' : 'plink'} ${x.level.toFixed(2)} @${(x.i * DT).toFixed(2)}s`).join(', ') || 'silent'))
+  ok(p.rest.notes.length === 0 && p.paved.notes.length === 0, 'a piano is silent at rest and on smooth pavement')
+  ok(n.length > 0 && n.every(x => !x.hard && x.level < 0.2) && p.washboard.health === 1, 'a light bump plinks quietly and costs nothing')
+  ok(p.crest.notes.some(x => x.hard) && p.strike.notes.some(x => x.hard && x.level === 1), 'a hard landing and a wall hit play the crash, the wall at full level')
+  const note = (row, g) => { const r = makePianoRing(row); r.step(g); return r.step(0) }
+  const wrapped = protectRow(TIERS.sturdy, [{ thr: 2 }]).row
+  ok(note(TIERS.sturdy, 4).hard && !note(wrapped, 4).hard && note(wrapped, 4).level < note(TIERS.sturdy, 4).level, 'a padded piano rings softer')
+}
 ok(all.every(r => r.rest.last < 0.01 && r.rest.health === 1), `settled at rest the load feels ~0 g (${res.veryFragile.rest.last.toFixed(4)}) — gravity is removed, and the spawn settle costs nothing`)
 ok(all.every(r => r.paved.health === 1), 'paved driving at pace costs nothing, any tier')
 // Washboard NIBBLES very fragile rather than eating it — a floor at 1 g took damage constantly (owner,

@@ -112,3 +112,27 @@ export function makeFragile (row, red = 0) {
   }
   return s
 }
+
+const RING_STEPS = 60   // fixed steps: 1 s
+/**
+ * DEC-820: a piano rings on every bump, not only the ones that cost health. The same event tracker as the load's own, from
+ * the g meter's bottom (JG_G0) and taking no health. step(g) returns the note on the step a bump lands, else null: `level`
+ * 0..1 is the bump's height on the meter (1 = the break), `hard` is a hit past the 10 % tick. A padded `row` rings softer.
+ * A light note is dropped within RING_STEPS of the last one unless it is louder, so a washboard is an odd plink, not a rattle.
+ */
+export function makePianoRing (row) {
+  const bumps = makeFragile({ shockFloorG: JG_G0, breakG: row.breakG }, 1)
+  const hardG = tenPctG(row)
+  let since = RING_STEPS, last = 0
+  return {
+    step (g) {
+      since++
+      const ev = bumps.step(g)
+      if (!ev) return null
+      const hard = ev.peakG >= hardG, level = meterPos(ev.peakG, row.breakG)
+      if (!hard && since < RING_STEPS && level <= last) return null
+      since = 0; last = level
+      return { hard, level }
+    },
+  }
+}
