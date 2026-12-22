@@ -15,7 +15,7 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 |---|---|---|
 | A | Story run is closed to debug cheats and map teleport (FEAT-43, FEAT-407 row 9, FEAT-41) | building |
 | B | Parked on a POI pad, engine off: the prompt says how to start and drive off (playtest soft-lock loop) | ✅ landed |
-| C | Phone calls' `<click>` card draws as a sound cue, not a spoken line | building |
+| C | Phone calls' `<click>` card draws as a sound cue, not a spoken line | ✅ landed |
 | D | Menu loads straight into nature: no void, no truck drop (owner 12-21; PERF-58) | building |
 | E | Hero truck: grille gaps closed, body-coloured strip under the front bumper trimmed (owner inbox 12-22) | ✅ landed 6fc62a50 |
 | G | The dragged view holds while parked, recenters only when driving (FEAT-420 redo; owner 12-22) | building |
