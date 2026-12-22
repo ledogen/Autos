@@ -25,8 +25,8 @@ every other player-facing feature (assists, cluster, story mode, scenarios) dock
 menu (continue / new game / settings), the new-game page with the mode, world preset and terrain rows (FEAT-156), the
 settings and Controls & Assists pages, the pause menu (save & exit, give up), the run summary, and a shared UI style
 (`.planning/research/UI-STYLE.md`, the System and Story families). **The one acceptance line not met in the alpha:**
-"debug tooling correctly gated by mode". Story mode still shows the debug panel and allows teleport. That is FEAT-43's
-slice 2, and it waits on the same owner call.
+"debug tooling correctly gated by mode". Built 2026-12-21 with FEAT-43's slice 2: story mode locks the debug panel and
+teleport out, free roam keeps both, `?debug=1` lifts the story lockout for a tester (DEC-045).
 
 ## Build state — run setup + Controls & Assists (2026-10-19, `feature/feat-125-controller`)
 

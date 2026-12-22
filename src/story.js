@@ -43,13 +43,13 @@ const WARM_MARGIN_M = 300             // m — route past the wall so the bounda
 // deleted 2026-08-19 — v2 routes the region live behind the loading screen.)
 export const REGION_WARM_RADIUS_M = REGION_RADIUS_M + WARM_MARGIN_M
 
-// Story mode is DESIGNED to lock the debug GUI out (DESIGN.md "Game modes"): a shipped story run
-// has no sliders. While the mode is a sandbox under construction, though, the panel is the only way
-// to inspect what the frozen region actually built — so the lockout is held OFF (owner decision
-// 2026-07-26), alongside the matching teleport allowance in main.js's isTeleportEnabled().
-// The whole mechanism (debug.js setDebugLockout + the force-hide hook) stays wired and exercised;
-// flip this to true to close the mode up. Teleport is the sibling switch — flip both together.
-const DEBUG_LOCKOUT = false
+// Story mode locks the debug GUI out (DESIGN.md "Game modes", FEAT-43): a shipped story run has no
+// sliders. Held OFF while the mode was a sandbox under construction (owner decision 2026-07-26);
+// closed for the alpha (FEAT-407, DEC-810), with its sibling switch, main.js's isTeleportEnabled()
+// (free roam only now). Free roam keeps the full panel. Harnesses never go through either gate:
+// they seat with window.__teleport and press the panel's buttons through the DOM. ?debug=1 (main.js,
+// DEC-045's debug mode) lifts both for a tester's story run.
+const DEBUG_LOCKOUT = true
 
 // The reseat/reseed is async: deps.reseat()/applySeed() return promises we await, and this is the
 // belt-and-braces ceiling around them. PERF-27 (2026-11-07) removed the 400 ms floor that sat after
