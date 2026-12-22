@@ -41,6 +41,45 @@ template <class I, class... A> struct Cb<I, HRESULT (STDMETHODCALLTYPE I::*)(A..
 #define CB(I, ...) (new Cb<I, decltype(&I::Invoke)>(IID_##I, __VA_ARGS__))
 #define QI(from, I, out) SUCCEEDED((from)->QueryInterface(IID_##I, (void **)&(out)))
 
+static bool debugging () { return wcsstr(GetCommandLineW(), L"--debug"); }   // DevTools, and the port desktop/check.mjs drives
+
+// How the engine is started. The SDK's ready-made class for this needs the MSVC library, so: by hand, only what is used.
+struct Options final : ICoreWebView2EnvironmentOptions, ICoreWebView2EnvironmentOptions3 {
+  static HRESULT text (LPCWSTR v, LPWSTR *o) {
+    size_t n = (lstrlenW(v) + 1) * sizeof(WCHAR);
+    *o = (LPWSTR)CoTaskMemAlloc(n); if (!*o) return E_OUTOFMEMORY;
+    memcpy(*o, v, n); return S_OK;
+  }
+  HRESULT STDMETHODCALLTYPE QueryInterface (REFIID r, void **o) override {
+    if (IsEqualIID(r, IID_IUnknown) || IsEqualIID(r, IID_ICoreWebView2EnvironmentOptions)) *o = (ICoreWebView2EnvironmentOptions *)this;
+    else if (IsEqualIID(r, IID_ICoreWebView2EnvironmentOptions3)) *o = (ICoreWebView2EnvironmentOptions3 *)this;
+    else { *o = nullptr; return E_NOINTERFACE; }
+    return S_OK;
+  }
+  ULONG STDMETHODCALLTYPE AddRef () override { return 2; }   // a static: never freed
+  ULONG STDMETHODCALLTYPE Release () override { return 1; }
+  // A pad press is not a "user gesture" to Chromium: without the autoplay flag a pad-only player gets no sound.
+  HRESULT STDMETHODCALLTYPE get_AdditionalBrowserArguments (LPWSTR *v) override {
+    WCHAR a[1024] = L"--autoplay-policy=no-user-gesture-required";
+    if (debugging()) {   // ROAMER_ENGINE_FLAGS: extra Chromium flags for a test, e.g. another graphics backend on a PC that shows black
+      lstrcatW(a, L" --remote-debugging-port=9333 ");
+      int n = lstrlenW(a); DWORD got = GetEnvironmentVariableW(L"ROAMER_ENGINE_FLAGS", a + n, 900 - n);
+      if (got >= DWORD(900 - n)) a[n] = 0;
+    }
+    return text(a, v);
+  }
+  HRESULT STDMETHODCALLTYPE get_TargetCompatibleBrowserVersion (LPWSTR *v) override { return text(L"100.0.1185.39", v); }   // the oldest runtime with everything used here
+  HRESULT STDMETHODCALLTYPE get_Language (LPWSTR *v) override { *v = nullptr; return S_OK; }
+  HRESULT STDMETHODCALLTYPE get_AllowSingleSignOnUsingOSPrimaryAccount (BOOL *v) override { *v = FALSE; return S_OK; }
+  HRESULT STDMETHODCALLTYPE get_IsCustomCrashReportingEnabled (BOOL *v) override { *v = TRUE; return S_OK; }   // crash dumps stay on the PC: none go to Microsoft
+  HRESULT STDMETHODCALLTYPE put_AdditionalBrowserArguments (LPCWSTR) override { return E_NOTIMPL; }
+  HRESULT STDMETHODCALLTYPE put_TargetCompatibleBrowserVersion (LPCWSTR) override { return E_NOTIMPL; }
+  HRESULT STDMETHODCALLTYPE put_Language (LPCWSTR) override { return E_NOTIMPL; }
+  HRESULT STDMETHODCALLTYPE put_AllowSingleSignOnUsingOSPrimaryAccount (BOOL) override { return E_NOTIMPL; }
+  HRESULT STDMETHODCALLTYPE put_IsCustomCrashReportingEnabled (BOOL) override { return E_NOTIMPL; }
+};
+static Options g_opts;
+
 static void fail (LPCWSTR what, HRESULT hr) {
   WCHAR m[512];
   wsprintfW(m, L"The Roamer could not start.\n\n%s (error 0x%08lX)\n\nUpdating the \"Microsoft Edge WebView2 Runtime\" usually fixes this.", what, hr);
@@ -129,11 +168,11 @@ static HRESULT onController (HRESULT hr, ICoreWebView2Controller *ctl) {
   ctl->add_AcceleratorKeyPressed(CB(ICoreWebView2AcceleratorKeyPressedEventHandler, onKey), &t);
 
   // Everything that makes it a browser goes off. A setting an old runtime lacks is skipped.
-  bool debug = wcsstr(GetCommandLineW(), L"--debug");
+  bool debug = debugging();
   ICoreWebView2Settings *s; g_web->get_Settings(&s);
   s->put_AreDefaultContextMenusEnabled(debug); s->put_AreDevToolsEnabled(debug);
   s->put_IsStatusBarEnabled(FALSE); s->put_IsZoomControlEnabled(FALSE);
-  ICoreWebView2Settings3 *s3; if (QI(s, ICoreWebView2Settings3, s3)) s3->put_AreBrowserAcceleratorKeysEnabled(debug);
+  ICoreWebView2Settings3 *s3; if (QI(s, ICoreWebView2Settings3, s3)) s3->put_AreBrowserAcceleratorKeysEnabled(FALSE);
   ICoreWebView2Settings4 *s4; if (QI(s, ICoreWebView2Settings4, s4)) { s4->put_IsPasswordAutosaveEnabled(FALSE); s4->put_IsGeneralAutofillEnabled(FALSE); }
   ICoreWebView2Settings5 *s5; if (QI(s, ICoreWebView2Settings5, s5)) s5->put_IsPinchZoomEnabled(FALSE);
   ICoreWebView2Settings6 *s6; if (QI(s, ICoreWebView2Settings6, s6)) s6->put_IsSwipeNavigationEnabled(FALSE);
@@ -218,14 +257,7 @@ int WINAPI wWinMain (HINSTANCE inst, HINSTANCE, LPWSTR cmd, int) {
   ShowWindow(g_wnd, SW_SHOW);
   if (wcsstr(cmd, L"--fullscreen") || (!wcsstr(cmd, L"--windowed") && GetPrivateProfileIntW(L"window", L"fullscreen", 1, g_ini))) setFull(true);
 
-  // A pad press is not a "user gesture" to Chromium: without this flag a pad-only player gets no sound. Appended to the
-  // variable WebView2 itself reads, so a tester's own flags (check.mjs: the debugging port) still count.
-  WCHAR args[1024]; DWORD n = GetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", args, 900);
-  if (n >= 900) n = 0;
-  lstrcpyW(args + n, L" --autoplay-policy=no-user-gesture-required");
-  SetEnvironmentVariableW(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", args);
-
-  hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, g_data, nullptr, CB(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, [](HRESULT hr, ICoreWebView2Environment *env) -> HRESULT {
+  hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, g_data, &g_opts, CB(ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler, [](HRESULT hr, ICoreWebView2Environment *env) -> HRESULT {
     if (FAILED(hr) || !env) fail(L"The WebView2 Runtime did not start.", hr);
     g_env = env; env->AddRef();
     return env->CreateCoreWebView2Controller(g_wnd, CB(ICoreWebView2CreateCoreWebView2ControllerCompletedHandler, onController));
