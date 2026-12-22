@@ -84,7 +84,7 @@ export const SHOTS = {
   piano: { seed: 1193926225, story: true, desc: 'the piano on the road to its new house, unhurried', run: async (T, n) => {
     await T.js(`${BLUE}; ${STOCK}`); await pianoAboard(T)
     // The bump: a real step in the road at (-180, -1084). At about 75 km/h the piano feels about 1.1 g there (one plink, no damage: its floor is 1.3 g).
-    await T.film(n, { secs: 12, hour: 13, at: [-281, -1147, -2.12], pre: 8.2, drive: `window.__T.ai(0.75, ${process.env.PACE ?? 0.8})`,
+    await T.film(n, { secs: 12, hour: 13, at: [-281, -1147, -2.12], pre: 8.2, drive: `window.__T.ai(0.75, 0.8)`,
       cuts: [[0, { t: 'side', off: [-3.4, 2.7, 4.6], off2: [-3.0, 2.4, 4.0], over: 14, aim: [0, 1.0, -0.6], fov: 46, tau: 0.5 }],
         [14.6, { t: 'dolly', g: 1, p: [-122, 1.6, -1019], p2: [-117.5, 1.6, -1011], over: 5, up: 0.7, fov: 42 }]] })
   } },

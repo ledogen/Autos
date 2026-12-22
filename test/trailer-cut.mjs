@@ -18,7 +18,7 @@ const FF = process.env.FFMPEG ?? 'ffmpeg', B = 0.6
 const CUT = [
   ['valley', 0, 8, 12, { fade: 0.6 }],
   ['job', 0.6, 7],
-  ['piano', 1.47, 6], ['piano', 6.4, 4],
+  ['piano', 1.47, 6], ['piano', 6.9, 4],
   ['paid', 7.3, 6],
   ['lift', 0, 5, 10], ['dyno', 0.3, 3, 14], ['bay', 1.15, 3, 10],
   ['camp', 0.6, 7, 8],
