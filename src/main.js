@@ -2057,7 +2057,7 @@ document.getElementById('su-seed')?.addEventListener('keydown', (e) => {
   e.stopPropagation()   // keep WASD/M/Esc out of the world while typing a seed (menu-nav.js sees arrows first: it listens in capture)
 })
 /** DEC-431: what names the pad layout's buttons outside a keycap — the binding chart, generated from gamepad.js's own
- *  table, and the side menu's "hold B" line (index.html #hud-b-hint). Run at boot and when the layout changes. */
+ *  table, the side menu's "hold B" line (index.html #hud-b-hint) and the pedals prompt's handbrake. Run at boot and when the layout changes. */
 function _syncPadLayout () {
   const t = document.getElementById('cs-bindings')
   const keyName = (k) => k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k
@@ -2065,6 +2065,8 @@ function _syncPadLayout () {
     + BINDINGS.map(b => `<tr><td>${b.action}</td><td>${keyName(b.key)}</td><td>${padOf(b)}</td></tr>`).join('')
   const m = padRoleName('menu'), hint = document.querySelector('#hud-b-hint .kc-pad')   // FEAT-342: the glyph sits inside the Close menu row's button
   if (hint) { hint.textContent = m; hint.className = m.length > 1 ? 'kc-pad keycap' : 'kc-pad kc-round' }   // a bumper is a keycap, A–Y round
+  const hb = document.getElementById('dh-brake')   // the pedals prompt's handbrake (index.html #drive-hint)
+  if (hb) hb.textContent = padRoleName('brake')
 }
 _syncPadLayout()
 /** Settings, from the main menu (a page) or the pause menu (reparented into its box). */
