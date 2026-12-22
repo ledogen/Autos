@@ -1705,6 +1705,9 @@ const STEPS = [
     check(await js('window.__day().clockH()') === h0, 'the clock ran while the shop was open')
     await tap('Escape')
     check(await until(async () => !await open(), 1000), 'Esc left the shop open')
+    // Parked on the pad with the shop shut, the prompt also says how to leave (the brake only reopens the shop).
+    const leave = () => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent')
+    check(await until(async () => /drive off/.test(await leave() || ''), 1500), `parked at the shut store, the prompt says no way off: "${await leave()}"`)
     await tap(' ')   // brake off: the next step parks fresh
     await sleep(300)
   }],
