@@ -11612,6 +11612,7 @@ function loop (t) {
     _prevRenderPos.copy(vehicleState.position)
     _prevRenderT = simTime
     _prevRenderQuat.copy(vehicleState.quaternion)
+    daySystem.finishBlink(frameTime)   // BUG-340: no step runs, so a lid caught mid-blink (mom's door: _stampRun crosses into tired under her card) stayed shut till the card was turned
   } else if (storySystem.isActive() && !storySystem.isEntering() && !_pauseOpen && !_runEnded) {
     _playedS += frameTime   // FEAT-146: playtime — a live run, not paused (the clamp drops a hidden tab's gap)
   }
