@@ -7,7 +7,7 @@
 
 import * as THREE from 'three'
 import { pad, PAD_PARAMS } from './gamepad.js'
-import { createOrbit, orbitLook, stepOrbit, lookParked, LOOK_HOLD_SPEED, PEDAL_ON, ORBIT_DIST, ORBIT_PHI0, ORBIT_LAG_K } from './camera-orbit.js'
+import { createOrbit, orbitLook, stepOrbit, lookParked, ORBIT_DIST, ORBIT_PHI0, ORBIT_LAG_K } from './camera-orbit.js'
 import { ORBIT_HOLD_NEVER } from './settings.js'
 
 // ── Module-level camera state ──────────────────────────────────────────────────
@@ -57,13 +57,13 @@ function _orbitBy (dYaw, dPitch) {
 // DEC-583: the settings slider "orbit re-centre time" (PAD_PARAMS.orbitHold), 0–5 s, or never (ORBIT_HOLD_NEVER).
 let padLookT     = 0
 let _stickLook   = false   // the right stick is deflected this frame
-// Owner, 2026-10-20: with the truck STOPPED the look lingers — the countdown holds for as long as the
-// truck sits still with no pedal down — and the first press of throttle or brake/reverse from a stop
-// hands the view straight back to the chase cam (which swings round the right way, the reverse view).
-// Moving, orbitHold applies as before. A pedal press that STARTS while moving never recenters, so
-// aiming a paper throw while driving is untouched.
-// FEAT-420 (DEC-796): the same "parked" holds a MOUSE drag too (camera-orbit.js lookParked) until a pedal or > 0.5 m/s.
-let _pedalWas    = false
+// Owner, 2026-10-20: with the truck PARKED (camera-orbit.js lookParked: no throttle, under 0.5 m/s) the look
+// lingers — the countdown holds — and the moment the truck is driven (throttle, or rolling: the automatic's reverse)
+// the view goes straight back to the chase cam (which swings round the right way, the reverse view). Moving,
+// orbitHold applies as before, so aiming a paper throw while driving is untouched.
+// FEAT-420 (DEC-796): the same "parked" holds a MOUSE drag too, and the hood cam's drag-look. A held brake,
+// handbrake or park latch is still parked (the manual's foot brake at a stop broke the hold, owner 2026-12-22).
+let _parkedWas   = false
 
 // ── Hood-cam drag-look state ─────────────────────────────────────────────────────
 // Yaw/pitch offset (radians) layered on top of the body-locked hood orientation. Dragging
@@ -351,11 +351,9 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   _snapNext = false
 
   if (snap) padLookT = 0
-  const still = Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) < LOOK_HOLD_SPEED
-  const pedal = vehicleState.throttle > PEDAL_ON || vehicleState.brake > PEDAL_ON
-  const parked = lookParked(vehicleState.velocity.x, vehicleState.velocity.z, vehicleState.throttle, vehicleState.brake)
-  if (pedal && !_pedalWas && still) padLookT = 0
-  _pedalWas = pedal
+  const parked = lookParked(vehicleState.velocity.x, vehicleState.velocity.z, vehicleState.throttle)
+  if (_parkedWas && !parked) padLookT = 0   // started driving: the stick's look lets go at once, as the mouse's does
+  _parkedWas = parked
   // FEAT-133: not while the map is open — there the right stick pans the map.
   _stickLook = cameraMode !== 'freecam' && !focusViews && !pad.mapActive() && !!(pad.lookX || pad.lookY)
   if (_stickLook) {
@@ -365,7 +363,7 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
       hoodLookYaw   = Math.max(-HOOD_LOOK_YAW_CLAMP,   Math.min(HOOD_LOOK_YAW_CLAMP,   hoodLookYaw   - pad.lookX * r))
       hoodLookPitch = Math.max(-HOOD_LOOK_PITCH_CLAMP, Math.min(HOOD_LOOK_PITCH_CLAMP, hoodLookPitch - pad.lookY * r))
     } else _orbitBy(-pad.lookX * r, pad.lookY * r)   // same signs as a mouse drag in the stick's direction
-  } else if (!(still && !pedal)) padLookT = Math.max(0, padLookT - dt)
+  } else if (!parked) padLookT = Math.max(0, padLookT - dt)
   const padLook = padLookT > 0 || _stickLook   // FEAT-337: with a 0 s re-centre time a deflected stick counts on its own
 
   // FEAT-353: the orbit steps every frame, on the drawn truck's sim clock (BUG-102), whatever is drawn below.
@@ -440,7 +438,7 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
 
     // Drag-look re-center: when not actively dragging, ease the look offset back to forward so
     // releasing the mouse snaps the view back over the hood (chase-cam-style snap-back behind).
-    if (!isDragging && !padLook) {
+    if (!isDragging && !padLook && !parked) {   // FEAT-420: parked, the hood look holds too
       const decay = Math.exp(-HOOD_RECENTER_STIFFNESS * dt)
       hoodLookYaw   *= decay
       hoodLookPitch *= decay
