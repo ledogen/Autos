@@ -147,7 +147,7 @@ function PAGE () {
     if (T._load) D.remove(T._load); T._load = []; T._bed = bed
     bedDropPoints(n, bed, 'trailer').forEach((d, i) => {
       const p = V().set(d.x, bed.floorY + 0.19 + 0.34 * Math.floor(i / 6), d.z).applyQuaternion(vs.quaternion).add(vs.position), q = vs.quaternion.clone().set(d.quaternion.x, d.quaternion.y, d.quaternion.z, d.quaternion.w).premultiply(vs.quaternion)
-      const h = D.spawn(d.kind, { x: p.x, y: p.y, z: p.z }, { x: 0, y: 0, z: 0 }, { quaternion: { x: q.x, y: q.y, z: q.z, w: q.w }, pinned: true, noDamage: true })
+      const h = D.spawn(d.kind, { x: p.x, y: p.y, z: p.z }, { x: 0, y: 0, z: 0 }, { quaternion: { x: q.x, y: q.y, z: q.z, w: q.w }, pinned: true, noDamage: true, spin: { x: 0, y: 0, z: 0 } })   // no spin given is a random one: no two takes alike
       if (!h) throw new Error('bundle model not loaded'); T._load.push(h)
     })
   }
@@ -234,6 +234,7 @@ export async function open ({ seed, story = false, draft = false, soundOnly = fa
         console.log(`${name}: ${sound ? 'sound' : 'picture'}, ${s.secs} s of game in ${((Date.now() - w0) / 1000).toFixed(0)} s`)
       }
       const L = logs.at(-1), old = soundOnly && JSON.parse(readFileSync(f + '.json')); if (old) logs.push(old); else writeFileSync(`${f}.json`, JSON.stringify(L))
+      if (!draft) writeFileSync(`${f}.sound.json`, JSON.stringify(logs[0]))
       if (!draft) {   // the same sim moment in both passes, relative to the first frame taken
         const S = logs[0]; let d = 0, j = 0
         const V = logs.at(-1)
