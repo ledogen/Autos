@@ -1,6 +1,6 @@
 ---
 id: DEC-018
-status: standing
+status: superseded
 decided: 2026-10-21
 area: economy
 governs: FEAT-138, FEAT-89, FEAT-96, FEAT-97, src/economy.js, src/fragile.js, mission types
