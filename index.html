@@ -850,15 +850,19 @@
       left: 50%;
       transform: translateX(-50%);
       background: var(--hud-bg);
-      border: 1px solid var(--poi);
-      padding: 8px 18px;
-      font-family: var(--font);
-      font-size: 16px;
+      border: 2px solid var(--line-card);
+      padding: 12px 20px;
+      font: 700 16px/24px var(--font);
       color: var(--poi-text);
+      text-align: center;
+      box-shadow: 0 2px 0 rgba(43, 38, 32, 0.25);   /* the toasts' */
       z-index: 88;
       pointer-events: none;
-      white-space: pre;
+      white-space: nowrap;
     }
+    /* Parked there with nothing open: the way off the pad (main.js _poiHtml), secondary under a hairline. */
+    #poi-prompt .pp-leave { display: block; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-weight: 400; font-size: 14px; color: var(--text-dim); }
+    #poi-prompt :is(.keycap, .kc-round) { border-color: var(--r-ink); color: var(--r-ink); }
 
     /* The top-right column: wallet, energy, lab readout, then the context-action icons. One fixed
        box, normal flow inside it, so a hidden member closes its gap. Right-aligned: each icon sits
@@ -1239,7 +1243,7 @@
       padding: 4px 14px;
       font-family: var(--font);
       font-size: 16px;
-      /* NO white-space:pre here (unlike #poi-prompt): the children are block elements, and pre
+      /* NO white-space:pre here: the children are block elements, and pre
          renders the markup's own newlines between them as literal blank lines — which is exactly
          the mystery height the owner screenshotted on 2026-07-31. */
       text-align: center;
