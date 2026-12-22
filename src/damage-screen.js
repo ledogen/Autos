@@ -328,7 +328,8 @@ const CSS = `
   50%      { box-shadow: 0 0 14px 3px rgba(224,112,92,0.75); transform: scale(1.08); } }
 
 #dmg-screen { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(6,8,10,0.45);
-  align-items: center; justify-content: center; font-family: var(--font); color: var(--text); }
+  align-items: center; justify-content: safe center;   /* safe: wider than the room left of the status block, it starts at the left edge instead of losing its title */
+  font-family: var(--font); color: var(--text); }
 #dmg-screen.open { display: flex; }
 /* FEAT-342 (DEC-560): the damage screen is trouble, so the card wears the red band (paper, ink border, no corners). */
 #dmg-screen .ds-card { background: var(--r-paper); border: 2px solid var(--r-ink); border-radius: 0;
