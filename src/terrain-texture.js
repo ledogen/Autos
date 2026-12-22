@@ -79,16 +79,16 @@ function _rankOf(H) {
   return rank
 }
 
-/** 3×3 tent blur of the first `ch` of 4 interleaved channels, on the torus. A rasterised shard edge is a staircase and,
- *  magnified next to the truck, each stair read as a pixel block; a texel of blur makes it a clean diagonal. */
-function _tent(A, size, ch) {
+/** Light 3×3 blur (⅛ ¾ ⅛) of the first `ch` of 4 interleaved channels, on the torus. A rasterised shard edge is a staircase and,
+ *  magnified next to the truck, each stair read as a pixel block; this rounds the stairs off and keeps the facet edge. */
+function _soften(A, size, ch) {
   const pass = (src, rows) => {
     const out = new Float32Array(src.length), m = size - 1
     for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
       const i = (z * size + x) * 4
       const a = (rows ? ((z + m) % size) * size + x : z * size + (x + m) % size) * 4
       const b = (rows ? ((z + 1) % size) * size + x : z * size + (x + 1) % size) * 4
-      for (let k = 0; k < ch; k++) out[i + k] = src[i + k] * 0.5 + (src[a + k] + src[b + k]) * 0.25
+      for (let k = 0; k < ch; k++) out[i + k] = src[i + k] * 0.75 + (src[a + k] + src[b + k]) * 0.125
     }
     return out
   }
@@ -110,7 +110,7 @@ function _facetBytes({ H, owner, tilt, facet, soil = 0, rank = _rankOf(H) }, siz
     const inv = 1 / Math.sqrt(dx * dx + dz * dz + 1)
     xy[i * 4] = dx * inv; xy[i * 4 + 1] = dz * inv
   }
-  const sm = _tent(xy, size, 2), out = new Uint8Array(size * size * 4)
+  const sm = _soften(xy, size, 2), out = new Uint8Array(size * size * 4)
   for (let i = 0; i < size * size; i++) {
     out[i * 4]     = (sm[i * 4] * 0.5 + 0.5) * 255
     out[i * 4 + 1] = (sm[i * 4 + 1] * 0.5 + 0.5) * 255
@@ -464,7 +464,7 @@ export function rockFields(seed, size) {
     const tl = [(rng() - 0.5) * 0.14, (rng() - 0.5) * 0.14]
     _rasterPoly(H, size, verts, h, tl, owner, p)
     tilt.push(tl)
-    const v = 0.91 + rng() * 0.18   // ±9 % (was ±25 %, with the warm shift below: neighbouring shards read as camouflage)
+    const v = 0.88 + rng() * 0.24   // ±12 % (was ±25 %, with the warm shift below: neighbouring shards read as camouflage)
     const warm = rng() < 0.3
     rubTint.push([v * (warm ? 1.02 : 0.995), v, v * (warm ? 0.96 : 1.01)])
     if ((p & 63) === 63) { cover = covered(); if (cover >= RUBBLE_COVER) break }
@@ -478,7 +478,7 @@ export function rockFields(seed, size) {
     else { const f = 0.84 + 0.12 * plateTint[i]; mod[j] = f; mod[j + 1] = f; mod[j + 2] = f * 1.02 }   // joints: relief shading only
   }
   // facet 3: a shard's tilt (up to ±0.07 a side) becomes a slope of up to ±0.2, ~12°.
-  return { H: _normalise(H), mod: _tent(mod, size, 3), owner, tilt, facet: 3, rubbleCover: cover }
+  return { H: _normalise(H), mod: _soften(mod, size, 3), owner, tilt, facet: 3, rubbleCover: cover }
 }
 
 /**

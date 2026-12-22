@@ -72,6 +72,7 @@ const        RING_KEEP_MARGIN     = 1   // PERF-02: keep (don't dispose) chunks 
 const        GEOM_POOL_MAX        = 32  // PERF-05: recycled chunk-geometry pool cap. Steady driving keeps it near-empty (build≈evict); it fills only transiently on a full-ring regen, where the cap bounds retained memory. Recycling kills the per-chunk PlaneGeometry alloc + the non-deterministic GC pause (~16% of dropped-frame time on slow GPUs).
 const        MAX_BUILDS_PER_FRAME = 1   // PERF-05: one chunk build/recarve per frame. On slow GPUs a single chunk's carve already blows BUILD_MS_BUDGET, so building 2+ in a frame only deepens the hitch; capping at 1 bounds the worst frame and evens the physics-substep catch-up. Fast machines still fill the ring at 60 chunks/s. (BUILD_MS_BUDGET remains the adaptive limiter.)
 const        BUILD_MS_BUDGET      = 3.0 // PERF-02: per-frame ms budget for geometry build + re-carve — adapts to machine speed (vs a fixed count)
+const        BANK_DIRT            = 1.5 // how strongly nearby cut/fill banks push grass to dirt (× their mean extra slope, _bankSlopeGrid)
 const        CARVE_ROWS_PER_SLICE = 2   // PERF-26: carve-table rows per resumable slice (PERF-50: 4 → 2; 65 rows → 33 slices, warm p99 ≈ 1 ms on the M-series dev Mac, worst ~1.6 — 4 rows reached the 3 ms budget on road-dense chunks, so 6–9 ms on a 2–3× slower laptop). Smaller = smoother but more generator overhead; this is the granularity that lets BUILD_MS_BUDGET actually bind.
 const        MAX_IN_FLIGHT_PER_WORKER = 3 // PERF-33: posted-but-unanswered generate requests per Worker (a Worker answers one in a few ms; 3 keeps it fed across a frame without a deep unrecallable backlog)
 const        MAX_REQUESTS_PER_FRAME = 8 // PERF-02: cap worker `generate` dispatches per frame — bounds the postMessage flood at large rings (raised for the deeper warm rings at Far/Ultra)
@@ -1996,6 +1997,45 @@ export class TerrainSystem {
     }
 
     /**
+     * How much steeper grading made the ground around each vertex: max(0, carved − raw slope), averaged over ±8 m. 0 away
+     * from any bank, so natural ground keeps its own rule. It turns the scrap of flat hillside left between two cut or fill
+     * banks to the banks' dirt (the lime blobs beside mom's pad). Read on a 4 m grid with a halo sampled from the same
+     * surfaces, so neighbouring chunks agree along their border. Road carve only: a stream bank is natural ground.
+     */
+    _bankSlopeGrid(carveData, heights, cx, cz) {
+        const N = GRID_SAMPLES, cell = CHUNK_SIZE / (N - 1), ST = 4, R = 2, H = R + 1
+        const M = (N - 1) / ST + 1 + 2 * H, step = ST * cell
+        const raw = new Float32Array(M * M), car = new Float32Array(M * M)
+        for (let z = 0; z < M; z++) for (let x = 0; x < M; x++) {
+            const xi = (x - H) * ST, zi = (z - H) * ST, k = z * M + x
+            let r, w = 0, g = 0
+            if (xi >= 0 && zi >= 0 && xi < N && zi < N) {
+                const i = zi * N + xi
+                r = heights[i]; w = carveData[i * 2]; g = carveData[i * 2 + 1]
+            } else {
+                const wx = cx * CHUNK_SIZE + xi * cell, wz = cz * CHUNK_SIZE + zi * cell
+                r = this.rawHeightWorld(wx, wz)
+                const c = this._roadSystem?._sampleCarveWorld(wx, wz, r)
+                if (c) { w = c.blendW; g = c.gradeY }
+            }
+            raw[k] = r; car[k] = w > 1e-6 ? r + w * (g - r) : r
+        }
+        const slope = (h, k) => 1 - 1 / Math.hypot(1, (h[k + 1] - h[k - 1]) / (2 * step), (h[k + M] - h[k - M]) / (2 * step))
+        const ex = new Float32Array(M * M)
+        for (let z = 1; z < M - 1; z++) for (let x = 1; x < M - 1; x++) { const k = z * M + x; ex[k] = Math.max(0, slope(car, k) - slope(raw, k)) }
+        const B = (N - 1) / ST + 1, avg = new Float32Array(B * B)
+        for (let z = 0; z < B; z++) for (let x = 0; x < B; x++) {
+            let s = 0
+            for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) s += ex[(z + H + dz) * M + x + H + dx]
+            avg[z * B + x] = s / (2 * R + 1) ** 2
+        }
+        return (i) => {   // bilinear, at grid vertex i
+            const fx = (i % N) / ST, fz = ((i / N) | 0) / ST, x = Math.min(B - 2, fx | 0), z = Math.min(B - 2, fz | 0), tx = fx - x, tz = fz - z, k = z * B + x
+            return (avg[k] * (1 - tx) + avg[k + 1] * tx) * (1 - tz) + (avg[k + B] * (1 - tx) + avg[k + B + 1] * tx) * tz
+        }
+    }
+
+    /**
      * Write per-vertex colors for the 5-zone feathered material system (D-09/D-10/D-11).
      *
      * Called from _flushPendingQueue AFTER _computeGridNormals() so the normal attribute
@@ -2024,6 +2064,7 @@ export class TerrainSystem {
     _writeChunkVertexColors(geom, carveData, heights, localMean, cx, cz) {
         const N = GRID_SAMPLES
         const ox = cx * CHUNK_SIZE, oz = cz * CHUNK_SIZE
+        const bankAt = carveData ? this._bankSlopeGrid(carveData, heights, cx, cz) : null
 
         // Cliff thresholds from params (D-11). Fall back to defaults if not in params.
         const cliffLo = this._params.roadCliffSlopeLo ?? 0.3
@@ -2120,8 +2161,9 @@ export class TerrainSystem {
             // Vegetated where it's both flat enough AND below treeline (vegBlendOf — the ONE
             // definition; groundAt()/groundClassify() serve the same rule to the prop scatter, FEAT-85).
             // Graded ground is only as green as the hill it was cut from: a carve's feathered edge planes a steep dirt slope
-            // flat, and on the carved slope alone that read as meadow (the lime blobs beside mom's pad).
-            const vegBlend = vegBlendOf(carveZoneBlend > 0 ? Math.max(slope, this._rawSlope(heights, i, ox, oz)) : slope, worldH, grassSlopeMax, treeLo, treeHi)
+            // flat, and on the carved slope alone that read as meadow. Nor does a scrap between two banks stay green (bankAt).
+            const vegSlope = (carveZoneBlend > 0 ? Math.max(slope, this._rawSlope(heights, i, ox, oz)) : slope) + (bankAt ? BANK_DIRT * bankAt(i) : 0)
+            const vegBlend = vegBlendOf(vegSlope, worldH, grassSlopeMax, treeLo, treeHi)
             // Within vegetated ground, relative elevation splits MEADOW (local basin, water collects)
             // from FERTILE/forest (flat bench). rel below relLo → full meadow; at/above relHi → fertile.
             const rel = worldH - localMean[i]
