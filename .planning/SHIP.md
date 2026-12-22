@@ -23,7 +23,7 @@ What was left open was waiting on owner looks, which DEC-810 removes as a gate.
 | — | FEAT-397 exhaust ladder + FEAT-379 rock-slide sounds | ✅ landed e43ddf58 |
 | — | FEAT-402 contact shadow, no sky probe (DEC-811) | ✅ landed 44f158e8 |
 | F | Tracker bookkeeping: 60 built tickets closed, 17 cut to Later in MILESTONES.md | ✅ landed |
-| — | FEAT-167 the 16 shop descriptions cut to two lines; FEAT-148 the empty giver lines | to write |
+| — | FEAT-167 the shop descriptions cut to two lines; FEAT-148 the empty giver lines | ✅ landed df11ba49 |
 
 ## 1b. Visual polish (owner 12-22: tokens to spend before the 12-24 reset; CPU is the limit)
 
@@ -39,7 +39,8 @@ drive-off prompt restyled c93ee559 · the owner's 12-22 notes (DEC-816): pad ste
 slip, BUG-339 D-pad on the Shop / Jobs chooser 7dc71890.
 P1 the built edge fades by alpha, not dots, and FEAT-421 the road drawn out to the fog (454-490 m, was ~175 m) ec2e32eb · P7 FEAT-422
 far billboards for rocks and bushes out to 450 m 49782757. Every polish lane has landed.
-Running: lane W (FEAT-167 shop descriptions, FEAT-148 empty giver lines).
+Lane W landed: 33 shop descriptions cut to two lines (FEAT-167 closed); the job givers' lines filled, the owner's kept word for word (FEAT-148).
+Checks on the final build, 12-22 05:00: PC full suite 233/233 green (6dd18ca0); pad-e2e ALL OK and cdp-smoke on a quiet Mac.
 Owner's 12-22 try-out: parked view good, truck front good, pad prompt loved; the menu still shows cream for a while on a
 loaded PC (re-evaluate; if the cream is long on a quiet machine, shorten the shader warm-up or bake the terrain ring). Left alone by owner ruling: the empty portrait box (DEC-745), the
 far fog (DEC-807), the menu spot (DEC-711).
