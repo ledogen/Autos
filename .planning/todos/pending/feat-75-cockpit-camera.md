@@ -63,9 +63,11 @@ while the cockpit view is on.
 - 2026-12-22, owner: a third stop in the view cycle; animate the wheel; "leave the dashboard alone or if its simple
   enough print our current cluster on the dash surface in the car" (done: simple).
 
+- 2026-12-22, lane P5 (DEC-810 rule 3): the cabin is lifted to dark gray in the cockpit view only (`cabin` in data/vehicle-models.js);
+  the .glb keeps its near-black, tuned for looking in through the glass.
+
 ## Open questions
-- Is a parked drag in the hood or cockpit view meant to hold the way the chase's does (DEC-796 / FEAT-420)? Today
-  both re-centre on release. That is lane G's code, left untouched here.
+None. (A parked drag holds in the hood and cockpit views since FEAT-420, 44a1871d.)
 
 ## Files
 `src/camera.js` · `src/vehicle-model.js` · `src/cluster.js` · `src/main.js` · `data/vehicle-models.js` · `test/camera-follow-clock.mjs`

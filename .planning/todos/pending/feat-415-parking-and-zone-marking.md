@@ -36,6 +36,7 @@ the art-pass artifact [link removed] and owed card artpass-5k
 src/zones*.js · src/poi*.js · src/mission*.js
 
 ## Log
+- 2026-12-22 lane P5 (audit frames 03/24/31/54/58/88/90; DEC-810 rule 3, the look of DEC-753 unchanged): the curtains' strands fade out between 9 and 4 m from the camera (was 3 to 1.5) and wherever the sight line to them passes within 4 to 2.6 m of the truck in front of it, so they frame the zone and never slice the truck or the lens.
 - 2026-12-17 lane f414 (shared with FEAT-414): the zone curtains (orange park spot, blue pump, green start circle, green paper halo) take the same switch: flat = today's curtain, wind = strands rising round the wall in the zone's own colour (`wind-trail.js` patchCurtain). The marker choice, the orange-box question and the "park" objective text are still open.
 - 2026-12-17: minted by lane t1217 from the FEAT-400 findings dive and the art-pass card (artpass-5k). Bookkeeping only; nothing built.
 - 2026-12-21 — cut to Later under ship mode (DEC-810 rule 5): post-alpha polish.
