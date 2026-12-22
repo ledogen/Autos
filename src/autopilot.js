@@ -1027,7 +1027,7 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url.endsWit
     for (let t = 0; t < T && !trouble; t += 1 / 60) {
       const vs = { position: { x, y: 0, z }, velocity: { x: -Math.sin(h) * v, y: 0, z: -Math.cos(h) * v }, quaternion: { x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) } }
       const c = ap.step(vs, 1 / 60); trouble = c.trouble; states.add(c.state)
-      steer += clamp(c.steer - steer, -4.8 / 60, 4.8 / 60)
+      steer += clamp(c.steer - steer, -2.0 / 60, 2.0 / 60)   // PAD_PARAMS.steerSlewRate
       let a = 4 * c.throttle
       if (c.brake > 0) a = v > 0.556 ? -7 * c.brake : -2.5 * c.brake
       if (c.hand) a = -Math.sign(v) * Math.min(7, Math.abs(v) * 60)

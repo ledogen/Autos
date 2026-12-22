@@ -87,9 +87,10 @@ const WANDER_MAX     = 45      // Hz — slow random-walk pitch drift, ± this
 const WANDER_STEP    = 6.0     // Hz per frame — random-walk increment
 const SCREECH_TONE_MIX = 0.5   // tonal core level into the screech bus (was implicitly 1.0); the r6-off take the owner picked (DEC-797)
 // ── Screech round 4 (FEAT-398): stick-slip at the threshold (round 5) + rough timbre — see the header ─────────────────────────
-const SCREECH_FLOOR  = 1.0     // m/s — the screech's own floor (dirt keeps SLIP_FLOOR): squeal starts at breakaway
-const SCREECH_FULL   = 6.0     // m/s — screech at full level (smoothstep between); = SKIP_END: the stick-slip ends at full voice
-const SKIP_END       = 6.0     // m/s — stick-slip strength n: 1 at SCREECH_FLOOR, 0 here and above (a held slide sustains)
+const SCREECH_FLOOR  = 2.5     // m/s — the screech's own floor (dirt keeps SLIP_FLOOR). 1.0 → 2.5 (owner 2026-12-22: "way too eager and is basically
+                              // constantly screeching"): 1.0 m/s is a 3° slip angle at 20 m/s, plain brisk cornering; 2.5 is ~7°, the grip peak
+const SCREECH_FULL   = 8.0     // m/s — screech at full level (smoothstep between); = SKIP_END: the stick-slip ends at full voice
+const SKIP_END       = 8.0     // m/s — stick-slip strength n: 1 at SCREECH_FLOOR, 0 here and above (a held slide sustains)
 // Round 5 (FEAT-398, owner 2026-12-18, DEC-764): the threshold is a CONTINUOUS carcass stick-slip oscillation, not a gate.
 const SS_DEPTH       = 0.7     // AM depth at n = 1 (level swings 1 ± 0.7, never to 0: the note is never cut)
 const SS_CHIRP       = 0.05    // fraction of f — pitch swing at n = 1, in phase with the AM (breaks free = louder AND higher)
