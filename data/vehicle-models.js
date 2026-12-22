@@ -45,7 +45,10 @@ export const VEHICLE_MODELS = {
   // The steering wheel ships as its own node named `SteeringWheel`, parented to the body with its
   // origin ON the column axis. To animate it later: root.getObjectByName('SteeringWheel') and set
   // `.rotation.y` — node-local Y, NOT z, because the exporter's +Y-up conversion maps the Blender
-  // local Z it was built about onto glTF local Y.
+  // local Z it was built about onto glTF local Y. src/vehicle-model.js does exactly that (steer × steeringRatio).
+  //
+  // `cluster` (optional) — the dash's cluster face, in the glTF scene's own frame (x = Blender x, y = Blender Z,
+  // z = −Blender Y): the cockpit view shows the live #cluster canvas there. Omit it and the 2D overlay stays.
   ranger: {
     url: 'assets/models/ranger.glb',
     targetLength: 4.705,
@@ -60,6 +63,9 @@ export const VEHICLE_MODELS = {
     // the truck would have sat 38 mm high.  Anything that changes what hangs lowest
     // changes this: re-run the generator and copy its printout.
     shiftDown: -0.045,
+    // ranger.py build_interior: "Cluster face, recessed under the hood" — box x -0.540..-0.170, Z 0.995..1.128, its
+    // driver-facing side at Y_DASH - 0.044 = 0.383. z sits 3 mm proud of that face (toward the driver, +z here).
+    cluster: { x0: -0.540, x1: -0.170, y0: 0.995, y1: 1.128, z: -0.380 },
     // The OPEN-BED collider (physics.js createVehicleChassis `bed`): floor, walls, tailgate and
     // wheelhouse boxes, in body-local meters (forward = -Z, origin at the CG). Every number is a
     // named constant from ranger.py mapped through the loader's transform: the glTF export puts
