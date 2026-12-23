@@ -93,7 +93,7 @@ const faces = [...Object.keys(CAST).map((n) => portraitUrl(n)), ...['m', 'f'].fl
 for (const f of faces) if (!existsSync(join(ROOT, f))) fail(`${f} is missing (render it: assets/models/src/portraits.py)`)
 const hits = new Set(Array.from({ length: 400 }, (_, i) => portraitUrl(`Name ${i}`, i % 2 ? 'male' : 'female')))
 if (hits.size !== 2 * POOL_N || [...hits].some((f) => !faces.includes(f))) fail(`the name hash reaches ${hits.size} of the ${2 * POOL_N} pool faces`)
-if (portraitUrl('Deb Hadley', 'female') !== 'assets/portraits/PIN.png') fail(`the name hash moved: Deb Hadley is now ${portraitUrl('Deb Hadley', 'female')}`)
+if (portraitUrl('Deb Hadley', 'female') !== 'assets/portraits/f4.png') fail(`the name hash moved: Deb Hadley is now ${portraitUrl('Deb Hadley', 'female')}`)
 
 if (failed) {
   console.error(`\n[dist-assets] ${failed} failure(s)`)
