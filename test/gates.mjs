@@ -97,7 +97,7 @@ export const GATES = [
     desc: 'Every debug-panel slider binds a property that exists (lil-gui add() throws on a missing one)' },
   { file: 'dist-assets.mjs', subsystem: 'infra', cost: 'fast',
     extraDeps: ['vite.config.js', 'assets/models', 'assets/portraits'],
-    desc: 'Deploy manifest: every registry model URL and speaker portrait exists and is copied into dist/ by vite.config.js' },
+    desc: 'Deploy manifest: every registry model URL, speaker portrait and figure exists and is copied into dist/ by vite.config.js; a figure is the person on the card' },
   { file: 'model-palette.mjs', subsystem: 'infra', cost: 'fast',
     extraDeps: ['assets/models'],
     desc: 'Recolour pools bind to the GLB by material-name substring; fails if a re-export breaks a match' },
