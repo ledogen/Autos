@@ -47,6 +47,17 @@ menu shows cream for a while on a loaded PC (re-evaluate on a quiet one). Steeri
 **Frames (main checkout, git-ignored):** `wip/polish/p1` .. `p7`, `wip/cockpit`, `wip/menu-rock`, the audit in
 `wip/visual-audit/2026-12-22/`. The before/after page's link is in `.planning/local-links.md` (key `night-1222-sheet`).
 
+**12-22, 11:30 to 16:30.** Done from the list below: (1) trailer v3 landed (469fb9b8), the owner has the 720p copy and has not
+answered yet; (2) smoke and pad test passed on 07713f4e (pad test: one flaky first run); (3) two PC playtests, see `SHIP.md` § 1c.
+The first skipped the tutorial on a bot fault (fixed, 8df53994). The second finished the tutorial, then the bot looped on a flat
+tire it cannot fix. Running when this was written: the blind review on the copy cut at 1716 s
+(`wip/playtest/pc-2026-12-22T23-00-38/trimmed-to-1716s/`, scratch `review-1222c` in the session scratchpad; collect, synthesise,
+publish, log on FEAT-400); lane H3 (the bot fits a spare or buys a tire or limps on a flat, stops a loop after a few repeats,
+and reports whether a player with a flat and no tire money is hard-locked); `cdp-smoke` + `pad-e2e` on 8df53994. Next after
+H3 lands: one more 60-minute playtest (the PC is the owner's 18:00 to 02:00; the Mac's spare checkout can run it instead).
+Still open from the list below: (4), (5) for the phone-call lines (Katie's lines were redrafted in 5656dfde), and the owner's
+read on trailer v3 and on the piano sound.
+
 **12-22, 08:00 to 11:30 (the owner awake, workshopping).** Everything below is on main; the list with shas is `SHIP.md` § 1c.
 Owner rulings recorded: DEC-818 (trailer banners), DEC-819 (Steam, small wrapper), DEC-820 (piano sound), DEC-821 (playtest
 answers), DEC-822 + DEC-823 (a fragile job ranks on time; damage docks 10 % of the pay per condition line), DEC-824 (trailer v3).
