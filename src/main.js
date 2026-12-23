@@ -136,7 +136,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, careLine, deedMoveLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, careLine, deedMoveLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -7739,9 +7739,10 @@ function _checkMidnight () {
 const EDGE_FADE_S = 0.5        // s to black before the return (the #camp-fade transition is 0.45 s)
 const BARRICADE_ON_M = 120     // m from a row's middle at which its models become bodies
 const BARRICADE_OFF_M = 200    // …and back (hysteresis; a knocked row stands up again out of sight)
+const BARRICADE_SAY_M = 40     // [DEFAULT] m from a row at which it says, once a run, that the road is closed
 const _barricadeGroup = new THREE.Group()
 scene.add(_barricadeGroup)
-let _barricadeRows = []        // [{ x, z, poses: [{ pos, up, q }], meshes, bodies | null }]
+let _barricadeRows = []        // [{ x, z, boss, poses: [{ pos, up, q }], meshes, bodies | null }]
 let _edgeBusy = false          // a return is in flight: the poll must not start a second
 
 /** Stand every row as models where poi.js sited it (dropping any bodies), or clear them all. */
@@ -7766,7 +7767,7 @@ function _placeBarricades () {
       return m
     })
     const mid = poses[(per - 1) >> 1].pos
-    _barricadeRows.push({ x: mid.x, z: mid.z, poses, meshes, bodies: null })
+    _barricadeRows.push({ x: mid.x, z: mid.z, boss: !!_boss?.gate?.includes(bars[i]), poses, meshes, bodies: null })
   }
 }
 
@@ -7777,6 +7778,12 @@ function _updateBarricades () {
   const p = vehicleState.position, still = { x: 0, y: 0, z: 0 }
   for (const row of _barricadeRows) {
     const d = Math.hypot(p.x - row.x, p.z - row.z)
+    // FEAT-400: said once a run for each kind (the region's edge, the boss road); the seen set is what the save carries. The run is won: nothing to say.
+    const said = row.boss ? 'closed-boss' : 'closed-edge'
+    if (d < BARRICADE_SAY_M && _beatsOn() && !_boss?.taken && !_endlessWon && !dialogueSystem.has(said)) {
+      dialogueSystem.restoreSeen([said])
+      _say(closedRoadLine(row.boss, economySystem.snapshot().halfPoints >= 2 * ECONOMY_PARAMS.campDeeds, ECONOMY_PARAMS.campDeeds))
+    }
     // BUG-172: and only once the deck and the ground under every pose are colliders — near the truck
     // is not enough (a resume, a reset or a slow machine reaches a row before its ground streams).
     if (!row.bodies && d < BARRICADE_ON_M && row.poses.every(({ pos }) => terrainPhysics.hasChunkAt(pos.x, pos.z) && roadPhysics.hasTileAt(pos.x, pos.z))) {
