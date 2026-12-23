@@ -48,8 +48,8 @@ export function pickJob (cands, th = JOB, taken = new Set()) {
 /** Lane H5: a second demolition job (the same task, the same D: two readers would have quit on it). */
 const isRepeat = (c, taken) => jobKind(c) === 'demolition' && taken.has('demolition')
 /** Run 2 fix 10: a pick that earns no deed, or a second demolition job, waits while another giver is still unread this round (`seen`: giver ids read since the last take). */
-export function holdForDeed (pick, giverId, otherIds, seen, taken = new Set()) {
-  if (!pick || (!isRepeat(pick, taken) && (!pick.noDeed || JOB.must.includes(jobKind(pick))))) return false
+export function holdForDeed (pick, giverId, otherIds, seen, taken = new Set(), last = false) {   // last (lane H6 fix 1): one deed short, a once-a-run kind without a deed waits too
+  if (!pick || (!isRepeat(pick, taken) && (!pick.noDeed || (!last && JOB.must.includes(jobKind(pick)))))) return false
   seen.add(giverId)
   return otherIds.some(id => !seen.has(id))
 }

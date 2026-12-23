@@ -12,6 +12,7 @@ export const NEED = {
   minWear$: 10,     // 12-22 fix 9: a worn tire (about $7), a filter or an oil change is mended from this wallet up
   upgrade$: 30,     // 12-22 fix 9: one upgrade a run, bought between jobs once the wallet holds this (lane H5: was 40, the wallet peaked at $38.31; the cheapest power part is $9)...
   upgradeKeep$: 20, // ...and leaves this much: a 2 km tow ($10 + $2/km) and a tire ($7)
+  upgrades: 2,      // lane H6 fix 5: parts bought a run, each by the two rules above
   upgradeAgainMs: 600000, // a shelf with no upgrade in reach: looked at again after this
   patch$: 5, tire$: 10, wheel$: 20,   // a flat: about what the auto shop asks per corner (data/parts.js: a patch 5; a tire 5 to 8 and a wheel, each + 2 of labor)
   limpMs: 8,        // m/s on a flat (29 km/h): the tire is gone after 27800 m2/s of v2 dt (DAMAGE_PARAMS.durFlatTire), so about 3.5 km of limping
@@ -21,6 +22,8 @@ export const NEED = {
   minFreshH: 16,    // run 5c fix 6: food bought has at least this long to spoil when a row like it exists (a salad has 12 h)
   dayLengthSec: 1440, // DAY_PARAMS.dayLengthSec: 1 s of par = 1 game minute (a par is REAL seconds: run 5c fix 4 read it as game seconds)
   preJobFuelFrac: 0.4, // run 5a fix 3: likewise the pump: between jobs, below this share (a job in hand refuels only at jobFuelFrac)
+  boardEnergyH: 7,  // lane H6 fix 4: between jobs, sleep at or under this BEFORE a board is read (two rounds of boards were read, then slept on)
+  typicalParS: 300, // ...and a nap by day is long enough for a job of this par (parGameH: 5 h)
   jobFuelFrac: 0.06, // run 5a fix 3: mid-job the pump is the last resort (a dry tank strands the run)
   jobEnergyFit: 1.3, // run 5a fix 6: a job's par in hours x this must fit in the energy left (less jobEnergyH), else sleep first
   jobLateH: 21,     // run 5a fix 6: ...and its start + that must end before this hour (a 7 h job at 6:46 pm drove into the night)
@@ -64,8 +67,8 @@ const hourOf = clockH => ((clockH % 24) + 24) % 24
 const isDusk = (clockH, th) => clockH != null && (hourOf(clockH) >= th.duskFromH || hourOf(clockH) < 5)
 /** How many hours to sleep: to the morning when it is evening or night, else the truck's old 8 h. Whole hours, 1..14 (the slider's range). */
 export function sleepHours (clockH, th = NEED, energyH = null, rate = 1) {
-  // Run 5g: from 16:50 too (8 h from 16:50 woke at 00:50, not dawn; 16:00 is the latest start whose morning fits the slider's 14 h). Run 5d fix 3: a sleep that starts from 17:00 runs to the morning too (8 h from 18:59 woke at 2:59 am: nine minutes with no job, in the dark)
-  const morning = (hourOf(clockH) >= 16 || hourOf(clockH) < 5) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
+  // Run 5g: from 16:50 too (8 h from 16:50 woke at 00:50, not dawn; lane H6: from 15:00, whose 14 h, the slider's most, end at 5 am). Run 5d fix 3: a sleep that starts from 17:00 runs to the morning too (8 h from 18:59 woke at 2:59 am: nine minutes with no job, in the dark)
+  const morning = (hourOf(clockH) >= 15 || hourOf(clockH) < 5) ? Math.ceil((th.wakeH - hourOf(clockH) + 24) % 24) : 8
   // Run 4 fix 12: also the hours the energy needs to be FULL (a truck night at rate 1 slept 8 h from 3 h left and was due again at dusk, 11:10 pm)
   const full = energyH == null ? 0 : Math.ceil(Math.max(0, th.wakeEnergyH - energyH) / rate)
   return Math.max(1, Math.min(14, Math.max(morning, full)))
@@ -102,6 +105,7 @@ export function needPlan (s, th = NEED) {
   if (flatDue(s) && on('service')) return 'service'
   if (sleepWaits(s, th)) return null   // (the rules below, but the meal and fuel, need no job)
   if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH) && on('sleep')) return 'sleep'
+  if (pre && s.energyH <= th.boardEnergyH && on('sleep')) return 'sleep'
   if (!s.job && s.sleepFirst && s.energyH < th.fullEnergyH - 1 && on('sleep')) return 'sleep'   // run 5a fix 6: a job did not fit the energy left
   if (!s.job && s.energyH <= th.duskEnergyH && isDusk(s.clockH, th) && on('sleep')) return 'sleep'
   if (!s.job && s.wear?.length && s.money >= th.minWear$ && on('service')) return 'service'   // run 5b fix 4: a wear toast is answered at the auto shop BETWEEN jobs, never mid-job
@@ -327,7 +331,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['fix 1: every seat is drop 0 (the wrapper)', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) =>/)],
     ['5g fix 10: the camp is the best vibe of the first 6 flat sites, and the made camp is framed', has(/found < 6/) && has(/if \(g\.vibe > best\) \{ best = g\.vibe; site = q \}/) && has(/frame\('the camp made', 1500\)/)],
     ['5g fix 9: each offer card framed once, every new modifier opened (a style rule) on film', has(/framedOffers\.add\(cd\.id\)/) && has(/!modSeen\.has\(x\.textContent\)/) && has(/\.jc-detail \{ display: inline-block !important/) && has(/frame\('a modifier opened: '/)],
-    ['5g fix 15: the fast job is a plain courier', has(/JB\.plainForFast\(pick, /) && has(/ts: sp\?\.thresholdScale \?\? 1/)],
+    ['lane H6 fix 1: the fast driver by the deeds and the IMPATIENT card, the last deed first, the camp again with 6', has(/JB\.fastPick\(pick, A\.nTaken \?\? 0, FASTN, deeds\(\)\)/) && has(/JB\.forLastDeed\(cands\.filter\(fits\), deeds\(\)\)/) && has(/deeds\(\) >= 6 && !A\.campIn/) && has(/ts: sp\?\.thresholdScale \?\? 1/)],
     ['5g fixes 13, 14, 19: the toast frame waits 300 ms, a frame waits 2.5 s after a seat, a hidden-knowledge frame waits out a typing card', has(/if \(why === 'toast'\) await sleep\(300\)/) && has(/\(Date\.now\(\) - \(window\.__ptSeatAt \?\? 0\) < 2500 \|\| /) && has(/i < 8 && S && frameWaits\(S\)/)],
     ['12-20T23 fix 3: a key the screen named earlier stays named', has(/keyNamed\(label, S, seen\)/) && has(/noteSeen\(seen, S\)/)],
     ['5g fix 20: the card after an arrival is framed once the seat window has passed', has(/the first card after the arrival #/)],
@@ -364,14 +368,16 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['12-22 fix 6: the chores say what they did', has(/choreWords\(c\)/) && has(/did: A\.did/) && !has(/CHORE_WORDS/)],
     ['12-22 fix 7: the ram line drives a demolition site', has(/if \(A\.job\.site && JB\.ramDue\(/) && has(/A\.job\?\.pass \? JB\.RAM_DRIVER/) && has(/A\.ramV = A\.job\?\.pass \?/) && has(/A\.job && !A\.job\.pass && A\.mode === 'drive'/)],
     ['12-22 fix 8: the giver pick knows the visited ones', has(/JB\.pickGiver\([^\n]*visitedGivers\)/) && has(/visitedGivers\.add\(q\.id\)/)],
-    ['12-22 fix 9: one upgrade a run', has(/NP\.upgradeRows\(/) && has(/A\.upgraded = /) && has(/upgrade: PT && !A\.upgraded/)],
+    ['12-22 fix 9, lane H6 fixes 5, 6: two upgrades a run, the flat spare patched on every shop visit', has(/NP\.upgradeRows\(/) && has(/A\.nUp\+\+/) && has(/upgrade: PT && A\.nUp < NP\.NEED\.upgrades/) && (src.match(/await mendSpare\(\)/g) ?? []).length === 2],
+    ['lane H6 fix 2: a frame waits for its picture, one at a time; the harness acknowledges it after the shot', has(/window\.__pt\.got === w, 20000/) && has(/frameQ = frameQ\.then/) && has(/await shot\(why, S, [^\n]*cardMissing[^\n]*\n[^\n]*got = S\.want/)],
+    ['lane H6 fix 3: no stop to eat with a job in hand', has(/if \(kind === 'eat' && A\.job && foods\(\)\.length\) return eatRolling\(\)\n[^\n]*await stopAI\(\)/)],
     ['12-22 fix 10: a playtest drives one courier with the touge preset by default', has(/arg\('fastjob', PLAYTEST \? 'touge' : null\)/)],
     ['12-22 fix 11: a frame waits for the ground after a seat', has(/!window\.__pt\.ground\(\)/) && has(/S\.seated = [^\n]*!pt\.ground\(\)/)],
     ['12-22 fix 12: a flat frame is taken again once and the timeline says whether it stayed flat', has(/flatFrame\(buf\.length\)/) && has(/extra\.flat = /)],
     ['12-22 blind spot 12: the seats\' "spawn point set" toast is not shown', has(/#spawn-toast \{ display: none !important \}/)],
     ['lane H5: a toast\'s key is pressed from the one place that reads the screen in both phases', has(/sayKey\(S, sayT\)/)],
     ['lane H5: a pickup\'s leg is driven, parked and turned home', has(/m\.pickupPoiId\(\)/) && has(/A\.jobPoly = routeOf\(m\)/)],
-    ['lane H5: the expedition camp is seen once a run', has(/PT && A\.nDone && !A\.campSeen/)],
+    ['lane H5: the expedition camp is seen once a run', has(/PT && A\.nDone && \(!A\.campSeen \|\|/)],
     ['5j item 3: the run log is saved on a timer too', has(/tDrain - logAt > RUNLOG_EVERY_MS\) \{ logAt = tDrain; await saveRunLog\(\)/)],
     ['5j item 4: a wall-clock jump or a boot failed after frames ends a playtest; a sleep is not a hang', has(/PLAYTEST && napped\.n > nap0\) \{ why = 'the machine slept'; over = true/) && has(/if \(!slept\) status\.hung\+\+/) && has(/\(slept \|\| pt\.tl\.frames > 0\)\) over = true/) && has(/!over\) \{\n    boots\+\+/)],
     ['5j item 14: the tutorial ends when it is decided, its seats are counted', has(/pt\.tally\.tutEndMs \?\?= Date\.now\(\)/) && has(/\(pt\.tally\.tutEndMs \?\? Date\.now\(\) - tutT0\)|\(\(pt\.tally\.tutEndMs \?\? Date\.now\(\)\) - tutT0\)/) && has(/sum\.tutorialSeats = pt\.tally\.seats/)],

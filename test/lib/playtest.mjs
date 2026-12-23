@@ -78,7 +78,7 @@ export const cardStopsDrive = d => !!d && (!d.typed || cardTurns(d) ? /\bstop\b|
 export const flatFrame = (bytes, w = 960, h = 600) => bytes / (w * h) < 0.014
 /** 12-22 fix 6: a chore in words. `did` is what it really did (the page says); the auto shop never claims a purchase nobody made. */
 export const choreWords = c => ({ fuel: 'went to the nearest pump [travel-free], parked, held F until it stopped, released the handbrake to pay',
-  eat: 'ate from the bag where the truck stood (Tab, a slot, use), buying food at the nearest store first if there was none and no job in hand [travel-free]',
+  eat: c.did ?? 'ate from the bag where the truck stood (Tab, a slot, use), buying food at the nearest store first if there was none and no job in hand [travel-free]',
   stock: 'went to the nearest general store [travel-free], parked, bought the day\'s food, checked out',
   sleep: 'went to a flat camp within 600 m of the road if one was there, else 9 m off it [travel-free], pressed Z, parked, slept (to the morning at dusk)',
   service: `went to the nearest auto shop [travel-free], parked, opened Service & parts: ${c.did ?? 'looked, bought nothing'}` })[c.kind] ?? c.kind
