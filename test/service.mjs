@@ -529,6 +529,20 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('fit buttons: the springs go front or rear, a headlight left or right', socketsFor('springsSport').map(where).join() === 'front,rear' && socketsFor('headlightStock').map(where).join() === 'left,right')
 }
 
+// FEAT-400: a fit row compares condition with condition, and names the non-stock part it takes off
+{
+    const fitted = { springsFront: 'springsOEM', springsRear: 'springsHD', exhaust: 'exhaustRace', tireFL: 'tireOld', tireFR: 'tireOld', tireRL: 'tireOld', tireRR: 'tireOld' }
+    const cond = { springsFront: 0.62, springsRear: 0.71, tireFL: 0.5, tireFR: 0.6, tireRL: 0.7, tireRR: 0.8 }
+    const v = Object.create(ServiceScreen.prototype)
+    v.service = { damage: { flat: [true, false, false, false] }, parts: { fitted: (k) => fitted[k], condOf: (k) => cond[k] ?? 1 } }
+    const text = (id, c) => v._against({ id, cond: c }, socketsFor(id)).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
+    check('fit row: springs, both axles against this one, and the heavy-duty pair it would replace', text('springsSport', 0.41) === 'On the truck: front 62% rear 71% · this one 41% Replaces the heavy-duty springs.', text('springsSport', 0.41))
+    check('fit row: a tire, four corners, a flat one says so', text('tireSport', 0.8) === 'On the truck: FL flat FR 60% RL 70% RR 80% · this one 80%', text('tireSport', 0.8))
+    check('fit row: open headers over a race exhaust say what goes (no wear to compare)', text('exhaustHeaders', 1) === 'Replaces the race exhaust.', text('exhaustHeaders', 1))
+    fitted.exhaust = 'exhaustStock'
+    check('fit row: over the stock exhaust there is nothing to say', text('exhaustHeaders', 1) === '')
+}
+
 // FEAT-403 slice 12 (DEC-805): the optional goals' classifier, and the ticks land at checkout only (never on queue or discard)
 {
     check('goals: food carried or eaten ticks eat, a camp item ticks camp', goalOf('buyToInventory', 'bagOfPeanuts') === 'eat'
