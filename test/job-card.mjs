@@ -45,11 +45,11 @@ check(_upgradeRows((a, b, c) => `[${a}|${b}|${c}]`) === '[truck|stock|true]', 'u
 {
   const eco = new EconomySystem({ getDay: () => 1 }); eco.start()
   const c = (x) => Math.round(x * 100), terms = eco.terms()
-  const jobs = { courier: {}, 'fragile, docked': { fragile: { tier: 'sturdy' }, distance: 0 }, haul: { payMult: 0.7 }, freight: { cargoKg: 300, tipMult: 0.5 } }
+  const jobs = { courier: {}, 'fragile, docked': { fragile: { tier: 'sturdy' }, distance: 0 }, 'fragile, cared for': { fragile: { tier: 'sturdy' }, distance: 0, h: 0.99 }, haul: { payMult: 0.7 }, freight: { cargoKg: 300, tipMult: 0.5 } }
   for (const [name, job] of Object.entries(jobs)) for (const ratio of [0.5, 0.68, 0.9, 3]) {
-    const before = eco.money(), s = eco.settle({ par: 187.3, ratio, letter: 'A', health: job.fragile ? 0.87 : undefined }, { terms, ...job })
+    const before = eco.money(), s = eco.settle({ par: 187.3, ratio, letter: 'A', health: job.fragile ? job.h ?? 0.87 : undefined }, { terms, ...job })
     const shown = c(+_totalLine(s.payout).match(/\$([\d.]+)</)[1])
-    check(shown === c(eco.money() - before) && shown === c(s.base) + c(s.tip) - c(s.dock ?? 0) && (!job.fragile || s.dock > 0), `total line: ${name} at ${ratio} par reads the wallet's change, $${s.payout}`)
+    check(shown === c(eco.money() - before) && shown === c(s.base) + c(s.tip) + c(s.care ?? 0) - c(s.dock ?? 0) && (!job.fragile || (job.h ? s.care : s.dock) > 0), `total line: ${name} at ${ratio} par reads the wallet's change, $${s.payout}`)
   }
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   check((main.match(/_payRows\(\{ base: r\.base, tip: r\.tip, total: r\.payout,/g) ?? []).length === 2 && main.includes('_totalLine(total + (spot ?? 0))'), 'both result cards hand the total line settle\'s payout')

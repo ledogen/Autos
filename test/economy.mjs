@@ -24,7 +24,7 @@
 import {
   ECONOMY_PARAMS, dayTier, rankTable, payoutFor, pointsFor,
   runEconomy, EconomySystem, formatDeeds, deedLabel, basePay, payRange, splitPayout, bonusEarned, RANKS,
-  expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid,
+  expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid, dockLines,
 } from '../src/economy.js'
 import { RANK_COLOR } from '../src/ui-colors.js'
 import { gradeRun, rankBand, RANK_THRESHOLDS_DEFAULT, amountGrade, PAR_SLACK } from '../src/par.js'
@@ -431,6 +431,21 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
     itemCost(dear.id) > cheap.payout && charge === cheap.payout && eco.spend(charge) && runEconomy.money === before,
     `${dear.id} $${itemCost(dear.id)} on a $${cheap.payout} job → $${charge}`)
   check('the cap leaves an item cheaper than the pay at its price', itemCost(dear.id, itemCost(dear.id) + 1) === itemCost(dear.id))
+  // The care bonus: the dock's mirror. At or above the tier's top line (eased per km like the dock) +dockPct % of base + tip.
+  for (const tier of ['veryFragile', 'fragile', 'sturdy']) for (const km of [0, 2.4]) {
+    const job = { terms, fragile: { tier }, distance: km * 1000 }, top = dockLines(tier, km)[0], c = (v) => Math.round(v * 100)
+    let bad = 0
+    for (const [ratio, letter] of [[0.5, 'S'], [0.8, 'B'], [1, 'C'], [1.5, 'D']]) for (const p of [par, 187.3, 61.7]) {
+      const at = (health, j = job) => eco.settle({ par: p, ratio, letter, health }, j)
+      const plain = at(undefined, { terms }), on = at(top), full = at(1), under = at(top - 1e-6), gone = at(0)
+      const step = Math.round((c(plain.base) + c(plain.tip)) * ECONOMY_PARAMS.dockPct / 100)
+      const adds = (s) => c(s.base) + c(s.tip) + c(s.care ?? 0) - c(s.dock) === c(s.payout)
+      if (!(c(on.care) === step && c(full.care) === step && on.dock === 0 && under.care === 0 && c(under.dock) === step
+        && !('care' in plain) && gone.payout === 0 && gone.care === 0 && [plain, on, full, under, gone].every(adds)
+        && [on, full, under].every(s => s.points === plain.points && s.base === plain.base && s.tip === plain.tip))) bad++
+    }
+    check(`care bonus: ${tier} at ${km} km is paid on ${top} and at 100 %, docked a hair under, adds up, same deed`, bad === 0, `${bad} off`)
+  }
   const pr = payRange(par, terms.payTier)
   check('payRange: base is basePay, max is the whole line at ratio 0 (R-03)',
     pr.base === basePay(par, terms.payTier) && pr.max === cents(payoutFor(par, 0, terms.payTier)))
