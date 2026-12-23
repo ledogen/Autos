@@ -54,6 +54,11 @@ export const flatCost = (corners, th = NEED) => corners.flat().reduce((k, w) => 
 /** A flat is taken to the shop between jobs, once the wallet covers it; till then the truck limps on it, as a player can (a flat still drives). */
 export const flatDue = s => !s.job && s.flat$ > 0 && s.money >= s.flat$
 
+/** Hours in the Recovery card's words ("4h 13m on the hook") → 4.22. */
+export const cardHours = text => (+(/(\d+)\s*h/.exec(text ?? '')?.[1] ?? 0)) + (+(/(\d+)\s*m/.exec(text ?? '')?.[1] ?? 0)) / 60
+/** Does the tire service leave the job its deadline? dropM: metres still to drive, at a slow 10 m/s on roads a third longer than the crow's line. */
+export const serviceFits = ({ clockH, waitH, dueH, dropM }, th = NEED) => dueH == null || clockH + waitH + parGameH((dropM ?? 0) * 1.3 / 10, th) <= dueH
+
 /** Hour of the day, 0 to 24, from the run clock's hours. */
 const hourOf = clockH => ((clockH % 24) + 24) % 24
 const isDusk = (clockH, th) => clockH != null && (hourOf(clockH) >= th.duskFromH || hourOf(clockH) < 5)
@@ -227,6 +232,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   // a flat: patched between jobs when the wallet has it; short of it or with a job in hand the truck limps on (no shop, no tow)
   const okFlat = flatFix(true, 0.5, false).join() === 'patch' && flatFix(true, 0, false).join() === 'tire' && flatFix(true, 0, true).join() === 'wheel,tire' && !flatFix(false, 0.3, false).length &&
     flatCost([['patch'], [], ['wheel', 'tire'], []]) === 35 && plan({ flat$: 5, money: 12.43 }) === 'service' && plan({ flat$: 5, money: 3.4 }) === null && plan({ flat$: 5, job: true }) === null && plan({ flat$: 0 }) === null && plan({ flat$: 5, benched: ['service'] }) === null
+  const okService = Math.abs(cardHours('4h 13m to come out and fit it') - 4.217) < 0.01 && Math.abs(cardHours('4 h 13 m') - 4.217) < 0.01 && cardHours('45m') === 0.75 &&
+    serviceFits({ clockH: 11.63, waitH: 4.22, dueH: 16.84, dropM: 300 }) && !serviceFits({ clockH: 11.63, waitH: 4.22, dueH: 15.5, dropM: 300 }) && !serviceFits({ clockH: 11.63, waitH: 4.22, dueH: 16.84, dropM: 5000 })   // the 12-22 job: it fitted
+  if (!okService) console.log('FAIL\n  the tire service')
   if (!okFlat) console.log('FAIL\n  the flat')
   // 12-22 fixes 2, 3, 9: with a job in hand no shop seat for a meal and no pump above 6 %; before one, the pump at 40 %; one upgrade between jobs with the wallet for it
   const PT = { a: { family: 'sport', slot: 'exhaust' }, b: { family: 'sport', slot: 'brakesFront' }, t: { family: 'sport', slot: 'tire' }, s: { family: 'oem', slot: 'exhaust', stock: true } }
@@ -360,6 +368,6 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
   const okPoi = clearOfPois({ x: 100, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && !clearOfPois({ x: 30, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && clearOfPois({ x: 1, z: 1 }, [], 60)   // run 5i fix 1
-  const ok2 = okFlat && ok1222 && okPoi && okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = okFlat && okService && ok1222 && okPoi && okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }

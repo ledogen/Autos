@@ -167,7 +167,7 @@ const PAGE = (seed) => String.raw`(async () => {
     this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: () => !A.limp && this._h.flat(), ...((A.limp ? { ...(A.job?.pass && JB.RAM_DRIVER), vMax: NP.NEED.limpMs, kLat: 0.25, kBrake: 0.25 } : A.job?.pass ? JB.RAM_DRIVER : A.fast && FAST) || DRIVER || { vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE }), seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
     // Run 5c fix 1: A.slow = the foot brake with the hands still steering (throttle 0, brake full, handbrake off); chore / halt set it, then switch the AI off.
-    const step0 = this._ap.step; this._ap.step = (v, dt) => { const c = step0(v, dt); if (A.slow) { c.throttle = 0; c.brake = 1; c.hand = false } return c }
+    const step0 = this._ap.step; this._ap.step = (v, dt) => { const c = step0(v, dt); if (A.slow) { c.throttle = 0; c.brake = 1; c.hand = false } else if (A.job?.pass && A.off && Math.hypot(v.velocity.x, v.velocity.z) > JB.RAM_OFF_MS) { c.throttle = 0; c.brake = 0.3 } return c }
   }
   AD._off = function (why) { A.lastAp = this._ap; A.lastRoute = this._route; off0.call(this, why) }   // keep the driver that gave up (its resume() is the reseat pose) and its route
 
@@ -203,18 +203,24 @@ const PAGE = (seed) => String.raw`(async () => {
   }
 
   // A flat, as a player answers it (--needs; without it a tow restores the truck). It is noticed once: the driver stops, the spare goes on if one is aboard (V, "Fit
-  // the spare", the corner, the button). Else the truck limps on it (A.limp: the AI told to drive on, NEED.limpMs) until needPlan has the money and no job: the shop's patch.
+  // the spare", the corner, the button), else the plug kit (its use in the bag), else with a job aboard the Recovery card's tire service when wallet and deadline allow. Else the truck limps on it (A.limp: the AI told to drive on, NEED.limpMs) until needPlan has the money and no job: the shop's patch.
   const CN = ['FL', 'FR', 'RL', 'RR'], corners = () => CN.map((c, i) => NP.flatFix(D.flat[i], D.get('tire' + c), D.collapsed(i)))
-  const fitSpare = async () => {
+  const fixHere = async () => {
     const dq = s => document.querySelector('#dmg-screen ' + s), i = D.flat.indexOf(true)
-    if (i < 0 || !inv.list().some(r => r.id === 'spareTire' && !r.flat && (r.wheelCond ?? 1) > 0)) return false
-    if (!await until(() => vs.parked && spd() < 0.3, 6000)) return false
-    key('v', 'KeyV'); await wait(800)
-    dq('[data-act=spare]')?.click(); await wait(800)
+    const spare = inv.list().some(r => r.id === 'spareTire' && !r.flat && (r.wheelCond ?? 1) > 0), kit = inv.list().findIndex(r => r.id === 'tirePlugKit')
+    if (i < 0 || !(spare || kit >= 0) || !await until(() => vs.parked && spd() < 0.3, 6000)) return null
+    if (spare) { key('v', 'KeyV'); await wait(800); dq('[data-act=spare]')?.click() }
+    else {
+      const use = () => document.querySelector('#inv-screen button[data-act="use"]:not([disabled])')
+      key('Tab', 'Tab'); await wait(800)
+      await NP.pressUntil(() => document.querySelector('#inv-screen .inv-slot.full[data-slot="' + kit + '"]')?.click(), use, { tries: 3, gapMs: 300 }, wait)
+      use()?.click()
+    }
+    await wait(800)
     dq('.ds-pick [data-track="tire' + CN[i] + '"]:not([disabled])')?.click(); await wait(300)
-    await frame('the spare, picked for the flat corner', 300)
+    await frame('the flat corner picked', 300)
     dq('[data-act=pick-do]')?.click(); await wait(800)
-    return !D.flat[i]
+    return D.flat[i] ? null : spare ? 'fitted the spare' : 'plugged it with the kit'
   }
   // On the open auto shop screen: what each corner needs (NP.flatFix) into the cart, then checkout. → null, or why not.
   const fixFlats = async () => {
@@ -240,21 +246,23 @@ const PAGE = (seed) => String.raw`(async () => {
   }
 
   // The game's tow: parked, the Recovery card (X), the shop (else the pump), confirm, and the seat lands there.
-  const tow = async () => {
-    if (!towAllowed(A.towM, A.droveM)) return 'towed already, no drive since'
+  const tow = async (acts = ['towShop', 'towFuel']) => {   // acts: the card's choices, the first enabled one is taken ('tireService' = the same call, the truck stays)
+    const isTow = acts[0] !== 'tireService'
+    if (isTow && !towAllowed(A.towM, A.droveM)) return 'towed already, no drive since'
     if (!await until(() => document.getElementById('recovery-row')?.style.display === 'flex', 5000)) return 'no recovery row'
     vs.parked = true
     key('x', 'KeyX')
     if (!await until(() => shown('recovery-card'), 3000)) return 'no card'
     const card = document.getElementById('recovery-card'), pick = a => card.querySelector('[data-act="' + a + '"]:not([disabled])')
     await frame('the Recovery card, before the choice', 300)   // run 5g fix 3: all four readers wrote "no bill": the card is framed before the choice and before the confirm
-    const b = pick('towShop') ?? pick('towFuel')
-    if (!b) { key('x', 'KeyX'); return 'no tow offered' }
+    const b = acts.map(pick).find(Boolean)
+    if (!b) { key('x', 'KeyX'); return isTow ? 'no tow offered' : 'no tire service in reach of the wallet' }
+    if (!isTow && !NP.serviceFits({ ...needState(), waitH: NP.cardHours(b.nextElementSibling?.textContent) })) { key('x', 'KeyX'); return 'the tire service would miss the deadline' }
     const p0 = { x: vs.position.x, z: vs.position.z }, h0 = window.__day().clockH()
     b.click()
     if (!await until(() => pick('towGo'), 2000)) return 'no confirm'
     await frame('the tow confirm, with its price', 300)
-    pick('towGo').click(); A.towM = A.droveM
+    pick('towGo').click(); if (isTow) A.towM = A.droveM
     if (!await until(() => Math.hypot(vs.position.x - p0.x, vs.position.z - p0.z) > 30 || window.__day().clockH() > h0 + 0.5, 15000)) return 'never moved'   // the clock: a 19 m tow is a tow (12-22: paid, and read as failed)
     await wait(2500)
     return null
@@ -284,7 +292,8 @@ const PAGE = (seed) => String.raw`(async () => {
     await wait(600)
     if (NEEDS && /flat/.test(why)) {
       A.mode = 'chore'
-      const action = await fitSpare() ? 'fitted the spare' : 'no spare: limping on the flat'
+      const here = await fixHere(), no = here || !A.job ? null : await tow(['tireService'])
+      const action = here ?? (A.job && !no ? 'called the tire service' : 'limping on the flat (no spare, no kit' + (no ? '; ' + no : '') + ')')
       A.tl.push('a flat tire: ' + action); A.out.push({ t, ...p, v, why, action, droveM: A.droveM })
       if (vs.parked) await tap(' ', 'Space')
       return resume()
@@ -851,6 +860,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (NEEDS || JOBS || PT) needsTick(n)
     if (JOBS) jobTick(n)
     const p = vs.position, q = vs.quaternion, v = vs.velocity
+    A.off = A.q.length ? A.q.at(-1).w === 2 : A.off
     if (A.mode === 'drive' && AD.on) A.droveM += Math.hypot(v.x, v.z) * 0.1
     const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)), fl = Math.hypot(fx, fz) || 1
     const fy = 2 * (q.w * q.x - q.y * q.z)
