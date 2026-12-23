@@ -96,13 +96,34 @@ Four read-only audits ran 12-22 evening; reports in `wip/audit/` (git-ignored): 
 food free over an unpaid cart; a stuck truck on a POI's ground gets no tow chip), `a3-save-day-camp.md` (4 hard locks: two in
 the tutorial after quit and continue, at the camp lesson and at the scripted flat; the game does not boot with site data
 blocked), `t1-text-truth.md` (6 wrong, 12 half true, 4 stale names; pad players are told to press J).
-Fix lanes running from 19:10: FX1 jobs, FX2 truck and money, FX3 text, FX4 save and resume; plus S1, a headless many-seed
-world sweep (`test/world-sweep.mjs`). All touch `src/main.js`: land one at a time, then ONE full smoke and pad test.
-For the owner: R is a free tow (DEC-321 leaves it to them; do not remove R before FX2's tow-chip fix); the frozen lines the
-text audit flags (list in FX3's report); a reload during the final mission drops the attempt (FEAT-326).
-The PC's night (02:00 to 17:45 on 12-23): the sweep, then playtests back to back. It needs the owner's yes in the PC session's
-window; a one-shot check-in at 01:42 sends the bundle and the commands. Reviews of that batch may carry four readers
-(`tools/extra-readers.mjs` in the session scratchpad adds a racing fan and a casual player).
+All five lanes landed 12-22 evening, one at a time: S1 the world sweep (51f65786, `test/world-sweep.mjs`; 12 of 14 trial seeds
+clean, one real 57 % grade on seed 3948174484), FX2 truck and money (f24c645f), FX4 save and resume (afa3e523), FX3 text
+(76748841), FX1 jobs (ec729419). The jobs and save lanes met in `_saveBlock`; only a test stand-in needed a fix (ee380036).
+On ee380036: `cdp-smoke` PASS, 51 steps, zero console errors; `pad-e2e` ALL OK (21:43). 111 affected gates green on 76748841.
+Not seen in a browser: the free-goods fix, the full-truck queue, two tabs, a bad save, the new dialogue cards.
+- New player-facing words from these lanes are drafts: "you will have $X left", "· no fuel there", "this run is open in another
+  tab", "continue (this save could not be loaded)", "choose your reward to save", the pad wording of the end-of-job lines, and
+  the reworded Katie, Mom, worn-tire, fuel and off-road-tire lines (FX3's report lists each).
+- Left open by the lanes: dry at a gas station's store with can money but no delivery money still ends the run; the shop never
+  says the truck is full; a player who drives on from a result card has no autosave until they answer it; `_settlePump`
+  ignores a refused payment (its one known route is closed).
+- The Mac's clean full hour on 55fe8041, reviewed by four readers (page: local-links key `playtest-run-1222c`): sim fan up
+  "just", the other three down. Free play scores under the opening: empty roads, no calls after the tutorial, a clock that is
+  the only judge, nothing asking for a better truck, a drum job whose B needs about 41 mph. Lane H5 (5c1ca0f4, test/ only)
+  fixed the bot's share: a fast first plain job (the first B on film), a part bought with $20 kept, headlights on the toast.
+- Lane D1 (5ddebfe1): a knocked-over drum held the truck up by its frame for good (49 of 99 headless runs with two drums at
+  2 to 4.5 m/s). An empty drum now folds above 4 kN of squeeze, hull and mesh together (`src/debris.js`, the constant is an
+  estimate). 0 of 176 after. The farm yard's drums (18 to 198 kg) are still rigid. The PC run's popped tire is not explained.
+- Queued, small, from the review's section 8: "16 s off a B" on the result card; a line for a fragile load at 100 %; one
+  wording for the lost prize; "get better tires" unticked after new tires.
+For the owner: R is a free tow (DEC-321); the frozen lines the text audit flags (the pad paper-throw hint names the wrong
+stick, DEC-704; the sport tire's "Worse off road"; three lines under DEC-236 and DEC-713; the typos); a reload during the final
+mission drops the attempt (FEAT-326); the drum clock (start it at the first drum?); a phone call or two in free play; the
+three tutorial cuts.
+The PC's night (02:00 to 17:45 on 12-23): the old PC session was lost; the owner started a new one and said the night is fine
+after 02:00. A catch-up file and a build went to the PC by Taildrop at 20:35 (`ROAMER-PC-PLAN-1223.md`). Plan: the full gate
+suite, the 300-seed sweep, then playtests back to back. A one-shot check-in at 01:42 sends the final build. Reviews of that
+batch may carry four readers (`tools/extra-readers.mjs` in the session scratchpad adds a racing fan and a casual player).
 
 ## 2. Release (after the builds land)
 
