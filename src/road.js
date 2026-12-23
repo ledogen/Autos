@@ -123,6 +123,8 @@ const JN_HOLD_MARGIN = 1.0
 const JN_HOLD_MAX_PLANE = 30.0
 const JN_HOLD_MAX_SURFACE = 60.0
 const JN_ANCHOR_KEEP = 15.0   // m of a T's through piece, from P, that no far-end blend may touch
+const JN_OVER_CEILING = 0.02  // rise/run — BUG-341: a run this far past the 38 % ceiling (40 %) gets a longer junction recovery …
+const JN_HOLD_GIVES = 0.08    // … and one still this far past it (46 %, where the truck stops on a long climb) shorter deck holds
 const APRON_M = 12.5          // m — BUG-326 (DEC-688): a ≥3-way end's first station (7.5–12.5 m out, _v2GradePts) rides the deck's grade
 const BORE_FLOOR_KMAX = 0.04  // 1/m — a tube floor's vertical-curvature line, across its portals too (DEC-542, BUG-273)
 const JN_FADE_IN = 22.0
@@ -10391,7 +10393,7 @@ export class RoadSystem {
                         const sb = this._network.get(b.runKey)
                         if (!sb || !sb.points || !sb.polyCum) continue
                         const L = sb.polyCum[sb.polyCum.length - 1], bAtStart = b.arc < 1e-6
-                        sibs.push({ pts: sb.points, cum: sb.polyCum, lo: bAtStart ? 0 : Math.max(0, L - reach), hi: bAtStart ? Math.min(L, reach) : L })
+                        sibs.push({ pts: sb.points, cum: sb.polyCum, lo: bAtStart ? 0 : Math.max(0, L - reach), hi: bAtStart ? Math.min(L, reach) : L, twin: this._sameEnds(e, sb) })
                     }
                     a.cutback = Math.max(cut0, this._legPartingReach(e, a.arc < 1e-6, sibs, JN_HOLD_MAX_PLANE))
                     // BUG-146: the walk reads polyline VERTICES (4 m apart) and stops at the plane hold's 30 m, so on two
@@ -13260,7 +13262,7 @@ export class RoadSystem {
             if (!s || !s.points || s.points.length < 2 || !s.polyCum) continue
             const L = s.polyCum[s.polyCum.length - 1]
             const sAtStart = g.key(s.cellA) === nk
-            sibs.push({ pts: s.points, cum: s.polyCum, lo: sAtStart ? 0 : Math.max(0, L - reach), hi: sAtStart ? Math.min(L, reach) : L })
+            sibs.push({ pts: s.points, cum: s.polyCum, lo: sAtStart ? 0 : Math.max(0, L - reach), hi: sAtStart ? Math.min(L, reach) : L, twin: this._sameEnds(e, s) })
         }
         return this._legPartingReach(e, atStart, sibs, maxReach)
     }
@@ -13288,11 +13290,22 @@ export class RoadSystem {
             }
             const p = pts[idx]
             for (const sb of sibs) {
+                if (sb.parted) continue
                 const h = _nearestOnPolyXZ(p.x, p.z, sb.pts, sb.cum, sb.lo, sb.hi)
                 if (h && h.d < CLEAR) { hold = arc; break }
+                // BUG-341: a twin (a second road between the same two nodes) meets this one again at its FAR node. That
+                // overlap is the far junction's: counted here, a 64 m twin held one T's deck over its whole length and
+                // stepped 8 m in the middle (seed 4242626296 (1699, −1729)). So a twin is done with at its first parting.
+                if (sb.twin) sb.parted = true
             }
         }
         return hold
+    }
+
+    // BUG-341: do two registered runs join the same two graph nodes?
+    _sameEnds(a, b) {
+        const k = (id) => this._proto.graph.key(id), a0 = k(a.cellA), a1 = k(a.cellB), b0 = k(b.cellA), b1 = k(b.cellB)
+        return (a0 === b0 && a1 === b1) || (a0 === b1 && a1 === b0)
     }
 
     // FEAT-19: one run END at a node → unit XZ tangent pointing AWAY from the node + the longitudinal grade
@@ -13562,7 +13575,7 @@ export class RoadSystem {
         return { g: (y - P[isStart ? 0 : M - 1].y) / d, len, open }
     }
 
-    _applyJunctionBlend(runKey, arcPos, gradeY, camberRad, pts) {
+    _applyJunctionBlend(runKey, arcPos, gradeY, camberRad, pts, relief = null) {
         const ej = this._runEndpointJunctions(runKey)
         if (!ej.jStart.is && !ej.jEnd.is) return
         const Rj = this._params.roadJunctionBlendLength
@@ -13587,8 +13600,12 @@ export class RoadSystem {
         const keepS = ej.jStart.anchor ? Math.min(JN_ANCHOR_KEEP, 0.5 * span) : 0
         const keepE = ej.jEnd.anchor ? Math.min(JN_ANCHOR_KEEP, 0.5 * span) : 0
         const reachCap = Math.max(1, Math.min(Math.max(Rj, span * 0.45), span - keepS - keepE))
-        const hS = Math.min(ej.jStart.hold || 0, span * 0.45, span - keepE)
-        const hE = Math.min(ej.jEnd.hold || 0, span * 0.45, span - keepS)
+        // BUG-341: `relief` (0..1, set only by the re-run at the end of this function) is how much of each hold past the
+        // default cutback is kept.
+        const cut = this.junctionCutbackDist()
+        const held = (h) => relief === null ? h : Math.min(h, cut + relief * Math.max(0, h - cut))
+        const hS = held(Math.min(ej.jStart.hold || 0, span * 0.45, span - keepE))
+        const hE = held(Math.min(ej.jEnd.hold || 0, span * 0.45, span - keepS))
         // QUAL-13: adaptive GRADE reach past the hold. When the plane sits far above/below this
         // run's own profile where the hold lets go, easing the full ΔY over the fixed 30 m
         // manufactures a 60–130 % grade spike at the mouth (the road-character "max grade pinned
@@ -13650,7 +13667,7 @@ export class RoadSystem {
         // leg's from the same routines its own profile build calls), so both answer alike: either is crest-side,
         // both run off.
         const crestSide = (j, fromStart, cam, P, ap) => {
-            const M = ap.length, a0 = ap[0], aM = ap[M - 1], cut = this.junctionCutbackDist()
+            const M = ap.length, a0 = ap[0], aM = ap[M - 1]
             let i = fromStart ? 0 : M - 1
             while (fromStart ? (i < M - 1 && ap[i] - a0 < cut) : (i > 0 && aM - ap[i] < cut)) i += fromStart ? 1 : -1
             const th = cam[i]
@@ -13751,12 +13768,41 @@ export class RoadSystem {
                 // the deck's own slope leaving the node along this run (rise per meter into the run) — the recovery's
                 // tangent where no held sample lies past the node (BUG-200)
                 const deck = (j, i0, i1) => { const d1 = Math.abs(arcPos[i1] - arcPos[i0]) || 1; return (target(j, i1, d1) - target(j, i0, 0)) / d1 }
-                const part = (j, h, keep) => j.part && h > 0 ? Math.max(h, Math.min(j.part(), span * 0.45, span - keep)) : h
+                const part = (j, h, keep) => j.part && h > 0 && (relief === null || relief === 1) ? Math.max(h, Math.min(j.part(), span * 0.45, span - keep)) : h
                 const spans = this._network?.get(runKey)?.tunnelSpans
                 const bore = spans ? (a) => spans.some((sp) => a >= sp.s0 && a <= sp.s1) : null
-                if (ej.jStart.is && !ej.jStart.curve) this._recoverFromHold(arcPos, gradeY, pts, true, hS, RgS, reachCap, crestHold, ej.jStart.vNode2, own, deck(ej.jStart, 0, 1), part(ej.jStart, hS, keepE), bore)
-                if (ej.jEnd.is && !ej.jEnd.curve) this._recoverFromHold(arcPos, gradeY, pts, false, hE, RgE, reachCap, crestHold, ej.jEnd.vNode2, own, deck(ej.jEnd, N - 1, N - 2), part(ej.jEnd, hE, keepS), bore)
+                // the relief's recovery may run on to the other end's hold, not just to 45 % of the run
+                const capS = relief === null ? reachCap : Math.max(reachCap, span - Math.max(hE, keepE))
+                const capE = relief === null ? reachCap : Math.max(reachCap, span - Math.max(hS, keepS))
+                if (ej.jStart.is && !ej.jStart.curve) this._recoverFromHold(arcPos, gradeY, pts, true, hS, RgS, capS, crestHold, ej.jStart.vNode2, own, deck(ej.jStart, 0, 1), part(ej.jStart, hS, keepE), bore)
+                if (ej.jEnd.is && !ej.jEnd.curve) this._recoverFromHold(arcPos, gradeY, pts, false, hE, RgE, capE, crestHold, ej.jEnd.vNode2, own, deck(ej.jEnd, N - 1, N - 2), part(ej.jEnd, hE, keepS), bore)
             }
+        }
+        // BUG-341: where all that still leaves the road past the 38 % ceiling and steeper than it was solved, its height is
+        // squeezed between two holds, or into a recovery window too short for it: 13 m in 16 m, 110 %, on seed 213470898
+        // (579, −540). Only such a road is done again. First its recovery may run to the other end's hold: that alone
+        // brings most under 40 %, and the shared asphalt stays on one deck. Past JN_HOLD_GIVES the holds give way too, a
+        // step at a time down to the default cutback: the two roads then part in height while their edges still touch, so
+        // only a pitch the truck cannot climb buys it. The gentlest try ships.
+        if (relief !== null || !own || !havePts) return
+        const C = this._params.roadV2, capG = (C.gMaxRoad ?? 0.24) + (C.gradeTol ?? 0.14)
+        const over = (y) => {
+            let m = 0
+            for (let i = 1; i < N; i++) {
+                const dy = Math.abs(y[i] - y[i - 1])
+                if (dy > Math.abs(own[i] - own[i - 1])) m = Math.max(m, dy / ((arcPos[i] - arcPos[i - 1]) || 1) - capG)
+            }
+            return m
+        }
+        // A road still on a sibling's asphalt where the 45 % cap cut its hold has no room of its own to give way in.
+        const roomy = Math.max(ej.jStart.hold || 0, ej.jEnd.hold || 0) <= span * 0.45
+        let best = over(gradeY)
+        for (const k of roomy ? [1, 0.75, 0.5, 0.25, 0] : [1]) {
+            if (best <= (k === 1 ? JN_OVER_CEILING : JN_HOLD_GIVES)) break
+            const y = own.slice()
+            this._applyJunctionBlend(runKey, arcPos, y, null, pts, k)
+            const m = over(y)
+            if (m < best) { best = m; for (let i = 0; i < N; i++) gradeY[i] = y[i] }
         }
     }
 

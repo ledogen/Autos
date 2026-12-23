@@ -5,6 +5,7 @@
 //   1. seed 688224244's hairpin (#9, the chained fork P at (54, −2547)): every run ending at P ≤ 26 % (38.8 % before; 25 until BUG-326).
 //   2. CEILINGS on fixed random seeds (pond no-go wired, runs whose steepest 10 m lies within 3000 m of the origin):
 //      runs at the 38 % ceiling (≥ 37.5 %) and runs over 30 %. They may only go DOWN; lower them when the gate says so.
+//   3. BUG-341: short roads between two junctions (the 300-seed sweep's two named sites), any run whose ends' middle lies there.
 import * as THREE from 'three'
 import { RoadSystem } from '../src/road.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
@@ -15,6 +16,10 @@ const STEP = 5, R = 3000
 // BUG-326 (DEC-688): the side road's far end (a 3-way site) now holds its first 12.5 m on the pad's grade, so the run
 // solves at 25.0 % on the relief rung (24 % before) and ships what it solved; 26 keeps the 1-pt margin over its own grade.
 const SITE = { seed: '688224244', x: 54, z: -2547, max: 26 }
+// 213470898: 13.9 m of height in 54 m, 22 of them on the T's own asphalt: 110 % before; the holds give way to the 10 m cutback
+// and 41 % is what is left (no profile is under 38 %: the road is too short). 4242626296: a twin whose T deck was held
+// over the far junction's overlap too, 86 % before.
+const SHORT = [{ seed: '213470898', x: 579, z: -540, max: 42 }, { seed: '4242626296', x: 1699, z: -1729, max: 38 }]
 const SEEDS = ['688224244', '282123302', '1070128399']   // the hairpin's seed + the two BUG-200 census seeds with the most runs at the ceiling (18 and 15 before)
 const CEIL = { atCeiling: 6, over30: 11 }   // 2026-12-12, BUG-326's apron (12 / 27 at DEC-409 as built; 43 / 110 before: the old 38 % pass)
 
@@ -54,6 +59,16 @@ for (const seed of SEEDS) {
     }
     console.log(`  seed ${seed}: ${n} runs, ${n37} at the ceiling, ${n30} over 30 %`)
     atCeiling += n37; over30 += n30; runs += n
+}
+for (const S of SHORT) {
+    const road = build(S.seed)
+    let n = 0, max = 0
+    for (const key of road._network.keys()) {
+        const r = steepest(road, key); if (!r) continue
+        const mid = { x: (r.a.x + r.b.x) / 2, z: (r.a.z + r.b.z) / 2 }
+        if (Math.hypot(mid.x - S.x, mid.z - S.z) < 25) { n++; max = Math.max(max, r.max) }
+    }
+    ok(n > 0 && max <= S.max, `short road, seed ${S.seed} (${S.x}, ${S.z}): ${n} runs, steepest 10 m ${max.toFixed(1)} % (line ${S.max} %)`)
 }
 for (const [k, v] of [['atCeiling', atCeiling], ['over30', over30]])
     ok(v <= CEIL[k], `${k}: ${v} of ${runs} runs (ceiling ${CEIL[k]}${v < CEIL[k] ? ' — lower CEIL to ' + v : ''})`)
