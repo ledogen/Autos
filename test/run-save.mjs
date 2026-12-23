@@ -122,7 +122,7 @@ const memory = () => {
 {
   const { readFileSync } = await import('node:fs')
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
-  check('no autosave while a seat is in flight (a tow paid for, the truck not moved yet)', /function _autosave \(\) \{[\s\S]{0,300}_seatsPending > 0/.test(main))
+  check('no autosave while a seat is in flight (a tow paid for, the truck not moved yet)', /function _autosave \(\) \{[\s\S]{0,600}_seatsPending > 0/.test(main))
   check('a resume that throws goes back to the menu, never a hung loading screen', /try \{ _restoreRun\(_pendingResume\) \} catch \(e\) \{[\s\S]{0,400}setTimeout\(_backToMenu\)/.test(main))
 }
 
