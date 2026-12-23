@@ -81,7 +81,7 @@ function _makeStore () {
     all: async () => [...mem].sort((a, b) => (a[0] < b[0] ? -1 : 1)),
     del: async (ks) => { ks.forEach(k => mem.delete(k)) },
   }
-  if (typeof indexedDB === 'undefined') return memStore
+  try { if (typeof indexedDB === 'undefined') return memStore } catch { return memStore }   // site data blocked: naming it can throw
   let db = null
   const open = () => db ??= new Promise((res, rej) => {
     const r = indexedDB.open('autos-runlog', 1)

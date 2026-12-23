@@ -19,7 +19,7 @@
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { BINDINGS } from '../src/gamepad.js'
-import { LOCKED, ICON_ACT, ZONES, BETWEEN, isSelector, allows, allowsEl, stepFor } from '../src/tut-gate.js'
+import { LOCKED, ICON_ACT, ZONES, BETWEEN, isSelector, allows, allowsEl, stepFor, betweenFor } from '../src/tut-gate.js'
 import * as DLG from '../data/dialogue.js'
 import { ITEMS } from '../data/items.js'
 import { DialogueSystem, cardSlide, soundCue } from '../src/dialogue.js'
@@ -156,7 +156,7 @@ ok(/const _tutStep = \(\) => !_tutDrive\(\) \|\| _runEnded \|\| !storySystem\.is
   && /initTutGate\(_tutStep\)/.test(main),
   'main.js: the step is null outside the tutorial (skip, end), after the run\'s end and outside a story run; else stepFor')
 // P5: the quest mark is read off that same step every frame (no state of its own), so it goes when the step does.
-ok(/function _questMark \(\) \{\n  const id = _tutStep\(\)\?\.quest\n/.test(main) && /_dayStop\(\) === 'pack' \? _TUT_PACK/.test(main),
+ok(/function _questMark \(\) \{\n  const id = _tutStep\(\)\?\.quest\n/.test(main) && betweenFor({ stop: 'pack', has: () => true }).quest === 'pack',
   'main.js: the quest mark reads _tutStep().quest; the pack is marked while it is the stop')
 // The sleep card's value lock is the button's own disabled state, recomputed from the tutorial's state on every sync — so a
 // skip, the night's end or a reload (fresh DOM, _firingDay() read off the save) leaves Sleep live.
@@ -296,6 +296,42 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(!/expedition|good deed/i.test(DLG.TUT['tut-callrank'].map(c => c.text).join(' ')), "DEC-348: the deeds and the camp are Katie's to tell, not mom's")
   ok(/\n  _driveCall\(stop, vp\)\n/.test(mainSrc) && /dialogueSystem\.has\(key\) \|\| dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked\) return/.test(mainSrc)
     && /if \(callDue\([^\n]*_tut\(key, cards\)/.test(mainSrc), 'main.js: _driveCall runs on both legs, once, never behind another card, never parked') }
+
+// 8. EVERY STOP RESUMES. A card plays once, so a save taken at one (or R, or a screen closed) can bring its stop back with the
+//    card gone. Two rules hold that: a lesson still waiting for its action is saved as not heard (dialogue.js seen), and the
+//    step with no card up allows the locked action its stop still needs (betweenFor). Quitting in the camp lesson and at the
+//    flat were dead ends without them.
+{ const lessons = Object.entries(DLG.TUT).filter(([, cs]) => cs.some(c => c.until))
+  for (const [key, cs] of lessons) {
+    const d = new DialogueSystem(DLG.PHONE); d.play(key, cs)
+    while (d.active) { const waits = d._queue.slice(d._i).some(c => c.until)
+      ok(d.has(key) && d.seen().includes(key) === !waits, `resume: ${key} card ${d.progress().n} is saved as ${waits ? 'not heard: its lesson is still to do' : 'heard'}`)
+      d.advance() }
+    ok(d.seen().includes(key), `resume: ${key}, done, is saved as heard`)
+  }
+  // The lessons that unlock a LOCKED action, each with its stop and that very card already heard.
+  const AT = { 'tut-flat': { stop: 'home', flat: true }, 'tut-damage': { stop: 'home', flat: true }, 'tut-spareflat': { stop: 'home', flat: true },
+    'tut-ranch': { stop: 'camp' }, 'tut-campmade': { stop: 'camp', camped: true } }
+  const FREE = { 'tut-picnic': 'the pin is a map lesson: the drive goes on without it', 'tut-breakfast': 'eating at her table is no gate: the morning goes on' }
+  const order = Object.keys(DLG.TUT), path = ['tut-ranch', 'tut-campmade', 'tut-flat', 'tut-damage', 'tut-spareflat']
+  for (const [key, cs] of lessons) {
+    const acts = cs.filter(c => c.until).flatMap(c => c.allow).filter(a => LOCKED.includes(a))
+    if (!acts.length || FREE[key]) continue
+    ok(!!AT[key] && order.includes(key), `resume: ${key} unlocks ${acts}: name its stop here`)
+    const heard = path.slice(0, path.indexOf(key) + 1), s = betweenFor({ ...AT[key], has: k => heard.includes(k) })
+    for (const a of acts) ok(allows(a, s), `resume: ${key} heard and gone, its stop still allows '${a}'`)
+  }
+  const flat = betweenFor({ stop: 'home', flat: true, has: k => k !== 'tut-spareflat' })
+  ok(allowsEl(fit, flat) && !allowsEl(swap, flat) && !allows('recovery', flat), 'resume at the flat: the spare can be fitted, the swap and the tow stay locked')
+  const eat = betweenFor({ stop: 'camp', camped: true, has: () => true }), hunt = betweenFor({ stop: 'camp', has: () => true })
+  ok(allowsEl(nuts, eat) && allowsEl(el('cp-item', ['#camp-panel']), eat), 'resume at the made camp: the peanuts can be eaten')
+  ok(allows('camp', hunt) && !allows('inventory', hunt), 'R while camped: the camp can be made again')
+  ok(!allows('camp', betweenFor({ stop: 'camp', has: () => false })), 'before her call at the ranch Z stays locked')
+  ok(betweenFor({ stop: 'home', flat: true, place: true, has: () => true }) === BETWEEN, 'towed to the shop: its buttons are free, on a resume too')
+  ok(allows('recovery', betweenFor({ stop: 'home', flat: true, has: () => true })), 'the flat owed off the shop\'s ground: the tow is open')
+  ok(/eve: \{ pump: [^\n]*flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes \}/.test(main) && /_eveFlat = s\.eve\.flat; _eveTowed = s\.eve\.towed/.test(main)
+    && /if \(_eveTowed && _flatOwed\(\)\) _towOwed = true/.test(main) && /\n  if \(_flatOwed\(\)\) _tut\('tut-flat'\)/.test(main), 'main.js: the worst day\'s flags ride the save (no second flat, no lost pump), and the flat\'s card is not tied to the bang')
+  ok(/_campUi = \{ mode: 'camp', site, moms: false, fireOut: s\.camp\.fireOut \}/.test(main), 'main.js: a made camp comes back with its card, so its bench can be un-dug') }
 
 console.log(fails ? `tut-gate: ${fails} FAIL` : `tut-gate: PASS (${steps} steps)`)
 process.exit(fails ? 1 : 0)

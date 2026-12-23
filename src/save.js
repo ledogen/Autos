@@ -13,19 +13,36 @@
 // failure lands on "no save", which for a run save is the correct direction (the run is gone).
 
 import { RENAMED } from '../data/parts.js'
+import { browserStorage } from './settings.js'
 
 const KEY = 'autos-run/1'
 // A part id the catalog retired (data/parts.js RENAMED, FEAT-176), quoted as a key or a value, anywhere in the record.
 const RETIRED = new RegExp(`"(${Object.keys(RENAMED).join('|')})"`, 'g')
 export const RUN_SAVE_VERSION = 1
 
-/** Write the run. Returns false when storage refused it (blocked, full) — the caller says so. */
-export function putRun (data, storage = globalThis.localStorage) {
+// ONE TAB WRITES. The slot is shared by every tab of the site: with the run open in two, each overwrote the other every
+// second, and a run that ended in one was written back by the other. The tab that last started or continued a run owns
+// the slot; an older tab neither writes nor clears it.
+const TAB_KEY = 'autos-run-tab/1'
+let _tab = null
+/** This tab starts or continues the run: the slot is its own from here. */
+export function claimRun (storage = browserStorage()) {
+  const id = Math.random().toString(36).slice(2)
+  try { storage.setItem(TAB_KEY, id); _tab = id } catch { _tab = null }
+}
+/** Has another tab taken the slot since this one claimed it? */
+export function runTaken (storage = browserStorage()) {
+  try { return _tab !== null && (storage.getItem(TAB_KEY) ?? _tab) !== _tab } catch { return false }
+}
+
+/** Write the run. Returns false when storage refused it (blocked, full) or another tab owns it — the caller says so. */
+export function putRun (data, storage = browserStorage()) {
+  if (runTaken(storage)) return false
   try { storage.setItem(KEY, JSON.stringify({ v: RUN_SAVE_VERSION, data })); return true } catch { return false }
 }
 
 /** The saved run, or null. A corrupt or other-version record is DISCARDED (the run is gone — never half-restored). */
-export function loadRun (storage = globalThis.localStorage) {
+export function loadRun (storage = browserStorage()) {
   let raw = null
   try { raw = storage.getItem(KEY) } catch { return null }
   if (raw == null) return null
@@ -38,12 +55,13 @@ export function loadRun (storage = globalThis.localStorage) {
 }
 
 /** Is there a run to continue? */
-export function hasRun (storage = globalThis.localStorage) {
+export function hasRun (storage = browserStorage()) {
   try { return storage.getItem(KEY) != null } catch { return false }
 }
 
 /** Discard the run: a new game over it, or the run's end. */
-export function clearRun (storage = globalThis.localStorage) {
+export function clearRun (storage = browserStorage()) {
+  if (runTaken(storage)) return
   try { storage.removeItem(KEY) } catch { /* blocked → there was nothing to clear */ }
 }
 
@@ -62,7 +80,7 @@ const _validTruck = (t) => !!t?.parts?.fitted
 const _parse = (raw) => JSON.parse(raw.replace(RETIRED, (_, id) => `"${RENAMED[id]}"`))
 
 /** All winning trucks, oldest first; [] when none (corrupt, other version — a bad record is dropped). */
-export function loadTrucks (storage = globalThis.localStorage) {
+export function loadTrucks (storage = browserStorage()) {
   let raw = null, old = null
   try { raw = storage.getItem(TRUCKS_KEY); old = storage.getItem(TRUCK_KEY) } catch { return [] }
   let list = []
@@ -77,13 +95,13 @@ export function loadTrucks (storage = globalThis.localStorage) {
 }
 
 /** Append a winning truck. Returns false when storage refused it. */
-export function putTruck (truck, storage = globalThis.localStorage) {
+export function putTruck (truck, storage = browserStorage()) {
   const trucks = [...loadTrucks(storage), truck]
   try { storage.setItem(TRUCKS_KEY, JSON.stringify({ v: RUN_SAVE_VERSION, trucks })); return true } catch { return false }
 }
 
 /** Winning truck at list index `i`, or null. */
-export const loadTruck = (i, storage = globalThis.localStorage) => loadTrucks(storage)[i] ?? null
+export const loadTruck = (i, storage = browserStorage()) => loadTrucks(storage)[i] ?? null
 
 // ── The mission board's history ─────────────────────────────────────────────────────────────────
 // OfferBoard is a pure function of (seed, roster, creation hour) and the calls made on it, and each

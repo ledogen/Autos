@@ -90,6 +90,48 @@ const memory = () => {
         putRun({ a: 1 }, boom) === false && loadRun(boom) === null && hasRun(boom) === false && (clearRun(boom), true))
 }
 
+// Site data blocked: merely reading globalThis.localStorage throws (Chrome's SecurityError). The defaults must survive it.
+{
+  const { loadSettings, saveSettings, SETTINGS_DEFAULTS } = await import('../src/settings.js')
+  const { localStore } = await import('../src/leaderboard.js')
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get () { throw new Error('Access is denied for this document.') } })
+  let threw = null
+  try {
+    save.claimRun(); clearRun(); loadTrucks(); saveSettings({}); localStore().save('k', [])
+    check('site data blocked: no save, default settings, nothing throws', !hasRun() && loadRun() === null && !putRun({ a: 1 }) && !putTruck({ parts: { fitted: {} } })
+      && localStore().load('k') === null && loadSettings().hints === SETTINGS_DEFAULTS.hints)
+  } catch (e) { threw = e }
+  // the run log's own store (IndexedDB) is made as its module loads, so main.js dies with it: the same throwing getter
+  const wasDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get () { throw new Error('Access is denied for this document.') } })
+  const logUp = await import('../src/run-log.js?blocked').then(() => true, () => false)
+  if (wasDb) Object.defineProperty(globalThis, 'indexedDB', wasDb); else delete globalThis.indexedDB
+  check('…and the run log loads with indexedDB blocked', logUp)
+  if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage
+  check('…a throwing localStorage getter never escapes', threw === null, String(threw))
+}
+
+// Two tabs, one slot: the one that last started or continued the run writes it; the other neither writes nor deletes it.
+{
+  const st = memory(), a = await import('../src/save.js?tabA'), b = await import('../src/save.js?tabB')
+  a.claimRun(st); a.putRun({ from: 'a' }, st)
+  b.claimRun(st)
+  check('two tabs: the older one stops writing', a.runTaken(st) && a.putRun({ from: 'a2' }, st) === false && loadRun(st).from === 'a')
+  check('two tabs: the newer one writes', !b.runTaken(st) && b.putRun({ from: 'b' }, st) && loadRun(st).from === 'b')
+  a.clearRun(st); check('two tabs: a run ending in the older one leaves the newer one its save', hasRun(st))
+  b.clearRun(st); a.putRun({ from: 'a3' }, st); check('two tabs: a run ended in the newer one is not written back', !hasRun(st))
+  a.claimRun(st); check('…and a new game there takes the slot', a.putRun({ from: 'a4' }, st) && b.runTaken(st))
+}
+
+// The writer's own guards, and a save this build cannot restore (main.js; the browser half is not in this gate).
+{
+  const { readFileSync } = await import('node:fs')
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  check('no autosave while a seat is in flight (a tow paid for, the truck not moved yet)', /function _autosave \(\) \{[\s\S]{0,600}_seatsPending > 0/.test(main))
+  check('a resume that throws goes back to the menu, never a hung loading screen', /try \{ _restoreRun\(_pendingResume\) \} catch \(e\) \{[\s\S]{0,400}setTimeout\(_backToMenu\)/.test(main))
+}
+
 // ── 3. the board replays exactly ─────────────────────────────────────────────────────────────────
 const POIS = [
   { id: 'poi:1|2', type: 'momsHouse', modelKey: 'trailerHomeA' }, { id: 'poi:3|4', type: 'larrysHouse', modelKey: 'trailerHomeA' },
