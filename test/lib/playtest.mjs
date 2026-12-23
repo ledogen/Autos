@@ -78,7 +78,7 @@ export const cardStopsDrive = d => !!d && (!d.typed || cardTurns(d) ? /\bstop\b|
 export const flatFrame = (bytes, w = 960, h = 600) => bytes / (w * h) < 0.014
 /** 12-22 fix 6: a chore in words. `did` is what it really did (the page says); the auto shop never claims a purchase nobody made. */
 export const choreWords = c => ({ fuel: 'went to the nearest pump [travel-free], parked, held F until it stopped, released the handbrake to pay',
-  eat: 'ate from the bag where the truck stood (Tab, a slot, use), buying food at the nearest store first if there was none and no job in hand [travel-free]',
+  eat: c.did ?? 'ate from the bag where the truck stood (Tab, a slot, use), buying food at the nearest store first if there was none and no job in hand [travel-free]',
   stock: 'went to the nearest general store [travel-free], parked, bought the day\'s food, checked out',
   sleep: 'went to a flat camp within 600 m of the road if one was there, else 9 m off it [travel-free], pressed Z, parked, slept (to the morning at dusk)',
   service: `went to the nearest auto shop [travel-free], parked, opened Service & parts: ${c.did ?? 'looked, bought nothing'}` })[c.kind] ?? c.kind
@@ -165,11 +165,12 @@ export const drivingStall = S => !S.screens?.length && !S.menus?.length
 export function decide (S, tried = new Set()) {
   // 12-22 (PC 21-30, 8 min and the skip): the game opens the camp card on the PULL of the brake. The Driving AI ends its line parked, so the truck was seated on the site already
   // latched, the box said "park again", and every park step here stood down for a parked truck. At the camp stop a parked truck on a site still has to be parked (parkNow lets go, then pulls).
-  const unparked = !S.parked || (S.campSite && S.tut?.stop === 'camp')
+  const onCamp = !!S.campSite && S.tut?.stop === 'camp'   // lane H6 fix 11: standing on a flat site at the camp stop, how far the objective is does not matter (a 47 % site was driven off for a 14 % one)
+  const unparked = !S.parked || onCamp
   if (S.loading) return { do: 'wait', why: 'a loading screen' }
   if (S.live === false && !S.title && !S.dlg && !S.tutCard) return { do: 'wait', why: 'the run is not live yet' }
   if (S.title === 'root') return pick([btn(S, /^new game$/i)], tried, 'the title screen: new game')
-  if (S.title === 'setup') return pick([btn(S, /^start$/i)], tried, 'the new-game page: start (the seed left blank: random)')
+  if (S.title === 'setup') return pick([btn(S, /^start$/i)], tried, 'the new-game page: start (the seed left blank: a first playthrough gets the tutorial\'s own world)')
   if (S.tutCard?.length) return pick([btn({ buttons: S.tutCard }, /play/i)], tried, 'the tutorial card: play it (a new player)')
   // FEAT-403 round 2 (DEC-804): a live card is read on the move and turns by itself; it asks nothing (run 18-24-39 pressed mom's
   // "Press M for the map" 4 times, the map open and shut), so the HUD's asks go on under it.
@@ -181,7 +182,7 @@ export function decide (S, tried = new Set()) {
   const c = [], text = d?.text ?? ''
   if (d && S.quest) c.push({ do: 'assist', what: 'quest' })   // "park next to it": the marked thing first
   { const left = objectiveLeftM(S.strings)   // "park" with the objective still a distance away: drive the line to its end first (a player rolls on)
-    if (/\bpark\b/i.test(text) && S.gps && left != null && left > PARK_REACH_M) c.push({ do: 'drive', text: 'the line to its end' }) }
+    if (/\bpark\b/i.test(text) && S.gps && left != null && left > PARK_REACH_M && !onCamp) c.push({ do: 'drive', text: 'the line to its end' }) }
   if (/\bstop\b|handbrake|\bpark\b/i.test(text) && unparked) c.push({ do: 'park' })
   // run 5f: Katie's shelf card ("↑ ↓ to the row, Enter to open it") came up with the truck still rolling in, "park Space to shop" on the HUD
   // and no shop open: ↑ ↓ Enter had nothing to act on, 11 min. A card's menu keys with no screen up and a park prompt in reach: park first.
@@ -249,7 +250,7 @@ export function decide (S, tried = new Set()) {
   if (pumpAsk && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card or the objective said pump gas')
   // run 4 fix 4: a park prompt far from the objective (the pump the lesson just paid at) does not beat the GPS line; near it, or with no line, it does
   { const left = objectiveLeftM(S.strings)
-    if ((S.campSite || /\bpark\b/i.test(S.prompt ?? '')) && unparked && !(S.gps && left != null && left > PARK_PROMPT_FAR_M)) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt) }
+    if ((S.campSite || /\bpark\b/i.test(S.prompt ?? '')) && unparked && (onCamp || !(S.gps && left != null && left > PARK_PROMPT_FAR_M))) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt) }
   if (S.makeLocked) return { do: 'wait', why: 'the camp card\'s "make camp" is greyed out while she talks' }   // lane H4: five clicks on it, 12-22
   if (S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => x.act === 'camp-make'); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'the camp card offers "make camp": the one live button') }   // run 3 fix 4
   if (S.campRow && S.tut?.stop === 'camp' && !S.screens?.length && !tried.has(akey({ do: 'assist', what: 'campsite' }))) return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')   // run 3 fix 3: before the GPS line, which won and left toCampsite unrun
@@ -659,6 +660,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(decide(site, seated).do === 'park', 'PC 21-30: parked on a campsite at the camp stop: the brake is pulled again, not the line driven: ' + JSON.stringify(decide(site, seated)))
     ok(decide({ ...site, prompt: 'any other words', strings: ['OBJECTIVE', 'pitch the tent'] }, seated).do === 'park', 'PC 21-30: whatever the box and the objective say')
     ok(decide({ ...site, dlg: { typed: true, waits: true, live: true, text: 'See that bar?', keys: [] } }, seated).do === 'park', 'PC 21-30: her live card over it changes nothing')
+    // lane H6 fix 11 (12-23 11:45): on a 47 % site, the objective still 0.1 mi off: the line was driven to a 14 % one
+    { const far = ['OBJECTIVE', '0.1 mi - the old McGill ranch'], ask = { typed: true, waits: true, text: 'Then park and make camp.', keys: [] }
+      ok(decide({ ...site, strings: far }, seated).do === 'park' && decide({ ...site, strings: far, dlg: ask }, seated).do === 'park' && decide({ ...site, strings: far, dlg: ask, campSite: false }, seated).do === 'drive', 'lane H6: on a flat site at the camp stop the truck parks, however far the objective is') }
     ok(decide({ ...site, campSite: false }, seated).do !== 'park' && decide({ ...site, tut: { phase: 'free' } }).do === 'free', 'PC 21-30: not off a site, and never in free roam (a parked truck stays parked)')
     ok(decide({ ...site, screens: ['camp-panel'], campSite: false, prompt: null, buttons: [{ i: 7, text: 'pitch it', act: 'camp-make' }] }, seated).i === 7, 'PC 21-30: then the camp card\'s make button, by its id') }
   { const camp = { ...base, prompt: 'park Space to make camp', parked: false, strings: ['240 ft Make camp'] }
