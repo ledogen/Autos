@@ -52,8 +52,12 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   // "just press start" mean "replay the same world forever".
 })
 
+/** The browser's key-value storage, or null. With site data blocked, merely READING globalThis.localStorage throws, so no
+ *  function may name it as a default parameter (evaluated outside its own try): the game then never booted. */
+export function browserStorage () { try { return globalThis.localStorage } catch { return null } }
+
 /** The saved settings over the defaults. Unknown keys and wrongly-typed values are dropped. */
-export function loadSettings (storage = globalThis.localStorage) {
+export function loadSettings (storage = browserStorage()) {
   const out = { ...SETTINGS_DEFAULTS }
   try {
     const saved = JSON.parse(storage.getItem(KEY))
@@ -69,6 +73,6 @@ export function loadSettings (storage = globalThis.localStorage) {
 }
 
 /** Persist `s`. A blocked storage loses the save, never the game. */
-export function saveSettings (s, storage = globalThis.localStorage) {
+export function saveSettings (s, storage = browserStorage()) {
   try { storage.setItem(KEY, JSON.stringify(s)) } catch { /* blocked → this session only */ }
 }

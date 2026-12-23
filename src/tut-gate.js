@@ -23,6 +23,7 @@
 // early return.
 
 import { BINDINGS } from './gamepad.js'
+import { TUT } from '../data/dialogue.js'
 
 /** The actions a tutorial step refuses unless its `allow` names them. */
 export const LOCKED = ['inventory', 'damage screen', 'camp', 'recovery', 'abandon job (parked; twice)', 'map: drop / clear the waypoint']
@@ -43,6 +44,24 @@ let stepOf = () => null
  *  own cards'); the inventory and the damage screen do not — left open as a lesson ends, they are not a way to eat the
  *  food or swap the wheels. */
 export const BETWEEN = { allow: ['#svc-screen', '#camp-panel', '#mission-panel', '#recovery-card'] }
+/** While the worst day's flat waits for its tow: recovery stays open, or a recovery card closed by mistake would strand the
+ *  truck — and of its options only the tow to the shop (P3a: the gas station's or the tire service's would skip the shop's lesson). */
+export const TUT_TOW = { allow: ['recovery', '#recovery-card [data-act="towShop"]', '#recovery-card [data-act="towGo"]', '#recovery-card [data-act="towBack"]'],
+  hi: ['#recovery-card [data-act="towShop"]', '#recovery-card [data-act="towGo"]'] }   // FEAT-307: the confirm is part of the lesson
+/** P5: while the pack is the stop (tossed, or fallen off on the way to Larry's) it wears the quest mark between cards too. */
+export const TUT_PACK = { ...BETWEEN, quest: 'pack' }
+const plus = (...a) => ({ allow: [...BETWEEN.allow, ...a] })
+const TUT_FLAT = plus(...TUT['tut-damage'][0].allow), TUT_CAMP = plus('camp'), TUT_EAT = plus(...TUT['tut-campmade'][0].allow)
+/** The step with no card up, from where the tutorial stands. A card plays once, and a resume, a reset or a closed screen can
+ *  leave its stop undone with the card gone: so whatever action the stop still needs is allowed here too, or it is a dead end.
+ *  `stop` main.js _dayStop · `flat` the flat still owed · `place` on a POI's ground (the shop the tow went to) · `camped` a
+ *  made camp is up · `has(key)` the card was heard. */
+export function betweenFor ({ stop, flat, place, camped, has }) {
+  if (flat) return !has('tut-spareflat') ? TUT_FLAT : place ? BETWEEN : TUT_TOW
+  if (stop === 'pack') return TUT_PACK
+  if (stop === 'camp' && has('tut-ranch')) return camped ? TUT_EAT : TUT_CAMP
+  return BETWEEN
+}
 /** The step for `card` (the dialogue card up, or null): a lesson card is its own step; a press-any-key card locks every
  *  card element under it (the click that turns it must not also press what lies beneath: break camp under Katie's talk,
  *  sleep under mom's), and keeps its `hi`; no card, `between`. */

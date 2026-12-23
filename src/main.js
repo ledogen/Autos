@@ -81,12 +81,12 @@ import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   /
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
 import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
-import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
+import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, claimRun, runTaken, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
 import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearbox run setting
 import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
 import './hud-menu.js'                                     // the pad's B-hold icon menu (registers pad.hudMenu)
-import { initTutGate, stepFor, allows, BETWEEN } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
+import { initTutGate, stepFor, allows, betweenFor } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
 import { createVehicleModel } from './vehicle-model.js'
 import { Map2D } from './map2d.js'                       // FEAT-16: 2D top-down map dev/validation overlay
 import { GaugeCluster } from './cluster.js'              // FEAT-49: 1992 Ranger gauge cluster overlay
@@ -2042,10 +2042,11 @@ function _syncContinue () {
   if (note) note.style.visibility = hasRun() ? '' : 'hidden'
 }
 _syncContinue()
-document.getElementById('mm-continue')?.addEventListener('click', () => {
+document.getElementById('mm-continue')?.addEventListener('click', (e) => {
+  e.currentTarget.textContent = 'continue'   // over the last failed load's line (onRegionLive)
   const s = loadRun()
   _syncContinue()
-  if (s) void _startStory(s.seed, s.world, s.gearbox, s)   // null: corrupt or another version — the run is gone
+  if (s) { claimRun(); void _startStory(s.seed, s.world, s.gearbox, s) }   // null: corrupt or another version — the run is gone
 })
 document.getElementById('su-start')?.addEventListener('click', () => { void _startFromSetup() })
 document.getElementById('su-back')?.addEventListener('click', () => document.getElementById('main-menu')?.classList.remove('setup'))
@@ -5330,13 +5331,13 @@ const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
 // bed: at her door that night. The tow's own hours (towHours) land between them.
 const TUT_STAMPS = { pack: 8, larry: 8, snack: 9, camp: 10, home: 17, bed: 21.5, joint: 31 }   // joint: 07:00 next morning (FREE_WILL), DEC-357
 let _waypoint = null  // FEAT-211: { x, z, door, route } while one is set: the road point, its planner stop, the line to it (see _setWaypoint)
-let _evePump = null   // { q, done }: the early fill-up's pump (FEAT-403, DEC-776) while it is due, or null (not saved: a resume skips it)
+let _evePump = null   // { q, done }: the early fill-up's pump (FEAT-403, DEC-776) while it is due, or null (saved: `eve` in _runSnapshot)
 // FEAT-184 stage 4: the flat on the drive home. _eveFlatR is the crow radius round mom's inside which it goes off, once
-// (data/tutorial.js flatRadius: FLAT.alongM along the drive home's line, FEAT-288 P4). Not saved: a resume carries the flat
-// in the damage model.
+// (data/tutorial.js flatRadius: FLAT.alongM along the drive home's line, FEAT-288 P4). Both flags are saved
+// (`eve` in _runSnapshot): re-derived on a resume, the flat came back on a mended tire.
 let _eveFlatR = null, _eveFlat = false, _eveTowed = false   // _eveTowed: stage 5 — the tow happened, it's night
-// FEAT-184 (DEC-151): the evening's tire is on mom — the part once and its fitting once (ServiceCenter onMom). Not saved:
-// a resume mid-evening owes it again.
+// FEAT-184 (DEC-151): the evening's tire is on mom — the part once and its fitting once (ServiceCenter onMom). Saved with the
+// flags above: owed again on a resume, a tire she had paid for never brought the headlights' lesson.
 const _momOwes = { part: true, labour: true, patch: true }   // patch: FEAT-217, the first flat patched at the shop
 let _eveOffAt = null   // _playedS when the truck left the road on the evening, or null on it (the off-road reset)
 // dev handle — test/cdp-smoke.mjs and run-soak read where the tutorial stands (FEAT-184): 'intro' (the firing) · 'card' ·
@@ -5391,8 +5392,7 @@ const _tutDrive = () => _firingDay() || _morningLeg()
  *  tut-abandon, is heard), 'larry' (take it to his), 'snack' (buy the peanuts at the station nearest his), 'pump' (fill
  *  until broke there, DEC-306), 'camp' (make camp in the camping area nearest it and eat; Katie's call ends it),
  *  'home' (the flat, the tow, the shop, her bed); in the morning, 'joint' (the last paycheck). Read off the seen keys,
- *  the truck and the ground (the save carries all three), so a resume lands on the same stop — except the pump, not
- *  saved, which a resume skips. */
+ *  the truck and the ground (the save carries all three, and the pump: `eve`), so a resume lands on the same stop. */
 const _dayStop = () => _morningLeg() ? 'joint'
   : _evePump && !_evePump.done && _gasCallPaid() ? 'pump'   // FEAT-403 (DEC-776): her gas call sends you there first, from the card that says so (FEAT-400), not its ring
   : !dialogueSystem.has('tut-handover') ? 'mom'
@@ -5528,7 +5528,7 @@ function _tossPack () {
 /** FEAT-184 stage 4: the worst day's spare is flat — the jalopy's own, or one granted for the evening. Made so when the
  *  tutorial's drive starts (FEAT-400: the inventory never reads "holding air" first), and again at the flat in case it was
  *  lost since. Remembers a granted one, for _undoWorstDay. */
-let _eveSpare = null   // { granted } once the spare was made flat (not saved: after a resume it reads as the jalopy's own)
+let _eveSpare = null   // { granted } once the spare was made flat (saved: `eve`)
 function _flatSpare () {
   let i = inventorySystem.list().findIndex(r => r.id === 'spareTire'), granted = false
   if (i < 0 && inventorySystem.grant('spareTire', 1, null, 'tutorial') === 'taken') { i = inventorySystem.list().findIndex(r => r.id === 'spareTire'); granted = true }
@@ -5761,9 +5761,9 @@ function _eveningLessons (q, v, stop) {
       _eveFlat = true
       if (!damageModel.flat[0]) { damageModel.flat[0] = true; damageModel.popped.push(0) }   // the bang (drained by the game layer)
       _flatSpare()   // …and the spare is flat too
-      _tut('tut-flat')
     }
   }
+  if (_flatOwed()) _tut('tut-flat')   // outside the bang: a resume with the lesson cut short hears it again
   if (damageScreen.isOpen && damageModel.flat.some(Boolean)) _tut('tut-damage')
   // Stage 5: towed and the tire bought, it's night — the headlights.
   // FEAT-288 P4 (DEC-422): as the tire's check-out lands, not on the shift. The cart fits the tire at once and a highlighted
@@ -5985,7 +5985,7 @@ function _returnToRunWorld () {
   _returnSeed = null
   // QUAL-41 LIFE-01: frozen as data, as putRun freezes a save. _runSnapshot hands out LIVE objects (the wallet, the bag, the
   // alignment) that onRegionLive resets before _restoreRun reads them back, so an unfrozen copy restored the fresh run onto itself.
-  const s = JSON.parse(JSON.stringify({ ..._runSnapshot(), seed, board: null, job: null, paper: null, worldItems: [], campPads: [], pose: null, waypoint: null }))
+  const s = JSON.parse(JSON.stringify({ ..._runSnapshot(), seed, board: null, job: null, paper: null, worldItems: [], campPads: [], camp: null, eve: null, pose: null, waypoint: null }))
   storySystem.exit()
   void _startStory(seed, s.world, s.gearbox, s)
 }
@@ -7851,7 +7851,7 @@ function _updateWorldItems () {
 }
 
 // ── FEAT-288 P5 (§ 5; DEC-422: "it needs to do that thing where it flashes white or maybe it can get a bright aura"):
-// the quest-item mark. The tutorial's step names its target (`quest`, an item id: data/dialogue.js tut-pickup, _TUT_PACK);
+// the quest-item mark. The tutorial's step names its target (`quest`, an item id: data/dialogue.js tut-pickup, tut-gate.js TUT_PACK);
 // the world item of that id wears a thin white beam (the rings' curtain and its upward fade, unlit and not tone-mapped so
 // it reads in her shade and at night; it starts above the item, so it never hides it) and a 1 Hz white pulse on its own
 // materials (FEAT-97's blink) while its body is live. Read off the step every frame and nothing kept: no step (a skip,
@@ -10315,7 +10315,17 @@ const storySystem = new StorySystem({
     setBodyColor(_seedString === TUTORIAL.seed ? _bodyColor.color : paintHex(_runPaint) ?? _bodyColor.color)
     const _logSeries = _pendingResume?.runLog ?? _tutHopLog, _logHow = _tutHopLog ? 'tutorial' : _openingRun ? 'new' : _paperScenario ? 'scenario' : 'resume'
     _tutHopLog = null
-    if (_pendingResume) { _restoreRun(_pendingResume); _pendingResume = null }
+    if (_pendingResume) {
+      // A save this build cannot read (a field missing) threw here and the loading screen never dropped. Back to the menu,
+      // with the save left as it is (_restoring stays set: nothing writes over it) and the button saying so.
+      try { _restoreRun(_pendingResume) } catch (e) {
+        console.warn('[save] the saved run could not be restored', e)
+        _restoring = true; _resumeHold = false
+        document.getElementById('mm-continue').textContent = 'continue (this save could not be loaded)'   // [DEFAULT] words
+        setTimeout(_backToMenu)
+      }
+      _pendingResume = null
+    }
     else if (_paperScenario) { runPaper.tier = PAPER_PARAMS.tiers.length - 1; _seatAt(_larry()) }   // FEAT-62: every rung open (owner 11-06)
     else _seatAt(_joint())
     runLog.start(_logHow, _logSeries)   // FEAT-242 (FEAT-376: a resume appends to its series)
@@ -10589,6 +10599,8 @@ async function _startStory (seed, world = _world(), gearbox = _settings.gearbox,
   _runEnded = false
   _playedS = 0                       // FEAT-146 (a resume puts the saved playtime back in _restoreRun)
   damageModel.fatalImpact = null     // FEAT-146: a fatal hit before the run is not this run's death
+  _restoring = false                 // a resume that threw (onRegionLive) left it set
+  if (!resume && !scenario && !returnSeed) claimRun()
   if (!resume && !scenario && !returnSeed) clearRun()   // FEAT-42: one slot — a new game discards the saved run (a scenario is not a game)
   if (_labActive) exitLab()
   _enterStageLoad('entering the region\u2026', true)   // ahead of enter(), so the world is never on screen mid-reseed
@@ -10763,17 +10775,11 @@ let _restoring = false        // a resume's seat is in flight: the truck is not 
 let _runEnded = false         // the run is over: never write it again (_discardRunSave)
 /** FEAT-288 P2 (src/tut-gate.js): the tutorial's step — null outside it (nothing locked), else the card up (its `allow` /
  *  `hi`, data/dialogue.js; a press-any-key card locks what lies under it, stepFor). Between cards the base lock stands
- *  (tut-gate.js BETWEEN), except while the worst day's flat waits for its tow: recovery stays open then, or a recovery
- *  card closed by mistake would strand the truck — and of its options only the tow to the shop (P3a: the gas station's
- *  or the tire service's would skip the shop's lesson). Installed here, below every name it reads (storySystem,
+ *  plus the action the stop still needs (tut-gate.js betweenFor). Installed here, below every name it reads (storySystem,
  *  _runEnded), so its poll can never touch one before it exists. */
-const _TUT_TOW = { allow: ['recovery', '#recovery-card [data-act="towShop"]', '#recovery-card [data-act="towGo"]', '#recovery-card [data-act="towBack"]'],
-                   hi: ['#recovery-card [data-act="towShop"]', '#recovery-card [data-act="towGo"]'] }   // FEAT-307: the confirm is part of the lesson
-/** P5: while the pack is the stop (tossed, or fallen off on the way to Larry's) it wears the quest mark between cards too. */
-const _TUT_PACK = { ...BETWEEN, quest: 'pack' }
 const _tutStep = () => !_tutDrive() || _runEnded || !storySystem.isActive() ? null
-  : stepFor(dialogueSystem.current(), _dayStop() === 'pack' ? _TUT_PACK
-    : _eveFlat && !_eveTowed && dialogueSystem.has('tut-spareflat') ? _TUT_TOW : undefined)
+  : stepFor(dialogueSystem.current(), betweenFor({ stop: _dayStop(), flat: _flatOwed(), place: _flatOwed() && _atPoi(),
+    camped: _campUi?.mode === 'camp', has: k => dialogueSystem.has(k) }))
 initTutGate(_tutStep)
 
 /**
@@ -10782,6 +10788,7 @@ initTutGate(_tutStep)
  * rig has no offer to re-plan from — so it holds the save at its last pre-job state.
  */
 function _saveBlock () {
+  if (runTaken()) return 'this run is open in another tab'   // save.js claimRun [DEFAULT] words
   if (missionSystem?.isOnJob() && !_jobSnapshot()) return 'finish or cancel the job to save'
   if (paperRouteSystem.isCarrying() && !paperRouteSystem.snapshot()) return 'finish or cancel the job to save'
   // FEAT-212: the cart's work (or a shelf item fitted for a look) is on the truck unpaid — the save from before it stands.
@@ -10902,7 +10909,8 @@ function _resumePaper (sp) {
 /** Overwrite the run save with now — whenever a live, writable run exists. */
 function _autosave () {
   if (_paperScenario) return false   // FEAT-62: the scenario's run is not the player's run — never written over it
-  if (!storySystem.isActive() || storySystem.isEntering() || _restoring || _runEnded || _saveBlock()) return false
+  // A seat in flight: a tow has taken its money and its hours but not moved the truck yet, so the save from before it stands.
+  if (!storySystem.isActive() || storySystem.isEntering() || _restoring || _seatsPending > 0 || _runEnded || _saveBlock()) return false
   return putRun(_runSnapshot())
 }
 setInterval(_autosave, AUTOSAVE_S * 1000)
@@ -11127,6 +11135,9 @@ function _runSnapshot () {
               drivetrain: vs.drivetrain, ignition: vs.ignition, handbrake: vs.handbrake, parked: vs.parked },
     shelves: runShelves, paperTier: runPaper.tier,
     dialogueSeen: dialogueSystem.seen(), campPads: campSystem.camps(), board: _boardLog,
+    camp: campSystem.camps().includes(_campUi?.site?.pad) ? { site: _campUi.site, fireOut: !!_campUi.fireOut } : null,   // the made camp the truck is held at
+    // the worst day's own flags (FEAT-184): what the seen keys and the truck cannot say
+    eve: { pump: _evePump && { done: _evePump.done }, flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes },
     job: _jobSnapshot(), paper: paperRouteSystem.snapshot(),   // FEAT-42 part 2: work in hand
     playedS: _playedS,   // FEAT-146: the summary's playtime
     waypoint: _waypoint && { x: _waypoint.x, z: _waypoint.z },   // FEAT-211: the player's pin (re-snapped and re-planned on resume)
@@ -11160,7 +11171,15 @@ function _restoreRun (s) {
   _renderPaperUI()
   dialogueSystem.restoreSeen(s.dialogueSeen)   // before the handoff, or the run intro plays again
   rockslides.fired = new Set(s.slidesFired ?? [])   // DEC-425
-  for (const pad of s.campPads) { roadSystem?.setCampPads(campSystem.makeCampAt(pad)); _refreshGroundAround(pad) }
+  if (s.eve) {
+    const q = s.eve.pump && _gasShop()
+    _evePump = q ? { q, done: s.eve.pump.done } : null
+    _eveFlat = s.eve.flat; _eveTowed = s.eve.towed; _eveSpare = s.eve.spare
+    Object.assign(_momOwes, s.eve.momOwes)
+  }
+  if (s.camp) for (const pad of s.campPads) {   // no camp up, no bench: a leftover one is free flat ground (_closeCampUi)
+    roadSystem?.setCampPads(campSystem.makeCampAt(pad)); _refreshGroundAround(pad)
+  }
   if (s.board) {   // null: a tutorial's load back keeps the fresh board onRegionLive built
     offerBoard = new OfferBoard({ seed: worldSeed, pois: poiSystem.list(), nowH: s.board.t0H,
                                   region: economySystem.terms().region })
@@ -11189,6 +11208,13 @@ function _restoreRun (s) {
     // autosave (_restoring would stay set and the run would never be written again).
     if (job) try { _reloadCargo(job, s.job) } catch (e) { console.warn('[save] cargo reload failed', e) }
     if (s.waypoint) _setWaypoint(s.waypoint)   // FEAT-211: planned from the truck, so once it is seated
+    if (s.camp) {   // still camped: its card, fire and gear, on the bench dug above (the seat closes every menu, so after it)
+      const site = { ...s.camp.site, pad: campSystem.camps().at(-1) }
+      _campUi = { mode: 'camp', site, moms: false, fireOut: s.camp.fireOut }
+      _enterCampScene(site)
+      if (s.camp.fireOut) campfire.setDead(true)
+      _renderCampUI()
+    }
     _restoring = false
   })
 }

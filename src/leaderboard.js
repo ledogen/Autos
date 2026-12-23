@@ -27,6 +27,8 @@
 //     under the "every world generated cold, no worldgen in saves" rule.
 //   • load() output is treated as untrusted: anything that is not a finite positive time is dropped.
 
+import { browserStorage } from './settings.js'
+
 export const STORE_PREFIX = 'autos-scenario-times/1:'
 export const LEADERBOARD_SIZE = 10
 
@@ -35,7 +37,7 @@ export const LEADERBOARD_SIZE = 10
  * hold junk, as settings.js says: a failed read is an empty board and a failed write keeps the
  * session going without it. load() output is filtered by entries() regardless.
  */
-export function localStore (storage = globalThis.localStorage) {
+export function localStore (storage = browserStorage()) {
   return {
     load: (key) => { try { return JSON.parse(storage.getItem(key)) } catch { return null } },
     save: (key, list) => { try { storage.setItem(key, JSON.stringify(list)) } catch { /* blocked / full */ } },

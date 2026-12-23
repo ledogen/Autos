@@ -64,8 +64,10 @@ export class DialogueSystem {
         this.abort()
     }
 
-    /** FEAT-42: the keys heard this run, for the run save — and back, so a resume replays none of them. */
-    seen () { return [...this._seen] }
+    /** FEAT-42: the keys heard this run, for the run save — and back, so a resume replays none of them. A lesson still
+     *  waiting for its action (`until`) is not heard yet: left out, so a resume teaches it again instead of losing the card
+     *  that says (and, in the tutorial, unlocks) what to do. */
+    seen () { const open = this._queue.slice(this._i).some(c => c.until) ? this._key : null; return [...this._seen].filter(k => k !== open) }
     restoreSeen (keys) { for (const k of keys) this._seen.add(k) }
     /** Has `key` played this run? (FEAT-147: whether the run opened on the firing.) */
     has (key) { return this._seen.has(key) }
@@ -115,6 +117,7 @@ export class DialogueSystem {
         if (!cards?.length) { onDone?.(); return false }
         this.onPlay?.()   // FEAT-395: the first-time hints' hook (main.js)
         this._queue = this._frame(cards)
+        this._key = key
         this._i = 0
         this._onDone = onDone
         return true
