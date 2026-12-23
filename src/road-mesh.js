@@ -15,7 +15,7 @@
  *    per fragment (BUG-28) from an `aMark = vec4(uLat, arcS, q, markEnable)` attribute — a 0.3 m
  *    stripe cannot be painted at ~1.1 m vertex spacing (it smeared into a ~2 m gradient).
  *  - D-02/D-03: roadQuality(arcS, runKey) is one value per arc position, in 500 m stretches. It
- *    drives the marking tier here and pothole severity in road-carve.js.
+ *    drives the marking tier and the asphalt's look here (WEAR_GLSL) and the waviness in road-carve.js.
  *  - D-04: crown + camber are REAL geometry (vertex Y), so computeVertexNormals() returns the
  *    banked normal that physics agrees with.
  *  - T-09-04: zero-length tangent guard (NaN prevention).
@@ -72,6 +72,51 @@ const MARK_CENTER_DASH_PERIOD = 12  // m: centerline dash cycle
 const MARK_CENTER_DASH_ON     = 4   // m: painted length per centerline cycle (4 on / 8 off)
 const MARK_EDGE_DASH_PERIOD   = 12  // m: Mid-tier edge dash cycle
 const MARK_EDGE_DASH_ON       = 8   // m: painted length per Mid-tier edge cycle (8 on / 4 off)
+
+// ── What the asphalt's age looks like (DEC-838) ──────────────────────────────
+// Per fragment, off the same aMark = (uLat, arcS, q): flat tones and hard-edged shapes, no texture, no draw call.
+//   new (q ≥ 0.66)  the dark base, clean · aged (0.33–0.66)  mid gray, thin cracks · old (< 0.33)  pale gray, more cracks,
+//   square darker patches, a ragged edge. The better half of each worn tier had its cracks poured full of tar (a crew seals
+//   a whole stretch at once, so the flag never changes inside one); the worse half's are open, and old ones web.
+// Drawn only: nothing here moves a vertex, so the wheels feel none of it (the waviness is road-carve.js potholeNoise).
+const WEAR_GLSL = /* glsl */`
+// A line of half-width hw at distance d, antialiased; thinner than a pixel → its share of it.
+float rsLine(float d, float hw, float aa) { return (1.0 - smoothstep(hw - aa, hw + aa, d)) * min(1.0, 2.0 * hw / aa); }
+vec3 rsAsphalt(float q, float u, float s, float cracks, float aaL, float aaS) {
+    bool isOld = q < 0.33;
+    vec3 tone = q >= 0.66 ? vec3(0.15, 0.15, 0.17) : (isOld ? vec3(0.335, 0.33, 0.32) : vec3(0.225, 0.225, 0.232));
+    if (q >= 0.66 || cracks < 0.003 || max(aaL, aaS) > 1.5) return tone;   // clean, a pad, or too far off to resolve a crack
+    bool isSealed = q >= 0.5 || (isOld && q >= 0.165);
+    float hw = isSealed ? 0.045 : 0.016, k = 0.0;
+    // across the road: one per 12 m (7 m on old), half of them stopping at the centerline
+    float per = isOld ? 7.0 : 12.0, i = floor(s / per), h = tdHash(vec2(i, 3.7));
+    float d = abs(s - (i + 0.3 + 0.4 * tdHash(vec2(i, 9.1))) * per + (tdVNoise(vec2(u * 0.9, i * 7.3)) - 0.5) * 1.6);
+    k = rsLine(d, hw, aaS) * step(h, 0.8) * (h < 0.4 ? step(0.0, u * (h - 0.2)) : 1.0);
+    // along it: down a wheel path or the lane's joint, in 23 m pieces, each side on its own
+    float side = u < 0.0 ? -1.0 : 1.0, m = floor(s / 23.0), g = tdHash(vec2(m, side * 5.3 + 11.0)), f = s / 23.0 - m;
+    d = abs(abs(u) - (0.6 + 3.4 * tdHash(vec2(m, side * 2.9 + 20.0))) - (tdVNoise(vec2(s * 0.45, side * 9.0 + 30.0)) - 0.5) * 0.9);
+    k = max(k, rsLine(d, hw, aaL) * step(g, isOld ? 0.75 : 0.45) * step(0.5 * g, f) * step(f, 1.0 - 0.4 * g));
+    if (isOld && !isSealed) {   // the crack web: a warped brick net in patches
+        vec2 w = vec2(u, s) + 0.5 * vec2(tdVNoise(vec2(u, s) * 1.7), tdVNoise(vec2(s, u) * 1.7 + 40.0));
+        float row = floor(w.y / 0.55), aa = max(aaL, aaS);
+        float net = min(abs(fract(w.y / 0.55) - 0.5) * 0.55, abs(fract(w.x / 0.7 + 0.5 * mod(row, 2.0)) - 0.5) * 0.7);
+        k = max(k, rsLine(net, 0.013, aa) * step(0.6, tdVNoise(vec2(u * 0.45, s * 0.14 + 7.0))));
+    }
+    vec3 c = mix(tone, isSealed ? vec3(0.03, 0.03, 0.034) : tone * 0.4, k);
+    // a square patch cut in later, darker than the road round it, its joint tarred
+    float n = floor(s / 17.0), pr = tdHash(vec2(n, 31.3));
+    if (pr < (isOld ? 0.6 : 0.15)) {
+        vec2 half2 = vec2(0.7 + 1.1 * tdHash(vec2(n, 41.9)), 0.9 + 2.2 * tdHash(vec2(n, 57.1)));
+        vec2 e = abs(vec2(u - (tdHash(vec2(n, 67.7)) - 0.5) * 5.5, s - (n + 0.5) * 17.0)) - half2;
+        float in2 = (1.0 - smoothstep(-aaL, aaL, e.x)) * (1.0 - smoothstep(-aaS, aaS, e.y));
+        c = mix(c, vec3(0.12, 0.12, 0.132), in2);
+        c = mix(c, vec3(0.03, 0.03, 0.034), in2 * max(rsLine(abs(e.x), 0.05, aaL), rsLine(abs(e.y), 0.05, aaS)));
+    }
+    // old: the edge has broken away into the shoulder
+    if (isOld) c = mix(c, uShoulder, smoothstep(-aaL, aaL, 0.45 * tdVNoise(vec2(s * 1.1, side * 3.0 + 80.0)) - 0.05 - (uRoadHalf - abs(u))));
+    return c;
+}
+`
 
 // ── RoadMeshSystem ────────────────────────────────────────────────────────────
 
@@ -162,6 +207,7 @@ export class RoadMeshSystem {
             uShoulderBump: { value: params.roadShoulderBump    ?? 0.5  },
             // BUG-28: ribbon half-width drives the per-fragment edge-line distance test.
             uRoadHalf:     { value: params.roadHalfWidth       ?? 5    },
+            uShoulder:     { value: new THREE.Vector3(...[16, 8, 0].map((b) => ((params.roadDirtColor >> b) & 0xff) / 255)) },   // = _skirtColor's dirt
         }
         this._material.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, this._roadUniforms)
@@ -177,7 +223,8 @@ export class RoadMeshSystem {
             )
 
             shader.fragmentShader =
-                'uniform float uDetailScale, uNoiseScale, uShoulderBump, uRoadHalf;\n' +
+                '#define ON_DECK ( abs( vColor.r - vColor.g ) < 0.002 && abs( vColor.b - vColor.g * 1.1333 ) < 0.002 )\n' +
+                'uniform float uDetailScale, uNoiseScale, uShoulderBump, uRoadHalf;\nuniform vec3 uShoulder;\n' +
                 'varying vec4 vMark;\n' +
                 // Marking spatial/dash constants baked from the JS module constants above.
                 `const float RS_CENTER_HALF = ${MARK_CENTER_HALF.toFixed(4)};
@@ -194,7 +241,7 @@ export class RoadMeshSystem {
                      float fall = 1.0 - smoothstep(onLen - w, onLen + w, ph);
                      return mix(clamp(rise * fall, 0.0, 1.0), onLen / period, smoothstep(0.5, 1.0, w / period));   // PERF-59: finer than a pixel → its mean
                  }\n` +
-                shader.fragmentShader
+                shader.fragmentShader.replace('void main() {', WEAR_GLSL + 'void main() {')
 
             // FEAT-05 shoulder gravel bump (unchanged — keys off vColor.r - vColor.b, which
             // is still clean dirt-vs-asphalt now that markings are no longer painted into vColor).
@@ -219,6 +266,10 @@ export class RoadMeshSystem {
             shader.fragmentShader = shader.fragmentShader.replace(
                 '#include <color_fragment>',
                 `#include <color_fragment>
+                // BUG-112: in a bore the asphalt's vertex colour carries the bore shade (base green 0.15); the age tone and
+                // the paint take the same factor, or they glow down a dark tube. ON_DECK: the colour IS the asphalt's, not a skirt's.
+                float boreSh = clamp(vColor.g / 0.15, 0.0, 1.0);
+                if (ON_DECK) diffuseColor.rgb = boreSh * rsAsphalt(vMark.z, vMark.x, vMark.y, vMark.w, max(fwidth(vMark.x), 1e-4), max(fwidth(vMark.y), 1e-4));
                 if (vMark.w > 0.003) {
                     // vMark.w is a 0..1 FEATHER, not a binary gate (QUAL-11): 1 on open road,
                     // ramping to 0 over MARK_JUNCTION_FEATHER m into a junction mouth (and 0 on
@@ -236,9 +287,6 @@ export class RoadMeshSystem {
                     centerSpatial *= min(1.0, 2.0 * RS_CENTER_HALF / aaL);
                     edgeSpatial   *= min(1.0, 2.0 * RS_EDGE_HALF / aaL);
                     // Tier brightness + dash gating (matches roadQuality tiers).
-                    // BUG-112: in a bore the asphalt's vertex colour carries the bore shade (base green 0.15);
-                    // the paint takes the same factor, or the stripes glow down a dark tube.
-                    float boreSh  = clamp(vColor.g / 0.15, 0.0, 1.0);
                     float centerB = (q >= 0.66 ? 0.9 : (q >= 0.33 ? 0.65 : 0.3)) * boreSh;
                     float edgeB   = (q >= 0.66 ? 0.9 : 0.65) * boreSh;
                     float edgeGate = q >= 0.66 ? 1.0 : (q >= 0.33 ? rsDash(arcS, RS_E_PERIOD, RS_E_ON) : 0.0);
@@ -252,7 +300,7 @@ export class RoadMeshSystem {
             // BUG-259: no sun deep in a bore. The shade is read back off the asphalt's color as the paint does, and only
             // where the color IS the asphalt's (0.15, 0.15, 0.17) × shade: a dirt skirt keeps its sun, in the open and in a bore.
             shader.fragmentShader = gateSunInBore(shader.fragmentShader,
-                '( abs( vColor.r - vColor.g ) < 0.002 && abs( vColor.b - vColor.g * 1.1333 ) < 0.002 ? vColor.g / 0.15 : 1.0 )')
+                '( ON_DECK ? vColor.g / 0.15 : 1.0 )')
         }
         this._material.customProgramCacheKey = () => 'bug28-road-markings'
     }
@@ -1471,7 +1519,7 @@ export class RoadMeshSystem {
             // all. That was invisible while every junction geometry wrote aMark = 0 (pads are
             // deliberately unmarked); it became visible the moment the deg-2 connector started
             // carrying the centerline across a kink (junction-flow stage 3) and simply never drew.
-            // Re-attach the parent's hook; pads keep their all-zero aMark and stay unmarked.
+            // Re-attach the parent's hook; pads carry no feather in aMark and stay unmarked.
             m.onBeforeCompile = this._material.onBeforeCompile
             // PERF-50: and its cache key. Without it the key was three's default (the hook's source text), so the
             // same shader compiled as a second program set: 10 programs in one frame at the first junction tile.
@@ -1585,7 +1633,9 @@ export class RoadMeshSystem {
             }
             return null
         }
-        return this._buildPadGeometry(ring, samplePadY, params, mouthOf, snap)
+        // DEC-838: a pad wears the mean age of the roads that meet on it.
+        const q = m ? m.legs.reduce((s, l) => s + roadQuality(l.mouthArc, l.runKey, this._worldSeed), 0) / m.legs.length : 1
+        return this._buildPadGeometry(ring, samplePadY, params, mouthOf, snap, q)
     }
 
     /**
@@ -1730,8 +1780,8 @@ export class RoadMeshSystem {
      * behind it fired 0 times in 897 pads over 36 windows (33 seeds) and was cut (QUAL-37); road-pad-fill fails
      * on a trip.
      * Every vertex Y comes from sampleY (the asphalt-top surface → mesh == collision by
-     * construction). Vertex colours = ribbon asphalt base; aMark all-zero → no stripes on the pad
-     * (BUG-28 contract).
+     * construction). Vertex colours = ribbon asphalt base; aMark carries only the age q → no stripes on
+     * the pad (BUG-28 contract).
      *
      * @param {Array<{x:number,z:number}>} ring — simple XZ boundary (open)
      * @param {(x:number,z:number)=>number} sampleY
@@ -1739,9 +1789,10 @@ export class RoadMeshSystem {
      * @param {(p:{x:number,z:number})=>number} mouthOf — leg index whose mouth chord p sits on, −1 if none
      * @param {(p:{x:number,z:number})=>({x:number,y:number,z:number}|null)} snap — the ribbon's own vertex
      *        for a mouth vert (the ribbon-pad weld), else null
+     * @param {number} q — the pad's asphalt quality (road-quality.js), one value for the whole pad
      * @returns {THREE.BufferGeometry|null}
      */
-    _buildPadGeometry(ring, sampleY, params, mouthOf, snap) {
+    _buildPadGeometry(ring, sampleY, params, mouthOf, snap, q) {
         const n = ring.length
         // Both ends on the SAME leg's chord → a mouth edge (no skirt; split to the ribbon's cross-section).
         const onMouth = (p, q) => { const k = mouthOf(p); return k >= 0 && k === mouthOf(q) }
@@ -1760,8 +1811,10 @@ export class RoadMeshSystem {
             const sh = this._road.boreShadeAt ? this._road.boreShadeAt(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]) : 1   // BUG-112
             colors[v * 3] = 0.15 * sh; colors[v * 3 + 1] = 0.15 * sh; colors[v * 3 + 2] = 0.17 * sh
         }
-        // BUG-28: pads share the road shader (reads aMark). All-zero aMark (feather 0) → no stripes.
-        return this._withJunctionSkirt(positions, colors, new Float32Array(V * 4), tris, params,
+        // BUG-28: pads share the road shader (reads aMark): the age q, and no feather → no stripes, no cracks.
+        const marks = new Float32Array(V * 4)
+        for (let v = 0; v < V; v++) marks[v * 4 + 2] = q
+        return this._withJunctionSkirt(positions, colors, marks, tris, params,
             (a, b) => onMouth(verts[a], verts[b]))
     }
 }
