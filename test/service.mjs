@@ -41,7 +41,7 @@ import { DamageModel } from '../src/damage.js'
 import { InventorySystem, runInventory } from '../src/inventory.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
-import { repairTargets, goalOf, goalFrom } from '../src/service.js'
+import { repairTargets, goalOf, goalFrom, nextPart } from '../src/service.js'
 import { runShelves } from '../src/shop-stock.js'
 import { readFileSync } from 'node:fs'
 import { worstUnder, ServiceScreen } from '../src/service-screen.js'
@@ -539,6 +539,14 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
       runShelves.shops = { x: { slots: [], tier: { tireSport: { id: 'tireSport', cond: 0.5, expiresAt: 20 } }, rolledTo: 10 } }
       check('goals: "from $N" is the cheapest qualifying thing on sale now', fresh === std && goalFrom('tires', 10) === p / 2 && goalFrom('tires', 21) === std
         && ['eat', 'camp', 'truck'].every(k => goalFrom(k, 10) > 0 && goalFrom(k, 10) < 100) && JSON.stringify(runShelves.rot) === rot, `${fresh} ${goalFrom('tires', 10)}`)
+      runShelves.shops = was }
+    // FEAT-400: after "upgrade the truck" the list names the next part: the V6 until it is in or aboard, then the cheapest real step up
+    { const was = runShelves.shops; runShelves.shops = {}
+      const jal = { engine: 'engineI4', exhaust: 'exhaustMod', springs: 'springsOEM', brakesFront: 'brakesFrontSport', brakesRear: 'brakesRearOEM' }
+      const first = nextPart(jal, [], 10), v6 = { ...jal, engine: 'engineStock' }, then = nextPart(v6, [], 10)
+      check('goals: the next part is the V6 for a truck on the four-cylinder, and buying it counts as an upgrade', first?.id === 'engineStock' && goalOf('buyAndFit', 'engineStock') === 'truck', first?.id)
+      check('goals: with the V6 in, or in the bed, the cheapest part better than its socket holds, never one owned', then && then.id !== 'engineStock' && PARTS[then.id].slot !== 'exhaust'
+        && nextPart(jal, ['engineStock'], 10).id === then.id && nextPart(v6, [then.id], 10)?.id !== then.id, then?.id)
       runShelves.shops = was }
     const ticks = [], said = []
     let w = 100

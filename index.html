@@ -583,8 +583,10 @@
       transform: translate(-50%, 28px);
       font-family: var(--font);
       font-size: 16px;
-      color: var(--r-paper);
-      text-shadow: 0 1px 3px #000;
+      color: var(--r-ink);
+      background: var(--card-bg);   /* FEAT-400: its words wear the paper palette's inks, unreadable straight on the scenery */
+      border: 2px solid var(--line-card);
+      padding: 4px 12px;
       pointer-events: none;
       z-index: 97;
       white-space: nowrap;
@@ -1546,7 +1548,7 @@
     #job-g .jg-val { grid-column: 2; order: 2; margin: 0; font-size: 13px; font-weight: 700; color: var(--r-ink); }
     #job-g .jg-col:last-child .rt-label { order: 1; }
     #job-g .jg-col:last-child .jg-bar { order: 3; }
-    #job-g .jg-next { grid-column: 2 / -1; order: 3; margin-top: -17px; font-size: 13px; color: var(--r-dim); white-space: nowrap; }   /* DEC-823: "−10% pay · next dock under 85%" */
+    #job-g .jg-next { grid-column: 2 / -1; order: 3; margin-top: -17px; font-size: 13px; color: var(--r-dim); white-space: nowrap; }   /* DEC-823: "−10% pay · next cut below 85%" */
     #job-g .jg-next.jg-hit { color: var(--r-red); animation: rt-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
     #job-g .jg-col:first-child .rt-label { order: 4; }
     #job-g .jg-col:first-child .jg-bar { order: 5; margin-bottom: 14px; }

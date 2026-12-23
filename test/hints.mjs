@@ -17,6 +17,9 @@ initHints(el, () => on)
   while (timers.length) timers.shift()()   // drain: the anchored hint's show + gap timers
   initHints(el, () => on) }
 
+{ const main = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  check(main.includes("if (!store && !_tutDrive() && inventorySystem.list().some(r => r.flat)) hintFire('spareFlat')") && main.includes("l.m === 'patchOwned')) hintUse('spareFlat')"),
+    'FEAT-400: a flat spare at the auto shop in free play brings its hint, and patching it retires it') }
 hintFire('offers'); check(el.cls.has('on') && el.innerHTML.includes('to flip between the offers') && el.innerHTML.includes('h-pad'), 'the first hint did not show')
 hintFire('camp'); check(!el.innerHTML.includes('cook'), 'a second hint stacked on the first')
 check(hintsSeen().length === 3, `(due, offers, camp) the queued hint counts as seen: ${hintsSeen().length}`)

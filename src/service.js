@@ -65,11 +65,21 @@ export function goalOf (m, id) {
     const p = PARTS[id]
     if (!['buyAndFit', 'exchange', 'fitFromInventory', 'swapPair'].includes(m) || !p || p.family === 'old') return null
     if (p.slot === 'tire') return 'tires'   // DEC-830: any tire that is not an Old one is a better tire, a stock one too
-    return p.family === 'oem' ? null : 'truck'
+    return p.family === 'oem' && id !== SWAP ? null : 'truck'
 }
+/** The jalopy's engine swap, on every auto shop's shelf (data/parts.js): the V6 over the four-cylinder. */
+const SWAP = 'engineStock'
 /** The cheapest shelf price now ($, before the day tier) that would tick goal `k`: the HUD list's "from $N". */
 export const goalFrom = (k, nowH) => Math.min(...onSale(nowH)
     .filter(e => goalOf('buyToInventory', e.id) === k || goalOf('buyAndFit', e.id) === k).map(shelfPrice))
+/** FEAT-400: the next part worth saving for once "upgrade the truck" is ticked, a shelf entry or null: the engine swap until it is
+ *  in, then the cheapest part on sale better than what its socket holds. `fitted`: socket -> part id; `owned`: the ids aboard. */
+export function nextPart (fitted, owned, nowH) {
+    const worth = (id) => PARTS[id]?.slot !== 'engine' && ['oem', 'old'].includes(PARTS[id]?.family) ? 0 : PARTS[id]?.price ?? 0
+    const up = onSale(nowH).filter(e => goalOf('buyAndFit', e.id) === 'truck' && !owned.includes(e.id)
+        && socketsFor(e.id).some(s => worth(e.id) > worth(fitted[s]))).sort((a, b) => shelfPrice(a) - shelfPrice(b))
+    return up.find(e => e.id === SWAP) ?? up[0] ?? null
+}
 /** An inventory row as what it is, not where it is. */
 const rowKey = (r) => { if (!r) return null; const { index, key, ...rest } = r; return JSON.stringify(rest) }
 

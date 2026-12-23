@@ -336,8 +336,8 @@ export const TUT = {
 
 // ── FEAT-396 (DEC-826): the free-play story beats ───────────────────────────────────────────────
 // Main beats, every run, short, live cards over the drive (DEC-695); src/story-beats.js says when, main.js _beatTick plays
-// them. World and character, never an instruction (DEC-692). "owner" = his words (DEC-714 / DEC-715), capitals and a full stop
-// added, his spelling kept (DEC-277); [DEFAULT] = a lane's draft of 2026-12-22 for him to edit. {deeds} / {dir}: main.js _fillCamp.
+// them. World and character, never an instruction (DEC-692). "owner" = his words (DEC-714 / DEC-715), capitals, a full stop
+// and an apostrophe added; [DEFAULT] = a lane's draft of 2026-12-22 for him to edit. {deeds} / {dir}: main.js _fillCamp.
 const HANG = `You're getting the hang of this. It's a wonder you ever decided to work at that burger shop in the first place.`   // owner
 export const BEATS = {
     'beat-firstjob': [
@@ -390,9 +390,6 @@ export const CAMP_GATE = `{deeds} good deeds and you're in.<br>the expedition is
 
 /** FEAT-148 (owner, 2026-10-31): the midnight overlay's words — the pressure is rising. The owner's lines. */
 export const MIDNIGHT = { main: 'Supplies are drying up', sub: 'costs keep rising' }
-
-/** FEAT-103: the eight words for a bearing, clockwise from north (0° = −Z, the map's up). */
-export const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
 
 /** Sequence keys for DialogueSystem.play()'s once-per-run gate. TUT's keys are their own. */
 export const DLG = {

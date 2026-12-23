@@ -101,7 +101,7 @@ import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_M
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS, knockSpec, satPieces } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
-import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, missionDockLines, dockAt, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
+import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, missionDockLines, dockAt, expeditionGrade, gradePoints, econDayOf, dayTier } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
 import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD color tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
@@ -109,7 +109,7 @@ import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
 import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
-import { ServiceCenter, goalFrom } from './service.js'              // SM-3: repairs and part swaps at an auto shop
+import { ServiceCenter, goalFrom, nextPart } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
 import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
 import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
@@ -118,7 +118,7 @@ import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, s
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
-import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
+import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, itemPrice, deedRule, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
@@ -127,7 +127,7 @@ import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatSc
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { beatDue, shopBeat } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
-import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
+import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
 import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
@@ -3703,7 +3703,7 @@ function _updateFragileG (dt) {
     _jgDock = d.pct
     _jgEls.next.classList.remove('jg-hit')
     if (d.pct) { void _jgEls.next.offsetWidth; _jgEls.next.classList.add('jg-hit') }   // restart the CSS animation
-    _jgEls.next.textContent = [d.pct && `−${d.pct}% pay`, d.next && `next dock under ${Math.round(d.next * 100)}%`].filter(Boolean).join(' · ')
+    _jgEls.next.textContent = [d.pct && `−${d.pct}% pay`, d.next && `${d.pct ? 'next cut' : 'pay drops'} below ${Math.round(d.next * 100)}%`].filter(Boolean).join(' · ')
     _jgEls.dock.style.display = d.next ? '' : 'none'
     _jgEls.dock.style.setProperty('--jg-pos', d.next ?? 0)
   }
@@ -4635,7 +4635,7 @@ const serviceCenter = new ServiceCenter({
   locked: (e) => _snackLock(e),   // DEC-356: the tutorial's snack stop sells the peanuts alone
   mealNote: (h) => _mealNote(h),
   goal: (k) => { if (!_tutDrive()) runEconomy.goals[k] = true },   // FEAT-403 (DEC-805): the tutorial's own buys (peanuts, mom's tire) tick nothing
-  paid: (lines, spend) => _shopBeat(shopBeat(lines.map(l => ({ m: l.m, goal: l.goal, tire: PARTS[l.id]?.slot === 'tire', family: PARTS[l.id]?.family })), spend, k => dialogueSystem.has(k))),   // FEAT-396
+  paid: (lines, spend) => { if (lines.some(l => l.m === 'patchOwned')) hintUse('spareFlat'); _shopBeat(shopBeat(lines.map(l => ({ m: l.m, goal: l.goal, tire: PARTS[l.id]?.slot === 'tire', family: PARTS[l.id]?.family })), spend, k => dialogueSystem.has(k))) },   // FEAT-396
   onMom: (id, k) => _firingDay() && _momOwes[k] && (k === 'patch' ? id === 'patch' : id === 'spareTire' || PARTS[id]?.slot === 'tire'), useMom: (id, k) => { _momOwes[k] = false },
   onChange: () => serviceScreen.render(),
 })
@@ -4752,6 +4752,7 @@ function _serviceInReach () {
 function _openShop (shop) {
   _servicePoi = shop
   const store = shop.type !== 'autoShop'
+  if (!store && !_tutDrive() && inventorySystem.list().some(r => r.flat)) hintFire('spareFlat')   // FEAT-400
   serviceScreen.open(_tutWork(shop.id) ? 'Work' : offerBoard?.poiName(shop.id) ?? (store ? 'Store' : 'Auto shop'), store)
   return store
 }
@@ -5278,7 +5279,7 @@ missionSystem = new MissionSystem({
     // less its cost with the item (the mp-item button). Nothing is granted here. A dine-in meal (the dinner
     // invitation) is never stowed: 'dinner' marks it, and staying is the same choice. The cost is capped at
     // this payout (owner, 2026-11-13), so the choice never goes below $0.
-    if (s.award) { s.award.cost = itemCost(s.award.rewardId, s.payout); s.award.stowed = mission.bonus.dineIn ? 'dinner' : null }
+    if (s.award) { s.award.cost = Math.min(s.payout, mission.bonus.cost ?? itemCost(s.award.rewardId)); s.award.stowed = mission.bonus.dineIn ? 'dinner' : null }
     if (mission?.offerId) offerBoard?.complete(mission.offerId, daySystem.clockH())
     return s
   },
@@ -5293,8 +5294,8 @@ missionSystem = new MissionSystem({
  *  direction from the spawn and its deed gate filled in. */
 function _fillCamp (cards) {
   const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), r = storySystem.region()
-  const deg = c && r ? (Math.atan2(c.x - r.x, -(c.z - r.z)) * 180 / Math.PI + 360) % 360 : 0
-  return cards.map(card => ({ ...card, text: card.text.replace('{dir}', COMPASS[Math.round(deg / 45) % 8])
+  const dir = c && r ? bearingWord(c.x - r.x, c.z - r.z) : 'north'
+  return cards.map(card => ({ ...card, text: card.text.replace('{dir}', dir)
     .replace('{deeds}', String(ECONOMY_PARAMS.campDeeds)) }))
 }
 const _runIntro = () => _fillCamp(RUN_INTRO)
@@ -6429,12 +6430,6 @@ function _syncHaulPick (pick) {
   ].filter(Boolean).join(' &middot; ')
 }
 /** FEAT-114: a bonus gate as the result card states it — the count on haul, never a letter. */
-/** R-09: what a FULL deed needed on this job, as the result card names a miss or a half. */
-function _missionDeedNeed (j) {
-  if (j.bundles) return `${rankTable('haul', j.terms?.region ?? 1, 'firewood').B}+ bundles`
-  if (_missionKind(j) === 'freight') return `a ${formatMass(rankTable('freight', j.terms?.region ?? 1).B)}+ load`
-  return 'B or better'
-}
 /** The job's kind for gateLine: 'haul' | 'freight', or null for a job ranked on time. */
 function _missionKind (j) {
   return j.bundles ? 'haul' : j.cargoKg && !j.fragile ? 'freight' : null   // FEAT-267: demolition is courier's (DEC-399); DEC-822: so is fragile
@@ -6534,7 +6529,6 @@ function _planOne (o, exclude) {
     // the bonus it carries, and its cash multiplier (a bonus offer pays BONUS_PAY_MULT of the line).
     m.offerId = o.id
     m.line = s.line ?? null   // FEAT-103: a requisition line — settles as a line, never pays
-    m.bonus = s.bonus
     // FEAT-114: a haul's spec pays PER PIECE; the plan assumes the whole stock until the picker
     // sets the real count at accept (bundles + payMult are rewritten there).
     m.payMult = s.stock ? s.payMult * s.stock : s.payMult
@@ -6569,6 +6563,7 @@ function _planOne (o, exclude) {
     // The pickup wait (the tire change) runs on the job's clock, so par carries it (owner,
     // 2026-10-22) — and pay rides par like any other par time.
     if (s.atPickup) m.par += s.atPickup.min / 60 * secPerGameH()
+    m.bonus = s.bonus && { ...s.bonus, cost: itemPrice(s, m.par, economySystem.terms().payTier, economySystem.terms().region) }   // on the finished par: the card's own figure
   }
   return m
 }
@@ -8410,7 +8405,7 @@ function _renderCampUI () {
       body.innerHTML = `<span class="cp-stat">Camp Vibe ${(vibe * 100) | 0}%</span>`
         + ` &middot; <span class="cp-flat">${ground}</span>`
         + (vista ? ` &middot; <span class="cp-view">${vista}</span>` : '')
-        + ` &middot; <span class="cp-trees">${st.site.trees} trees</span>`
+        + ` &middot; <span class="cp-trees">${st.site.trees} tree${st.site.trees === 1 ? '' : 's'}</span>`
         // No water ⇒ the word is simply absent. A grayed "fishable" would read as a broken promise.
         + (st.site.waterFound ? ' &middot; <span class="cp-water">fishable</span>' : '')
         + _campPerks(st.site).map(l => `<br><span class="cp-perk">${l}</span>`).join('')   // FEAT-312
@@ -8562,7 +8557,7 @@ const _rankGap = (next) => next ? ` <span class="mp-dim">&middot; ${rankGapLine(
  *
  * `base`/`tip`/`spot` are dollars to the cent, all printed through formatMoney.
  */
-function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, intact = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
+function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, intact = null, gate = null, deedNeed = null, letter = null, offBooks = false, site = null }) {
   // N-04 / FEAT-131 (owner, 2026-10-24: "yes pls build it"): the rows LAND in the promise order — what
   // was delivered, the base, the tip, the deed — a beat apart (.mp-reveal, one delay per row). The
   // cash tip counts up and the deed tally ticks from the old total to the new (_revealResult).
@@ -8576,9 +8571,9 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
   const tally = `<span class="mp-dim" data-tally="${goal(halfNow)}">· ${goal(halfNow - points * 2)}</span>`
   const deed = points > 0
     ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${deedLabel(points)} deed</span>`
-        + (points < 1 && deedNeed ? ` <span class="mp-dim">(1 needed ${deedNeed})</span>` : '') + ` ${tally}`)
+        + (points < 1 && deedNeed ? ` <span class="mp-dim">(${deedNeed})</span>` : '') + ` ${tally}`)
     : offBooks ? beat(`<br><span class="mp-dim">off the books &middot; no deed on offer</span>`)   // BUG-332: deeds:'none' never offered one
-    : deedNeed ? beat(`<br><span class="mp-bad">no deed</span> <span class="mp-dim">(needed ${deedNeed})</span> ${tally}`) : ''
+    : deedNeed ? beat(`<br><span class="mp-bad">no deed</span> <span class="mp-dim">(${deedNeed})</span> ${tally}`) : ''
   // FEAT-88: the load's count, answered — and N-08: what became of the rest, so a short count has a cause.
   const spilled = haul ? haul.loaded - haul.aboard : 0
   return (haul ? beat(`<br><span class="mp-dim">Firewood delivered</span> <span class="mp-pay">${haul.aboard} / ${haul.loaded}</span>`
@@ -8590,7 +8585,7 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
     // fragile job's whole pay (DEC-823; no line without a dock), then the optional item (FEAT-199).
     + beat(`<br><span class="mp-dim">Base pay</span> <span class="mp-pay">$${formatMoney(base)}</span>`
         + (site ? ` <span class="mp-dim">paid per target</span>` : ''))   // DEC-403: already in the wallet, a share a hit
-    + row('Speed tip', formatMoney(tip), ` data-countup="${tip}"`)
+    + row(letter === 'D' ? 'Tip' : 'Speed tip', formatMoney(tip), ` data-countup="${tip}"`)
     + (damage ? beat(`<br><span class="mp-dim">${damage[0]} &middot;</span> <span class="mp-pay mp-bad">${damage[1]}</span>`) : '')
     + (intact ? beat(`<br><span class="mp-dim">${intact}</span>`) : '')
     + (spot != null ? row('Accuracy bonus', formatMoney(spot)) : '')
@@ -8796,7 +8791,7 @@ function _renderMissionUI () {
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
                        damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), intact: intactLine(r.health), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
-                       deedNeed: _missionDeedNeed(m.mission), offBooks: m.mission?.deeds === 'none' })
+                       deedNeed: deedRule(_missionKind(m.mission), m.mission?.deeds, m.mission?.terms?.region), letter: r.letter, offBooks: m.mission?.deeds === 'none' })
           : (m.mission?.fromPoi ? '' : `<br><span class="mp-dim">test job &mdash; no pay</span>`))
       if (paid && !r.line) _revealResult(body, r.letter)   // N-04: the staged reveal — tip count-up, deed tally tick
       // The result card is two actions: retry · continue (R-31, owner 2026-10-24: no "back to free roam"
@@ -8983,7 +8978,7 @@ function _renderPaperUI () {
         + `${Math.round(r.meanAccuracy * 100)}% <span class="mp-dim">accuracy</span>`
         // The same rows the POI result card shows (_payRows), plus the accuracy bonus — a third
         // payment, banked as the papers landed. Showing only the settlement would look like a pay cut.
-        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award })
+        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award, letter: r.letter })
         + (r.advanced
           ? `<br><span style="color:var(--money)">Larry&rsquo;s giving you a bigger route &mdash; ${r.nextTier} houses next time</span>`
           : '')
@@ -9294,8 +9289,14 @@ const GOALS = [['eat', 'buy something to eat'], ['camp', 'get better camping gea
 function _goalsHtml (goal) {
   const o = _campOffer()
   if (!goal || (o && o !== 'deeds') || _tutDrive()) return ''
-  const from = (k) => formatMoney(Math.round(goalFrom(k, daySystem.clockH()) * economySystem.tierNow() * 100) / 100)
-  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}, from $${from(k)}</span>`).join('')}</span>`
+  const now = daySystem.clockH(), tier = economySystem.tierNow(), day1 = dayTier(econDayOf(1))
+  const cost = (p) => Math.round(p * tier * 100) / 100
+  // FEAT-400: the truck line does not end at the first part: the next one, by name and price
+  const part = runEconomy.goals?.truck ? nextPart(runParts.fitted, inventorySystem.list().map(r => r.id), now) : null
+  const next = part && `${economySystem.money() >= cost(shelfPrice(part)) ? 'you can buy' : 'save for'} the ${shelfName(part)}, $${formatMoney(cost(shelfPrice(part)))}`
+  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}, from $${formatMoney(cost(goalFrom(k, now)))}</span>`).join('')}`
+    + (next ? `<span>\u00b7 ${next}</span>` : '')
+    + (tier > day1 ? `<span>prices are up ${Math.round((tier / day1 - 1) * 100)}% since day 1</span>` : '') + '</span>'   // the midnight rise (MIDNIGHT): a price that moved says why
 }
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode
@@ -9354,8 +9355,8 @@ function _acceptOffer () {
   if (j?.targets && missionSystem.isOnJob()) _placeSite(j)   // FEAT-65: the site stands from accept
 }
 /**
- * FEAT-199: the result card's item button — the item and what it takes off the cash (its cost, capped at the pay), as the
- * offer writes it: "Duffel (−$10.00)" (DEC-254). Disabled while the truck has no room (it says so; the inventory's onChange re-syncs it once room is
+ * FEAT-199: the result card's item button — the item and the cash left with it, beside "take $10.79": "take Burger + $9.03"
+ * (FEAT-400: two things to have, not a price to pay). Disabled while the truck has no room (it says so; the inventory's onChange re-syncs it once room is
  * made). A full truck still takes the cash.
  */
 /** DEC-310: the cooking kit stands over the fire — camp is made and the equipped pack holds it (what campGear renders). */
@@ -9368,7 +9369,7 @@ function _syncItemChoice () {
     const aw = r?.award
     if (!b || !aw || aw.stowed) continue
     const room = inventorySystem.fits(aw.rewardId)
-    b.innerHTML = room ? `take ${aw.name} (\u2212$${formatMoney(aw.cost)})` : `no room for the ${aw.name} ${keycap('Tab', false)}`
+    b.innerHTML = room ? `take ${aw.name} + $${formatMoney(r.payout - aw.cost)}` : `no room for the ${aw.name} ${keycap('Tab', false)}`
     b.disabled = !room
   }
 }
