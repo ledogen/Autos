@@ -540,15 +540,16 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
       check('goals: "from $N" is the cheapest qualifying thing on sale now', fresh === p && goalFrom('tires', 10) === p / 2 && goalFrom('tires', 21) === p
         && ['eat', 'camp', 'truck'].every(k => goalFrom(k, 10) > 0 && goalFrom(k, 10) < 100) && JSON.stringify(runShelves.rot) === rot, `${fresh} ${goalFrom('tires', 10)}`)
       runShelves.shops = was }
-    const ticks = []
+    const ticks = [], said = []
     let w = 100
-    const g = new ServiceCenter({ ...svc, money: () => w, spend: ($) => { if ($ > w + 1e-9) return false; w -= $; return true }, goal: (k) => ticks.push(k) })
+    const g = new ServiceCenter({ ...svc, money: () => w, spend: ($) => { if ($ > w + 1e-9) return false; w -= $; return true }, goal: (k) => ticks.push(k), paid: (lines, spend) => said.push([lines.map(l => l.id).join("+"), spend]) })
     stock(['bagOfPeanuts'], ['tireSport'], ['bedroll'])
     g.queue('buyToInventory', [0], 'peanuts'); g.queue('buyAndFit', [1, 'tireFL'], 'tire')
     check('goals: nothing ticks on queue, nor on a discard', ticks.length === 0 && (g.discard(), ticks.length === 0))
-    stock(['bagOfPeanuts'], ['tireSport'], ['bedroll'])
+    stock(['bagOfPeanuts'], ['tireSport'], ['blanket'])
     g.queue('buyToInventory', [0], 'peanuts'); g.queue('buyAndFit', [1, 'tireFL'], 'tire'); g.queue('buyToInventory', [2], 'bed')
     check('goals: checkout ticks each paid line\'s goal', g.checkout() && ticks.join() === 'eat,tires,camp', ticks.join())
+    check('FEAT-396: the shopkeeper hears one paid cart: what was in it and what it cost', said.length === 1 && said[0][0] === 'bagOfPeanuts+tireSport+blanket' && near(said[0][1], 100 - w), JSON.stringify(said))
 }
 
 // FEAT-244: every level of the Maintenance tree wears the worst condition under it — a flat tire (0) reaches its
