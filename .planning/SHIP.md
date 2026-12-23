@@ -89,6 +89,21 @@ All on main, checked by gates; the full smoke and pad test passed at a04a3318 (b
 - `cdp-smoke` and `pad-e2e` on 8df53994, 12-22 16:50: PASS, 51 steps, zero console errors; pad test ALL OK on the first run.
 - Post-alpha by the owner's call: animals, traffic (DEC-821).
 
+## 1d. The token burn before the 12-24 reset (DEC-825)
+
+Four read-only audits ran 12-22 evening; reports in `wip/audit/` (git-ignored): `a1-jobs.md` (0 hard locks, 2 soft, 3 money,
+3 leaks; worst: a shop's Jobs button replaces the job in hand), `a2-truck-money.md` (worst: the shop's quick keys give gas and
+food free over an unpaid cart; a stuck truck on a POI's ground gets no tow chip), `a3-save-day-camp.md` (4 hard locks: two in
+the tutorial after quit and continue, at the camp lesson and at the scripted flat; the game does not boot with site data
+blocked), `t1-text-truth.md` (6 wrong, 12 half true, 4 stale names; pad players are told to press J).
+Fix lanes running from 19:10: FX1 jobs, FX2 truck and money, FX3 text, FX4 save and resume; plus S1, a headless many-seed
+world sweep (`test/world-sweep.mjs`). All touch `src/main.js`: land one at a time, then ONE full smoke and pad test.
+For the owner: R is a free tow (DEC-321 leaves it to them; do not remove R before FX2's tow-chip fix); the frozen lines the
+text audit flags (list in FX3's report); a reload during the final mission drops the attempt (FEAT-326).
+The PC's night (02:00 to 17:45 on 12-23): the sweep, then playtests back to back. It needs the owner's yes in the PC session's
+window; a one-shot check-in at 01:42 sends the bundle and the commands. Reviews of that batch may carry four readers
+(`tools/extra-readers.mjs` in the session scratchpad adds a racing fan and a casual player).
+
 ## 2. Release (after the builds land)
 
 | Step | Who | Status |
