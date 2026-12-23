@@ -83,7 +83,8 @@ All on main, checked by gates; the full smoke and pad test passed at a04a3318 (b
   no wrong-way toast over a phone call; the gas objective flips on Mom's "Pull up at a pump" card. Shots in `wip/polish/w3/`.
   Left alone by standing records: "want's" / "dont" (DEC-277), "break camp" (DEC-747), the rank line (DEC-567), the two M prompts
   (DEC-148, DEC-782), the wallet topped up TO $10 (DEC-802), a tip at D (DEC-572).
-- Running 12-22 17:50: `cdp-smoke` + `pad-e2e` on 55fe8041, then a 60-minute playtest from the Mac's spare checkout.
+- `cdp-smoke` and `pad-e2e` on 55fe8041, 12-22 18:22: PASS, 51 steps, zero console errors; pad test ALL OK.
+- Running 12-22 18:25 to 19:30: a 60-minute playtest of 55fe8041 from the Mac's spare checkout (`../CarGame-play/wip/playtest/`); its log is `playtest-55fe.log` in the session scratchpad.
 - Katie's two lines that said fragile cargo in one piece "is all that matters" now say damage comes out of the pay (5656dfde; a draft for the owner to edit).
 - `cdp-smoke` and `pad-e2e` on 8df53994, 12-22 16:50: PASS, 51 steps, zero console errors; pad test ALL OK on the first run.
 - Post-alpha by the owner's call: animals, traffic (DEC-821).
