@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, preSkipStep, closeStall, frameWaits, keyToPress, cardStopsDrive, cardTurns, flatFrame, choreWords, withBtnSig, tutorialOnlyFill, stallWatch, clock, STALL_M, towAllowed, clickAgain, driveStep, loopGuard, LOOP_MAX, LOOP_ROUNDS, onPad, lineReversed, keyNamed, noteSeen, seatHolds } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, preSkipStep, closeStall, frameWaits, keyToPress, cardStopsDrive, cardTurns, flatFrame, choreWords, withBtnSig, tutorialOnlyFill, stallWatch, clock, STALL_M, towAllowed, clickAgain, driveStep, loopGuard, LOOP_MAX, LOOP_ROUNDS, onPad, lineReversed, lineBehind, stillReading, PUMP_REACH_M, keyNamed, noteSeen, seatHolds } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -342,7 +342,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const fails = {}   // run 3 fix 8: kind → { n: failures in a row, until: wall ms }; a chore failed NEED.benchAfter times in a row sits out NEED.benchedMs
   const benched = () => Object.keys(fails).filter(k => fails[k].n >= NP.NEED.benchAfter && Date.now() < fails[k].until)
   const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0, n: r.n ?? 1, spoil: r.spoilH ?? null })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort(NP.eatOrder)   // run 5c fix 6: what spoils soonest first
-  const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, dropM: A.jobPoly?.length ? Math.hypot(A.jobPoly.at(-1).x - vs.position.x, A.jobPoly.at(-1).z - vs.position.z) : null, dueH: A.job?.dueH ?? null, clockH: d.clockH(), oil: window.__damage?.get('oil'), benched: benched(), serviced: !!A.serviced, wear: wornNow(), look: PT && !A.modsSeen, flat$: NP.flatCost(corners()), upgrade: PT && !A.upgraded && Date.now() > (A.upgradeAfter ?? 0), jobs: !!JOBS, sleepFirst: !!A.sleepFirst } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
+  const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, dropM: A.jobPoly?.length ? Math.hypot(A.jobPoly.at(-1).x - vs.position.x, A.jobPoly.at(-1).z - vs.position.z) : null, dueH: A.job?.dueH ?? null, clockH: d.clockH(), oil: window.__damage?.get('oil'), benched: benched(), serviced: !!A.serviced, wear: wornNow(), look: PT && !A.modsSeen, flat$: NP.flatCost(corners()), deadTire: corners().flat().some(w => w !== 'patch'), upgrade: PT && !A.upgraded && Date.now() > (A.upgradeAfter ?? 0), jobs: !!JOBS, sleepFirst: !!A.sleepFirst } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
   const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
   const heading = () => { const q = vs.quaternion; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }
@@ -979,6 +979,7 @@ const PT_PAGE = () => String.raw`(async () => {
   if (window.__pt) return true
   ${visibleBlocks.toString()}
   ${lineReversed.toString()}
+  ${lineBehind.toString()}
   const { createAutopilot, makeRoute } = await import('data:text/javascript;base64,${autopilotB64()}')
   const { RANGER_PARAMS: P } = await import('/data/ranger.js')
   const { bakeRoute } = await import('/src/gps.js')
@@ -1011,10 +1012,12 @@ const PT_PAGE = () => String.raw`(async () => {
     S.title = shown('mm-root') ? 'root' : shown('mm-setup-panel') ? 'setup' : null
     S.live = getComputedStyle(byId('run-hud')).display !== 'none' && !document.body.classList.contains('stage-on')
     S.strings = visibleBlocks(document.body, vis).slice(0, 250)
-    S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e) && !covered(e)).slice(0, 150)
+    const dead = e => e.disabled || e.matches('.tut-locked')   // lane H4: greyed by the lesson (src/tut-gate.js): a press does nothing
+    S.makeLocked = vis(byId('cp-make')) && dead(byId('cp-make'))
+    S.buttons = [...document.querySelectorAll('button, [data-act]')].filter(e => !dead(e) && vis(e) && !covered(e)).slice(0, 150)
       .map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60), act: e.dataset.act ?? ({ 'mp-accept': 'accept', 'cp-make': 'camp-make', 'cp-break': 'camp-break' }[e.id] ?? null), inv: !!e.closest('#inv-screen') }))   // inv (run 5c): which buttons sit in the open bag
     // …and the covered ones the arrows can still reach: a card's named control under another card (the inventory's "eat" under mom's)
-    S.under = [...document.querySelectorAll('button, [data-act]')].filter(e => !e.disabled && vis(e) && covered(e) && walked(e)).slice(0, 40).map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60) }))
+    S.under = [...document.querySelectorAll('button, [data-act]')].filter(e => !dead(e) && vis(e) && covered(e) && walked(e)).slice(0, 40).map(e => ({ i: reg(e), text: (tx(e) || e.title || '').slice(0, 60) }))
     S.tutCard = shown('tut-card') ? [...byId('tut-card').querySelectorAll('button')].filter(vis).map(e => ({ i: reg(e), text: tx(e) })) : null
     const dp = byId('dialogue-panel')
     if (vis(dp)) {
@@ -1024,7 +1027,9 @@ const PT_PAGE = () => String.raw`(async () => {
         live: !!window.__tutorial?.()?.live }   // FEAT-403 (DEC-804): the screen does not tell a live card (it turns by itself) from one that waits
       if (S.dlg.typed && !S.dlg.live) pt.lastCard = S.dlg.text   // a live card's ask is optional: no later step acts on it
       pt.cardAt = Date.now()
-    } else S.dlg = null
+      if (S.dlg.typed && pt.up?.text !== S.dlg.text) pt.up = { text: S.dlg.text, at: Date.now() }
+      S.dlg.upMs = S.dlg.typed ? Date.now() - pt.up.at : 0   // lane H4: how long the whole card has stood (stillReading)
+    } else { S.dlg = null; pt.up = null }
     S.quietMs = Date.now() - (pt.cardAt ?? 0)
     // A slot's name is its hidden label. A list row is walked with the arrows, never clicked: covered or not, it counts (run 18-24-39:
     // the covered check hid the station's ringed row, and the waypoint card stalled 10 min). So is a covered control on a card
@@ -1116,7 +1121,8 @@ const PT_PAGE = () => String.raw`(async () => {
     if (dEnd() < 40) { pt.line = null; return { ok: false, why: 'already at the line\'s end' } }
     if (dry) { [pt.line, pt.lineSrc] = keep0; return { ok: true } }
     const q = window.__vs.quaternion   // run 12-20T23-16-57 fix 4: the line runs back past the truck: seated facing along it at once
-    if (seat || lineReversed(pt.line, window.__vs.position, { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) })) return { ok: await pt.reseatLine(), why: AD().status, reversed: !seat }
+    const fwd = { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) }
+    if (seat || lineReversed(pt.line, window.__vs.position, fwd) || lineBehind(pt.line, window.__vs.position, fwd)) return { ok: await pt.reseatLine(), why: AD().status, reversed: !seat }
     install(); const ad = AD(); if (ad.on) ad.setOn(false)
     ad.setOn(true)
     if (!ad.on) pt.line = null
@@ -1148,9 +1154,9 @@ const PT_PAGE = () => String.raw`(async () => {
     const keep = L; pt.lineStop(); await tp(a.x, a.z, Math.atan2(-(b.x - a.x), -(b.z - a.z))); pt.line = keep
     install(); AD().setOn(true); return AD().on
   }
-  pt.toPump = async () => {   // onto the nearest pump lane (the tow's own seat for a pump)
-    const p = window.__vs.position, q = near(window.__poi().list().filter(q => q.pumpZones?.length && !q.hidden), p.x, p.z)
-    if (!q) return false; const s = window.__towSeat(q); await tp(s.x, s.z, s.heading); return true
+  pt.toPump = async () => {   // onto a pump lane of the station the objective names (lane H4: never just the one nearest the truck), and only once the truck is there
+    const p = window.__vs.position, id = window.__worstDay().pump?.id, q = window.__poi().list().find(q => q.id === id && q.pumpZones?.length)
+    if (!q || Math.hypot(q.x - p.x, q.z - p.z) > ${PUMP_REACH_M}) return false; pt.lineStop(); const s = window.__towSeat(q); await tp(s.x, s.z, s.heading); return true
   }
   pt.toQuest = async () => {   // 3 m out from the marked thing toward the road, nose on it
     const k = window.__tutorial?.()?.pack; if (!k) return false
@@ -1159,15 +1165,21 @@ const PT_PAGE = () => String.raw`(async () => {
   }
   pt.toCampsite = async () => {   // a flat site in the camping area, graded as the camp's own prompt grades it (camp.js evaluate)
     const C = window.__campSys(), R = window.__roadSys(), d = window.__tutorial?.()?.camp ?? window.__vs.position
+    const seen = new Set(), sites = []; let ns = 0   // lane H4: every flat site within 300 m, the best vibe first (the first that passed scored 26 % twice)
     for (let r = 0; r <= 300; r += 12) for (let a = 0; a < 6.28; a += r ? 12 / r : 7) {
+      if (++ns % 20 === 0) await wait(0)
       const nr = R.queryNearest(d.x + r * Math.cos(a), d.z + r * Math.sin(a), 30); if (!nr?.point) continue
+      const k = Math.round(nr.point.x / 12) + ',' + Math.round(nr.point.z / 12); if (seen.has(k)) continue; seen.add(k)
       const g = C.evaluate(nr.point.x, nr.point.z)
-      if (!(g.inZone && g.withinTether && g.flat && g.pad)) continue
+      if (g.inZone && g.withinTether && g.flat && g.pad) sites.push({ nr, vibe: g.vibe })
+    }
+    sites.sort((a, b) => b.vibe - a.vibe)
+    for (const { nr } of sites.slice(0, 6)) {
       await tp(nr.point.x, nr.point.z, Math.atan2(-nr.tangent.x, -nr.tangent.z))
       const v = window.__vs.position, h = C.evaluate(v.x, v.z)
-      if (h.inZone && h.withinTether && h.flat && h.pad) return true
+      if (h.inZone && h.withinTether && h.flat && h.pad) return { sites: sites.length, best: Math.round(sites[0].vibe * 100), worst: Math.round(sites.at(-1).vibe * 100), took: Math.round(h.vibe * 100) }
     }
-    return false
+    return null
   }
   return true
 })()`
@@ -1229,7 +1241,6 @@ function ptSession (out) {
   }
 }
 
-const readMs = t => Math.min(8000, Math.max(1500, 250 * (t ?? '').split(/\s+/).length))   // a reader at ~240 words a minute
 /** The title screen to free roam, through the UI. Returns 'free', or 'time' when the run's time ran out first. */
 async function ptTutorial (client, ctl, pt, end) {
   const { js } = ctl
@@ -1244,10 +1255,11 @@ async function ptTutorial (client, ctl, pt, end) {
   const keyFor = async (label, S, ms, what) => { if (!named(label, S)) await pt.hidden(what ?? `the ${label} key`, `pressed ${label}; no keycap on screen names it`, S); await press(label, ms) }
   const look = async () => { try { const S2 = await js('window.__pt.read()'); await pt.observe(S2); return S2 } catch { return null } }
   // 12-22 fix 5: a card that turns on any key takes every key, the brake too: turned first, page by page, frames going on. While the Driving AI is on it goes on steering.
+  // Lane H4: each one read first (stillReading; it was 13 cards in 34 s), but at once while the truck rolls with nobody steering.
   const turnCards = async () => {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 400; i++) {
       const S2 = await look(); if (!cardTurns(S2?.dlg)) return
-      if (S2.dlg.typed) { await press('Enter'); await pt.input({ do: 'key', label: 'Enter', why: 'the card turns on any key: turned before the brake, which it would swallow' }, S2) }
+      if (S2.dlg.typed && !stillReading(S2.dlg, S2.v > 1.2 && !(await js('window.__pt.lineState()'))?.on)) { await press('Enter'); await pt.input({ do: 'key', label: 'Enter', why: 'the card turns on any key: turned before the brake, which it would swallow' }, S2) }
       await sleep(700)
     }
   }
@@ -1301,7 +1313,9 @@ async function ptTutorial (client, ctl, pt, end) {
     await pt.input({ do: 'hold', label: 'W', why: `drove off the pad (${S.prompt}) before the Driving AI took over` }, S)
   }
   // FEAT-400 run-2 fixes 2 and 3: the marked spot, where the truck stands or the line ends (the Driving AI cannot steer into a parking box).
+  const pumpHere = async S => { const ok = await js('window.__pt.toPump()'); if (ok) { await pt.assist('pulled up at a pump', 'the card says to; the Driving AI cannot steer into a pump lane', S); await parkNow(S) } return ok }
   const seatHere = async (S, at) => {
+    if (S.tut?.stop === 'pump') return pumpHere(S)   // lane H4: the station's pump, not its storefront bay first
     const place = await js('window.__pt.seatPlace()')
     if (place) { pt.tally.seats = (pt.tally.seats ?? 0) + 1; await pt.assist(`put the truck in the marked spot at the ${place}`, `${at}; the Driving AI cannot steer into a parking box`, S); await parkNow(S)
       await sleep(2300); await js('window.__pt.want = "the first card after the arrival #" + (window.__ptArr = (window.__ptArr ?? 0) + 1)'); await sleep(1300) }   // run 5g fix 20: the seat's 2 s no-frame window swallowed the arrival card (Mom's $5 line, Larry at 2 / 5): framed explicitly once it has passed
@@ -1309,7 +1323,7 @@ async function ptTutorial (client, ctl, pt, end) {
   }
   const clickSeen = new Set(), tried = new Map(), driveTries = new Map(), done = new Set()   // done: once-only moves, kept when a screen's tries are forgotten (run 4 fix 3)
   const loop = {}   // 12-20: the loop guard's state (loopGuard)
-  let sig = '', since = Date.now(), stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
+  let sig = '', stuckAt = null, retried = 0, drive = null, skips = 0, freeAt = null, stallReseats = 0
   const endStall = S => { if (stuckAt) pt.span('stuck', closeStall(pt.tally, stuckAt), S); stuckAt = null }
   const t0 = Date.now()
   await js('window.__pt.lineStop()')
@@ -1348,24 +1362,24 @@ async function ptTutorial (client, ctl, pt, end) {
         || ((S.campSite || /\bpark\b/i.test(S.prompt ?? '')) && L.toEnd < 80)   // the place the line ends at (a place passed on the way is not it)
       if (L && L.toEnd < drive.best - 20) { drive.best = L.toEnd; drive.tBest = Date.now() }
       const arrived = L && L.toEnd < 30 && S.v < 0.5, stalled = L && (!L.on || Date.now() - drive.tBest > 90000)
-      if (!stop) { const kp = keyToPress(S.dlg?.live ? null : S.dlg, drive.pressed ??= new Set()); if (kp) { drive.pressed.add(S.dlg.text); await keyFor(kp, S); keyOpened = armKeyOpened(kp, S); await pt.input({ do: 'key', label: kp, why: 'the card names this key: pressed once on the drive (run 5g fix 6)' }, S); continue } }
+      if (!stop && !stillReading(S.dlg)) { const kp = keyToPress(S.dlg?.live ? null : S.dlg, drive.pressed ??= new Set()); if (kp) { drive.pressed.add(S.dlg.text); await keyFor(kp, S); keyOpened = armKeyOpened(kp, S); await pt.input({ do: 'key', label: kp, why: 'the card names this key: pressed once on the drive (run 5g fix 6)' }, S); continue } }
       if (!stop && !arrived && !stalled) continue
+      const at = !L ? '' : arrived ? `the AI stopped ${L.toEnd} m from the line's end` : `the AI ${L.on ? 'made no headway for 90 s' : `stopped (${L.status})`} ${L.toEnd} m from the line's end`
+      const reseat = !stop && !(arrived || L.toEnd < 60 || drive.reseats >= 3)
+      if (reseat && await js('window.__pt.reseatLine()')) { drive.reseats++; drive.tBest = Date.now(); await pt.assist('put the truck back on the line, 40 m on', at, S); continue }
+      pt.span('drive', (Date.now() - drive.t0) / 1000, S)   // lane H4: written where the drive ends, on this screen; after the seat and the cards it printed the old wallet and hour under later lines
       if (stop && drive.card && S.dlg?.text === drive.card && /\bpark\b/i.test(drive.card)) await seatHere(S, `the park card is up with the objective ${left == null ? '?' : Math.round(left)} m off`)   // fix 2: the card stopped the drive before the helper could run
-      if (!stop) {
-        const at = arrived ? `the AI stopped ${L.toEnd} m from the line's end` : `the AI ${L.on ? 'made no headway for 90 s' : `stopped (${L.status})`} ${L.toEnd} m from the line's end`
-        if (arrived || L.toEnd < 60 || drive.reseats >= 3) await seatHere(S, at)
-        else if (await js('window.__pt.reseatLine()')) { drive.reseats++; drive.tBest = Date.now(); await pt.assist('put the truck back on the line, 40 m on', at, S); continue }
-      }
+      if (!stop && !reseat) await seatHere(S, at)
       await turnCards()
       await js('window.__pt.lineStop()')
       if (stop && S.v > 1.2) await parkNow(S)   // run 3 fix 5: a card stopped the drive: brake to a stop (the AI off left the truck coasting off the road, twice)
-      pt.span('drive', (Date.now() - drive.t0) / 1000, S); drive = null
+      drive = null
       continue
     }
     if (S.sig !== sig) {
       endStall(S)
       forgetSig([tried, driveTries], sig)   // run 4 fix 3
-      sig = S.sig; since = Date.now(); stuckAt = null; retried = 0
+      sig = S.sig; stuckAt = null; retried = 0
     }
     loopGuard(loop, S, null)
     let a = decide(S, new Set([...(tried.get(sig) ?? []), ...done, ...(loop.banned ?? [])]))
@@ -1391,7 +1405,7 @@ async function ptTutorial (client, ctl, pt, end) {
     if (a.do !== 'free') freeAt = null
     else if ((freeAt ??= Date.now()) && Date.now() - freeAt > 4000) { await drainDisarm(); return skipped ? 'skipped' : 'free' }   // free roam, settled (no card for 4 s)
     if (a.do === 'free') continue
-    if (a.do === 'key' && a.label === 'Enter' && S.dlg && Date.now() - since < readMs(S.dlg.text)) continue   // reading it
+    if (a.do === 'key' && a.label === 'Enter' && stillReading(S.dlg)) continue   // reading it
     if (a.do === 'stuck') {
       stuckAt ??= Date.now()
       const s = (Date.now() - stuckAt) / 1000
@@ -1473,14 +1487,16 @@ async function ptTutorial (client, ctl, pt, end) {
       }
       drive = { t0: Date.now(), reseats: 0, best: Infinity, tBest: Date.now(), card: /\bpark\b/i.test(S.dlg?.text ?? '') ? S.dlg.text : null }   // a park card stays up while the line is driven to its end
       if ((driveTries.get(sig) ?? 0) < 4) { driveTries.set(sig, (driveTries.get(sig) ?? 0) + 1); tried.get(sig)?.delete(a.key) }   // FEAT-400: "drive" may be tried again on this screen (a parked-short truck rolls on), four times at most
-      if (r.reversed) { drive.reseats = 1; await pt.assist('put the truck on the line facing along it, 40 m on', 'the line runs back past the truck; the Driving AI cannot turn round on the road', S) }
+      if (r.reversed) { drive.reseats = 1; await pt.assist('put the truck on the line facing along it, 40 m on', 'the line runs back past the truck or lies behind it; the Driving AI cannot turn round', S) }
       await pt.assist('drove along the GPS line (the game\'s Driving AI)', 'the line on the road says where to go; the harness does not steer by hand', S)
       if (leavePumpBySeat(S) && await js('window.__pt.reseatLine()')) await pt.assist('put the truck on the line 40 m on, out of the pump lane', 'the Driving AI\'s start in a pump lane reopens the pump (run 5c)', S)
       continue
     } else if (a.do === 'assist') {
       if (a.what === 'quest') { if (await js('window.__pt.toQuest()')) await pt.assist('drove up to the marked pack', 'the quest mark shows it; the Driving AI only follows roads', S) }
-      else if (a.what === 'pump') { if (await js('window.__pt.toPump()')) { await pt.assist('pulled up at a pump', 'the card says to; the Driving AI cannot steer into a pump lane', S); await parkNow(S) } }
-      else if (await js('window.__pt.toCampsite()')) {
+      else if (a.what === 'pump') await pumpHere(S)
+      else {
+        const site = await js('window.__pt.toCampsite()'); if (!site) continue
+        pt.tl.line({ ev: 'diag', what: `flat campsites within 300 m: ${site.sites}, vibe ${site.worst} to ${site.best} %; took ${site.took} %` }, S)
         await pt.hidden('where a flat campsite is', 'the vibe bar grades only the spot the truck is on; the harness searched the camping area', S)
         await pt.assist('drove to a flat campsite', 'the camp hunt is not driven', S)
         // run 4 fix 6: no pull here (Katie's cards were up and Space turned one, the truck rolled back): the cards turn, then the camp

@@ -155,7 +155,8 @@ right place, and then does what a player does:
 
 **A flat** (`--needs`): the driver stops once; a sound spare goes on through the condition screen, else a plug kit from the bag, else with a job
 aboard the tire service when the wallet and the deadline allow; else the truck limps on at 29 km/h, and between jobs, once the
-wallet has it, the auto shop patches it (a dead tire or wheel is bought). A tow only when the game says stranded, never twice without 100 m driven between.
+wallet has it, the auto shop patches it (a dead tire or wheel is bought). A tire at 0 % is replaced at once,
+job or no job, when the wallet has it (from there the wheel wears); the truck then returns to where it stood. A tow only when the game says stranded, never twice without 100 m driven between.
 **The loop breaker** (every mode): 5 troubles in a row with under 100 m driven between them end the world; `summary.json` `stall` and the last line say "the bot is stuck: <cause> at <time>".
 
 A failed chore waits 2 minutes before it is tried again; it is an event `need.<kind>Failed` with its reason. Recorders: `needs.jsonl`
@@ -213,6 +214,12 @@ of line mark where the screen was not enough:
 - `assist`: a move a player makes that the harness cannot: driving along the GPS line (the Driving AI does it), into a parking box,
   onto a pump lane, up to the marked pack, back onto the line when the AI gives up. In free roam every chore and job seat is
   travel-free (the Driving AI has no destination), and the timeline says so.
+
+**Pace of a person (lane H4).** A card that turns on any key is read first: 0.25 s a word, 1.5 to 8 s (`readMs`), counted from when its whole text
+stood; only a truck rolling with nobody steering turns it at once. The pump stop is driven to; the seat is a lane of the objective's own station, from
+120 m (`PUMP_REACH_M`). A drive whose line lies behind the truck (the pack by Mom's steps) starts seated on the line. A button the lesson greys out is not
+pressed. The tutorial's camp is the best vibe of the flat sites within 300 m (a `diag` line gives the range). A `span` line is written where its drive ends.
+The tutorial's drives use the Driving AI's own default pace: `--pace` and `--driver` act in free roam only.
 
 Stuck for 2 minutes, or 40 minutes into the tutorial, it holds M to skip the tutorial (the skip prompt the game shows).
 
