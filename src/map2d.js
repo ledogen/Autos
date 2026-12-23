@@ -2535,6 +2535,7 @@ export class Map2D {
         let path = (m && m.road === road && m.rev === road._networkRev && m.size === road._network.size) ? m.path : null
         if (!path) {
             path = new Path2D()
+            const loose = new Path2D()   // FEAT-423: gravel and dirt, dashed as a topo sheet draws an unimproved road
             for (const e of road._network.values()) {
                 if (!e.points || e.points.length < 2 || e.mapHidden) continue   // FEAT-326 (DEC-507): the boss road is not drawn
                 // Bored stretches are SKIPPED here and drawn by _drawTunnels in a lighter ink. Cutting
@@ -2543,11 +2544,12 @@ export class Map2D {
                 // stroke, and that would gouge a blank swath through the contours the bore runs under.
                 // On a topo sheet the ground above a tunnel is exactly what must stay drawn.
                 for (const seg of this._surfaceSlices(e)) {
-                    path.moveTo(seg[0].x, seg[0].z)
-                    for (let i = 1; i < seg.length; i++) path.lineTo(seg[i].x, seg[i].z)
+                    const to = e.surface ? loose : path
+                    to.moveTo(seg[0].x, seg[0].z)
+                    for (let i = 1; i < seg.length; i++) to.lineTo(seg[i].x, seg[i].z)
                 }
             }
-            this._roadPathMemo = { road, rev: road._networkRev, size: road._network.size, path }
+            this._roadPathMemo = { road, rev: road._networkRev, size: road._network.size, path, loose }
         }
         ctx.save()
         this._worldXf(ctx, ox, oy)
@@ -2556,6 +2558,9 @@ export class Map2D {
         ctx.strokeStyle = ROAD_INK
         ctx.lineWidth = ROAD_W / this._zoom
         ctx.stroke(path)
+        ctx.lineCap = 'butt'
+        ctx.setLineDash([6 / this._zoom, 3 / this._zoom])
+        ctx.stroke(this._roadPathMemo.loose)
         ctx.restore()
     }
 

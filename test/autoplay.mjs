@@ -165,7 +165,7 @@ const PAGE = (seed) => String.raw`(async () => {
     // Run 5c fix 2: the way is the ROUTE's direction at the nearest point, never the truck's (after a spin the truck's nose built the line backward for 4.6 min).
     if (A.jobPoly) { const rf = HL.routeFacing(A.jobPoly, vs.position.x, vs.position.z); this._route = makeRoute([{ points: A.jobPoly }], () => 0.5, { x: vs.position.x, z: vs.position.z, dir: rf.dir }) }
     const inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-    this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: () => !A.limp && this._h.flat(), ...((A.limp ? { ...(A.job?.pass && JB.RAM_DRIVER), vMax: NP.NEED.limpMs, kLat: 0.25, kBrake: 0.25 } : A.job?.pass ? JB.RAM_DRIVER : A.fast && FAST) || DRIVER || { vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE }), seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
+    this._ap = createAutopilot({ car: P, route: this._route, inBore, surfaceAt: (x, z) => r.surfaceAt(x, z), flat: () => !A.limp && this._h.flat(), ...((A.limp ? { ...(A.job?.pass && JB.RAM_DRIVER), vMax: NP.NEED.limpMs, kLat: 0.25, kBrake: 0.25 } : A.job?.pass ? JB.RAM_DRIVER : A.fast && FAST) || DRIVER || { vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE }), seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
     // Run 5c fix 1: A.slow = the foot brake with the hands still steering (throttle 0, brake full, handbrake off); chore / halt set it, then switch the AI off.
     // Limping, stopped on a climb: the driver's throttle stands at what it thinks the rear tires take (0.42 on a 21 % climb with a flat: it stood there 3 min and never called it stuck).
@@ -1146,7 +1146,7 @@ const PT_PAGE = () => String.raw`(async () => {
       if (!pt.line || !this._ap) return
       const q = window.__vs.quaternion, p = window.__vs.position
       this._route = makeRoute([{ points: pt.line }], () => 0.5, { x: p.x, z: p.z, dir: { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) } })
-      this._ap = createAutopilot({ car: P, route: this._route, flat: this._h.flat, seed: 7 })
+      this._ap = createAutopilot({ car: P, route: this._route, surfaceAt: (x, z) => window.__roadSys().surfaceAt(x, z), flat: this._h.flat, seed: 7 })
       this._ap.locate(p)
     }
     f.__pt = true; ad._start = f

@@ -36,6 +36,7 @@ import { towHours } from '../src/fuel-stop.js'
 import { ECONOMY_PARAMS } from '../src/economy.js'
 import { startShelves, shelf } from '../src/shop-stock.js'
 import { TUTORIAL, PACK_TOSS, flatRadius } from '../data/tutorial.js'
+import { markRoadSurfaces } from '../src/road-surface.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { buildRoadRegion } from './lib/story-region.mjs'
 
@@ -145,6 +146,16 @@ near('the tow, the flat → the nearest auto shop by crow', crow(flatAt, shop), 
 const shopMom = to(shop, mom)
 check(`the shop → mom's plans (${shopMom ? km(shopMom).toFixed(2) + ' km' : '—'})`, !!shopMom && shopMom.endPoiId === mom?.id)
 near('shopMom', km(shopMom), KM.shopMom)
+
+// FEAT-423 (DEC-838): the tutorial's legs stay paved. TUTORIAL.paved lists every road they drive; the marking (road-surface.js) obeys it.
+const g = road.networkGraph(), driven = new Set([...Object.values(plan), shopMom].flatMap(m => m?.segments ?? []).map(s => road._network.get(s.runKey)).filter(e => e?.cellA)
+    .map(e => [g.key(e.cellA), g.key(e.cellB)].sort().join('|')))
+const unlisted = [...driven].filter(k => !TUTORIAL.paved.includes(k))
+pinned = true
+check(`data/tutorial.js \`paved\` lists the ${driven.size} roads the legs drive`, !unlisted.length && driven.size === TUTORIAL.paved.length, `missing: ${JSON.stringify(unlisted)}`)
+pinned = false
+const loose = new Set(markRoadSurfaces({ road, pois: list, center: C, radius: REGION_RADIUS_M }).marked.map(m => m.key))
+check(`no leg drives a gravel or dirt road (${loose.size} in the region)`, FREE || ![...Object.values(plan), shopMom].some(m => m?.segments.some(s => loose.has(s.runKey))))
 
 // 4. The clock: held while driving, so each stretch's wheel time at 50 km/h must fit the stamped hours it spans
 // (main.js _stampClock: reaching mom's starts 'pack', Larry's 'snack', the peanuts 'camp', Katie's call 'home', her

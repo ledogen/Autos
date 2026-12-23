@@ -145,6 +145,24 @@ export function turnForceStick (params, x, aStar) {
 }
 
 /**
+ * FEAT-423 (DEC-838): the params as this surface makes them: its own curve numbers (data/road-surface.js `tire`: B, C, D, E and
+ * the break-away) laid over the vehicle's, every other field read live through the prototype. A surface with no curve of its
+ * own (asphalt, no surface at all) gives the params back unchanged.
+ */
+const _onSurface = new WeakMap()
+export function tireOn (params, surface) {
+  if (!surface?.tire) return params
+  let m = _onSurface.get(params)
+  if (!m) _onSurface.set(params, m = new Map())
+  let p = m.get(surface.tire)
+  if (!p) m.set(surface.tire, p = Object.assign(Object.create(params), surface.tire))
+  return p
+}
+
+/** FEAT-423: the grip share of tire i on a surface: the surface's, times the tire's own on loose ground (src/parts.js). */
+export const surfaceGrip = (params, i, surface) => !surface ? 1 : surface.grip * (surface.loose ? params._tireLooseGrip?.[i] ?? 1 : 1)
+
+/**
  * Compute combined longitudinal + lateral tire force at this wheel's contact patch.
  *
  * @param {number} slipVx - [m/s] longitudinal slip velocity at the contact patch

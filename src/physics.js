@@ -39,7 +39,7 @@
  */
 
 import * as THREE from 'three'
-import { computeTireForces } from './tire.js'
+import { computeTireForces, surfaceGrip, tireOn } from './tire.js'
 import { effectiveWheelRadius, getWheelPosition, mountLocal, stepSuspensionSubsteps, SUSPENSION_SUBSTEPS, WHEEL_SOFT_BAND, wheelInertiaOf, wheelMassOf, wheelRadiusOf } from './suspension.js'
 import { REV_THRESHOLD, autoReverse, stepDrivetrain } from './drivetrain.js'
 import { stepFuel } from './fuel.js'
@@ -771,7 +771,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       list = []
       for (const c of b.list) {
         const d = c.depth + dr - (dx * c.normal.x + dy * c.normal.y + dz * c.normal.z)
-        if (d > 0) list.push({ normal: c.normal, depth: d, contactPoint: c.contactPoint })
+        if (d > 0) list.push({ normal: c.normal, depth: d, contactPoint: c.contactPoint, surface: c.surface })
       }
     }
     if (!list) list = queryContacts(cx, cy, cz, r, footprint, corner !== undefined ? _axle[corner] : undefined)
@@ -1070,7 +1070,8 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   // ── Step 3: Per-wheel force accumulation ──────────────────────────────────
   // BUG-20: friction-circle break-away limit on the stored slip (in Pacejka-ARGUMENT space × vRef,
   // so it auto-scales with tireSlipVelRef). Shared by the force block and the ω integrator.
-  const sBreak = params.tireBreakawaySlip * params.tireSlipVelRef
+  // FEAT-423: per wheel, off the curve of the surface it stands on (inside the loop).
+  let rollFn = 0   // FEAT-423: Σ Fn × the surface's rolling resistance over asphalt's (Step 3a)
   for (let i = 0; i < 4; i++) {
     const rW = wheelRadiusOf(i, params)   // FEAT-330: this corner's fitted tire
     // Phase 4: write per-wheel fz from substep result FIRST (D-12), then airborne check (D-14).
@@ -1181,6 +1182,11 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       continue
     }
     totalGroundFn += Fn
+    // FEAT-423: what this tire stands on (world-contacts.js, off road.js surfaceAt). None (the lab, the gates' bare ground) = new asphalt.
+    const surface = ground.surface, tp = tireOn(params, surface)
+    const sBreak = tp.tireBreakawaySlip * tp.tireSlipVelRef
+    if (surface) (vehicleState.wheelSurface ??= [])[i] = surface   // read by the steering assist (vehicle.js)
+    rollFn += Fn * (surface?.roll ?? 1)
 
     const rContact = new THREE.Vector3(
       ground.contactPoint.x - vehicleState.position.x,
@@ -1235,19 +1241,19 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     vehicleState.slipLat[i] = sLatNew
 
     // SM-3 per-tire friction: params._tireMuScale[i] is published by src/damage.js (tire wear),
-    // and is the same hook FEAT-38's per-surface μ will multiply into. Absent → 1, no change.
-    const muScale = params._tireMuScale?.[i] ?? 1
+    // and FEAT-423's surface multiplies into it. Absent → 1, no change.
+    const muScale = (params._tireMuScale?.[i] ?? 1) * surfaceGrip(params, i, surface)
     // FEAT-158: the road patch carries the road's load — what a rock carried is that rock's
     // (rockGrip, Step 0.5), so a tire climbing a rock is not held at road speed by a full wheel
     // load the road no longer has. No rock, exactly Fn.
     const FnRoad = Math.max(0, Fn - rockLoad[i])
-    const tf = computeTireForces(sLongCur, sLatNew, FnRoad, params, muScale)
+    const tf = computeTireForces(sLongCur, sLatNew, FnRoad, tp, muScale)
     // BUG-167: the carcass damper (Kelvin-Voigt: F = k·s + c·ṡ). See carcassDamping.
     const cC = carcassDamping(tf.dFmagDs, FnRoad, Math.max(vCon, Math.abs(latVelCur), Math.abs(omegaCur - longVelCur)), params)   // fades on ANY patch motion: rolling, sliding, spinning
     const flatDamp = cC * (sLatNew - sLatPrev) / dt
     let   Flong = tf.Flong + cC * (sLongCur - sLongPrev) / dt
     let   Flat  = tf.Flat  + flatDamp
-    if (cC > 0) { const k = breakawayScale(Flong, Flat, sLongCur, sLatNew, FnRoad, params, muScale, sBreak); Flong *= k; Flat *= k }
+    if (cC > 0) { const k = breakawayScale(Flong, Flat, sLongCur, sLatNew, FnRoad, tp, muScale, sBreak); Flong *= k; Flat *= k }
 
     // SM-3 honest wear signals for this wheel, published for src/damage.js to integrate.
     // slipVel is the RAW contact-patch sliding speed (not the relaxation-filtered displacement) —
@@ -1331,11 +1337,11 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
           if (sLongIter >  sLongMax) sLongIter =  sLongMax
           if (sLongIter < -sLongMax) sLongIter = -sLongMax
           sLongFinal = sLongIter
-          const tfi = computeTireForces(sLongIter, sLatNew, FnRoad, params, params._tireMuScale?.[i] ?? 1)
+          const tfi = computeTireForces(sLongIter, sLatNew, FnRoad, tp, muScale)
           let   Flong = tfi.Flong + carcassC * (sLongIter - sLongPrev) / dt   // BUG-167 carcass damper
           let   cIter = carcassC
           if (cIter > 0) {   // ... and the friction cap: past it the patch slides and c·ṡ adds nothing (dF/dω loses c/dt)
-            const k = breakawayScale(Flong, tfi.Flat + flatDamp, sLongIter, sLatNew, FnRoad, params, params._tireMuScale?.[i] ?? 1, sBreak)
+            const k = breakawayScale(Flong, tfi.Flat + flatDamp, sLongIter, sLatNew, FnRoad, tp, muScale, sBreak)
             if (k < 1) { Flong *= k; cIter = 0 }
           }
           const g  = omegaNew - omega0 - dt / wheelInertia * (driveTorque - Flong * rW - brakeSigned)
@@ -1408,7 +1414,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   }
 
   // ── Step 3a: Rolling resistance — horizontal velocity-aligned drag scaled by ground load ──
-  // Standard tire model: F_drag = -Cr · Σ Fn · v̂_horizontal. Vertical (Fn) carries the load,
+  // Standard tire model: F_drag = -Cr · Σ Fn · v̂_horizontal (each Fn × its surface's share, FEAT-423). Vertical (Fn) carries the load,
   // so scaling by Σ Fn means the drag vanishes when airborne and matches static weight on flat ground.
   // 0.05 m/s deadband prevents creep oscillation at standstill.
   {
@@ -1418,7 +1424,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
       const vz = vehicleState.velocity.z
       const vHoriz = Math.sqrt(vx * vx + vz * vz)
       if (vHoriz > 0.05) {
-        const dragMag = Cr * totalGroundFn
+        const dragMag = Cr * rollFn
         totalForce.x -= dragMag * vx / vHoriz
         totalForce.z -= dragMag * vz / vHoriz
       }

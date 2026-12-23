@@ -20,7 +20,7 @@ import { dozeRollStep } from './day-params.js'
 import { padHit } from './pad-rumble.js'   // FEAT-247
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
 import { REV_THRESHOLD } from './drivetrain.js'
-import { optimalSlipAngle, turnForceStick } from './tire.js'          // FEAT-338: pure functions only — no engine, no Three.js
+import { optimalSlipAngle, tireOn, turnForceStick } from './tire.js'          // FEAT-338: pure functions only — no engine, no Three.js
 import { oversteering } from './traction.js'
 import { stepParkBrake } from './park-brake.js'
 
@@ -132,7 +132,7 @@ function slipSteerWindow (vs, params, dt) {
   const th = vs.steerSlipTheta
   // The blend reads the front axle's SPEED, not its forward part: deep in a spin v_long falls while the truck is still fast.
   const w = vLong <= 0 ? 0 : Math.max(0, Math.min(1, (speed - P.steerSlipVLo) / (P.steerSlipVHi - P.steerSlipVLo)))
-  const aStar = P.steerSlipFrac * optimalSlipAngle(params)
+  const aStar = P.steerSlipFrac * optimalSlipAngle(tireOn(params, vs.wheelSurface?.[0]))   // FEAT-423: a loose road's peak is further out
   const clampF = (v) => Math.max(-full, Math.min(full, v))
   let lo, hi, centre
   if (P.oversteerAssist) {
@@ -296,7 +296,7 @@ export function updateVehicle (vehicleState, params, dt) {
     // turnForceStick: equal stick travel, equal steps of force, full stick = the force peak), blended in with the window's
     // speed weight w (a crawl stays linear to full lock); the side the slide unlock opened stays linear (a fraction of lock).
     const stick = -pad.steer * _controlAtten, x = Math.abs(stick), side = stick >= 0 ? 1 : -1
-    const xs = win && PAD_PARAMS.steerAssist && side !== win.open ? x + (turnForceStick(params, x, win.aStar) - x) * win.w : x
+    const xs = win && PAD_PARAMS.steerAssist && side !== win.open ? x + (turnForceStick(tireOn(params, vehicleState.wheelSurface?.[0]), x, win.aStar) - x) * win.w : x
     const target = ai ? ai.steer * _controlAtten
       : win ? win.centre + xs * ((side > 0 ? win.hi : win.lo) - win.centre)
       : (-pad.steer * steerLimit) * _controlAtten
