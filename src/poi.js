@@ -325,7 +325,9 @@ export const POI_ROSTER = [
     { type: 'doctor',       count: 1, model: 'doctorsOffice', siting: 'any' },
     // The pad is permanent (worldgen); the broken-down car shows ONLY while the motorist has a job
     // open (FEAT-102, `showWhileJob` — main.js _updatePoiPresence). Idle, it is an empty lay-by.
-    { type: 'strandedMotorist', count: 1, model: 'brokenCar', siting: 'any', showWhileJob: true },
+    // FEAT-400: `layByFirst` — a site on the shoulder before a set-back one. A dead car is pulled off the road, not up a
+    // driveway: on a set-back, angled pad it and its driver stood 15 m to the side of the parked truck, out of every frame.
+    { type: 'strandedMotorist', count: 1, model: 'brokenCar', siting: 'any', showWhileJob: true, layByFirst: true },
 ]
 
 /**
@@ -731,7 +733,7 @@ const padsClash = (a, b, spacing) => a.edge === b.edge && Math.abs(a.s - b.s) < 
 export const POI_COUNT = POI_ROSTER.reduce((n, s) => n + s.count, 0)
 
 // BUG-315 (DEC-673): the POI types that keep a lay-by where the road is flat (poiLaybyFlatGrade): the pad's `layBy`.
-const LAYBY_TYPES = new Set(['gasStation', 'generalStore'])
+const LAYBY_TYPES = new Set(['gasStation', 'generalStore', 'strandedMotorist'])
 // BUG-315: _siteAt skips a side's slides and angles when its square pads all need more than this x the earthwork cap.
 const SEARCH_HOPE = 1.5
 // BUG-320: a driveway shape stands only where every mouth's road end is this far off the pad front, its surface no steeper
@@ -1752,6 +1754,10 @@ export class PoiSystem {
                     const picks = pickChecked(cands.filter(q => g.get(q) < max), n, salt, slot)
                     if (picks.length >= n) return picks
                 }
+            }
+            if (slot.layByFirst) {
+                const picks = pickChecked(cands.filter(q => q.layBy || !(q.setback > 0)), n, salt, slot)
+                if (picks.length >= n) return picks
             }
             return pickChecked(cands, n, salt, slot)
         }
