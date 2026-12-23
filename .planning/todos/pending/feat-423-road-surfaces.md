@@ -12,7 +12,7 @@ lane: RS1
 # FEAT-423: Road surfaces: asphalt that shows its age, gravel and dirt roads
 
 ## Next steps
-Lane: slice 4, the basic bumps. Slices 5 and 6 come after the alpha.
+Lane: what is left of slice 4, one roughness per surface. Potholes are built. Slice 5 comes after the alpha.
 
 ## Summary
 Asphalt shows its age, about a fifth of the story region's roads are gravel or dirt, and those roads grip less, roll heavier and
@@ -67,6 +67,25 @@ Same samples:
 | Landings from 0.5–10 m (72) | 48 | 36 | 36 |
 | Rubble heaps rammed at 10 m/s (40) | 4 | not run | 1 |
 
+### Potholes (slice 6 brought forward, DEC-846)
+Two kinds, asphalt only, from the seed (`src/road-potholes.js`; numbers in `data/road-surface.js`):
+
+| | across | deep | share |
+|---|---|---|---|
+| chipped: the top coat came off | 0.8 to 1.5 m | 3 to 5 cm | 70 % |
+| sunk: a soft spot went down | 0.45 to 0.7 m | 7 to 11 cm | 30 % |
+
+11 cm, not 12: the carved dirt lies 15 cm under the deck, and the floor keeps 2.5 cm over it after the road's own waviness.
+
+The worst of each under the left wheels, 8 passes each, sound truck (`node test/potholes.mjs`):
+
+| | peak wheel load at 30 / 60 / 90 km/h | strut travel | tire unloaded | bump stop, rim |
+|---|---|---|---|---|
+| chipped | 11.8 / 17.5 / 24.1 kN | 3.0 / 2.8 / 4.0 cm | 33 / 33 / 67 ms | never |
+| sunk | 10.3 / 18.4 / 35.9 kN | 3.2 / 2.6 / 8.4 cm | 33 / 17 / 100 ms | never |
+
+A hole costs damper wear (0.006 % at 60 km/h, 0.018 % at 90) and pops nothing, at 120 km/h or on a truck at 60 % either.
+
 ## Tracker
 - [x] Slice 1: asphalt you can read.
 - [x] Slice 2: gravel and dirt roads exist.
@@ -74,7 +93,7 @@ Same samples:
 - [x] Real unsprung mass (DEC-845).
 - [ ] Slice 4: the basic bumps.
 - [ ] Slice 5: washboard and ruts.
-- [ ] Slice 6: potholes with geometry (FEAT-106).
+- [x] Slice 6: potholes with geometry (FEAT-106, DEC-846).
 
 ## Decisions
 - 2026-12-23, owner (DEC-838): "~20% of total network if they exist. Can't be too steep some roads are already hard enough to get
@@ -114,3 +133,5 @@ DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 ans
 - 2026-12-23: the bot wove on gravel (45 km/h where the paved road gave 74, 20° of body slip): the softer tire answers later. It now
   aims ahead by the ratio of the let-go angles (1.4×): 65 km/h and 8° on Standard, 70 km/h on All-terrain.
 - 2026-12-23: DEC-845 built (lane WM), gate `unsprung-mass`. Nobody has driven it.
+- 2026-12-23: potholes built (lane PH), gate `potholes`. No hole on the tutorial's drives, story roads, pads, bores, stream
+  crossings, gravel or dirt. Nobody has driven them.
