@@ -361,6 +361,8 @@
     #pause-menu.settings { top: 12%; transform: translateX(-50%); max-height: 86%; overflow-y: auto; }
     #main-menu.settings::before, #main-menu.setup::before { content: ''; flex: 0 0 10%; }
     #main-menu.settings, #main-menu.setup { justify-content: flex-start; }
+    /* A short window: the first focused row scrolled "new game" off the top. The same in every mode, so the mode row still never moves (BUG-296). */
+    @media (max-height: 700px) { #main-menu.setup::before { flex-basis: 0; } #main-menu.setup #mm-setup-panel .mm-title { margin-bottom: 6px; } }
     #pause-menu.settings > :not(#mm-settings-panel) { display: none; }
     #pause-menu.settings #mm-settings-panel { display: flex; align-items: stretch; gap: 8px; }
     #mm-bindings-panel { display: none; flex-direction: column; gap: 2px; align-items: flex-start; }
@@ -1056,7 +1058,7 @@
     #rank-timer .rt-gate { display: none; position: absolute; top: 0; height: 100%; width: 0; border-left: 2px solid var(--key); box-shadow: 0 0 1px #000; }
     #rank-timer .rt-gate.lost { border-left-color: var(--line-control); }
     /* DEC-822: the deed rule on the bar. Under the tape, a pip and its worth end on the line they hold to: a whole deed up to the B line, a half
-       up to the C line. run-hud.js sets .rt-deeds where the letter earns the deed, and data-at to the letter now: a line gone past strikes its pip.
+       up to the C line. run-hud.js sets .rt-deeds where the letter earns the deed, and .past on a pip whose line went past (struck). DEC-848: a fragile load's condition moves the lines.
        It places them per frame (rank-timer.js pipLayout, which holds these widths): .off = the line is outside the window, .bare = no room for the label. */
     #rank-timer .rt-pip { display: none; position: absolute; top: 32px; left: 0; align-items: center; gap: 3px; height: 14px; padding-right: 2px; border-right: 2px solid var(--text);
       font: 700 12px/14px var(--font); white-space: nowrap; color: var(--text); }
@@ -1068,7 +1070,8 @@
     #rank-timer.rt-deeds .sc-v { height: 46px; --fade: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent) 0 0 / 100% 32px no-repeat, linear-gradient(#000, #000) 0 32px / 100% 14px no-repeat;
       -webkit-mask: var(--fade); mask: var(--fade); }   /* the tape fades at the edges, the pips' line does not */
     #rank-timer.rt-deeds .sc { height: 46px; }
-    #rank-timer:is([data-at=C], [data-at=D]) #rt-pip, #rank-timer[data-at=D] #rt-half { opacity: 0.45; text-decoration: line-through; }
+    #rank-timer .rt-pip.past { opacity: 0.45; text-decoration: line-through; }
+    #rank-timer .rt-pip.none { display: none; }
     /* The beat: one plain line in the scroller's place (FEAT-400: a stamp over the letters left neither readable), for
        RANK_TIMER_PARAMS.beatS once the bonus gate or the C/D line goes past. */
     #rank-timer .rt-beat { display: none; position: absolute; inset: 0; align-items: center; background: var(--r-paper);
@@ -1344,6 +1347,8 @@
       transition: opacity 0.45s ease;
     }
     #camp-fade.on { opacity: 1; }
+    /* Behind the black the card takes no answer (main.js _campBusy, 4 s more over a midnight), so it is not there to press. */
+    body:has(#camp-fade.on) #camp-panel { visibility: hidden; transition: visibility 0s 0.45s; }
 
     /* FEAT-148: the midnight overlay — falls from the top, settles in the center, fades; ~4 s. Thin white
        at half opacity so the night road shows through. Same z as the fade and AFTER it in the DOM, so a

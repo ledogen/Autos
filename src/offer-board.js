@@ -231,7 +231,7 @@ export function deedLine (kind, region = 1, cargoId = 'firewood', massKg = 0) {
     if (kind === 'freight') {
         // R-18: every freight load earns at least 1/2 (its C line is 0 kg); the posted kg decides which.
         const t = rankTable('freight', region)
-        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 — a load of ${formatMass(t.B)} or more earns 1`
+        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 for this weight — ${formatMass(t.B)} or more earns 1`
     }
     return null
 }
@@ -1178,7 +1178,7 @@ export class OfferBoard {
             !lead && sp.family !== 'papers' && { label: 'Load', value: formatMass(sp.massKg) },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
-            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: `${sp.bonus.name} (−${itemOff}) or full pay — ${bonusGate}`,
+            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: `${bonusGate}, pick one: ${sp.bonus.name} (−${itemOff}) or full pay`,
                 detail: `earn it and you choose: take it and ${itemOff} comes off this job's pay, or leave it and keep the full pay` }].filter(Boolean)
         // FEAT-148: who receives it, by first name ("Deb, Nadia and Earl" on a multi-drop), for a line's [name].
         const names = (route?.stopIds ?? [route?.endPoiId]).map(id => this.people(id)[0]?.first)

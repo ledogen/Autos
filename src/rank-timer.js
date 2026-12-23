@@ -47,6 +47,13 @@ export function deedPips (job) {
     return rankBarMode(job) === 'full' && job.deeds !== 'none' && !job.line && !!job.fromPoi
 }
 
+/** DEC-848: how many cells of the tape, from S, still earn a whole deed and a half: `deedOf(letter)` is economy.js deedsFor at the
+ *  load's condition now. The pips stand on those lines: 3 and 4 by the letter alone, 4 and 5 cared for, 0 (no whole) and 4 smashed. */
+export function pipCells (deedOf) {
+    const n = (d) => RANK_ORDER.filter(l => deedOf(l) >= d).length
+    return { whole: n(1), half: n(0.5) }
+}
+
 /** The pips' widths, px: a glyph; its tick; each pip with label and tick (12 px JetBrains Mono, index.html .rt-pip); the gap kept between them. */
 const PIP = { glyph: 9, tick: 4, whole: 60, half: 74, gap: 4 }
 /**

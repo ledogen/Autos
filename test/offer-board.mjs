@@ -1071,7 +1071,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
                 n++
                 if (!row.value.includes(`(−$${formatMoney(price)})`) || !c.bonus.includes(`(−$${formatMoney(price)})`)) { off++; eg ||= row.value }
                 if (price > pay + 1e-9 || price > itemCost(sp.bonus.rewardId)) { over++; eg ||= `${row.value} on $${pay}` }
-                if (/ or full pay — /.test(row.value)) choice++
+                if (/^(if|upon) .+, pick one: .+ or full pay$/.test(row.value)) choice++
             }
         }
     }

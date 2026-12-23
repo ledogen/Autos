@@ -40,9 +40,11 @@ function _place (sel) {
   const jb = document.getElementById('job-block'), box = (jb?.contains(t) ? jb : t)?.getBoundingClientRect()
   if (!box || !box.width || !me.width) return null
   const z = me.width / _el.offsetWidth, w = me.width, hh = me.height, g = 8
-  const avoid = [document.getElementById('cluster'), jb].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
+  const dlg = document.getElementById('dialogue-panel')?.getBoundingClientRect()
+  const avoid = [document.getElementById('cluster'), jb, { getBoundingClientRect: () => dlg }].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
   const x0 = Math.min(Math.max(g, box.left), innerWidth - w - g)
   const spots = [[x0, box.top - hh - g], [box.right + g, box.top], [x0, box.bottom + g]]
+  if (dlg?.width) spots.push([x0, dlg.top - hh - g])   // over the card that is up
   const ok = ([x, y]) => x >= 0 && y >= 0 && x + w <= innerWidth && y + hh <= innerHeight &&
     !avoid.some(r => _hit({ left: x, right: x + w, top: y, bottom: y + hh }, r))
   const at = spots.find(ok)
@@ -55,7 +57,7 @@ let _cur = null
 export function placeHint () {
   if (!_cur) return
   _el.style.left = _el.style.top = _el.style.bottom = ''   // measure at the default spot: a box parked at the right edge shrink-wraps narrow and tall
-  const at = _cur.anchor && _place(_cur.anchor)
+  const at = _place(_cur.anchor ?? '#job-block')   // no anchor of its own: over the objective it used to cover (no block up: bottom left)
   if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
 }
 
@@ -70,14 +72,15 @@ function _next () {
   setTimeout(() => { _el.classList.remove('on'); setTimeout(_next, 600) }, SHOW_MS)
 }
 
-/** FEAT-403 slice 1 (DEC-746): one hint line for the loading screen, never the same one twice running. Anchored hints ("this meter")
- *  point at HUD that is not up yet, and a pad-only / kb-only row is skipped for the other device. Returns HTML, or '' when none fit. */
+/** FEAT-403 slice 1 (DEC-746): one hint line for the loading screen, never the same one twice running (but a new player's first load holds one line). Anchored hints ("this meter")
+ *  point at HUD that is not up yet, a noLoad row needs its moment, and a pad-only / kb-only row is skipped for the other device. Returns HTML, or '' when none fit. */
 let _lastLoad = -1
 export function hintLoadingHtml (pad) {
-  const ok = HINTS.map((h, i) => [h, i]).filter(([h]) => !h.anchor && (h.text || (pad ? h.pad : h.kb)))
+  const ok = HINTS.map((h, i) => [h, i]).filter(([h]) => !h.anchor && !h.noLoad && (h.text || (pad ? h.pad : h.kb)))
   if (!ok.length) return ''
   const pool = ok.length > 1 ? ok.filter(([, i]) => i !== _lastLoad) : ok
-  const [h, i] = pool[Math.floor(Math.random() * pool.length)]
+  const cam = _st.runs <= 1 && ok.find(([h]) => h.id === 'camera')   // a new player's first load, every stage of it: the one line that needs nothing learned yet
+  const [h, i] = cam || pool[Math.floor(Math.random() * pool.length)]
   _lastLoad = i
   return _html(h)
 }

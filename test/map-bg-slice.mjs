@@ -12,6 +12,9 @@
  *   1. no step runs past its budget by more than UNIT_MAX samples — the largest piece of work that cannot stop
  *      part-way (a water cell's flow trace, a row of a tile). A builder that lost a `yield` overruns by thousands;
  *   2. the job ends and swaps a finished sheet in.
+ * Then through the real render(), on cold tiles: a canvas resize (the side column hides at a job giver; it froze the PC 1.8 s)
+ * and a world change (_buildRoad's _bgZoom = 0) also rebuild inside the budget, frame by frame. The resize keeps the old sheet on
+ * screen meanwhile, unstretched and with its ground in place; the world change shows no sheet at all until the new one is in (BUG-184).
  * What it cannot see: work that samples nothing (the draw's canvas calls, a ground tile's texel loop). Those are
  * measured in the browser: wip/perf-46/probe.mjs, numbers in PERF-46.
  */
@@ -70,6 +73,48 @@ for (const [name, zoom] of [['close (level 0, glyphs)', 1.0], ['widest', 0.11]])
     check(!m._bgJob && m._bgZoom === zoom, `${name}: the job did not finish and swap`)
     check(over <= UNIT_MAX, `${name}: a step ran ${over} samples past its budget (> ${UNIT_MAX}) — a builder lost a yield`)
 }
+
+// render() itself: every overlay stubbed, the background path real.
+const blits = []
+Object.assign(m, {
+    _open: true, _legendPad: false, _dpr: 2, _zoomInit: true, _canvas: canvas(2090, 1400), _layoutW: 1045, _layoutH: 700,
+    _ctx: new Proxy({}, { get: (t, k) => k === 'drawImage' ? (...a) => blits.push(a) : () => {}, set: () => true }),
+})
+for (const k of ['_paintLegend', '_checkParamChange', '_syncRegionWindow', '_playOutgrewMap', '_syncGiver', '_keyPan', '_refreshList', '_padStep', '_updateHover', '_canTeleport',
+    '_drawCampZones', '_drawTunnels', '_drawCustomers', '_drawPois', '_drawFog', '_drawWaypoint', '_drawMission', '_drawStartArrow', '_drawCar', '_drawCollar', '_drawCarEdge',
+    '_drawOfferCard', '_drawPadCursor', '_drawCursorCoords']) m[k] = () => false
+globalThis.window = { devicePixelRatio: 2 }
+const frames = (name) => {   // render() until the rebuild is in; returns the frames' blits while it was not
+    const during = []
+    let worst = 0, n = 0
+    m._tileMemo.clear(); m._coverMemo.clear()
+    do {
+        const t = clock, before = m._bg
+        blits.length = 0
+        m.render()
+        worst = Math.max(worst, (clock - t) - BUDGET); n++
+        if (m._bg === before) during.push([...blits])
+    } while (m._bgJob && n < 1e6)
+    const over = Math.max(0, Math.round(worst / TICK))
+    console.log(`  ${name}: ${n} frames, worst overrun ${over} samples`)
+    check(over <= UNIT_MAX, `${name}: a frame ran ${over} samples past its budget (> ${UNIT_MAX}): the sheet was rebuilt whole in one frame`)
+    check(during.length > 1, `${name}: the rebuild was not spread over frames`)
+    return during
+}
+m._zoom = 1.0; m._bgDirty = true
+frames('settle')
+const old = { sheet: m._bg, w: m._cssW * 2, h: m._cssH * 2 }
+m._layoutW = 1345; m._layoutH = 700   // the column hides: 300 px wider
+const held = frames('resize')
+const mid = m._sheet()
+for (const [img, x, y, w, h] of held.map(b => b[0] ?? [])) {
+    if (img !== old.sheet || w !== old.w || h !== old.h || Math.abs(x + w / 2 - mid.cx) > 1 || Math.abs(y + (old.h - 700) / 2) > 1) {
+        check(false, `resize: the old sheet is not on screen in place and to scale (at ${x}, ${y}, ${w} × ${h})`); break
+    }
+}
+check(m._bg.width === 1345 * 2 * 2 && m._bgBox.w === 1345 * 2, 'resize: the finished sheet is not the new size')
+m._bgZoom = 0; m._bgDirty = true
+check(frames('world change').every(b => b.length === 0), 'world change: the last world\'s sheet was drawn under the rebuild')
 
 if (failures) { console.error(`map-bg-slice: ${failures} failure(s)`); process.exit(1) }
 console.log('map-bg-slice: PASS')

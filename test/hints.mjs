@@ -2,13 +2,14 @@
 // a dismissed-unused hint returns once RETURN_RUNS runs later and then never, off means off, a taught hint starts seen.
 const mem = {}
 globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v) } }
-const el = { cls: new Set(), innerHTML: '', style: {}, classList: { add (c) { el.cls.add(c) }, remove (c) { el.cls.delete(c) } } }
+const el = { cls: new Set(), innerHTML: '', style: {}, offsetWidth: 200, getBoundingClientRect: () => ({ width: 200, height: 40 }), classList: { add (c) { el.cls.add(c) }, remove (c) { el.cls.delete(c) } } }
 const timers = []; globalThis.setTimeout = (f) => timers.push(f)   // the show / gap timers never fire: the first hint stays "up", the rest wait their turn
 const { initHints, hintsNewRun, hintFire, hintUse, hintsSeen, hintLoadingHtml } = await import('../src/hints.js')
 globalThis.document = { getElementById: () => null, querySelector: () => ({ getBoundingClientRect: () => ({ left: 100, right: 300, top: 60, bottom: 80, width: 200 }) }) }
 globalThis.innerWidth = 1000; globalThis.innerHeight = 700
 let fails = 0
 const check = (ok, msg) => { if (!ok) { fails++; console.error('FAIL', msg) } }
+for (let i = 0; i < 4; i++) check(hintLoadingHtml(false).includes('to change the camera view'), "a new player's first loading screen, whose stages each ask, is not the camera line")
 let on = true
 initHints(el, () => on)
 { const a = { cls: new Set(), innerHTML: '', offsetWidth: 200, offsetHeight: 40, getBoundingClientRect: () => ({ width: 200, height: 40 }), style: {}, classList: { add () {}, remove () {} } }
@@ -33,10 +34,20 @@ for (let i = 0; i < 9; i++) hintsNewRun()
 hintFire('offers'); check(JSON.parse(mem['autos-hints/1']).h.offers.n === 2, 'it came back a third time')
 hintUse('camp'); hintsNewRun(); hintsNewRun(); hintsNewRun(); hintFire('camp')
 check(JSON.parse(mem['autos-hints/1']).h.camp.used === true && JSON.parse(mem['autos-hints/1']).h.camp.n === 1, 'a used hint returned')
+// FEAT-400: a hint with no anchor stands over the objective, and over a card that is up in that corner
+{ const box = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top }), b = { 'job-block': box(10, 620, 230, 690) }
+  const was = globalThis.document, node = (id) => b[id] && { contains: (x) => x === id, getBoundingClientRect: () => b[id] }
+  globalThis.document = { getElementById: node, querySelector: (s) => node(s.slice(1)) }
+  while (timers.length) timers.shift()()   // the bottom-left hint that is up leaves
+  hintFire('camera'); check(el.style.left === '10px' && el.style.top === '572px', `an unanchored hint sat at ${el.style.left},${el.style.top}, not over the job block`)
+  b['dialogue-panel'] = box(200, 540, 800, 690); while (timers.length) timers.shift()()
+  hintFire('mapPan'); check(el.style.left === '10px' && el.style.top === '492px', `with a card up it sat at ${el.style.left},${el.style.top}, not over the card`)
+  while (timers.length) timers.shift()()
+  globalThis.document = was }
 on = false; hintFire('quick'); check(!JSON.parse(mem['autos-hints/1']).h.quick, 'a hint fired with hints off')
 // FEAT-403 slice 1 (DEC-746): the loading screen shows a hint line; the developer note is gone
 { const { readFileSync } = await import('node:fs')
   check(!readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('LOAD_HINT_STORY'), 'the developer loading note is back in main.js')
-  for (const pad of [false, true]) { let prev = ''; for (let i = 0; i < 20; i++) { const h = hintLoadingHtml(pad); check(h && !h.includes('this meter') && h !== prev, `loading hint (pad=${pad}) empty, anchored or repeated: ${h}`); prev = h } } }
+  for (const pad of [false, true]) { let prev = ''; for (let i = 0; i < 20; i++) { const h = hintLoadingHtml(pad); check(h && !h.includes('this meter') && !/to aim/.test(h) && h !== prev, `loading hint (pad=${pad}) empty, anchored, the paper throw or repeated: ${h}`); prev = h } } }
 if (fails) process.exit(1)
 console.log('hints: ok')

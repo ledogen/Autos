@@ -1659,7 +1659,7 @@ const STEPS = [
         await frames(10, 300)
         // The seat's own latch may already be the pull (the truck lands parked in the spot); if not, pull once.
         if (await js('window.__mission().leg') === 0) await park(true)
-        check(await until(() => js('window.__mission().leg === 1 && document.getElementById("svc-screen").checkVisibility()'), 2000),
+        check(await until(() => js('window.__mission().leg === 1 && document.getElementById("svc-screen").checkVisibility()'), 5000),   // HAND_BEAT_S of the message first
           `BUG-313: one pull at a pickup that is a shop: ${await js(`JSON.stringify({ leg: window.__mission().leg, state: window.__mission().state, shop: document.getElementById('svc-screen').checkVisibility(), prompt: document.getElementById('poi-prompt')?.textContent.trim().slice(0, 60) })`)}`)
         if (process.env.BUG313_SHOTS) { mkdirSync(process.env.BUG313_SHOTS, { recursive: true }); await sleep(500)
           writeFileSync(`${process.env.BUG313_SHOTS}/pickup-shop.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
@@ -2929,7 +2929,7 @@ const STEPS = [
         if (stopAt && await speaker() === stopAt) return n
         if (await js('window.__tutorial().live')) {   // FEAT-403 (DEC-804): it turns by itself — recorded as each passes, no press
           for (let k = 0; k < 160 && await js('window.__tutorial().live'); k++) {
-            const w = `${await speaker()}: ${await js('document.getElementById("dlg-text")?.textContent ?? ""')}`; if (w !== said[said.length - 1]) said.push(w)
+            const w = `${await speaker()}: ${await js('document.getElementById("dlg-text")?.textContent ?? ""')}`; if (!w.startsWith('false: ') && w !== said[said.length - 1]) said.push(w)   // closed between the two reads: no card
             await sleep(250) }
           check(!await js('window.__tutorial().live'), 'a live card never turned'); continue }
         if (await js('window.__tutorial().until')) { await sleep(1500)   // typed out, then recorded once
@@ -3648,6 +3648,9 @@ const STEPS = [
     check(await js('document.getElementById("cp-break").classList.contains("tut-locked") && document.getElementById("cp-sleep").classList.contains("tut-hi")'),
       `FEAT-288: under mom's sleep card "leave" is not locked or sleep not ringed: ${await js('JSON.stringify(["cp-break", "cp-sleep"].map(id => document.getElementById(id).className))')}`)
     await gateShot('6-mom-sleep-card')
+    // "leave" is locked here, so Space is no way out — and it may not let the brake go under the card (PC playtest 8: her breakfast never came).
+    await tap(' '); await simFor(0.3)
+    check(await panel() && await js('window.__vs.parked'), "Space under mom's sleep card let the parking brake go")
     await js('document.getElementById("cp-sleep").click()')
     const want = await js('Math.round(6.5 - window.__day().clockH())')   // 06:30 on day 1 is clockH 6.5 (DEC-357's alarm)
     { const bed = await clock()   // DEC-426 (Q1): Sleep is grayed until the slider reads the alarm; a click on it then sleeps nothing
@@ -3662,6 +3665,8 @@ const STEPS = [
     await js('document.getElementById("cp-sleep-go").click()')
     check(await until(() => js('window.__day().clockH() >= 6.49'), 6000), `the night did not reach 06:30 (clockH ${await js('window.__day().clockH()')})`)
     check(Math.abs(await js('window.__day().clockH()') - 6.5) < 0.02, `the evening's night did not wake at 06:30 sharp on day 1 (clockH ${await js('window.__day().clockH()')})`)
+    check(await js('getComputedStyle(document.getElementById("cp-sleep")).display === "none"'), "the tutorial's night slept, mom's card still offers sleep")
+    check(await js('!(document.getElementById("camp-fade").classList.contains("on") && document.getElementById("camp-panel").checkVisibility({ visibilityProperty: true }))'), 'the camp card can be pressed behind the night\'s black')
     check(!await js('document.getElementById("midnight-card").classList.contains("on")'), "the tutorial's night dropped the midnight overlay")
     const e1 = await eve()
     check(e1.tut === 'morning' && !e1.gps, `waking did not end the firing day, or a line leads away from her table (DEC-835): ${JSON.stringify(e1)}`)

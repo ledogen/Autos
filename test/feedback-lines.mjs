@@ -1,6 +1,6 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { damageLine, rankGapLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
+import { damageLine, rankGapLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText, closedRoadLine } from '../src/feedback-lines.js'
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
 import { gradeRun } from '../src/par.js'
@@ -26,7 +26,8 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
 }
 {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), main = read('src/main.js'), hud = read('src/run-hud.js'), css = read('index.html')
-  check('FEAT-400: the rank clock says it is real time (Due in, above it, is game time)', hud.includes("padStart(2, '0')} real time` }]"))
+  check('FEAT-400: the rank clock says it is real time (Due in, above it, is game time)', hud.includes("padStart(2, '0')} real time` }]")
+    && (main.match(/_jobDueText && `\$\{_jobDueText\} game time`/g) ?? []).length === 2)
   check('FEAT-400: the fragile line says what falls, not "dock"', main.includes("d.pct ? 'next cut' : 'pay drops'} below ") && !main.includes('next dock'))
   check('FEAT-400: a D has no "speed" tip', main.includes("row(letter === 'D' ? 'Tip' : 'Speed tip'") && main.includes('letter: r.letter, offBooks'))
   check('FEAT-400: one tree is not "1 trees"', main.includes("tree${st.site.trees === 1 ? '' : 's'}</span>"))
@@ -36,6 +37,10 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
   check('FEAT-400: main.js imports the compass word it fills {dir} with', /^import \{[^}]*\bbearingWord\b/m.test(main))
   check('FEAT-400: the goal list names the next part and says why a price moved', main.includes('goals?.truck ? nextPart(') && main.includes('% since day 1</span>'))
 }
+check('FEAT-400: a closed road says so in the camp\'s words, and the boss road\'s row says who opens it',
+  [closedRoadLine(false, false, 6), closedRoadLine(true, false, 6), closedRoadLine(true, true, 6)].join('|') === "Road closed. The way out is with the expedition: 6 good deeds and you're in."
+    + "|Road closed. The expedition opens it for their driver: 6 good deeds and you're in.|Road closed. The expedition opens it when you take their run.")
+check('FEAT-400: once a run each, off the seen set the save carries', /!dialogueSystem\.has\(said\)\) \{\n\s+dialogueSystem\.restoreSeen\(\[said\]\)\n\s+_say\(closedRoadLine\(row\.boss/.test(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')))
 check('tow bill', towLine(1.9312, 13.2, 2 / 3) === 'Towed 1.2 mi · $13.20 · 40 min', towLine(1.9312, 13.2, 2 / 3))
 check('free tow', towLine(1.9312, 0, 3).includes('free'))
 check('clock text', clockText(6.5) === '6:30 am' && clockText(24 + 12.08) === '12:05 pm' && clockText(-0.5) === '11:30 pm')

@@ -157,7 +157,7 @@ ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1
     ['old save: the peanuts bought', { keys: [H, 'tut-abandon', L, 'tut-snackcamp'], nuts: true, pack: true }, 'camp'], ['old save: on the drive to the joint', { keys: [H, L, 'tut-katie', 'tut-morning'], morning: true }, 'morning'],
   ]) { const got = stopOf(at); ok(got === want, `DEC-835: ${name}: the stop is '${want}' (${got})`) }
   ok(/morning: campSystem\.atMoms\([^\n]*\) \? null : _mom\(\) \}\[_dayStop\(\)\]/.test(mainSrc), 'DEC-835: the morning is at her table; a truck that left it is led back')
-  ok(/if \(vehicleState\.parked && campSystem\.atMoms\(vp\.x, vp\.z\)\) \{[\s\S]{0,400}_tut\('tut-breakfast'\)\n[^\n]*current\(\)\?\.until !== 'lunch'\) \{ _stampClock\('morning'\); _tut\(DLG\.paycheck, PAYCHECK, null, true\)/.test(mainSrc) && DLG.PAYCHECK.every(c => c.speaker === 'Mom'), "DEC-835: the last paycheck comes from mom's hand, and 07:00, once breakfast is eaten (DEC-357: 06:30 until then)") }
+  ok(/if \(vehicleState\.parked && campSystem\.atMoms\(vp\.x, vp\.z\)\) \{[\s\S]{0,400}_tut\('tut-breakfast'\)\n[^\n]*current\(\)\?\.until !== 'lunch'\) \{ _stampClock\('morning'\); _tut\(DLG\.paycheck, PAYCHECK, _renderCampUI, true\)/.test(mainSrc) && DLG.PAYCHECK.every(c => c.speaker === 'Mom'), "DEC-835: the last paycheck comes from mom's hand, and 07:00, once breakfast is eaten (DEC-357: 06:30 until then)") }
 { const paidOf = Function('dialogueSystem', 'DLG', 'MOM_CALL', `return ${mainSrc.match(/const _gasCallPaid = (.*)\n/)[1]}`)
   const d = new DialogueSystem(DLG.PHONE), paid = paidOf(d, DLG.DLG, DLG.MOM_CALL), at = []
   ok(!paid(), 'DEC-804: no $3 before her call')
@@ -203,6 +203,18 @@ ok(/function _questMark \(\) \{\n  const id = _tutStep\(\)\?\.quest\n/.test(main
 // The sleep card's value lock is the button's own disabled state, recomputed from the tutorial's state on every sync — so a
 // skip, the night's end or a reload (fresh DOM, _firingDay() read off the save) leaves Sleep live.
 ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled = true/.test(main), 'main.js: Sleep is greyed only while _firingDay() (DEC-426 Q1)')
+// PC playtest 8: after the night's wake the next thing is mom's breakfast, never a second sleep. main.js's own noBed, run over the tutorial.
+{ const noBed = Function('_firingDay', '_morningLeg', '_bossLive', 'st', `return ${main.match(/const noBed = (.*?)   \/\//)[1]}`)
+  const bed = (leg, st) => !noBed(() => leg === 'day', () => leg === 'morning', () => false, st)
+  ok(bed('day', { moms: true }) && !bed('day', {}), 'the firing night: a bed at mom\'s alone (DEC-308)')
+  ok(!bed('morning', { moms: true }) && !bed('morning', {}), 'the morning, breakfast due: no second sleep, at mom\'s or anywhere')
+  ok(bed('free', { moms: true }) && bed('free', {}), 'free play: every bed is open')
+  ok(/function _sleepAtCamp \(\) \{\n  if \([^\n]*_morningLeg\(\)\) return/.test(main) && /_endEvening\(\)[\s\S]{0,1800}?_renderCampUI\(\)\n  \}\)/.test(main)
+    && /_tut\(DLG\.paycheck, PAYCHECK, _renderCampUI, true\)/.test(main), 'main.js: the night ends before the card is drawn again, and her last card gives the bed back')
+  // Breakfast waits for a parked truck, so no camp card may stand on a brake let go under it (Space with "leave" locked).
+  ok(/if \(vehicleState\.parked && campSystem\.atMoms/.test(main) && /updateVehicle\(vehicleState, RANGER_PARAMS, PHYSICS_DT\)\n(?:    \/\/[^\n]*\n)*    if \(_campUi\) vehicleState\.parked = true/.test(main), 'main.js: the latch holds as long as a camp card is up')
+  // Behind the fade's black (4 s more over a midnight) the card's Sleep is refused: the card is gone with it.
+  ok(/body:has\(#camp-fade\.on\) #camp-panel \{ visibility: hidden;/.test(html), 'index.html: no camp card to press behind the black') }
 
 // ── 5. P8: the speaker slide (FEAT-305: one way, out to the right, in from the left) ──
 { const S = (speaker) => ({ speaker })
@@ -347,7 +359,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   const B = DLG.BEATS, idle = { missions: 0, day: 1, hour: 9, deedsMet: false, bossTaken: false, bossLive: false, campM: 2000, closing: false }
   const run = [   // one run, in order: what changed, and the beat it must bring (null: none)
     [{}, null], [{ missions: 1 }, 'beat-firstjob'], [{ missions: 2 }, null], [{ day: 2, hour: 2 }, null], [{ hour: 7 }, 'beat-morning'],
-    [{ campM: 60 }, null], [{ campM: 900, closing: true }, null], [{ closing: false, day: 3, hour: 3 }, null], [{ hour: 8 }, 'beat-morning3'], [{ hour: 14, half: true }, 'beat-halfway'], [{ oneShort: true }, 'beat-oneshort'],
+    [{ campM: 60 }, null], [{ campM: 900, closing: true }, null], [{ closing: false, day: 3, hour: 3 }, null], [{ hour: 8, pricesUp: true }, 'beat-morning3'], [{ hour: 12 }, 'beat-prices'], [{ hour: 14, half: true }, 'beat-halfway'], [{ oneShort: true }, 'beat-oneshort'],
     [{ deedsMet: true }, 'beat-deeds'], [{}, null],
     [{ closing: true }, 'beat-road'], [{ campM: 300 }, null], [{ campM: 60 }, 'beat-camp'], [{ day: 4, hour: 13, bossTaken: true, bossLive: true }, 'beat-final'], [{ bossLive: false }, null]]
   let d = new DialogueSystem(DLG.PHONE), s = { ...idle }
@@ -366,6 +378,9 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(beatDue({ ...idle, day: 3, hour: 8, deedsMet: true, oneShort: true }, k => k === 'beat-deeds') === null, 'beat: no "one more deed" and no "one of these days" once the camp takes him')
   ok(/expedition/.test(B['beat-morning3'].map(c => c.text).join()) && /expedition/.test(B['beat-oneshort'].map(c => c.text).join()), 'FEAT-400: both late calls say "expedition"')
   ok(/^\{deeds\} good deeds/.test(DLG.CAMP_GATE) && /expedition/.test(DLG.CAMP_GATE) && /CAMP_GATE\.replace\('\{deeds\}', ECONOMY_PARAMS\.campDeeds\)/.test(mainSrc), 'FEAT-400: the camp turns him away with the number and where they are going')
+  ok(B['beat-prices'].length <= 2 && /drying up/.test(B['beat-prices'][0].text) && /every day/.test(B['beat-prices'][0].text) && /never going to be cheaper/.test(B['beat-prices'][1].text)
+    && /pricesUp: economySystem\.tierNow\(\) > dayTier\(1\)/.test(mainSrc), 'the prices call: two cards at most, why, that it goes on, and that waiting costs; off the live cost curve')
+  ok(beatDue({ ...idle, day: 9, hour: 14, pricesUp: true, bossTaken: true }, k => k === 'beat-final') === null, 'beat: no prices call once the boss run is taken')
   const said = new Set(), buy = (spend, ...lines) => { const k = shopBeat(lines, spend, x => said.has(x)); if (k) said.add(k); return k }
   const tire = (family) => ({ m: 'buyAndFit', goal: family === 'oem' ? null : 'tires', tire: true, family }), food = { m: 'buyAndEat', goal: 'eat', tire: false }
   ok(buy(0, food) === null, 'shop: nothing spent, nothing said')

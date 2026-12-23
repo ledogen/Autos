@@ -136,7 +136,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, careLine, deedMoveLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, careLine, deedMoveLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -2730,9 +2730,11 @@ const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s
 // when the markup is the same, and the frame then pays a whole-document style recalculation for it (~0.8 ms). The
 // element's serialization is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
 const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
+/** A "park [Space] to …" line for a truck that IS parked: the brake is on, so it has to come off before it can be the answer. */
+const _brakeFirst = (s) => vehicleState.parked ? s.replace(/(^|<br>)park /, '$1release the handbrake, then park ') : s
 /** The POI prompt's text, plus the way off the pad while the truck sits parked there with no window up (park-badge.js
  *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone. */
-const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${s}<span class="pp-leave">${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}</span>` : s)
+const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${_brakeFirst(s)}<span class="pp-leave">${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}</span>` : s)
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
 // D-10: passes mutable RANGER_PARAMS ref so sliders write directly to the object physics.js reads.
@@ -5738,7 +5740,7 @@ function _eveningBeats () {
     if (vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) {
       if (!dialogueSystem.has('tut-breakfast') && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')
       _tut('tut-breakfast')
-      if (dialogueSystem.has('tut-breakfast') && dialogueSystem.current()?.until !== 'lunch') { _stampClock('morning'); _tut(DLG.paycheck, PAYCHECK, null, true) }
+      if (dialogueSystem.has('tut-breakfast') && dialogueSystem.current()?.until !== 'lunch') { _stampClock('morning'); _tut(DLG.paycheck, PAYCHECK, _renderCampUI, true) }
     }
   } else if (q && dialogueSystem.has(DLG.played)) {
     _stampClock(stop)
@@ -6135,7 +6137,7 @@ function _beatTick () {
   const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), campM = c ? Math.hypot(c.x - p.x, c.z - p.z) : Infinity
   const key = beatDue({ missions: s.missions, day: daySystem.day(), hour: daySystem.hour(), deedsMet: s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds,
     half: s.halfPoints >= ECONOMY_PARAMS.campDeeds, oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
-    bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM,
+    bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM, pricesUp: economySystem.tierNow() > dayTier(1),
     closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
   if (key) _tut(key, _fillCamp(BEATS[key === 'beat-morning' && m && Math.hypot(m.x - p.x, m.z - p.z) < EVENING_PARK_M ? 'beat-morning-mom' : key]), null, true)
 }
@@ -6692,7 +6694,7 @@ let _prevParkedForPoi = true
 // lift with the prompt up and no screen. So the tow's answer is owed until the pump or the shop takes it, or the
 // brake comes off. It answers only those two: an ordinary pull anywhere else is untouched.
 let _towOwed = false
-let _shopAfterHand = false   // BUG-313 (DEC-051): a job stop's hand-over just took the brake pull; the place's own pump/shop opens right after it
+let _shopAfterHand = false   // BUG-313 (DEC-051): a job stop's hand-over just took the brake pull; the place's own pump/shop opens HAND_BEAT_S after it
 let _shopAfterCard = false   // BUG-195: parked through a result card, the shop owed once it is put away
 
 // FEAT-102: the fetch prompts. "park to acquire mission item" in reach of the pickup; after the
@@ -6702,6 +6704,7 @@ let _shopAfterCard = false   // BUG-195: parked through a result card, the shop 
 // then "next stop: …!".
 let _fetchHomeMsg = null, _fetchHomeUntil = 0
 const FETCH_HOME_MSG_S = 4
+const HAND_BEAT_S = 2   // of those, the seconds before the stop's pump / shop opens over it: time to read it, or to drive on and never open it [DEFAULT]
 function _updateFetchPrompt (poiEl, pulled) {
   const now = performance.now()
   const pickIds = missionSystem?.pickupPoiIds() ?? []
@@ -6715,7 +6718,7 @@ function _updateFetchPrompt (poiEl, pulled) {
     if (near && pulled && missionSystem.acquire(pq.id)) {
       _shopAfterHand = true
       if (at?.min) daySystem.advanceMinutes(at.min)   // the tire change — on the job's timer too; _planOffer put it in par
-      _fetchHomeMsg = `${at ? `${at.done} — ` : ''}${j.fetch ? 'get back to' : 'next stop:'} ${_legLabel(j, missionSystem.curLeg())}!`
+      _fetchHomeMsg = `${at ? `${at.done} — ` : j.fetch ? '' : 'handed over — '}${j.fetch ? 'get back to' : 'next stop:'} ${_legLabel(j, missionSystem.curLeg())}!`
       _fetchHomeUntil = now + FETCH_HOME_MSG_S * 1000
     } else if (near) {
       if (poiEl) { poiEl.style.display = 'block'; _poiHtml(poiEl, parkPrompt(at?.park ?? (j.fetch ? 'park to acquire mission item' : 'park to hand it over'))) }
@@ -7474,7 +7477,8 @@ function _updateParkTriggers (zParked = false) {
   const fetchSays = _updateFetchPrompt(poiEl, pulled)
   const placeAnswers = fuelStop.isOpen || serviceScreen.isOpen || !!_pumpInReach() || !!_serviceInReach()
   _shopAfterHand &&= placeAnswers   // no pump or shop at this stop
-  if (fetchSays === 'pickup' || (fetchSays === 'msg' && !placeAnswers)) {
+  const handBeat = _shopAfterHand && performance.now() < _fetchHomeUntil - (FETCH_HOME_MSG_S - HAND_BEAT_S) * 1000   // the clock is running: the message first
+  if (fetchSays === 'pickup' || (fetchSays === 'msg' && (!placeAnswers || handBeat))) {
     damageScreen.blocked ||= poiEl?.style.display === 'block'   // at the pickup: the brake is the fetch's
     if (campRow) campRow.style.display = 'none'
     return
@@ -7564,7 +7568,7 @@ function _updateParkTriggers (zParked = false) {
       _campUi = { mode: 'moms', site: null, moms: true }
       _renderCampUI()
       if (_firingDay()) { _tut('tut-home'); _tut('tut-moms', TUT['tut-moms'].map(c => ({ ...c, text: c.text.replaceAll('{alarm}', _alarmText()) }))) }   // DEC-325 home safe; DEC-315 hunger and energy; FEAT-170 stage 4
-    } else if (seeking && !camp.fast && !onRoad && !_firingDay()) {   // DEC-308: the truck is no bed on the firing day
+    } else if (seeking && !camp.fast && !onRoad && !_tutDrive()) {   // DEC-308: the truck is no bed on the firing day, nor on the morning after it
       _campUi = { mode: 'truck', site: null, moms: false, truck: true }
       _renderCampUI()
     }
@@ -7627,7 +7631,7 @@ function _updateParkTriggers (zParked = false) {
             :                      'not flat'
   _hudHtml(document.getElementById('camp-prompt-text'),
       camp.fast ? campFastLine(camp.fastZone)
-    : site      ? parkPrompt(parked ? 'park again to make camp' : 'park to make camp')
+    : site      ? _brakeFirst(parkPrompt('park to make camp'))
     : moms      ? why
     : onRoad    ? `${why}<br>park on the shoulder to sleep in the truck`
     :             `${why}<br>${parkPrompt('park to sleep in the truck')}`)
@@ -7739,9 +7743,10 @@ function _checkMidnight () {
 const EDGE_FADE_S = 0.5        // s to black before the return (the #camp-fade transition is 0.45 s)
 const BARRICADE_ON_M = 120     // m from a row's middle at which its models become bodies
 const BARRICADE_OFF_M = 200    // …and back (hysteresis; a knocked row stands up again out of sight)
+const BARRICADE_SAY_M = 40     // [DEFAULT] m from a row at which it says, once a run, that the road is closed
 const _barricadeGroup = new THREE.Group()
 scene.add(_barricadeGroup)
-let _barricadeRows = []        // [{ x, z, poses: [{ pos, up, q }], meshes, bodies | null }]
+let _barricadeRows = []        // [{ x, z, boss, poses: [{ pos, up, q }], meshes, bodies | null }]
 let _edgeBusy = false          // a return is in flight: the poll must not start a second
 
 /** Stand every row as models where poi.js sited it (dropping any bodies), or clear them all. */
@@ -7766,7 +7771,7 @@ function _placeBarricades () {
       return m
     })
     const mid = poses[(per - 1) >> 1].pos
-    _barricadeRows.push({ x: mid.x, z: mid.z, poses, meshes, bodies: null })
+    _barricadeRows.push({ x: mid.x, z: mid.z, boss: !!_boss?.gate?.includes(bars[i]), poses, meshes, bodies: null })
   }
 }
 
@@ -7777,6 +7782,12 @@ function _updateBarricades () {
   const p = vehicleState.position, still = { x: 0, y: 0, z: 0 }
   for (const row of _barricadeRows) {
     const d = Math.hypot(p.x - row.x, p.z - row.z)
+    // FEAT-400: said once a run for each kind (the region's edge, the boss road); the seen set is what the save carries. The run is won: nothing to say.
+    const said = row.boss ? 'closed-boss' : 'closed-edge'
+    if (d < BARRICADE_SAY_M && _beatsOn() && !_boss?.taken && !_endlessWon && !dialogueSystem.has(said)) {
+      dialogueSystem.restoreSeen([said])
+      _say(closedRoadLine(row.boss, economySystem.snapshot().halfPoints >= 2 * ECONOMY_PARAMS.campDeeds, ECONOMY_PARAMS.campDeeds))
+    }
     // BUG-172: and only once the deck and the ground under every pose are colliders — near the truck
     // is not enough (a resume, a reset or a slow machine reaches a row before its ground streams).
     if (!row.bodies && d < BARRICADE_ON_M && row.poses.every(({ pos }) => terrainPhysics.hasChunkAt(pos.x, pos.z) && roadPhysics.hasTileAt(pos.x, pos.z))) {
@@ -8215,7 +8226,7 @@ const _campHome = (st) => st.moms ? 'moms' : st.truck ? 'truck' : 'camp'
 /** Sleep the chosen number of hours at this site's vibe (mom's house 0.5, the truck its own rate). */
 const CAMPFIRE_BURN_H = 2   // a camp fire burns two hours unattended (owner 2026-11-17)
 function _sleepAtCamp () {
-  if (!_campUi || _campBusy) return
+  if (!_campUi || _campBusy || _morningLeg()) return
   let hours = parseInt(document.getElementById('cp-hours')?.value ?? '8', 10) || 8
   // DEC-357 / DEC-426 (Q1): the tutorial's night wakes on mom's alarm — Sleep is grayed until the slider reads it
   // (_syncSleepRow) — and runs to the alarm exactly.
@@ -8360,7 +8371,7 @@ function _renderCampUI () {
 
   set('cp-title', st.exped ? 'expedition camp' : st.moms ? "mom's house" : st.truck ? 'sleep in the truck' : 'camp')
   show('cp-make',   isConfirm)
-  const noBed = (_firingDay() && !st.moms) || (st.exped && _bossLive())   // DEC-308: on the tutorial's firing day only mom's offers sleep; FEAT-326: no bed mid-attempt (a night would sleep through nightfall)
+  const noBed = _morningLeg() || (_firingDay() && !st.moms) || (st.exped && _bossLive())   // DEC-308: on the tutorial's firing day only mom's offers sleep; FEAT-326: no bed mid-attempt (a night would sleep through nightfall); nor between the tutorial's night and her last paycheck, which re-renders this
   show('cp-truck',  isConfirm && !noBed)
   // The confirm face's truck fallback obeys the same shoulder rule as the brake does.
   const truckOnRoad = isConfirm && _truckOnRibbon()
@@ -9164,7 +9175,7 @@ function _updateJobBlock () {
   const band = document.getElementById('jb-band').children
   _hudText(band[0], _jbDetails ? `JOB · ${card.family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[card.family] ?? card.family.toUpperCase()}` : 'JOB')
   _hudText(band[1], card.sentence[0].t)
-  _hudText(document.getElementById('jb-due'), _jobDueText)
+  _hudText(document.getElementById('jb-due'), _jobDueText && `${_jobDueText} game time`)   // its row's neighbor, the rank clock, says "real time"
   const pay = card.rows.find(r => r.label === 'Pays' || r.label === 'Bundle')
   _hudText(document.getElementById('jb-pays'), pay?.live ?? pay?.value ?? '')
   if (!_jbDetails) return
@@ -9174,7 +9185,7 @@ function _updateJobBlock () {
   const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
   _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, portrait: null, rows })
     + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)} twice</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job, then A</span></div>`)
-  _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText)
+  _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText && `${_jobDueText} game time`)
 }
 document.getElementById('jb-main')?.addEventListener('click', () => _toggleJobDetails(true))
 document.getElementById('jb-sheet')?.addEventListener('click', (e) => { if (!e.target.closest('.jc-x')) _toggleJobDetails(false) })
@@ -10492,7 +10503,8 @@ const storySystem = new StorySystem({
     roadSystem.update(roadStreamCenter())
   },
 })
-initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
+initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp,
+  _cargoHealth: (j) => _freight?.mission === j && _freight.health ? _freight.health.health : 1 })   // 1: a load not aboard yet. QUAL-38 step 5: after everything it receives exists
 
 // ── Story-mode seed prompt (FEAT-43) ──────────────────────────────────────────────────────
 /**
@@ -11816,6 +11828,9 @@ function loop (t) {
 
     autoDrive.step(vehicleState, PHYSICS_DT)   // FEAT-293: the AI's controls for this step (off: returns at once)
     const resetRequested = updateVehicle(vehicleState, RANGER_PARAMS, PHYSICS_DT)
+    // A camp card stands on the latch that opened it: a Space that did not close the card (the sleep timer's "back", a made
+    // camp, "leave" locked under mom's alarm card) must not let it go. It did, and her breakfast, which waits for a parked truck, never came.
+    if (_campUi) vehicleState.parked = true
     // S-61: stepIgnition clears ignition.event at the top of EVERY step, so on a 2+ step frame a
     // catch on step 1 is gone by the time the frame reads it. Latch the edge here, per step.
     const ignEv = vehicleState.ignition?.event
