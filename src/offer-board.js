@@ -51,7 +51,8 @@ import {
 import { rngFor, routeRngFor, lineSource, lineDest } from './requisition.js'   // INFRA-19: shared with poi.js's camp choice
 import { rolledCount } from './demolition-count.js'   // FEAT-256: the count a demolition card names
 import { STOCK_WEIGHT } from '../data/stock-weights.js'   // the bonus reward pick shares the shelf's weights
-import { ECONOMY_PARAMS, basePay, payRange, formatMoney, rankTable, dockLines } from './economy.js'
+import { ECONOMY_PARAMS, basePay, payRange, splitPayout, formatMoney, rankTable, dockLines } from './economy.js'
+import { portraitUrl } from './portraits.js'   // FEAT-400: who shares a face opens differently
 import { DAY_PARAMS } from './day-params.js'
 import { formatDistance, formatMass } from './units.js'   // FEAT-332 (DEC-519)
 
@@ -68,15 +69,17 @@ const FIXED_NAMES = {
  * FEAT-148: the giver's line for an offer, or null (no line written yet — the panel then shows no quote).
  * The second line (keyed on the thing) comes GIVER_LINE_P of the time; the first comes GIVER_LINE_P of the
  * time too, and always when the second did not. From the offer's OWN stream, so a revisit says the same
- * thing and no spec draw moves. `name` fills a line's [name]; without one that line is out of the pick.
+ * thing and no spec draw moves. [nth, of]: the giver is the nth of the `of` people on the board who wear one face, and opens
+ * only on that share of the first lines: two givers never share a face AND an opener (FEAT-400). `name` fills a line's [name]; without one that line is out of the pick.
  */
-export function giverLine (offerId, thingId, impatient = false, name = null) {
+export function giverLine (offerId, thingId, impatient = false, name = null, [nth, of] = [0, 1]) {
     const r = rngFor(`line:${offerId}`)
     const pick = (a) => a[Math.floor(r() * a.length)]
     if (impatient && GIVER_LINES.impatient?.length) return pick(GIVER_LINES.impatient)   // QUAL-36: says "on the clock"
     const seconds = (GIVER_LINES.byThing[thingId] ?? []).filter(l => name || !l.includes('[name]'))
     const second = seconds.length && r() < GIVER_LINE_P ? pick(seconds) : null
-    const first = GIVER_LINES.first.length && (r() < GIVER_LINE_P || !second) ? pick(GIVER_LINES.first) : null
+    const own = GIVER_LINES.first.filter((_, i) => i % of === nth)
+    const first = own.length && (r() < GIVER_LINE_P || !second) ? pick(own) : null
     return [first, second?.replace('[name]', () => name)].filter(Boolean).join(' ') || null
 }
 
@@ -195,6 +198,24 @@ export function itemCost (id, paid = Infinity) {
     return Math.min(paid, Math.round((rewardValue(id) ?? 0) * ITEM_COST_FRAC * 100) / 100)
 }
 
+/** FEAT-400: what THIS job's optional item takes off its pay, the one figure the offer card prints and the result card charges (main.js
+ *  stamps it on the mission): itemCost capped at what the job pays at the item's own gate, the least a drive that earned it is paid. */
+export function itemPrice (sp, par, payTier = 1, region = 1) {
+    const { gate, rewardId } = sp.bonus
+    if (!(par > 0)) return itemCost(rewardId)
+    if (sp.family === 'haul') return itemCost(rewardId, basePay(par, payTier, sp.payMult * rankTable('haul', region, sp.thingId)[gate]))
+    if (sp.family === 'freight') return itemCost(rewardId, basePay(par, payTier, sp.payMult))   // earned on delivery, however late
+    return itemCost(rewardId, splitPayout(par, rankTable('time', region)[gate], payTier, sp.payMult, sp.tipMult ?? 1).total)
+}
+
+/** FEAT-400: what earns the deed, for a result card that paid less than a whole one: the half and the whole, on the job's own axis. */
+export function deedRule (kind, deeds = null, region = 1) {
+    const [half, whole] = deeds === 'extraHalf' ? ['1', '1.5'] : ['1/2', '1']
+    if (kind === 'haul') { const t = rankTable('haul', region ?? 1, 'firewood'); return `${t.C} bundles earn ${half}, ${t.B} earn ${whole}` }
+    if (kind === 'freight') return `${formatMass(rankTable('freight', region ?? 1).B)} or more earns ${whole}`
+    return `a C earns ${half}, a B earns ${whole}`
+}
+
 /**
  * GAME-FEEL REVIEW 2026-10-23 (R-09): THE GOOD-DEED LINE, for the two types that do not rank by letter: what a haul or a
  * freight job pays toward the camp (SM-INV-14: 1 at B or better, ½ at C) on its own axis. Freight's deed is set by the
@@ -208,7 +229,7 @@ export function deedLine (kind, region = 1, cargoId = 'firewood', massKg = 0) {
     if (kind === 'freight') {
         // R-18: every freight load earns at least 1/2 (its C line is 0 kg); the posted kg decides which.
         const t = rankTable('freight', region)
-        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 upon delivery — under ${formatMass(t.B)}`
+        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 — a load of ${formatMass(t.B)} or more earns 1`
     }
     return null
 }
@@ -975,6 +996,13 @@ export class OfferBoard {
             for (const p of out.people) if (p.last) usedPeople.add(`${p.first} ${p.last}`)
             this._names.set(id, out)
         }
+        // FEAT-400: everybody on the board who wears the same face (portraits.js), a pure read of the names just rolled
+        const byFace = new Map()
+        for (const { people } of this._names.values()) for (const p of people) {
+            const face = portraitUrl(personLabel(p), p.sex)
+            byFace.set(face, [...(byFace.get(face) ?? []), personLabel(p)])
+        }
+        this._faceShare = new Map([...byFace.values()].flatMap(who => who.map((n, i) => [n, [i, who.length]])))   // giverLine's [nth, of]
     }
 
     _rollPoi (q, r) {
@@ -1137,17 +1165,19 @@ export class OfferBoard {
             : sp.targets ? { label: 'Targets', value: `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets`, lead: true,
                 detail: 'a share of the base is paid for each one down; the tip is time alone' }
             : sp.fragile ? { label: 'Type', value: sp.fragile.tierName, lead: true,
-                detail: `each line its condition ends under docks the pay ${ECONOMY_PARAMS.dockPct}%: ${lines.map(x => Math.round(x * 100)).join(' / ')}% intact` }
+                detail: `the pay drops ${ECONOMY_PARAMS.dockPct}% for each of these its condition ends below: ${lines.map(x => Math.round(x * 100)).join(' / ')}%` }
             : sp.load ? { label: 'Weight', value: formatMass(sp.massKg), lead: true,
                 detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
             : null
-        const bonusText = sp.bonus && `${sp.bonus.name} (−${money(itemCost(sp.bonus.rewardId))}) — ${gateLine(sp.bonus.gate, sp.family, this._region, sp.thingId)}`
+        const itemOff = sp.bonus && money(itemPrice(sp, par, payTier, this._region))
+        const bonusGate = sp.bonus && gateLine(sp.bonus.gate, sp.family, this._region, sp.thingId)
+        const bonusText = sp.bonus && `${sp.bonus.name} (−${itemOff}) — ${bonusGate}`
         const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
             !lead && sp.family !== 'papers' && { label: 'Load', value: formatMass(sp.massKg) },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
-            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText,
-                detail: `earn it and you choose: take it and ${money(itemCost(sp.bonus.rewardId))} comes off this job's pay, or leave it and keep the full pay` }].filter(Boolean)
+            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: `${sp.bonus.name} (−${itemOff}) or full pay — ${bonusGate}`,
+                detail: `earn it and you choose: take it and ${itemOff} comes off this job's pay, or leave it and keep the full pay` }].filter(Boolean)
         // FEAT-148: who receives it, by first name ("Deb, Nadia and Earl" on a multi-drop), for a line's [name].
         const names = (route?.stopIds ?? [route?.endPoiId]).map(id => this.people(id)[0]?.first)
         const receiver = names.every(Boolean) ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : null
@@ -1158,7 +1188,7 @@ export class OfferBoard {
             // (ruled 2026-09-26: sex is rolled first so name and picture agree).
             portrait: sp.person ? { sex: sp.person.sex, name: personLabel(sp.person) } : null,
             // FEAT-148: the giver's line on the parked panel (data/offers.js GIVER_LINES), or null — no quote.
-            flavor: sp.tut ? null : giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient'), receiver),   // FEAT-395: mom's lines are her cards'
+            flavor: sp.tut ? null : giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient'), receiver, this._faceShare.get(personLabel(sp.person))),   // FEAT-395: mom's lines are her cards'
             sentence,
             rows,
             dist,

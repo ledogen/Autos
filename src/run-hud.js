@@ -164,7 +164,7 @@ function _promiseRows (m) {
   if (!b || !isFinite(b.t1)) return null
   // BUG-245: the minutes are padded too, so the line keeps one width and the box never shifts.
   const s = Math.max(0, b.t1 - e), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
-  return [{ label: 'Clock', what: `${b.letter} rank - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` }]   // DEC-567: one line, "S rank - 02:56"
+  return [{ label: 'Clock', what: `${b.letter} rank - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')} real time` }]   // FEAT-400: beside Due in, which is game time. DEC-567: one line, "S rank - 02:56"
 }
 // BUG-245: the rows (labels) are built only when they change; the live text is then written into the SAME elements.
 let _jpRoot = null, _jpKey = null

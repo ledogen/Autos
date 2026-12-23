@@ -4,6 +4,7 @@ import { damageLine, rankGapLine, careLine, ITEM_LOST, towLine, morningLine, ski
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
 import { gradeRun } from '../src/par.js'
+import { bearingWord } from '../src/units.js'
 
 check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is none without a dock', damageLine(20, 2.48).join(' · ') === '−20 % damage · −$2.48' && damageLine(0, 0) === null)
 {
@@ -19,6 +20,18 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
     main.includes("_missionKind(m.mission) ? '' : _rankGap(r.next)") && main.split('_rankGap(r.next)').length === 3 && main.includes('care: careLine(r.health, r.care)'))
   check('FEAT-400: one wording for a lost item, on the bar and on the card',
     ITEM_LOST === 'Optional item lost' && hud.includes('f.lost ? ITEM_LOST') && main.includes('data-miss>${ITEM_LOST}') && !hud.includes('Bonus lost'))
+}
+{
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), main = read('src/main.js'), hud = read('src/run-hud.js'), css = read('index.html')
+  check('FEAT-400: the rank clock says it is real time (Due in, above it, is game time)', hud.includes("padStart(2, '0')} real time` }]"))
+  check('FEAT-400: the fragile line says what falls, not "dock"', main.includes("d.pct ? 'next cut' : 'pay drops'} below ") && !main.includes('next dock'))
+  check('FEAT-400: a D has no "speed" tip', main.includes("row(letter === 'D' ? 'Tip' : 'Speed tip'") && main.includes('letter: r.letter, offBooks'))
+  check('FEAT-400: one tree is not "1 trees"', main.includes("tree${st.site.trees === 1 ? '' : 's'}</span>"))
+  check('FEAT-400: the smash / landing readout sits on a card', css.slice(css.indexOf('#throw-readout {')).split('}')[0].includes('background: var(--card-bg)'))
+  check('FEAT-400: the shopping list tells its pumps apart by direction', bearingWord(0, -5) === 'north' && bearingWord(5, 5) === 'southeast' && bearingWord(-5, -5) === 'northwest'
+    && read('src/map2d.js').includes("q.type === 'gasPump' ? `, ${bearingWord("))
+  check('FEAT-400: main.js imports the compass word it fills {dir} with', /^import \{[^}]*\bbearingWord\b/m.test(main))
+  check('FEAT-400: the goal list names the next part and says why a price moved', main.includes('goals?.truck ? nextPart(') && main.includes('% since day 1</span>'))
 }
 check('tow bill', towLine(1.9312, 13.2, 2 / 3) === 'Towed 1.2 mi · $13.20 · 40 min', towLine(1.9312, 13.2, 2 / 3))
 check('free tow', towLine(1.9312, 0, 3).includes('free'))

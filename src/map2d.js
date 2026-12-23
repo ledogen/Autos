@@ -18,7 +18,7 @@
 // for the fluttering map-prop (ticket "Future") without a rewrite.
 
 import * as THREE from 'three'
-import { formatDistance, isMetric, FT_PER_M, M_PER_MI } from './units.js'   // FEAT-332 (DEC-519)
+import { formatDistance, bearingWord, isMetric, FT_PER_M, M_PER_MI } from './units.js'   // FEAT-332 (DEC-519)
 import { RoadSystem } from './road.js'
 import { POI_ICONS, POI_ICON_PX, NEWSPAPER, FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-60/67: map glyphs; R-08 family labels
 // R-21 (owner, 2026-10-24, tentative): the POI title and HUD wear the story blue (FEAT-359: the card body no longer does — CARD_INK) — the paper
@@ -1103,7 +1103,7 @@ export class Map2D {
             if (q.hidden) continue
             const name = board.name?.(q.id) ?? POI_ICONS[q.type]?.label ?? q.type
             const row = { id: q.id, poi: q.id, x: q.x, z: q.z, d: Math.hypot(q.x - car.x, q.z - car.z),
-                          name: name[0].toUpperCase() + name.slice(1) }   // a list starts its line: "The gas station"
+                          name: name[0].toUpperCase() + name.slice(1) + (shopping && q.type === 'gasPump' ? `, ${bearingWord(q.x - car.x, q.z - car.z)}` : '') }   // a list starts its line: "The gas station"
             if (shopping) {
                 const sh = board.shop?.(q, q.id === this._openShop)
                 if (!sh) continue

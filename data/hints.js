@@ -14,6 +14,7 @@ export const HINTS = [
   { id: 'rate', text: 'Arrows on Energy mean it is draining faster than normal. Hunger does it: eat.', anchor: '#em-rate' },
   { id: 'camp', text: 'Cook, relight the fire or break camp from the camp card.' },
   { id: 'hilift', kb: '{Tab} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock', pad: 'Hold {@menu} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock' },
+  { id: 'spareFlat', kb: '{E} for the Shop tab: your spare is flat, patch it under My items', pad: '{RB} for the Shop tab: your spare is flat, patch it under My items' },
   { id: 'quick', kb: '{1} {2} {3} {4} to use the item in a quick slot, even while driving' },
   // Save & exit is in the pause menu any time; it needs the truck parked (and no unpaid cart or pump fuel). Shown at the first pause.
   { id: 'saveExit', text: 'Park the truck, then pick save & exit. The main menu continues the run.' },
