@@ -13,7 +13,7 @@
 //      fire pit, the grill, the chairs). Exact rectangle overlap in plan, so a hit names what it is.
 //   2. no solid prop (trees, rocks, boulders, logs, bushes), scattered with main.js's samplers (the
 //      fingerprint-world copy) over the chunks under the seat.
-//   3. THE RULER SEES THE BUG: on 3752065126 (a random seed with the report's shape) the old seat, mom's pad strip,
+//   3. THE RULER SEES THE BUG: on REPORT (a seed with the report's shape) the old seat, mom's pad strip,
 //      stands on her fire pit, and this test says so. On every other seed the old seat's hits are reported. Over 12
 //      random seeds (2026-11-07) the old seat was blocked on 4: twice her fire pit, twice her propane tank.
 //
@@ -134,9 +134,9 @@ function blockers (solids, propsNear, seat, t = truck(seat)) {
 }
 
 const rand = () => { let s; do s = String((Math.random() * 2 ** 32) >>> 0); while (s === '6'); return s }
-const REPORT = '3752065126'   // a random seed whose old seat stands on mom's fire pit, as the owner's did (BUG-258 B2: 362666972's
-// mom moved off it when the ridges were rounded; this one came from 14 random seeds on B2's terrain, 1 of 14)
-const PINNED = [REPORT, '1701194613', '1', '1780111592']
+const REPORT = '1'   // a seed whose old seat stands on mom's fire pit, as the owner's did. A change to the yard pool deals the yards
+// again, so re-pick it then (DEC-837's eight new yard props moved it off 3752065126's)
+const PINNED = [REPORT, '3752065126', '1701194613', '1780111592']
 const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : [...PINNED, rand(), rand()]
 const START = { foodVendor: 'the burger joint (a played opening)', momsHouse: "mom's (a skipped opening)", larrysHouse: "Larry's (the paper scenario)" }
 let oldHits = 0
