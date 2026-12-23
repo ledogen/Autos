@@ -3422,8 +3422,8 @@ function _bossFail (why) {
   const skip = failSkipH(daySystem.hour())
   if (skip > 0) daySystem.advanceMinutes(skip * 60)
   const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), at = c?.park ? dropZoneWorld(c, c.park) : b?.camp
-  _edgeReturn(at && { x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() })
-  _showThrowReadout(`the run is off (${why}): back at the camp, ${_hm(daySystem.hour())}`)   // PLACEHOLDER words (the owner's)
+  _edgeReturn(at && { x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() },
+    `the run is off (${why}): back at the camp, ${_hm(daySystem.hour())}`)   // PLACEHOLDER words (the owner's)
   console.info(`[FEAT-326] boss attempt failed (${why}): camp at ${_hm(daySystem.hour())}, day ${daySystem.day()}`)
 }
 let _bossWarnN = 0
@@ -8070,12 +8070,13 @@ function _checkEdge () {
   if (_edgeArmed) _edgeReturn()
 }
 
-/** Fade to black, seat the truck on the return spot (or `to`, { x, z, heading }: FEAT-326's camp) the way a tow does, reset the rows, fade back. */
-function _edgeReturn (to = null) {
+/** Fade to black, seat the truck on the return spot (or `to`, { x, z, heading }: FEAT-326's camp) the way a tow does, reset the rows, fade back and only
+ *  then say `line`: the black covers the readout and outlasted its 2.6 s, so a failed boss attempt was never told. */
+function _edgeReturn (to = null, line = null) {
   _edgeBusy = true
   const el = document.getElementById('camp-fade')
   el?.classList.add('on')
-  const done = () => { el?.classList.remove('on'); _edgeBusy = false }
+  const done = () => { el?.classList.remove('on'); _edgeBusy = false; if (line) _showThrowReadout(line) }
   setTimeout(() => {
     const p = vehicleState.position, back = to ?? poiSystem.returnPoint(p.x, p.z)
     if (!back || !storySystem.isActive() || _runEnded) { done(); return }

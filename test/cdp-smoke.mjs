@@ -1966,9 +1966,10 @@ const STEPS = [
     await js('document.getElementById("mm-continue").click()')
     check(await until(() => js('!!window.__bossRun && document.getElementById("resume-card").style.display === "flex"'), 60000, 250), 'mid-attempt reload: the run never resumed')
     await tap('F8')
-    check(await until(() => js('(e => e.style.display === "block" && /the run is off/.test(e.textContent))(document.getElementById("throw-readout"))'), 5000, 50), 'mid-attempt reload: nothing said the attempt was over')
+    check(await until(() => js('(e => e.style.display === "block" && /the run is off/.test(e.textContent))(document.getElementById("throw-readout"))'), 10000, 50), 'mid-attempt reload: nothing said the attempt was over')
     check(Math.abs(await hour() - 22) < 0.1 && !await js('window.__bossRun.taken'), `mid-attempt reload: ${(await hour()).toFixed(2)} h, not a failed attempt at 22:00`)
-    await sleep(3000)   // the fade and the seat at the camp
+    check(await js('!document.getElementById("camp-fade").classList.contains("on")'), 'mid-attempt reload: the line was said under the black')
+    await sleep(1000)
     // Stand the run down for the steps after (its nightfall would fail it and teleport the truck to the camp mid-step): the
     // test-side mirror of _bossFail without its teleport (taken off, the barrier row back, the charges spent).
     await js('(b => { b.taken = false; b.deadlineH = null; window.__bossSlide.charges = 0; window.__poi().closeBossGate(b.gate) })(window.__bossRun)')
