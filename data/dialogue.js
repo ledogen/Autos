@@ -42,8 +42,8 @@ const KATIE = 'Katie'
 const KATIE_CALL = [
     { speaker: KATIE, phone: true, text: `Billy! I heard what happened. Say, I hear there's an expedition camp up at the old {dir} road. `
         + `They're looking to make a new supply route, and they'd take anyone with {deeds} good deeds to their name.` },
-    { speaker: KATIE, phone: true, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Break fragile cargo and it comes `
-        + `out of your pay.` },
+    { speaker: KATIE, phone: true, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Damage fragile cargo and it comes `
+        + `out of your pay. Break it and you get nothing.` },
 ]
 
 /** DEC-326 → DEC-805: Larry's call, the money's purpose — once the played tutorial's last paycheck is in hand, and after
@@ -126,7 +126,7 @@ export const LARRY_PACK = [
  */
 export const TUT = {
     'tut-fuel': [{ speaker: 'Mom', hi: ['#cluster'], text: `Fill up here. That old truck drinks &mdash; keep an eye on the fuel gauge on the dashboard, `
-        + `because running dry out there means a tow you can't afford.` }],   // DEC-363: mom's, not Larry's (placeholder words)
+        + `because running dry out there means a bill you can't afford.` }],   // DEC-363: mom's, not Larry's (placeholder words)
     'tut-service': [{ speaker: 'Mom', text: `The shop fixes what you broke and sells what you need. `
         + `Every repair has a price on it &mdash; drive gentle and you'll keep more of your pay.` }],
 
@@ -191,7 +191,7 @@ export const TUT = {
     // back out; then the inventory and the spare only, onto a corner in the picker; then the recovery menu's tow to the shop
     // (main.js _TUT_TOW). The pad's halves name hold B (kc-pad, FEAT-174).
     'tut-flat': [{ speaker: 'Mom', until: 'damage', allow: ['damage screen'], hi: ['#hud-b-hint', '#dmg-icon'], text: `Was that a bang? That's a flat, honey. Pull over, come to a full stop, set the handbrake, `
-        + `and <span class="kc-kb">press <span class="dlg-key">V</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick vehicle condition</span> to look at it.` }],
+        + `and <span class="kc-kb">press <span class="dlg-key">V</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick Truck</span> to look at it.` }],
     // FEAT-403 (DEC-781: "swap from the condition screen"): one screen, the fix beside the trouble — its "Fit the spare", then
     // the flat corner (DEC-422's route out through Esc and the inventory is gone). The first sentence is the old card's; the
     // second is [DEFAULT] words (the owner's to change).
@@ -202,7 +202,7 @@ export const TUT = {
             + `Put your spare on right here: <span class="dlg-key">Fit the spare</span>, then the front left.` },
     ],
     'tut-spareflat': [{ speaker: 'Mom', until: 'recovery', allow: ['recovery'], hi: ['#hud-b-hint', '#recovery-icon'], text: `The spare's flat too? Of course it is. Call a tow: `
-        + `<span class="kc-kb"><span class="dlg-key">X</span> is</span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick</span> the recovery menu.` }],
+        + `<span class="kc-kb"><span class="dlg-key">X</span> is the tow truck</span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick Tow truck</span>.` }],
     'tut-tow': [{ speaker: 'Mom', text: `The tow takes you to the nearest auto shop. It's on me this time.` }],
     // FEAT-184 (DEC-151): the fix is on mom — the patch, or a mounted tire and its fitting — paid at the cart's check out
     // (FEAT-212). FEAT-305 (owner: "It should show you what buttons to click like any other menu. It should direct you to fix
@@ -241,7 +241,7 @@ export const TUT = {
     'tut-moms': [
         { speaker: 'Mom', text: `You can always rest here. It's better than sleeping in the truck.` },
         // FEAT-339 (DEC-024; owner 2026-11-17): the parked clock. PLACEHOLDER words (the owner writes them).
-        { speaker: 'Mom', text: `And here's a secret, honey: while you're parked with the handbrake up, time doesn't pass.` },
+        { speaker: 'Mom', text: `And here's a secret, honey: while you're parked with the handbrake up, time doesn't pass, unless you've got a job going.` },
         { speaker: 'Mom', text: `When you're out late, find flat ground off the road and make camp. A nice spot rests you better than a bad one.` },
         { speaker: 'Mom', text: `And first thing tomorrow, go get your last paycheck from work.` },   // DEC-422: mom's, not Katie's
         // DEC-357 / DEC-426 (Q1): the last card, as it waits for the night: sleep, the slider and its Sleep only (grayed
@@ -272,7 +272,7 @@ export const TUT = {
     // …taken: dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's
     // (gamepad.js: J twice parked, or the B list's last row), and dropping is locked in the tutorial (src/tut-gate.js).
     'tut-abandon': [{ speaker: 'Mom', hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
-        + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job.</span>` }],
+        + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job, then <span class="dlg-key">A</span>.</span>` }],
     // …and on the road, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
     'tut-details': [{ speaker: 'Mom', until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
         text: `Forget where you're going? <span class="kc-kb">Press <span class="dlg-key">N</span></span><span class="kc-pad">Hold <span class="dlg-key" data-pad="menu">B</span> and pick job details</span> to see the job again.` }],
@@ -308,7 +308,7 @@ export const TUT = {
         { speaker: KATIE, text: `Say, I hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
             + `I heard them say they'd take anyone with {deeds} good deeds to their name.` },
         { speaker: KATIE, text: `Don't expect it to be easy if you join up with them, but it might be the best way to get connected back up with the outside world.` },
-        { speaker: KATIE, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Break fragile cargo and it comes out of your pay. `
+        { speaker: KATIE, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Damage fragile cargo and it comes out of your pay. Break it and you get nothing. `
             + `Listen closely to the customer, because they'll tell you exactly what they need.` },
         { speaker: KATIE, text: `The customer will also tell you the base pay ahead of time. Usually they tip better if you drive better. Some folks might even `
             + `throw in an item.` },
@@ -339,7 +339,7 @@ export const TUT = {
     // camp on the map. What to buy is Larry's alone to say (DEC-805), and the paycheck is mom's (DEC-422).
     'tut-calltires': [
         { speaker: KATIE, phone: true, live: true, text: `Morning, Billy! Your mom told me about the flat. And then the spare was flat too? That's rough.` },
-        { speaker: KATIE, phone: true, live: true, text: `Tires wear down just from driving on them. Once one is worn past half, a big enough hit can pop it.` },
+        { speaker: KATIE, phone: true, live: true, text: `Tires wear down just from driving on them. Once one is worn past half, it pops a lot easier.` },
         { speaker: KATIE, phone: true, live: true, text: `So take a look at yours before you go jumping off anything.` },
         { speaker: KATIE, phone: true, live: true, text: `Oh, and the expedition camp is already on your map. Once you've got your {deeds} good deeds, that's where you take them.` },
         { speaker: KATIE, phone: true, live: true, text: `Okay, I'll let you drive. I think you're going to be good at this.` },
