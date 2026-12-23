@@ -157,7 +157,7 @@ ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1
     ['old save: the peanuts bought', { keys: [H, 'tut-abandon', L, 'tut-snackcamp'], nuts: true, pack: true }, 'camp'], ['old save: on the drive to the joint', { keys: [H, L, 'tut-katie', 'tut-morning'], morning: true }, 'morning'],
   ]) { const got = stopOf(at); ok(got === want, `DEC-835: ${name}: the stop is '${want}' (${got})`) }
   ok(/morning: campSystem\.atMoms\([^\n]*\) \? null : _mom\(\) \}\[_dayStop\(\)\]/.test(mainSrc), 'DEC-835: the morning is at her table; a truck that left it is led back')
-  ok(/if \(vehicleState\.parked && campSystem\.atMoms\(vp\.x, vp\.z\)\) \{[\s\S]{0,400}_tut\('tut-breakfast'\)\n[^\n]*current\(\)\?\.until !== 'lunch'\) \{ _stampClock\('morning'\); _tut\(DLG\.paycheck, PAYCHECK, null, true\)/.test(mainSrc) && DLG.PAYCHECK.every(c => c.speaker === 'Mom'), "DEC-835: the last paycheck comes from mom's hand, and 07:00, once breakfast is eaten (DEC-357: 06:30 until then)") }
+  ok(/if \(vehicleState\.parked && campSystem\.atMoms\(vp\.x, vp\.z\)\) \{[\s\S]{0,400}_tut\('tut-breakfast'\)\n[^\n]*current\(\)\?\.until !== 'lunch'\) \{ _stampClock\('morning'\); _tut\(DLG\.paycheck, PAYCHECK, _renderCampUI, true\)/.test(mainSrc) && DLG.PAYCHECK.every(c => c.speaker === 'Mom'), "DEC-835: the last paycheck comes from mom's hand, and 07:00, once breakfast is eaten (DEC-357: 06:30 until then)") }
 { const paidOf = Function('dialogueSystem', 'DLG', 'MOM_CALL', `return ${mainSrc.match(/const _gasCallPaid = (.*)\n/)[1]}`)
   const d = new DialogueSystem(DLG.PHONE), paid = paidOf(d, DLG.DLG, DLG.MOM_CALL), at = []
   ok(!paid(), 'DEC-804: no $3 before her call')
@@ -203,6 +203,18 @@ ok(/function _questMark \(\) \{\n  const id = _tutStep\(\)\?\.quest\n/.test(main
 // The sleep card's value lock is the button's own disabled state, recomputed from the tutorial's state on every sync — so a
 // skip, the night's end or a reload (fresh DOM, _firingDay() read off the save) leaves Sleep live.
 ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled = true/.test(main), 'main.js: Sleep is greyed only while _firingDay() (DEC-426 Q1)')
+// PC playtest 8: after the night's wake the next thing is mom's breakfast, never a second sleep. main.js's own noBed, run over the tutorial.
+{ const noBed = Function('_firingDay', '_morningLeg', '_bossLive', 'st', `return ${main.match(/const noBed = (.*?)   \/\//)[1]}`)
+  const bed = (leg, st) => !noBed(() => leg === 'day', () => leg === 'morning', () => false, st)
+  ok(bed('day', { moms: true }) && !bed('day', {}), 'the firing night: a bed at mom\'s alone (DEC-308)')
+  ok(!bed('morning', { moms: true }) && !bed('morning', {}), 'the morning, breakfast due: no second sleep, at mom\'s or anywhere')
+  ok(bed('free', { moms: true }) && bed('free', {}), 'free play: every bed is open')
+  ok(/function _sleepAtCamp \(\) \{\n  if \([^\n]*_morningLeg\(\)\) return/.test(main) && /_endEvening\(\)[\s\S]{0,1800}?_renderCampUI\(\)\n  \}\)/.test(main)
+    && /_tut\(DLG\.paycheck, PAYCHECK, _renderCampUI, true\)/.test(main), 'main.js: the night ends before the card is drawn again, and her last card gives the bed back')
+  // Breakfast waits for a parked truck, so no camp card may stand on a brake let go under it (Space with "leave" locked).
+  ok(/if \(vehicleState\.parked && campSystem\.atMoms/.test(main) && /updateVehicle\(vehicleState, RANGER_PARAMS, PHYSICS_DT\)\n(?:    \/\/[^\n]*\n)*    if \(_campUi\) vehicleState\.parked = true/.test(main), 'main.js: the latch holds as long as a camp card is up')
+  // Behind the fade's black (4 s more over a midnight) the card's Sleep is refused: the card is gone with it.
+  ok(/body:has\(#camp-fade\.on\) #camp-panel \{ visibility: hidden;/.test(html), 'index.html: no camp card to press behind the black') }
 
 // ── 5. P8: the speaker slide (FEAT-305: one way, out to the right, in from the left) ──
 { const S = (speaker) => ({ speaker })

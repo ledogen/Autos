@@ -1344,6 +1344,8 @@
       transition: opacity 0.45s ease;
     }
     #camp-fade.on { opacity: 1; }
+    /* Behind the black the card takes no answer (main.js _campBusy, 4 s more over a midnight), so it is not there to press. */
+    body:has(#camp-fade.on) #camp-panel { visibility: hidden; transition: visibility 0s 0.45s; }
 
     /* FEAT-148: the midnight overlay — falls from the top, settles in the center, fades; ~4 s. Thin white
        at half opacity so the night road shows through. Same z as the fade and AFTER it in the DOM, so a
