@@ -153,6 +153,10 @@ right place, and then does what a player does:
 | service | the nearest auto shop | Space, Service & parts: the power mods row once, the oil change, a worn tire or filter off the shelf, one sport part, checkout. The timeline says what was done |
 | sleep | 9 m off the nearest road (the cab needs the truck's centre off the ribbon) | Z, Space, `cp-truck` if the card says camp, `cp-sleep`, the hours slider (8), `cp-sleep-go` |
 
+**A flat** (`--needs`): the driver stops once; a sound spare goes on through the condition screen; else the truck limps on at 29 km/h, and between jobs, once the
+wallet has it, the auto shop patches it (a dead tire or wheel is bought). A tow only when the game says stranded, never twice without 100 m driven between.
+**The loop breaker** (every mode): 5 troubles in a row with under 100 m driven between them end the world; `summary.json` `stall` and the last line say "the bot is stuck: <cause> at <time>".
+
 A failed chore waits 2 minutes before it is tried again; it is an event `need.<kind>Failed` with its reason. Recorders: `needs.jsonl`
 (every 10 s: money, gallons, `fedLeftH`, `energyH`, game clock), and from the run log the events `need.refuel`, `need.ate`,
 `need.slept`, `need.purchase`. `summary.json` `needs`: hungry game-hours, minimum fuel / energy, money start/end/min, refuels (gal, $),

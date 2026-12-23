@@ -81,6 +81,21 @@ export const keyToPress = (d, pressed) => !d || pressed.has(d.text) ? null : key
 export const withBtnSig = S => { if (S && S.sig != null && !S.btnSig) { S.btnSig = 1; S.sig += '|' + (S.buttons ?? []).map(b => b.text.replace(/[\d$.,]+/g, '')).join(',') } return S }
 /** Run 5j item 5: driving seconds only while the truck moved (d metres since the last read; a jump of 60 m is a seat, a stand-still under 0.2 m is not driving). */
 export const driveStep = (d, dtS) => d >= 0.2 && d < 60 ? Math.min(2, dtS) : 0
+/** The loop breaker (12-22: 387 reseats of one flat, 900 frames of it): STALL_N troubles in a row with under STALL_M m DRIVEN between each and the next is a stall, whatever was tried.
+ *  Driven, not moved: a reseat puts the truck 60 m on, so "the same spot" would never match. Feed it each trouble { t, why, action, droveM (the odometer) } → null, or the stall's words. */
+export const STALL_N = 5, STALL_M = 100
+export function stallWatch (t0) {
+  let n = 0, first = 0, m = -Infinity
+  return r => {
+    if (r.droveM - m < STALL_M) n++; else { n = 1; first = r.t }
+    m = r.droveM
+    const s = Math.round((first - t0) / 1000)
+    return n < STALL_N ? null : `the bot is stuck: ${r.why} (${r.action}, ${n} times with no drive between) at ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  }
+}
+/** A tow is the last resort: never a second one until the truck has driven STALL_M m since the last. */
+export const towAllowed = (towM, droveM) => towM == null || droveM - towM >= STALL_M
+
 /** Run 5e fix 4: a playtest whose hour stayed in the tutorial reports it. The free-play recorders read 0 then, so the headline km, drive time, stucks, reseats and
  *  the tutorial's own time come from the tutorial tally (labelled `tutorialOnly`). A summary with free-play km is left as it is. */
 export function tutorialOnlyFill (sum, t) {
@@ -477,6 +492,11 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide(mom('360 ft')).do === 'drive' && decide({ ...mom('360 ft'), parked: true }).do === 'drive' && decide(mom('1.8 mi')).do === 'drive', 'park card far: drive')
   ok(decide(mom('20 ft')).do === 'park' && decide(mom('60 ft')).do === 'drive' && PARK_REACH_M < 12 && decide({ ...mom('360 ft'), gps: false }).do === 'park', 'park card near or no line: park')
   ok(Math.round(objectiveLeftM(['x', '360 ft Drive to Mom\'s'])) === 110 && objectiveLeftM(['1.8 mi Drive to Mom\'s']) > 2800 && objectiveLeftM(['Day 0, 7 am']) === null, 'objectiveLeftM')
+  { const loop = stallWatch(0), row = (i, droveM) => ({ t: 1719000 + i * 5000, why: 'flat tire', action: 'reseat (tow failed: no tow offered)', droveM })
+    const said = [0, 1, 2, 3, 4].map(i => loop(row(i, 1400 + i)))
+    ok(said.slice(0, 4).every(x => x === null) && /^the bot is stuck: flat tire .* at 28:39$/.test(said[4]), 'the loop breaker: the 5th trouble with no drive between ends the capture and names the first: ' + said[4])
+    const far = stallWatch(0); ok([0, 1, 2, 3, 4, 5, 6].every(i => far(row(i, i * 150)) === null), 'the loop breaker: troubles with a drive between them are not a stall')
+    ok(towAllowed(null, 0) && !towAllowed(1400, 1420) && towAllowed(1400, 1500), 'no second tow without a drive between') }
   ok(drivingStall({ screens: [], menus: [] }) && !drivingStall({ screens: ['inv-screen'], menus: [] }) && !drivingStall({ menus: ['pause'] }), 'run 5h fix 1: no reseat on a menu stall')
   ok(stallAction(true, 3) === 'reseat' && stallAction(true, 4) === 'skip' && stallAction(false, 0) === 'skip', 'stallAction: bounded reseats, then the skip')
   { const camp = { ...base, dlg: { typed: true, waits: true, text: 'Go ahead and break out that snack: select inventory and eat the peanuts.', keys: [] } }   // run 5b

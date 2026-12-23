@@ -13,6 +13,8 @@ export const NEED = {
   upgrade$: 40,     // 12-22 fix 9: one upgrade a run, bought between jobs once the wallet holds this...
   upgradeKeep$: 20, // ...and leaves this much (a tank, a day's food)
   upgradeAgainMs: 1200000, // a shelf with no upgrade in reach: looked at again after this
+  patch$: 5, tire$: 10, wheel$: 20,   // a flat: about what the auto shop asks per corner (data/parts.js: a patch 5; a tire 5 to 8 and a wheel, each + 2 of labor)
+  limpMs: 8,        // m/s on a flat (29 km/h): the tire is gone after 27800 m2/s of v2 dt (DAMAGE_PARAMS.durFlatTire), so about 3.5 km of limping
   minService$: 20,  // an oil change costs a few dollars: below this the visit is not tried
   jobFedLeftH: 2,   // run 5a fix 2 made this 0 (a mid-job stop runs the rank clock: seven of them in run 5a); run 5j item 2: 2 again, the bag opens while rolling, and 0 ate at 0.04 h left with the HUD red "hungry"
   preJobFedH: 2,    // run 5a fix 2 (7), run 5g fix 11 (2: peckish): BETWEEN jobs (jobs mode) eat under this many hours left; the meal then fills to preJobFillH, so a whole job still fits
@@ -45,6 +47,13 @@ export const NEED = {
 /** Run 5b fix 4: the worn parts to mend now. cond: { id: 0..1 }, tried: { id: wall ms the part may be tried again } (a part tried lately is left). */
 export const wornParts = (cond, tried = {}, now = 0, th = NEED) => Object.keys(th.wearAt).filter(id => cond[id] != null && cond[id] <= th.wearAt[id] && !((tried[id] ?? 0) > now))
 
+/** What one corner needs of the shop: a flat with tread left is patched (the cheapest cure), a dead tire replaced, a failed wheel too. */
+export const flatFix = (flat, tireCond, collapsed) => [...(collapsed ? ['wheel'] : []), ...(tireCond <= 0 ? ['tire'] : flat ? ['patch'] : [])]
+/** ...and about what the four corners cost (0 = nothing flat). corners: [flatFix(…) × 4]. */
+export const flatCost = (corners, th = NEED) => corners.flat().reduce((k, w) => k + th[w + '$'], 0)
+/** A flat is taken to the shop between jobs, once the wallet covers it; till then the truck limps on it, as a player can (a flat still drives). */
+export const flatDue = s => !s.job && s.flat$ > 0 && s.money >= s.flat$
+
 /** Hour of the day, 0 to 24, from the run clock's hours. */
 const hourOf = clockH => ((clockH % 24) + 24) % 24
 const isDusk = (clockH, th) => clockH != null && (hourOf(clockH) >= th.duskFromH || hourOf(clockH) < 5)
@@ -64,7 +73,7 @@ export const strayHunt = ({ row, on, panel }) => !!row && !!on && !panel
 /** Run 5d fix 1: a row already open (its slot) is stowed from again, never clicked: a second click shuts it and the loop stopped after one loaf. */
 export const rowNeedsOpen = (openSlot, slot) => openSlot == null || openSlot !== slot
 /** Run 5d fix 2: the shop rows ({ price, text }) that could mend a worn part, cheapest first, within the budget. The caller opens each until one has a fit button. */
-export const wearRows = (rows, id, budget) => rows.filter(r => (id === 'airFilter' ? /filter/i : /tire/i).test(r.text) && r.price <= budget).sort((a, b) => a.price - b.price)
+export const wearRows = (rows, id, budget) => rows.filter(r => (id === 'airFilter' ? /filter/i : /^wheel/.test(id) ? /wheel/i : /tire/i).test(r.text) && r.price <= budget).sort((a, b) => a.price - b.price)
 /** 12-22 fix 9: the shelf rows ({ id, price }) that are an upgrade (a sport part; never one odd tire or wheel) the wallet can take, the dearest first. PARTS: data/parts.js. */
 export const upgradeRows = (rows, PARTS, money, th = NEED) => rows.filter(r => { const p = PARTS[r.id]; return p && !p.stock && p.family === 'sport' && !['tire', 'wheel'].includes(p.slot) && r.price <= money - th.upgradeKeep$ }).sort((a, b) => b.price - a.price)
 /** Run 5d fix 2: a visit worked when any part it came for is no longer worn (not when the COUNT fell: two other tires stayed worn and a real fit read FAILED). */
@@ -84,6 +93,7 @@ export function needPlan (s, th = NEED) {
   const pre = !s.job && s.jobs   // between jobs, in jobs mode: top up now so no job needs a stop
   if (s.fuelFrac < (s.job ? th.jobFuelFrac : pre ? th.preJobFuelFrac : th.fuelFrac) && s.money >= th.minFuel$ && on('fuel')) return 'fuel'
   if (s.fedLeftH < (s.job ? th.jobFedLeftH : pre ? th.preJobFedH : th.fedLeftH) && (s.hasFood || (!s.job && s.money >= th.minMeal$)) && on('eat')) return 'eat'   // 12-22 fix 2: with a job in hand only from the bag, where the truck stands: no stop, no shop seat
+  if (flatDue(s) && on('service')) return 'service'
   if (sleepWaits(s, th)) return null   // (the rules below, but the meal and fuel, need no job)
   if (s.energyH <= (s.job ? th.jobEnergyH : th.energyH) && on('sleep')) return 'sleep'
   if (!s.job && s.sleepFirst && s.energyH < th.fullEnergyH - 1 && on('sleep')) return 'sleep'   // run 5a fix 6: a job did not fit the energy left
@@ -214,6 +224,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   const cond = { oil: 0.9, airFilter: 0.45, tireFL: 0.5, tireRR: 0.3 }, w1 = wornParts(cond, {}, 0), w2 = wornParts(cond, { airFilter: 600000 }, 1000)
   const okWear = w1.join() === 'airFilter,tireRR' && w2.join() === 'tireRR' && wornParts(cond, { airFilter: 500, tireRR: 500 }, 1000).join() === 'airFilter,tireRR' &&
     plan({ wear: w1 }) === 'service' && plan({ wear: w1, job: true }) === null && plan({ wear: w1, money: 5 }) === null && plan({ wear: [] }) === null && plan({ wear: w1, benched: ['service'] }) === null && plan({ wear: w1, energyH: 2 }) === 'sleep'
+  // a flat: patched between jobs when the wallet has it; short of it or with a job in hand the truck limps on (no shop, no tow)
+  const okFlat = flatFix(true, 0.5, false).join() === 'patch' && flatFix(true, 0, false).join() === 'tire' && flatFix(true, 0, true).join() === 'wheel,tire' && !flatFix(false, 0.3, false).length &&
+    flatCost([['patch'], [], ['wheel', 'tire'], []]) === 35 && plan({ flat$: 5, money: 12.43 }) === 'service' && plan({ flat$: 5, money: 3.4 }) === null && plan({ flat$: 5, job: true }) === null && plan({ flat$: 0 }) === null && plan({ flat$: 5, benched: ['service'] }) === null
+  if (!okFlat) console.log('FAIL\n  the flat')
   // 12-22 fixes 2, 3, 9: with a job in hand no shop seat for a meal and no pump above 6 %; before one, the pump at 40 %; one upgrade between jobs with the wallet for it
   const PT = { a: { family: 'sport', slot: 'exhaust' }, b: { family: 'sport', slot: 'brakesFront' }, t: { family: 'sport', slot: 'tire' }, s: { family: 'oem', slot: 'exhaust', stock: true } }
   const ok1222 = plan({ job: true, fedLeftH: 0.5 }) === null && plan({ job: true, fedLeftH: 0.5, hasFood: true }) === 'eat' && plan({ jobs: true, fuelFrac: 0.35 }) === 'fuel' && plan({ jobs: true, job: true, fuelFrac: 0.1 }) === null &&
@@ -346,6 +360,6 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
   const okPoi = clearOfPois({ x: 100, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && !clearOfPois({ x: 30, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && clearOfPois({ x: 1, z: 1 }, [], 60)   // run 5i fix 1
-  const ok2 = ok1222 && okPoi && okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
+  const ok2 = okFlat && ok1222 && okPoi && okStack && ok5d && okWear && !pin.length && okPre && okFit && okFirst && okPk && okFresh && okBench && !lint.length && ok5 && ok12 && okDinner && t9 && ok && ok3 && ok4 && NEED.shelfMs >= 1000 && NEED.shelfMs <= 2500 && a && b && !c && p2 === 4 && d && p3 === 0 && ui
   console.log(JSON.stringify(s)); console.log(ok2 ? 'PASS' : 'FAIL'); process.exit(ok2 ? 0 : 1)
 }
