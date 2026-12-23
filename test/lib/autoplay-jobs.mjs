@@ -159,9 +159,9 @@ export const roadsideStop = (list, passed, nTaken) => list.filter(q => q.roadsid
  *  (THROW_PARAMS, handed in); a player learns them from the first throw. null: out of reach. */
 export function paperPitch (dist, drop, { throwSpeed, dragK }) {
   for (let deg = -20; deg <= 45; deg++) {
-    const a = deg * Math.PI / 180; let x = 1.2 * Math.cos(a), y = 1.2 * Math.sin(a), vx = throwSpeed * Math.cos(a), vy = throwSpeed * Math.sin(a)
-    for (let t = 0; t < 5 && y > -drop; t += 0.01) { const v = Math.hypot(vx, vy); vx -= dragK * v * vx * 0.01; vy -= (9.81 + dragK * v * vy) * 0.01; x += vx * 0.01; y += vy * 0.01 }
-    if (x >= dist) return a
+    const a = deg * Math.PI / 180; let x = 1.2 * Math.cos(a), y = 1.2 * Math.sin(a), vx = throwSpeed * Math.cos(a), vy = throwSpeed * Math.sin(a), top = -9
+    for (let t = 0; t < 5 && (vy > 0 || y > -drop); t += 0.01) { const v = Math.hypot(vx, vy); vx -= dragK * v * vx * 0.01; vy -= (9.81 + dragK * v * vy) * 0.01; x += vx * 0.01; y += vy * 0.01; top = Math.max(top, y) }
+    if (x >= dist && top > -drop) return a
   }
   return null
 }
