@@ -614,18 +614,18 @@ export class RoadMeshSystem {
             const turn = loop.map((v, k) => k ? ((a0 - angle(v)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) : 0)
             turn.push(2 * Math.PI)
             const first = base + out.pos.length / 3, v0 = loop[0]
-            const put = (rho, a, shade) => {
+            const put = (rho, a, shade, worn = 0) => {
                 const r = rho * rimAt(h, a), x = h.x + r * Math.cos(a), z = h.z + r * Math.sin(a)
                 out.pos.push(x, road._sampleCarveWorld(x, z, 0, patch).gradeY, z)
                 for (let c = 0; c < 3; c++) out.col.push(colors[v0 * 3 + c] * shade)
                 const s = h.s + r * (Math.cos(a) * f.tx + Math.sin(a) * f.tz), l = h.lat + r * (Math.cos(a) * f.tz - Math.sin(a) * f.tx)   // what the paint and the cracks read
-                out.mark.push(l * camberSign, s, q, marks[v0 * 4 + 3])
+                out.mark.push(l * camberSign, s, q, worn)   // 0 inside: the paint, the tar lines and the patches went with the surface
             }
             const N = HOLE_SEGS, side = (1 + h.flat) / 2, q = roadQuality(h.s, runKey, this._worldSeed)
             road.runFrameAt(h.s, runKey, f); road.surfacePatch(h.x, h.z, undefined, patch)
             // The rim and the floor's edge are each laid twice, once in either colour: a hard edge, in tone and in light, not a smudge.
             const wall = h.shade * WALL_SHADE
-            for (const [rho, shade] of [[1, 1], [1, wall], [side, wall], [h.flat, wall], [h.flat, h.shade]]) for (let k = 0; k < N; k++) put(rho, a0 - 2 * Math.PI * k / N, shade)
+            for (const [rho, shade] of [[1, 1], [1, wall], [side, wall], [h.flat, wall], [h.flat, h.shade]]) for (let k = 0; k < N; k++) put(rho, a0 - 2 * Math.PI * k / N, shade, shade === 1 ? marks[v0 * 4 + 3] : 0)
             put(0, 0, h.shade)
             const at = (v, c) => v < base ? positions[v * 3 + c] : out.pos[(v - base) * 3 + c]
             const up = (a, b, c) => (at(b, 2) - at(a, 2)) * (at(c, 0) - at(a, 0)) > (at(b, 0) - at(a, 0)) * (at(c, 2) - at(a, 2))
