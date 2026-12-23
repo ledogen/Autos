@@ -62,5 +62,9 @@ DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 ans
 
 ## Log
 - 2026-12-23: slice 1 built.
-- 2026-12-23: slices 2 and 3 built. On six seeds 18.4 to 21.4 % of the length is loose, no road over 20 % on its steepest 20 m, every
-  junction still joined by pavement (`node test/road-surface.mjs --seeds=…` prints the table).
+- 2026-12-23: slices 2 and 3 built. On six seeds 20.1 to 20.7 % of the length is loose, no road over 20 % on its steepest 20 m, the
+  must-reach places all joined by pavement, 2 to 11 of the 22 other places on or past a loose road
+  (`node test/road-surface.mjs --seeds=…` prints the table).
+- 2026-12-23: the rule changed from the scoping report's. "Mark a road only if its two ends stay joined by pavement" gave 20 % on
+  the untrimmed network, but the story trims the roads that leave the region, and there it stops at 7 to 14 %. A second pass now
+  fills the share with roads that only leave the must-reach places joined.

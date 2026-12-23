@@ -796,6 +796,7 @@ export function createAutopilot ({ car, route, inBore = () => false, surfaceAt =
     aOpt = k.a; peakShare = k.share
   }
   standOn(null)
+  const aRoad = aOpt   // the let-go slip angle on asphalt
   const frontSlip = (aLat) => tireOk ? Math.sign(aLat) * aOpt * turnForceStick(onP, Math.abs(aLat) / (G * muNow() * gripAt(projS) * peakShare), aOpt) : 0
   function steerFor (p, hx, hz, vF, L, off) {
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0
@@ -909,7 +910,7 @@ export function createAutopilot ({ car, route, inBore = () => false, surfaceAt =
     // Pure pursuit at the line's own offset where it aims (it sets up for a bend as the point enters it and is on its line
     // by the exit). FEAT-388: the bore no longer shortens the look-ahead or caps the speed (DEC-690, portals: it was a 10 m/s
     // cap read at the car, so it braked hard IN the portal and the look-ahead halved there, a steering step).
-    const Lp = lpLast = Math.min(clamp(D.look * v + 3, 5, 40), Math.max(4, 0.8 * rNear))   // DEC-699: 40 m, not 22 (0.7 s at 31 m/s: twitchy)
+    const Lp = lpLast = Math.min(clamp((D.look * v + 3) * (aOpt / aRoad || 1), 5, 40), Math.max(4, 0.8 * rNear))   // DEC-699: 40 m, not 22 (0.7 s at 31 m/s: twitchy). FEAT-423: a loose road's softer tire answers later, so it aims further (1.4×), or it weaves ±0.5 rad/s
     offNow = offAt(n, projS)
     // the line's own bend over the pursuit's arc, weighted as pure pursuit weighs it (Lp − s: the aim's offset is ∫∫κ)
     kLineNow = 0; { let w = 0; for (let i = Math.max(1, c0); i < n - 1 && ss[i] < projS + Lp; i++) { const q = Math.max(0, projS + Lp - ss[i]); kLineNow += q * kLine(i, n); w += q } kLineNow = w > 0 ? kLineNow / w : 0 }
