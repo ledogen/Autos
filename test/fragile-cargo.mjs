@@ -59,8 +59,9 @@ const settle = (tier, ratio, health, km = 0, par = 180) => { const j = job(tier,
 const courier = (r, par = 180) => splitPayout(par, r, 1)
 {
   const T = ECONOMY_PARAMS.RANK_TABLE.time[0], RATIOS = [['S', T.S], ['A', T.A], ['B', T.B], ['C', T.C], ['D', 1.2]]
-  ok(RATIOS.every(([L, r]) => [1, 0.88, 0.5, 0.01].every(h => { const p = settle('sturdy', r, h); return p.letter === L && p.points === pointsFor(L) })),
-    'DEC-822: the letter is the clock\'s and the deed follows it (1 at B or better, 1/2 at C), at any condition')
+  ok(RATIOS.every(([L, r]) => [1, 0.88, 0.5, 0.01].every((h, i) => { const p = settle('sturdy', r, h), by = pointsFor(L)
+    return p.letter === L && p.points === [Math.min(1, by + 0.5), by, Math.min(0.5, by), Math.min(0.5, by)][i] })),
+    'DEC-822 / DEC-848: the letter is the clock\'s at any condition; the deed is the letter\'s, one step up cared for, at most 1/2 smashed')
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   ok(!/result\.letter = [^\n]*(health|fragile)/i.test(main), 'main.js never re-letters a fragile job on its condition')
 }
