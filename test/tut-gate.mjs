@@ -7,8 +7,7 @@
 // 3b. P3a's lessons (FEAT-288 P3a; FEAT-403 DEC-781: the spare from the condition screen): the flat → diagnostics → spare → tow path, break camp under Katie's talk,
 //     eating only the lesson's item, the sleep card's slider, and between cards (BETWEEN) the inventory / damage screen
 //     locked while the shop, the camp card, the job card and the tow stay free.
-// 3c. P3b's lessons (FEAT-288 P3b): the map beat (the map, Shopping, a waypoint on the station only, the legend, the map
-//     shut) and the shop beat (the peanuts only, check out only, leave only); every until is a main.js _UNTIL action.
+// 3c. P3b's lessons (FEAT-288 P3b, DEC-835): Larry's map beat (the map, Shopping, a waypoint for practice, the map shut) and the shop beat (the peanuts only, check out only, leave only); every until is a main.js _UNTIL action.
 // 4. Release (BUG-183) and the quest mark (P5): no step → everything allowed, and main.js hands the gate null outside the tutorial and after a
 //    run's end (the browser half — nothing marked after a skip — is test/cdp-smoke.mjs's opening step).
 // 5. P8's speaker slide (src/dialogue.js cardSlide, DEC-426 Q2): over every played script as framed, the same speaker cycles
@@ -115,16 +114,17 @@ for (const [z, id] of [['#svc-screen', ''], ['#camp-panel', 'cp-break'], ['#camp
   ok(allowsEl(el(id, [z], ['button']), BETWEEN), `between cards: ${z} ${id} stays free`)
 ok(!BETWEEN.allow.some(q => !isSelector(q)), 'BETWEEN unlocks no locked action')
 
-// ── 3c. P3b's lessons: Katie's map beat (inside tut-picnic) and her shop beat (tut-shop) ──
-const mapBeat = DLG.TUT['tut-picnic'].filter(c => c.until)
-ok(mapBeat.map(c => c.until).join() === 'map,shoptab,waypoint,mapshut', `the map beat waits for: the map, Shopping, a waypoint, the map shut (${mapBeat.map(c => c.until)})`)
-ok(mapBeat.every(c => c.phone) && mapBeat.at(-1).holds && DLG.TUT['tut-picnic'].at(-1) === mapBeat.at(-1), 'the map beat is inside her call, which holds the line to the store')
+// ── 3c. P3b's lessons: Larry's map beat (LARRY_PACK, DEC-835) and mom's shop beat (tut-shop) ──
+const mapBeat = DLG.LARRY_PACK.filter(c => c.until)
+ok(mapBeat.map(c => c.until).join() === 'map,shoptab,mapshut', `the map beat waits for: the map, Shopping, the map shut (${mapBeat.map(c => c.until)})`)
+ok(DLG.LARRY_PACK.length === 5 && DLG.LARRY_PACK.every(c => !c.phone && c.speaker === 'Uncle Larry') && !Object.values(DLG.TUT).flat().some(c => ['map', 'shoptab', 'mapshut'].includes(c.until)),
+  'DEC-835: Larry teaches the map himself, five cards in all, and nobody teaches it again')
 ok(mapBeat.every(c => allows('map', c) && allows('back (menus, cards, map)', c)), 'the map beat never locks the map or back')
-ok(mapBeat.every(c => allows('map: drop / clear the waypoint', c) === (c.until === 'waypoint')), 'the waypoint: refused on every map card but the waypoint card')
-ok(mapBeat.find(c => c.until === 'waypoint').hi.some(q => q.includes('{snack}')), "the waypoint card rings the station's row (main.js fills {snack})")
+ok(mapBeat.every(c => allows('map: drop / clear the waypoint', c) === (c.until === 'mapshut')), 'the waypoint: refused on every map card but the waypoint card')
+ok(mapBeat.at(-1)?.hi.some(q => q.includes('.ml-shop')), 'the waypoint card rings a shop row')
 const [pick, pay, bye] = DLG.TUT['tut-shop']
 ok(pick.answered && pick.phone && !bye.holds && [pick, pay, bye].map(c => c.until).join() === 'cart,bought,shopshut',
-  'tut-shop: her held call, the cart, the check out, the shop left, then her click')
+  'tut-shop: the held call, the cart, the check out, the shop left, then the click')
 const nutRow = el('', ['#svc-screen', '#svc-screen [data-item="bagOfPeanuts"]'], ['button'])
 const gumRow = el('', ['#svc-screen', '#svc-screen [data-item="gummyWorms"]'], ['button'])
 const svc = (act) => el('', ['#svc-screen', `#svc-screen [data-act="${act}"]`], ['button', `[data-act="${act}"]`])
@@ -141,21 +141,51 @@ for (const [name, c] of cards) if (c.until) ok(untils.has(c.until), `${name}: un
 // DEC-776, DEC-777, DEC-801, DEC-835: one call; the station nearest the joint is the stop from the start, her $3 lands on the
 // card that names it and the pump waits for it; every other pump of the day is shut. main.js's own _gasCallPaid, run here.
 ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1).pays === 'gas', 'DEC-777: her last card pays the $3')
-ok(/: _evePump && !_evePump\.done \? 'pump'[^\n]*\n  : !dialogueSystem\.has\('tut-handover'\) \? 'mom'/.test(mainSrc), 'DEC-776: the pump is the stop before her door, from the start')
+// DEC-835: main.js's own _dayStop, run here over the whole day and over saves of the old script.
+{ const body = mainSrc.match(/const _dayStop = \(\) => ([\s\S]*?)\n\n/)[1]
+  const stopOf = ({ keys = [], pumped = true, nuts = false, pack = false, morning = false }) => Function('_morningLeg', '_evePump', 'dialogueSystem', 'DLG', '_snackBought', '_packOnBoard', '_tutJobOk', `return ${body}`)(
+    () => morning, { done: pumped }, { has: k => keys.includes(k) }, DLG.DLG, () => nuts, () => pack, () => true)
+  const { tutJob: J, larryPack: L } = DLG.DLG, H = 'tut-handover'
+  for (const [name, at, want] of [
+    ['the start', { pumped: false }, 'pump'], ['the tank paid for', {}, 'snack'], ['the peanuts bought', { nuts: true }, 'mom'], ['her hand-over', { keys: [H], nuts: true }, 'pack'],
+    ['the pack loaded', { keys: [H], nuts: true, pack: true }, 'offer'], ['her job taken', { keys: [H, J], nuts: true, pack: true }, 'larry'],
+    ["Larry's cards", { keys: [H, J, L], nuts: true, pack: true }, 'camp'], ["Katie's talk", { keys: [H, J, L, 'tut-katie'], pack: true }, 'home'], ['the night slept', { keys: [H, J, L, 'tut-katie'], morning: true }, 'morning'],
+    // saves from the old script: each lands on a stop that still exists, going forward
+    ['old save: her job taken', { keys: [H, 'tut-abandon'], pack: true }, 'larry'], ['old save: on the drive for peanuts', { keys: [H, 'tut-abandon', L, 'tut-calldeeds'], pack: true }, 'camp'],
+    ['old save: the peanuts bought', { keys: [H, 'tut-abandon', L, 'tut-snackcamp'], nuts: true, pack: true }, 'camp'], ['old save: on the drive to the joint', { keys: [H, L, 'tut-katie', 'tut-morning'], morning: true }, 'morning'],
+  ]) { const got = stopOf(at); ok(got === want, `DEC-835: ${name}: the stop is '${want}' (${got})`) }
+  ok(/morning: campSystem\.atMoms\([^\n]*\) \? null : _mom\(\) \}\[_dayStop\(\)\]/.test(mainSrc), 'DEC-835: the morning is at her table; a truck that left it is led back')
+  ok(/if \(vehicleState\.parked && campSystem\.atMoms\(vp\.x, vp\.z\)\) \{[\s\S]{0,400}_tut\('tut-breakfast'\)\n[^\n]*_tut\(DLG\.paycheck, PAYCHECK, null, true\)/.test(mainSrc) && DLG.PAYCHECK.every(c => c.speaker === 'Mom'), "DEC-835: the last paycheck comes from mom's hand, at breakfast") }
 { const paidOf = Function('dialogueSystem', 'DLG', 'MOM_CALL', `return ${mainSrc.match(/const _gasCallPaid = (.*)\n/)[1]}`)
   const d = new DialogueSystem(DLG.PHONE), paid = paidOf(d, DLG.DLG, DLG.MOM_CALL), at = []
   ok(!paid(), 'DEC-804: no $3 before her call')
   d.play(DLG.DLG.momCall, DLG.MOM_CALL)
   while (d.active) { at.push(paid()); d.advance() }
-  ok(at.join() === 'false,false,false,true,true' && paid(), `DEC-777: the $3 lands on her fourth card and stays (${at})`)
+  ok(at.join() === 'false,false,false,true' && paid(), `DEC-777: her money lands on her fourth card and stays (${at})`)
   // a save from before DEC-835, taken between her two calls (or in the second): she is not heard again, the $3 is in hand, the pump is open
   for (const keys of [['mom-call'], ['mom-call', 'tut-gas']]) { const r = new DialogueSystem(DLG.PHONE); r.restoreSeen(keys)
     ok(paidOf(r, DLG.DLG, DLG.MOM_CALL)(), `an old save with ${keys} heard still gets her $3 at the pump`) } }
-for (const k of ['tut-gas', 'tut-fuel']) ok(!(k in DLG.TUT) && !mainSrc.includes(k), `DEC-835: ${k} is gone`)
+for (const k of ['tut-gas', 'tut-fuel', 'tut-service', 'tut-tow', 'tut-hungry', 'tut-topup', 'tut-morning', 'tut-calltires', 'tut-snackcamp']) ok(!(k in DLG.TUT) && !mainSrc.includes(k), `DEC-835: ${k} is gone`)
 ok(DLG.TUT['tut-abandon'].every(c => c.live) && /skipped \? _runIntro\(\) : LARRY_CALL\.map\(c => \(\{ \.\.\.c, live: true \}\)\)/.test(mainSrc), "DEC-835: dropping a job and Larry's last call are read on the move")
 ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
-ok(!('tut-snackcamp' in DLG.TUT) && !/pump: 10/.test(mainSrc), 'the old send-off card and the pump stamp are gone')
-ok(/onWaypoint: \(p\) => [^\n]*_tutWaypointOk\(p\) && _setWaypoint\(p\)/.test(mainSrc), 'main.js: every waypoint drop passes _tutWaypointOk')
+ok(/onWaypoint: \(p\) => [^\n]*allows\('map: drop \/ clear the waypoint'\) && _setWaypoint\(p\)/.test(mainSrc) && /if \(_waypoint && !map2d\.isOpen\(\)\) _setWaypoint\(null\)/.test(mainSrc),
+  'main.js: every waypoint drop passes the gate, and the practice pin goes with the map')
+// DEC-835: the flat is the most worn tire, under half its life, and the lesson's cards name and unlock that corner, whichever it is.
+{ const block = mainSrc.match(/if \(!damageModel\.flat\.some\(Boolean\)\) \{\n([\s\S]*?)\n      \}/)[1], C4 = ['FL', 'FR', 'RL', 'RR'], W = ['front left', 'front right', 'rear left', 'rear right']
+  const fillSrc = mainSrc.match(/const _fillTire = ([\s\S]*?\)\) \})\n/)[1]
+  for (const [worn, want] of [[[0.54, 0.43, 0.6, 0.55], 1], [[0.42, 0.5, 0.6, 0.41], 3], [[0.58, 0.52, 0.51, 0.6], 2]]) {
+    const cond = Object.fromEntries(C4.map((k, i) => [`tire${k}`, worn[i]]))
+    const dm = { flat: [false, false, false, false], popped: [], get: k => cond[k], set: (k, v) => { cond[k] = v } }
+    Function('damageModel', '_CORNER', block)(dm, C4)
+    ok(dm.flat.indexOf(true) === want && dm.flat.filter(Boolean).length === 1 && dm.popped.join() === `${want}` && cond[`tire${C4[want]}`] < 0.5, `the flat: ${worn} pops the ${W[want]}, under half (${dm.flat}, ${cond[`tire${C4[want]}`]})`)
+    const fill = Function('damageModel', '_CORNER', '_CORNER_WORD', `return ${fillSrc}`)(dm, C4, W)
+    for (const k of ['tut-damage', 'tut-shopfix']) { const c = JSON.stringify(fill(DLG.TUT[k]))
+      ok(c.includes(W[want]) && c.includes(`tire${C4[want]}`) && !/\{(tire|corner)\}/.test(c) && !JSON.stringify(DLG.TUT[k]).includes('tireFL'), `${k}: names and rings the ${W[want]}`) }
+  } }
+// DEC-835: the first job's own rank lines: a calm drive, 1.10 of par, is a C (on the table everybody else uses it is a D).
+{ const { TUT_JOB } = await import('../data/tutorial.js'), { gradeRun, RANK_THRESHOLDS_DEFAULT: T } = await import('../src/par.js')
+  const own = Object.fromEntries(Object.entries(T).map(([k, v]) => [k, v * TUT_JOB.spec.thresholdScale]))
+  ok(gradeRun(110, 100, own).letter === 'C' && gradeRun(110, 100).letter === 'D', `the first job: 1.10 of par is a ${gradeRun(110, 100, own).letter}`) }
 
 // ── 4. release ──
 for (const a of actions) ok(allows(a, null), `no step: '${a}' allowed`)
@@ -199,7 +229,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   }
   ok(changes >= 5, `P8 (FEAT-403: the firing and her first call lost one each): the scripts hold ${changes} changes of speaker (the ring card → the caller counts)`)
   // DEC-354's <click> is drawn as a stage direction (dialogue-view.js), never as the literal "<click>" line
-  const click = dlg._frame(DLG.MOM_CALL).find(c => c.call === 'click')
+  const click = dlg._frame(DLG.TUT['tut-callrank']).find(c => c.call === 'click')
   ok(soundCue(click?.text) === 'click' && soundCue('<i>greasebeard</i> let you go') === null && soundCue('Ring ring ring') === null,
     `the phone's <click> is a sound cue, a line is not: ${JSON.stringify(click)}`)
   ok(/tx\.innerHTML = cue \? `<i class="dlg-cue">\$\{cue\}<\/i>` : card\.text/.test(dlgView), 'the view draws a sound cue as an italic stage direction') }
@@ -242,13 +272,14 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(DLG.MOM_CALL.every(c => c.live && c.phone && !c.until && !c.allow), 'DEC-775: every MOM_CALL card is live, on the phone, waits for nothing')
   ok(DLG.MOM_CALL[0].answered && !/how's everything going/.test(DLG.MOM_CALL.map(c => c.text).join(' ')), 'DEC-775: Billy called her (no ring), as if he just told her')
   { const r = new DialogueSystem(DLG.PHONE); r.play('run-intro', DLG.RUN_INTRO)   // DEC-805: Katie's call, then Larry's — two calls
-    const calls = r._queue.map(c => c.call ? `${c.call}` : c.speaker).join(',')
-    ok(calls === 'ring,Katie,Katie,click,ring,Uncle Larry,Uncle Larry,click', `DEC-805: a skip hears Katie's call, then Larry's: ${calls}`)
+    const calls = r._queue.map(c => `${c.rings ? 'ring+' : ''}${c.call ?? c.speaker}${c.hangs ? '+click' : ''}`).join(',')
+    ok(calls === 'ring+Katie,Katie+click,ring+Uncle Larry,Uncle Larry+click', `DEC-805, DEC-835: a skip hears Katie's call, then Larry's; ring and click are sounds, not presses: ${calls}`)
+    ok(/if \(card !== _dlg\.card && _dlg\.card\?\.hangs\) playPhoneShut\(\)/.test(dlgView) && /if \(card\.call === 'ring' \|\| card\.rings\) playRing\(\)/.test(dlgView), 'DEC-835: the view plays them')
     ok(!/expedition|good deed/i.test(DLG.LARRY_CALL.map(c => c.text).join(' ')), "DEC-805: Larry's call leaves the camp to Katie") }
   const d = new DialogueSystem(DLG.PHONE)
   d.play('mom-call', DLG.MOM_CALL)
   const framed = d._queue.length
-  ok(framed === DLG.MOM_CALL.length + 1 && d._queue.every(c => c.live) && d._queue.at(-1).call === 'click', 'DEC-354: the live call ends on a live <click>, no ring')
+  ok(framed === DLG.MOM_CALL.length && d._queue.every(c => c.live && !c.call), 'DEC-835: no ring (Billy called), and she stays on the line to the store')
   ok(d.active && !d.holding, 'a live card holds neither the sim nor the keys')
   let t = 100, turns = 0
   ok(!d.tickLive(t), 'the first tick only starts its clock')
@@ -270,42 +301,44 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/_dayStop\(\) !== 'pump' \|\| !_gasCallPaid\(\)\)/.test(main), 'DEC-804: the early pump stays shut until her $3 card')
   ok(/if \(fuelStop\.isOpen && _momMakesYouFill\(\)\) return/.test(main) && /_momMakesYouFill\(\) \? `mom's \$\$\{TUT_PARAMS\.gasCash\}/.test(main),
     "FEAT-404 row 3: mom's pump states her $3 and Esc does nothing there")
-  ok(/!\['snack', 'pump', 'camp'\]\.includes\(_dayStop\(\)\) \? null/.test(main), 'DEC-356: the peanuts bought (the stop now camp), the shelf still sells no second bag') }
+  { const lock = (type, id, on, day = true) => Function('_firingDay', '_servicePoi', 'TUT_SNACK', '_snackOnBoard', 'e', `return ${main.match(/const _snackLock = \(e\) => ([\s\S]*?)\n\/\*\*/)[1]}`)(() => day, { type }, 'bagOfPeanuts', () => on, { id })
+    ok(lock('gasStation', 'bagOfPeanuts', false) === null && lock('gasStation', 'bagOfPeanuts', true) && lock('gasStation', 'gummyWorms', false) && lock('gasStation', 'gummyWorms', false, false) === null,
+      'DEC-356: that day the station sells one bag of peanuts and nothing else') } }
 
-// 7. DEC-821: the calls on the three long drives. Each is live cards and fits its drive (the leg's census length, read from
-//    test/tutorial-seed.mjs) at CALL.kmh; driven here at a slow and a fast pace through the real DialogueSystem, each plays once,
-//    in order, and is over before the stop; a resume (the seen keys back) replays none, and one near the stop starts none.
+// 7. DEC-821, DEC-835: what is said on the long drives. Each call is live cards and fits its drive (the leg's census length, read
+//    from test/tutorial-seed.mjs) at CALL.kmh; driven here through the real DialogueSystem at a crawl, the test bot's pace and a
+//    fast one, each plays once, in order, and is over before the stop; at the bot's pace no drive goes 90 s in silence; a
+//    resume (the seen keys back) replays none, and one near the stop starts none.
 { const { DRIVE_CALLS, CALL, callDue } = await import('../data/tutorial.js')
   const KM = Function(`return ${readFileSync(new URL('./tutorial-seed.mjs', import.meta.url), 'utf8').match(/const KM = (\{[^}]*\})/)[1]}`)()
-  const LEG = { larry: ['momLarry', 'Mom'], snack: ['larryStation', 'Katie'], joint: ['momJoint', 'Katie'] }
-  ok(Object.keys(DRIVE_CALLS).join() === Object.keys(LEG).join(), `DEC-821: a call on each long drive (${Object.keys(DRIVE_CALLS)})`)
+  const LEG = { mom: 'gasMom', larry: 'momLarry', camp: 'larryCamp' }, BOT_KMH = 45
+  ok(Object.keys(DRIVE_CALLS).join() === Object.keys(LEG).join(), `DEC-821: something said on each long drive (${Object.keys(DRIVE_CALLS)})`)
   // main.js _driveCall + _pumpTut + _untilTick at the HUD poll's 10 Hz, over a leg of `m` meters at `kmh`
-  const drive = (d, key, m, kmh, at = 0) => { const seen = []; let last = null, end = null
-    for (let t = 0, x = at; x < m; t += 0.1, x += kmh / 36) {
-      if (!d.active && !d.has(key) && callDue(x, m - x, d.runS(DLG.TUT[key]))) d.play(key, DLG.TUT[key])
+  const drive = (d, calls, m, kmh, from = 0) => { const seen = []; let last = null, end = null, quiet = 0, worst = 0, asked = 0
+    for (let t = 0, x = from; x < m; t += 0.1, x += kmh / 36) {
+      for (const [key, atM] of calls) if (!d.active && !d.has(key) && callDue(x, m - x, d.runS(DLG.TUT[key]), atM)) d.play(key, DLG.TUT[key])
       d.tickLive(t)
+      if (!d.current()?.until) asked = t; else if (t - asked > 4) d.advance()   // a lesson on the move (the job's details, N): done 4 s after it is asked
+      quiet = d.active ? 0 : quiet + 0.1; worst = Math.max(worst, quiet)
       if (d.current() !== last) { last = d.current(); if (last) seen.push(last); else end = m - x }
     }
-    return { seen, end } }
-  for (const [stop, key] of Object.entries(DRIVE_CALLS)) {
-    const cs = DLG.TUT[key], [leg, who] = LEG[stop], m = KM[leg] * 1000, name = `DEC-821 ${key}`
-    ok(cs.length >= 3 && cs.length <= 6 && cs.every(c => c.live && c.phone && !c.until && !c.allow && c.speaker === who), `${name}: 3-6 live phone cards from ${who}, waiting for nothing`)
-    ok(!cs.some(c => /dlg-key/.test(c.text)), `${name}: asks for no key`)
-    for (const kmh of [25, CALL.kmh]) {
-      const d = new DialogueSystem(DLG.PHONE), r = drive(d, key, m, kmh)
+    return { seen, end, worst } }
+  for (const [stop, calls] of Object.entries(DRIVE_CALLS)) {
+    const cs = calls.flatMap(([k]) => DLG.TUT[k]), m = KM[LEG[stop]] * 1000, name = `DEC-821 the drive to '${stop}'`
+    ok(cs.every(c => c.live ? !c.until && !c.allow : c.until === 'details'), `${name}: live cards, waiting for nothing but the job's details`)
+    for (const kmh of [25, BOT_KMH, CALL.kmh]) {
+      const d = new DialogueSystem(DLG.PHONE), r = drive(d, calls, m, kmh)
       ok(r.seen.filter(c => !c.call).map(c => c.text).join('|') === cs.map(c => c.text).join('|'), `${name}: at ${kmh} km/h every card once, in order (${r.seen.length} shown)`)
-      ok(r.end >= CALL.spareM - 30, `${name}: at ${kmh} km/h the call is over ${r.end?.toFixed(0)} m before the stop (${d.runS(cs).toFixed(0)} s on a ${m} m drive)`)
+      ok(r.end >= CALL.spareM - 30, `${name}: at ${kmh} km/h it is all over ${r.end?.toFixed(0)} m before the stop`)
+      if (kmh === BOT_KMH) ok(r.worst <= 90, `${name}: at the bot's ${kmh} km/h the longest silence is ${r.worst.toFixed(0)} s (90 at most)`)
       const again = new DialogueSystem(DLG.PHONE); again.restoreSeen(d.seen())
-      ok(!drive(again, key, m, kmh, 400).seen.length, `${name}: a resume mid-drive does not ring again`)
+      ok(!drive(again, calls, m, kmh, 400).seen.length, `${name}: a resume mid-drive says nothing again`)
     }
-    ok(!drive(new DialogueSystem(DLG.PHONE), key, m, 50, m - 300).seen.length, `${name}: none starts 300 m from the stop`)
+    ok(!drive(new DialogueSystem(DLG.PHONE), calls, m, 50, m - 200).seen.length, `${name}: none starts 200 m from the stop`)
   }
-  const deeds = DLG.TUT['tut-calldeeds']
-  ok(DLG.TUT['tut-picnic'].at(-1).holds && deeds[0].answered && deeds.at(-1).holds && DLG.TUT['tut-shop'][0].answered, "DEC-821: the drive for peanuts is inside Katie's one call: no ring, no click")
-  ok(/^Morning, Billy!/.test(DLG.TUT['tut-calltires'][0].text), 'DEC-349: her morning call opens "Morning, Billy!"')
   ok(!/expedition|good deed/i.test(DLG.TUT['tut-callrank'].map(c => c.text).join(' ')), "DEC-348: the deeds and the camp are Katie's to tell, not mom's")
-  ok(/\n  _driveCall\(stop, vp\)\n/.test(mainSrc) && /dialogueSystem\.has\(key\) \|\| dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked\) return/.test(mainSrc)
-    && /if \(callDue\([^\n]*_tut\(key, cards\)/.test(mainSrc), 'main.js: _driveCall runs on both legs, once, never behind another card, never parked') }
+  ok(/\n  _driveCall\(stop, vp\)\n/.test(mainSrc) && /if \(!calls \|\| dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked\) return/.test(mainSrc)
+    && /if \(!dialogueSystem\.has\(key\) && callDue\([^\n]*_tut\(key, cards\); return/.test(mainSrc), 'main.js: _driveCall runs on every leg, each call once, never behind another card, never parked') }
 
 // 9. FEAT-396 (DEC-826): the free-play story beats. Each fires once on its trigger, not twice, never in the tutorial, and not again after a resume.
 { const { beatDue, shopBeat, BEAT } = await import('../src/story-beats.js'), { liveS } = await import('../src/dialogue.js')
@@ -342,7 +375,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
 //    card gone. Two rules hold that: a lesson still waiting for its action is saved as not heard (dialogue.js seen), and the
 //    step with no card up allows the locked action its stop still needs (betweenFor). Quitting in the camp lesson and at the
 //    flat were dead ends without them.
-{ const lessons = Object.entries(DLG.TUT).filter(([, cs]) => cs.some(c => c.until))
+{ const lessons = [...Object.entries(DLG.TUT), [DLG.DLG.larryPack, DLG.LARRY_PACK]].filter(([, cs]) => cs.some(c => c.until))
   for (const [key, cs] of lessons) {
     const d = new DialogueSystem(DLG.PHONE); d.play(key, cs)
     while (d.active) { const waits = d._queue.slice(d._i).some(c => c.until)
@@ -353,7 +386,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   // The lessons that unlock a LOCKED action, each with its stop and that very card already heard.
   const AT = { 'tut-flat': { stop: 'home', flat: true }, 'tut-damage': { stop: 'home', flat: true }, 'tut-spareflat': { stop: 'home', flat: true },
     'tut-ranch': { stop: 'camp' }, 'tut-campmade': { stop: 'camp', camped: true } }
-  const FREE = { 'tut-picnic': 'the pin is a map lesson: the drive goes on without it', 'tut-breakfast': 'eating at her table is no gate: the morning goes on' }
+  const FREE = { [DLG.DLG.larryPack]: 'the pin is a map lesson: the drive goes on without it', 'tut-breakfast': 'eating at her table is no gate: the morning goes on' }
   const order = Object.keys(DLG.TUT), path = ['tut-ranch', 'tut-campmade', 'tut-flat', 'tut-damage', 'tut-spareflat']
   for (const [key, cs] of lessons) {
     const acts = cs.filter(c => c.until).flatMap(c => c.allow).filter(a => LOCKED.includes(a))

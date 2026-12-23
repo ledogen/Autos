@@ -108,14 +108,15 @@ export function _renderDialogue () {
   if (card !== _dlg.card) _dlgSlide(panel, _dlg.card, card)   // before the paint: the copy that leaves carries the card that was up
   panel.style.display = card ? 'block' : 'none'
   panel.classList.toggle('dlg-waits', !!(card?.until || card?.live))   // DEC-359: menu-nav.js lets the pad work the card under a waiting one (FEAT-403: or a live one)
-  if (card?.call !== 'ring') stopRing()   // FEAT-288 P7: any other card, or none (skip, pause, run end), ends the ringer
+  if (card !== _dlg.card && _dlg.card?.hangs) playPhoneShut()   // DEC-835: the caller hangs up as her last card goes
+  if (card?.call !== 'ring' && !card?.rings) stopRing()   // FEAT-288 P7: any other card, or none (skip, pause, run end), ends the ringer
   if (!card) { setCardHold(false); clearInterval(_dlg.timer); Object.assign(_dlg, { card: null, words: null, timer: 0 }); return }
   const sp = document.getElementById('dlg-speaker')
   const tx = document.getElementById('dlg-text')
   const mo = document.getElementById('dlg-more')
   if (sp) sp.textContent = card.speaker
   if (tx && card !== _dlg.card) {   // a new card streams in; a repaint of the same one leaves it be
-    if (card.call === 'ring') playRing(); else if (card.call === 'click') playPhoneShut()   // FEAT-288 P7
+    if (card.call === 'ring' || card.rings) playRing(); else if (card.call === 'click') playPhoneShut()   // FEAT-288 P7
     const cue = soundCue(card.text)   // DEC-354's <click>: a stage direction, not a line (the panel's dlg-cue hides the name)
     panel.classList.toggle('dlg-cue', !!cue)
     document.getElementById('dlg-face').src = portraitUrl(card.speaker)   // DEC-832; a cue hides it with the name

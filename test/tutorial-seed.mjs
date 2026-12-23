@@ -7,13 +7,13 @@
 // (the census pick of 2026-11-14): that route sat at the median height of 144 m, the joint at 169 m among 46 trees with the
 // 07:00 sun behind a hill, and the day ran 12.5 km. Its beats were picked off the census line, so a world-generation
 // change that moves its places breaks the tutorial without failing anything else. This gate builds the region as story
-// entry builds it (poi.build, then campSystem.build + growAreas, main.js onRegionLive) and walks DEC-304's order with
-// each stop picked as main.js picks it (_joint, _mom, _larry, _snackShop, _campDoor, the flat in _eveningLessons, the
+// entry builds it (poi.build, then campSystem.build + growAreas, main.js onRegionLive) and walks DEC-835's order with
+// each stop picked as main.js picks it (_joint, _mom, _larry, _gasShop, _campDoor, the flat in _eveningLessons, the
 // tow in _nearestPoi) and each leg planned as _homeGuide plans it (the same planner, the same OfferBoard route stream):
-//   joint → the gas station nearest the joint (FEAT-403, DEC-776: the fill-up first, its pumps) → mom's (the hand-over;
-//   the pack lands by her steps) → Larry's → the gas station nearest Larry's (a storefront bay that sells the peanuts;
-//   DEC-801: its pumps shut) → the camping area nearest the station → home, the flat FLAT.alongM along
-//   its line, ~200 m before its tunnel, the tow to the auto shop nearest the flat → mom's (the night) → the joint (the morning).
+//   joint → the gas station nearest the joint (DEC-776: the fill-up first, its pumps; DEC-835: then the
+//   peanuts, a storefront bay that sells them) → mom's (the hand-over; the pack lands by her steps) → Larry's → the camping
+//   area nearest the station → home, the flat FLAT.alongM along
+//   its line, ~200 m before its tunnel, the tow to the auto shop nearest the flat → mom's (the night, breakfast and the last paycheck: the end, DEC-835).
 // Every stop exists, every leg plans to its stop, each leg's length is held to the census's within 10 % (so a re-routed
 // leg shows before a player finds it), and each leg's wheel time at 50 km/h fits inside the stamped hours it spans
 // (TUT_STAMPS, read from main.js itself; the clock is held while the tutorial drives, so the stamps carry the time).
@@ -42,8 +42,8 @@ import { buildRoadRegion } from './lib/story-region.mjs'
 
 // The census line for 3260616168 (FEAT-403 added jointGas / gasMom 2026-12-20; `--seed=3260616168 --free` walked PASS 2026-12-10 at DEC-675's 4 m set-back cap;
 // at 3 m, BUG-315's search, mom's sat 4 m nearer the road and Larry's 5 m): places (m), road legs (km), crow distances (km).
-const AT = { joint: [1502, 203], mom: [-691, 149], larry: [433, 645], station: [1781, -150], gas: [1781, -150], shop: [-132, 412] }
-const KM = { jointGas: 0.46, gasMom: 3.45, momLarry: 2.90, larryStation: 1.90, stationCamp: 0.79, campMom: 3.14, campFlat: 0.27, shopMom: 0.86, momJoint: 2.99 }
+const AT = { joint: [1502, 203], mom: [-691, 149], larry: [433, 645], gas: [1781, -150], shop: [-132, 412] }
+const KM = { jointGas: 0.46, gasMom: 3.45, momLarry: 2.90, larryCamp: 1.59, campMom: 3.14, campFlat: 0.27, shopMom: 0.86 }
 const CROW = { stationCamp: 0.71, tow: 1.57 }   // from the camp's road door
 const KMH = 50   // the wheel-time speed (§ 7)
 // main.js's own stamps and firing hour, read from its source so the gate can never hold a stale copy.
@@ -88,15 +88,11 @@ check('one burger joint, mom\'s and Larry\'s; a gas station and an auto shop; a 
 const at = pin((k, q) => check(`${k} where the census put it (${AT[k]})`, !!q && Math.hypot(q.x - AT[k][0], q.z - AT[k][1]) <= 5,
     q ? `at (${q.x.toFixed(0)}, ${q.z.toFixed(0)})` : 'missing'))
 at('joint', joint); at('mom', mom); at('larry', larry)
-// _snackShop: the gas station nearest Larry's by crow.
-const station = larry && of('gasStation').sort((a, b) => crow(a, larry) - crow(b, larry))[0]
-at('station', station)
-// FEAT-403 (DEC-776): _gasShop, the station nearest the joint by crow — the early fill-up (pumps needed, not the shelf).
-const gas = joint && of('gasStation').sort((a, b) => crow(a, joint) - crow(b, joint))[0]
-at('gas', gas)
-check('the early station has pumps (DEC-776)', !!gas?.pumpZones?.length)
+// _gasShop: the station nearest the joint by crow (DEC-776), the tutorial's one station (DEC-835): the fill-up, then the peanuts.
+const station = joint && of('gasStation').sort((a, b) => crow(a, joint) - crow(b, joint))[0]
+at('gas', station)
 startShelves(seed)
-check('the station has a storefront bay that sells the peanuts (DEC-323), and pumps (DEC-306)', !!station?.park && !!station?.pumpZones?.length
+check('the station has pumps (DEC-776) and a storefront bay that sells the peanuts (DEC-323)', !!station?.park && !!station?.pumpZones?.length
     && shelf(station.id, 0, 'gasStation').some(r => r?.id === 'bagOfPeanuts'),   // an always row: any hour
     `park ${!!station?.park}, pumps ${station?.pumpZones?.length ?? 0}`)
 // _campDoor: the road point the camp zone nearest the station was grown from (FEAT-299).
@@ -113,10 +109,9 @@ const toss = dropZoneWorld(mom, PACK_TOSS), off = (p) => Math.hypot(...(({ point
 const tossOff = off(toss), homeOff = off({ x: mom.modelX ?? mom.x, z: mom.modelZ ?? mom.z })
 check(`the pack lands on her road side, ${tossOff.toFixed(1)} m off the road (her trailer's middle ${homeOff.toFixed(1)} m) ≤ 15 m`, tossOff < homeOff && tossOff <= 15)
 
-// 3. The legs, in DEC-304's order: each plans to its stop, each within the census's band.
+// 3. The legs, in DEC-835's order: each plans to its stop, each within the census's band.
 const legs = {
-    jointGas: [joint, gas], gasMom: [gas, mom], momLarry: [mom, larry], larryStation: [larry, station], stationCamp: [station, campDoor],
-    campMom: [campDoor, mom], momJoint: [mom, joint],
+    jointGas: [joint, station], gasMom: [station, mom], momLarry: [mom, larry], larryCamp: [larry, campDoor], campMom: [campDoor, mom],
 }
 const plan = Object.fromEntries(Object.entries(legs).map(([k, [a, b]]) => [k, to(a, b)]))
 for (const [k, [, b]] of Object.entries(legs)) {
@@ -158,25 +153,23 @@ const loose = new Set(markRoadSurfaces({ road, pois: list, center: C, radius: RE
 check(`no leg drives a gravel or dirt road (${loose.size} in the region)`, FREE || ![...Object.values(plan), shopMom].some(m => m?.segments.some(s => loose.has(s.runKey))))
 
 // 4. The clock: held while driving, so each stretch's wheel time at 50 km/h must fit the stamped hours it spans
-// (main.js _stampClock: reaching mom's starts 'pack', Larry's 'snack', the peanuts 'camp', Katie's call 'home', her
-// welcome 'bed'). The night's span also carries the tow's hours. The morning leg is held to the paycheck's 07:00 floor,
-// so only its length is guarded (above).
+// (main.js _stampClock: reaching mom's starts 'pack', Larry's 'camp', Katie's talk 'home', mom's welcome 'bed'). The
+// night's span also carries the tow's hours.
 const towH = towHours(crow(flatAt, shop), ECONOMY_PARAMS)
 const wheelH = (kmv) => kmv / KMH
 const spans = [
     ['joint → the gas → mom\'s', km(plan.jointGas) + km(plan.gasMom), S.pack - FIRED_H],
-    ['mom\'s → Larry\'s', km(plan.momLarry), S.snack - S.larry],
-    ['Larry\'s → the station', km(plan.larryStation), S.camp - S.snack],
-    ['the station → the camping area (until Katie)', km(plan.stationCamp), S.home - S.camp],
+    ['mom\'s → Larry\'s', km(plan.momLarry), S.camp - S.larry],
+    ['Larry\'s → the camping area (until Katie)', km(plan.larryCamp), S.home - S.camp],
     ['home: the flat, the tow, the shop → mom\'s', campFlatM / 1000 + km(shopMom), S.bed - S.home - towH],
 ]
 for (const [k, kmv, h] of spans) check(`${k}: ${(wheelH(kmv) * 60).toFixed(1)} min of wheel time fits ${(h * 60).toFixed(0)} min stamped`, wheelH(kmv) <= h)
-const dayKm = spans.reduce((a, [, kmv]) => a + kmv, 0) + km(plan.momJoint)
+const dayKm = spans.reduce((a, [, kmv]) => a + kmv, 0)
 console.log(`  the tow ${towH.toFixed(2)} h lands at ${(S.home + towH).toFixed(2)} h; the whole tutorial ${dayKm.toFixed(2)} km, ${(wheelH(dayKm) * 60).toFixed(0)} min of wheel time`)
 
 if (FREE) {   // the search line: grades from the road's top along every driven leg (the flat's drive home, then the shop's)
     let hM = 0, n = 0, up = 0, dn = 0, hard = 0
-    const polys = [...['jointGas', 'gasMom', 'momLarry', 'larryStation', 'stationCamp'].map(k => plan[k]?.poly ?? []), poly.slice(0, poly.indexOf(flatAt) + 1), shopMom?.poly ?? []]
+    const polys = [...['jointGas', 'gasMom', 'momLarry', 'larryCamp'].map(k => plan[k]?.poly ?? []), poly.slice(0, poly.indexOf(flatAt) + 1), shopMom?.poly ?? []]
     for (const pl of polys) {
         const pts = []
         for (let i = 1; i < pl.length; i++) {
