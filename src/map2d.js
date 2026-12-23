@@ -448,11 +448,13 @@ export class Map2D {
      *        is not the player's (the tutorial's leg, FEAT-288 P4) — a press on it drops a waypoint there, never clears
      * @param {(p:?{x:number,z:number}) => boolean} [o.onWaypoint] — FEAT-211: drop the waypoint at world p, or clear it
      *        (null); true if it acted (main.js snaps it to a road and plans the line)
+     * @param {() => ?{x:number, z:number, name:string}} [o.getNextStop] — FEAT-400: the place the tutorial's map lesson is about,
+     *        first on the Shopping list whatever its distance, or null
      * @param {() => boolean} [o.hoverLocked] — true while the player is parked at a giver browsing its
      *        offers: no other POI's hover card (offers or shelf) then, so an accidental icon hover never
      *        claims the mouse or distracts from the panel (owner, 2026-10-30).
      */
-    constructor({ canvas, getSeed, getParams, getCar, onTeleport, canTeleport, getMission, getRegion, getBarriers, getPois, getCustomers, getCampZones, getWater, getRouteState, getBoard, onCycle, hoverLocked, getWaypoint, onWaypoint }) {
+    constructor({ canvas, getSeed, getParams, getCar, onTeleport, canTeleport, getMission, getRegion, getBarriers, getPois, getCustomers, getCampZones, getWater, getRouteState, getBoard, onCycle, hoverLocked, getWaypoint, onWaypoint, getNextStop }) {
         this._canvas    = canvas
         this._ctx       = canvas.getContext('2d')
         // BUG-182: a GPU reset blanks every 2D canvas (contextrestored fires on each): the cached tiles and background
@@ -493,6 +495,7 @@ export class Map2D {
         this._hoverLocked = hoverLocked || (() => false)
         this._getWaypoint = getWaypoint || (() => null)
         this._onWaypoint = onWaypoint || (() => false)
+        this._getNextStop = getNextStop || (() => null)
         pad.mapActive = () => this._open   // FEAT-133: the pad switches to its map layout (gamepad.js MAP_KEYS)
         this._hoverPoi = null      // the source POI under the cursor, or null
         this._hoverIdx = 0         // which of its live offers the card shows (Q / E)
@@ -1115,6 +1118,8 @@ export class Map2D {
             }
         }
         rows.sort((a, b) => a.d - b.d)
+        const next = shopping ? this._getNextStop() : null
+        if (next) rows.unshift({ id: 'next', poi: 'next', x: next.x, z: next.z, d: Math.hypot(next.x - car.x, next.z - car.z), name: next.name, shop: {} })
         if (shopping) {   // the open shop's items, in line under its header
             const i = rows.findIndex(r => r.id === this._openShop)
             if (i < 0) this._openShop = null

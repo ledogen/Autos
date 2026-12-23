@@ -39,7 +39,10 @@ const START_HOVER  = 0.3    // m: the flat start arrow floats this far above the
 const ARROW_HOVER  = 2.0    // m: the board's bottom edge clears the road by this much (owner-set)
 const ARROW_IN     = 140    // m: arrow starts fading in
 const ARROW_FULL   = 110    // m: fully opaque
-const ARROW_PAST   = 12     // m past the node before it is dropped
+// FEAT-400: the 7.6 m board filled the view of a truck at the junction, and hid the road it points down. It goes before that:
+// from the chase camera, 6.5 m behind, it is about 1/7 of the screen's width at NEAR and would be 1/4 at GONE. The chevrons take over.
+export const ARROW_NEAR = 22   // m short of the node: it starts to fade out
+export const ARROW_GONE = 9    // m short of the node: gone, and the next junction's board may show
 const RING_HOVER   = 1.4
 // FEAT-215: wrong way. True while the truck points >120° off the route's direction (cos < UT_ON),
 // clears once it is within ~100° (cos > UT_OFF) — the gap is the hysteresis so it does not flicker at 90–120°.
@@ -611,7 +614,7 @@ export class GpsSystem {
     // entry here is somewhere the driver genuinely has a choice.
     let j = null
     for (const jn of route.junctions) {
-      if (jn.s - s < -ARROW_PAST) continue
+      if (jn.s - s < ARROW_GONE) continue
       if (jn.s - s > ARROW_IN) break
       j = jn; break
     }
@@ -620,7 +623,7 @@ export class GpsSystem {
     const dist = j.s - s
     const fade = dist > ARROW_FULL
       ? 1 - (dist - ARROW_FULL) / (ARROW_IN - ARROW_FULL)
-      : Math.min(1, (dist + ARROW_PAST) / ARROW_PAST)      // fades back out just past the node
+      : Math.min(1, (dist - ARROW_GONE) / (ARROW_NEAR - ARROW_GONE))
     this._arrow.position.set(
       route.px[j.i],
       route.py[j.i] + ARROW_HOVER + Math.sin(this._t * 1.6) * 0.12,

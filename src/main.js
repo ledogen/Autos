@@ -123,7 +123,7 @@ import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './cam
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
 import { figureFor } from './portraits.js'
-import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
+import { CampGear, slotXZ, guestView } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
 import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
@@ -2585,6 +2585,8 @@ const map2d = new Map2D({
   getWaypoint: () => _waypoint ? { x: _waypoint.x, z: _waypoint.z, poly: _waypointOn() ? _tutLine(_waypoint.route)?.poly ?? null : null }
     : scenarioSystem.isActive() ? _scnMapLeg() : _tutMapLeg(),   // FEAT-363: a scenario's next gate; DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
   onWaypoint: (p) => !dialogueSystem.holding && allows('map: drop / clear the waypoint') && _setWaypoint(p),   // a dialogue over the map keeps its Enter
+  // FEAT-400: Larry's lesson drops its waypoint on the place the day goes next, not on any shop: first on the list until she is there
+  getNextStop: () => { const d = _tutRanchPin(); return d && { x: d.x, z: d.z, name: 'The old McGill ranch' } },
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
   // Parked at a giver = "I want one of the jobs HERE": the map shows no other POI's card meanwhile.
@@ -5306,6 +5308,7 @@ missionSystem = new MissionSystem({
       return { payout: 0, base: 0, tip: 0, points: 0 }
     }
     const s = economySystem.settle(result, mission)
+    if (mission?.thingId === 'note') dialogueSystem.restoreSeen(['note-given'])   // FEAT-400: 'beat-note' is due once he drives; the seen set is what the save carries
     // FEAT-199: an earned item is a CHOICE on the result card — the full cash (already paid), or the cash
     // less its cost with the item (the mp-item button). Nothing is granted here. A dine-in meal (the dinner
     // invitation) is never stowed: 'dinner' marks it, and staying is the same choice. The cost is capped at
@@ -6131,7 +6134,7 @@ function _beatTick () {
   const p = vehicleState.position, v = vehicleState.velocity, s = economySystem.snapshot(), m = _mom()
   const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), campM = c ? Math.hypot(c.x - p.x, c.z - p.z) : Infinity
   const key = beatDue({ missions: s.missions, day: daySystem.day(), hour: daySystem.hour(), deedsMet: s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds,
-    oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
+    half: s.halfPoints >= ECONOMY_PARAMS.campDeeds, oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
     bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM,
     closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
   if (key) _tut(key, _fillCamp(BEATS[key === 'beat-morning' && m && Math.hypot(m.x - p.x, m.z - p.z) < EVENING_PARK_M ? 'beat-morning-mom' : key]), null, true)
@@ -6586,6 +6589,7 @@ function _planOne (o, exclude) {
     if (s.tipMult !== 1) m.tipMult = (m.tipMult ?? 1) * s.tipMult
     m.thresholdScale = s.thresholdScale
     m.deeds = s.deeds
+    m.thingId = s.thingId
     m.tutPay = s.pay ?? null   // FEAT-395: the tutorial's job pays its table by letter and cannot be failed
     m.noFail = !!s.pay
     // The pickup wait (the tire change) runs on the job's clock, so par carries it (owner,
@@ -6805,8 +6809,10 @@ function _enterCampScene (site) {
   const groundAt = (x, z) => { const gy = terrainSystem?.analyticHeight(x, z); return Number.isFinite(gy) ? gy : pad.y }
   const fire = slotXZ(pad, 'fire')
   campfire.show(fire.x, groundAt(fire.x, fire.z), fire.z)
-  campGear.show(pad, inventorySystem.packed(), groundAt, _firingDay() ? figureFor('Katie', null, 'sit') : null)   // DEC-836: the picnic is the firing day's one camp (DEC-308); she sits there till it is broken
-  setCameraFocus({ x: pad.x, y: groundAt(pad.x, pad.z) + 1, z: pad.z })
+  const guest = _firingDay() ? figureFor('Katie', null, 'sit') : null
+  campGear.show(pad, inventorySystem.packed(), groundAt, guest)   // DEC-836: the picnic is the firing day's one camp (DEC-308); she sits there till it is broken
+  if (guest) { const g = guestView(pad, groundAt); setCameraFocus(g.p, { theta: g.theta, phi: 0.45 }) }   // FEAT-400: Katie above her own cards
+  else setCameraFocus({ x: pad.x, y: groundAt(pad.x, pad.z) + 1, z: pad.z })
   document.body.classList.add('camp-on')   // FEAT-155: the key is off (FEAT-128), so the gauges go too
 }
 
@@ -8969,6 +8975,8 @@ function _renderPaperUI () {
     case 'done': {
       if (_paperScenario) { show(panel, false); show(hud, false); _renderPaperScenarioCard(); break }   // FEAT-62: the scenario's card
       show(panel, true); show(hud, false); show(acts, true, 'flex')
+      // FEAT-400: the last throw's low view was held under the parked truck behind the card. The card gets the chase view.
+      if (_aimHoldTimer) { clearTimeout(_aimHoldTimer); _aimHoldTimer = 0; setAimMode(false); snapCamera() }
       panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
       const r = p.result
       if (r.expired || r.outOfPapers) panel.dataset.trouble = ''   // FEAT-342 (DEC-560): the red band
@@ -8995,7 +9003,7 @@ function _renderPaperUI () {
         + `${Math.round(r.meanAccuracy * 100)}% <span class="mp-dim">accuracy</span>`
         // The same rows the POI result card shows (_payRows), plus the accuracy bonus — a third
         // payment, banked as the papers landed. Showing only the settlement would look like a pay cut.
-        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award, letter: r.letter })
+        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award, letter: r.letter, deedNeed: deedRule('time') })   // FEAT-400: short of a whole deed, what earns it
         + (r.advanced
           ? `<br><span style="color:var(--money)">Larry&rsquo;s giving you a bigger route &mdash; ${r.nextTier} houses next time</span>`
           : '')

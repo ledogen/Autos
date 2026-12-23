@@ -641,6 +641,8 @@ function boardRig (ms, nowH = 6) {
         !!mot && mot.type === 'strandedMotorist' && W.poi.list().filter(q => q.showWhileJob).length === 1)
     const solid = () => W.poi.queryContact(mot.x, mot.y + 0.8, mot.z, 0.5) !== null
     const spot = dropZoneWorld(mot, mot.park)   // FEAT-318: the trigger is its parking spot (main.js _poiInReach)
+    // FEAT-400: on the shoulder (layByFirst): set back and angled, he stood 15 m to the side of the parked truck, out of the picture
+    check('…pulled off the road, not up a driveway: the wreck is within 6 m of the parking strip', !(mot.setback > 0) && Math.hypot(spot.x - mot.x, spot.z - mot.z) < 6, `setback ${mot.setback}, ${Math.hypot(spot.x - mot.x, spot.z - mot.z).toFixed(1)} m`)
     const answers = () => W.poi.list().find(q => q.jobs && !q.hidden && overDropZone(q, spot.x, spot.z, 0.3, q.park)) === mot
     check('…shown: it is solid and answers the park trigger', solid() && answers())
     mot.hidden = true

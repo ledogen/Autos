@@ -28,7 +28,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ITEMS } from '../data/items.js'
 import { PROP_MODELS } from '../data/prop-models.js'
-import { CAMP_SLOTS, slotModels, stackBed, supportField, fieldAt, drapeField } from '../src/camp-gear.js'
+import { CAMP_SLOTS, slotXZ, guestView, slotModels, stackBed, supportField, fieldAt, drapeField } from '../src/camp-gear.js'
 import { mergeFigure } from '../src/model-service.js'
 import { PEOPLE } from '../data/people.js'
 import { DaySystem } from '../src/day.js'
@@ -100,6 +100,19 @@ check('the fire and its kit clear the bed, the tent and the shade', hits.length 
   const g = { u0: s.u + b.min.z, u1: s.u + b.max.z, v0: s.v - hx, v1: s.v + hx }
   const on = prints.filter(p => p.slot !== 'shade' && g.u0 < p.u1 && p.u0 < g.u1 && g.v0 < p.v1 && p.v0 < g.v1).map(p => p.key)
   check('the guest sits on the pad beside the fire, clear of the gear', g.u1 < H && g.u0 > 0 && !on.length, `u ${g.u0.toFixed(2)}..${g.u1.toFixed(2)} v ${g.v0.toFixed(2)}..${g.v1.toFixed(2)} in ${on.join(', ')}`)
+  // FEAT-400: the picnic's camera (camera.js: 60 deg, 5 m off, 0.45 rad down) has all of her above the camp card, whose top is
+  // at 350 of 600 px with a dialogue card under it, and stands on the flat pad, for either side of the road.
+  for (const side of [1, -1]) {
+    const pad = { x: 10, z: -20, tx: 0.6, tz: 0.8, nx: 0.8 * side, nz: -0.6 * side }, view = guestView(pad, () => 7), { x, z } = slotXZ(pad, 'guest')
+    const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 100), f = Math.cos(0.45) * 5
+    cam.position.set(view.p.x + f * Math.sin(view.theta), view.p.y + 5 * Math.sin(0.45), view.p.z + f * Math.cos(view.theta))
+    cam.lookAt(view.p.x, view.p.y, view.p.z); cam.updateMatrixWorld()
+    const m = new THREE.Matrix4().makeRotationY(Math.atan2(pad.tx, pad.tz)).setPosition(x, 7, z), px = []
+    katie.traverse(o => { const a = o.isMesh && o.geometry.attributes.position; for (let i = 0; a && i < a.count; i++) px.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).applyMatrix4(m).project(cam)) })
+    const low = 300 * (1 - Math.min(...px.map(p => p.y))), out = Math.max(...px.map(p => Math.abs(p.x)))
+    const du = (cam.position.x - pad.x) * pad.tx + (cam.position.z - pad.z) * pad.tz, dv = (cam.position.x - pad.x) * pad.nx + (cam.position.z - pad.z) * pad.nz
+    check(`the picnic's camera shows her above the cards, from the pad (side ${side})`, low < 350 && out < 0.5 && Math.max(Math.abs(du), Math.abs(dv)) < CAMP_PARAMS.campPadHalfM, `feet at ${low.toFixed(0)} px of 600, side ${out.toFixed(2)}, camera u ${du.toFixed(1)} v ${dv.toFixed(1)}`)
+  }
   let tris = 0; const paints = new Set()
   katie.traverse(o => { if (o.isMesh) { tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; paints.add(o.material.color.toArray().map(v => v.toFixed(3)).join()) } })
   const m = mergeFigure(katie), geo = m.children[0].geometry, c = geo.attributes.color, got = new Set()

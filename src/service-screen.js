@@ -152,6 +152,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 /* FEAT-212: a closed shelf row's fixed columns (condition, price, time left), so they line up down the list */
 #svc-screen .sv-cond.sv-ccol { width: 104px; flex: none; justify-content: flex-end; gap: 8px; }
 #svc-screen .sv-each { width: 56px; flex: none; text-align: right; }
+#svc-screen .sv-free { color: var(--money); }
 #svc-screen .sv-left { width: 88px; flex: none; text-align: right; white-space: nowrap; }
 #svc-screen .sv-line[data-slot] .sv-name { display: flex; align-items: center; min-width: 0; }   /* the icon, then the clipped name box */
 #svc-screen .sv-clipbox { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -228,8 +229,9 @@ export function outlookLine (o, spoil = []) {
   return parts.length ? parts.join(' · ') : null
 }
 const cost = (price, hours) => `${price < 0 ? '−' : ''}$${formatMoney(Math.abs(price))} · ${formatGameDuration(hours)}`   // a sale reads −$
-/** A many-socket part's button names where it goes: a corner (FL…RR) or a side (left / right). */
-const where = (sk) => /[FR][LR]$/.test(sk) ? sk.slice(-2) : { L: 'left', R: 'right' }[sk.slice(-1)]
+/** A many-socket part's button names where it goes: a corner (FL…RR), else the side its socket's own name starts with
+ *  (data/parts.js SLOTS: "Front springs", "Left headlight"), so a new socket is named too. */
+export const where = (sk) => /^(tire|wheel)/.test(sk) ? sk.slice(-2) : SLOTS[sk].name.split(' ')[0].toLowerCase()
 const dim = (t) => `<div class="sv-empty">${t}</div>`
 /** Maintenance node id → COMPONENT_INFO key (depth ≥ 1; the 'engine' section at depth 0 is not the part). */
 const NODE_INFO = { tire: 'tires', wheel: 'wheels', brakes: 'brakes', springs: 'springs', dampers: 'dampers', filter: 'filter',
@@ -740,7 +742,7 @@ export class ServiceScreen {
     const nxt = s.nextStock?.()
     // "Just a list of parts" (owner, 2026-11-13): an empty slot is no row; the head says when the next item lands.
     const rows = s.stock().flatMap((e, i) => !e ? []
-      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}</span>` : '') + '</span></span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
+      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}${this._replaces(e.id) ? `, replaces the ${this._replaces(e.id)}` : ''}</span>` : '') + '</span></span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
     return `<div class="sv-slot"><div class="sv-slothead">For sale${nxt ? ` <span class="sv-desc">· new stock in ${nxt}</span>` : ''}</div>`
       + this._level(rows, 0) + `</div>` + (this.store ? '' : this._myItems())
   }
@@ -749,8 +751,30 @@ export class ServiceScreen {
    *  wheel new), price, how long before it's gone. An item with no condition leaves its column blank. */
   _shelfInfo (e, i, now) {
     const cond = e.cond === null ? '' : PARTS[e.id]?.mounted ? pctIn('T', e.cond) + pctIn('W', 1) : bar(e.cond)
-    return `<span class="sv-cond sv-ccol">${cond}</span><span class="sv-desc sv-each">${this.service.onMom?.(e.id, 'part') ? 'on mom' : `$${formatMoney(this.service.shelfPrice(i))}`}</span>`   // the tutorial's tire (FEAT-184): "That one's on me, honey", never a bare $0.00
+    // the tutorial's tire (FEAT-184): free, and who pays, in the price's and the time's columns; never a bare $0.00
+    if (this.service.onMom?.(e.id, 'part')) return `<span class="sv-cond sv-ccol">${cond}</span><b class="sv-desc sv-each sv-free">free</b><b class="sv-desc sv-left sv-free">from Mom</b>`
+    return `<span class="sv-cond sv-ccol">${cond}</span><span class="sv-desc sv-each">$${formatMoney(this.service.shelfPrice(i))}</span>`
       + `<span class="sv-desc sv-left">${e.expiresAt === Infinity ? 'always' : `${formatGameDuration(e.expiresAt - now)} left`}</span>`
+  }
+
+  /** FEAT-400: what fitting shelf entry `e` takes off, condition against condition ("On the truck: front 62% rear 71% · this
+   *  one 41%"), then the part it replaces when that is not the stock one. An untracked socket has no wear to compare. */
+  _against (e, sockets) {
+    const s = this.service, d = s.damage, many = sockets.length > 1
+    const worn = sockets.filter(k => SLOTS[k].tracks.length)
+    const swaps = this._replaces(e.id)
+    return (worn.length ? `<div class="sv-row"><span class="sv-name sv-desc">On the truck: ${worn.map(k => { const t = SLOTS[k].tracks[0], n = many ? where(k) : ''
+      return isFlat(d, t) ? `<span class="sv-flat">${n} flat</span>` : pctIn(n, s.parts.condOf(k)) }).join(' ')} · ${pctIn('this one', e.cond ?? 1)}</span></div>` : '')
+      + (swaps ? `<div class="sv-row"><span class="sv-name sv-desc">Replaces the ${swaps}.</span></div>` : '')
+  }
+
+  /** The non-stock part (or parts, an axle each) that fitting `id` would take off, by name, or ''. A tire's corners say theirs
+   *  on the Maintenance tab; the same part again replaces nothing. */
+  _replaces (id) {
+    const sockets = socketsFor(id)
+    if (sockets.length > 2) return ''
+    const names = sockets.map(k => this.service.parts.fitted(k)).filter(f => f && f !== id && !PARTS[f].stock && PARTS[f].price > 0).map(f => PARTS[f].name.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()))
+    return [...new Set(names)].join(' or the ')
   }
 
   /** An open shelf row: the two-line description, then each way to buy it with its price and hours. Landing 3 (the
@@ -764,6 +788,7 @@ export class ServiceScreen {
     const meal = ITEMS[e.id]?.eatIn ? s.mealNote?.(ITEMS[e.id].satiety + s.cart.reduce((h, l) => h + l.eat, 0)) : null
     return `<div data-slot="${i}" data-item="${e.id}"><div class="sv-row"><span class="sv-name sv-desc sv-clamp">${PARTS[e.id]?.desc ?? ITEMS[e.id].desc}</span></div>`   // the row's padding: as My items' first line
       + (why ? `<div class="sv-row"><span class="sv-name sv-desc">${why}</span></div>` : '')
+      + this._against(e, sockets)
       + (sockets.length ? this._act('Fit on the truck', fitQ, sockets.length > 1   // a tire or wheel names its corner
         ? sockets.map(sk => btn('buy', where(sk), ok, `data-slot="${i}" data-socket="${sk}"`)).join(' ')
         : btn('buy', 'add to cart', ok, `data-slot="${i}" data-socket="${sockets[0]}"`, ' ok')) : '')

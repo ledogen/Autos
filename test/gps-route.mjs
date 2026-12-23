@@ -22,7 +22,7 @@
 // THREE is imported only for the placement section — its scene graph is renderer-free, so the
 // real GpsSystem runs headlessly and the arrow/chevron transforms can be asserted, not eyeballed.
 import * as THREE from 'three'
-import { GpsSystem, bakeRoute, advanceProgress, sampleRoute, markCoverage, startBoardGone, START_GONE_M } from '../src/gps.js'
+import { GpsSystem, bakeRoute, advanceProgress, sampleRoute, markCoverage, startBoardGone, START_GONE_M, ARROW_NEAR, ARROW_GONE } from '../src/gps.js'
 import { AlertCycle, ALERT_CYCLE_S } from '../src/alerts.js'
 
 let fails = 0
@@ -315,6 +315,11 @@ const seg = (centerline, s0, s1, gradeAt = level) => ({ centerline, gradeAt, s0,
      
       `size (${(b.max.x - b.min.x).toFixed(1)}, ${(b.max.y - b.min.y).toFixed(1)}, ${(b.max.z - b.min.z).toFixed(1)}), minY=${b.min.y.toFixed(2)}`)
   }
+
+  // FEAT-400: it never fills the view: full at ARROW_NEAR, fading, gone from ARROW_GONE through the junction and after it.
+  const at = (x, z = 0) => { car.x = x; car.z = z; gps.update(1 / 60); return gps._arrow.visible ? gps._arrowMat.opacity : 0 }
+  const full = at(-ARROW_NEAR), mid = at(-(ARROW_NEAR + ARROW_GONE) / 2), gone = [at(-ARROW_GONE), at(-3), at(0), at(0, 6)]
+  check('the turn arrow fades out before the truck is at the junction', full > 0.99 && Math.abs(mid - 0.5) < 0.01 && gone.every(a => a === 0), JSON.stringify({ full, mid, gone }))
 
   // Approaching the drop: the destination ring appears; disabling kills the whole overlay.
   car.x = 0; car.z = 200

@@ -40,11 +40,11 @@ import { PartsSystem } from '../src/parts.js'
 import { DamageModel } from '../src/damage.js'
 import { InventorySystem, runInventory } from '../src/inventory.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
-import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
+import { PARTS, SLOTS, socketsFor, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
 import { repairTargets, goalOf, nextPart } from '../src/service.js'
 import { runShelves } from '../src/shop-stock.js'
 import { readFileSync } from 'node:fs'
-import { worstUnder, ServiceScreen } from '../src/service-screen.js'
+import { worstUnder, ServiceScreen, where } from '../src/service-screen.js'
 import { DamageScreen } from '../src/damage-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
@@ -520,6 +520,35 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('dinner meal: a discard eats nothing', (meal.discard(), fed === 0 && w === 100))
     meal.queue('buyAndEat', [0], 'eat')
     check('dinner meal: checkout pays $3.20 (DEC-656), runs 30 min, holds hunger 8 h, stows nothing', meal.checkout() && near(w, 96.8) && fed === 8 && hours - h0 === 0.5 && inventory.slotsUsed() === slots)
+}
+
+// FEAT-400: every "Fit on the truck" button has a name: the springs' and the shocks' two read "undefined"
+{
+    const names = Object.keys(PARTS).map(id => socketsFor(id)).filter(k => k.length > 1).map(k => k.map(where))
+    check('fit buttons: every many-socket part names each socket, no two alike', names.length > 0 && names.every(n => n.every(x => /^(FL|FR|RL|RR|front|rear|left|right)$/.test(x)) && new Set(n).size === n.length), JSON.stringify(names))
+    check('fit buttons: the springs go front or rear, a headlight left or right', socketsFor('springsSport').map(where).join() === 'front,rear' && socketsFor('headlightStock').map(where).join() === 'left,right')
+}
+
+// FEAT-400: a fit row compares condition with condition, and names the non-stock part it takes off
+{
+    const fitted = { springsFront: 'springsOEM', springsRear: 'springsHD', exhaust: 'exhaustRace', tireFL: 'tireOld', tireFR: 'tireOld', tireRL: 'tireOld', tireRR: 'tireOld' }
+    const cond = { springsFront: 0.62, springsRear: 0.71, tireFL: 0.5, tireFR: 0.6, tireRL: 0.7, tireRR: 0.8 }
+    const v = Object.create(ServiceScreen.prototype)
+    v.service = { damage: { flat: [true, false, false, false] }, parts: { fitted: (k) => fitted[k], condOf: (k) => cond[k] ?? 1 } }
+    const text = (id, c) => v._against({ id, cond: c }, socketsFor(id)).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
+    check('fit row: springs, both axles against this one, and the heavy-duty pair it would replace', text('springsSport', 0.41) === 'On the truck: front 62% rear 71% · this one 41% Replaces the heavy-duty springs.', text('springsSport', 0.41))
+    check('fit row: a tire, four corners, a flat one says so', text('tireSport', 0.8) === 'On the truck: FL flat FR 60% RL 70% RR 80% · this one 80%', text('tireSport', 0.8))
+    check('fit row: open headers over a race exhaust say what goes (no wear to compare)', text('exhaustHeaders', 1) === 'Replaces the race exhaust.', text('exhaustHeaders', 1))
+    fitted.exhaust = 'exhaustStock'
+    check('fit row: over the stock exhaust there is nothing to say', text('exhaustHeaders', 1) === '')
+}
+
+// FEAT-400: mom's tire says it is free and from her on the closed row; every other row keeps its price
+{
+    const v = Object.create(ServiceScreen.prototype)
+    v.service = { onMom: (id) => id === 'tireStandard', shelfPrice: () => 8.16 }
+    const text = (id) => v._shelfInfo({ id, cond: 1, expiresAt: Infinity }, 0, 0).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
+    check("shelf row: mom's tire is free, from Mom", text('tireStandard') === '100% free from Mom' && text('wheelSteel') === '100% $8.16 always', text('tireStandard'))
 }
 
 // FEAT-403 slice 12 (DEC-805): the optional goals' classifier, and the ticks land at checkout only (never on queue or discard)

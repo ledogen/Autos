@@ -106,7 +106,8 @@ export const BOSS_CHECK = [
 /** FEAT-184 (DEC-305, DEC-322 -> DEC-470 -> DEC-835): parked at Larry's with his old pack — the first time Billy speaks with
  *  him, in person. His meeting explains jobs and the map, and never names the expedition camp (DEC-470; that is Katie's). Card 1
  *  is the owner's own greasebeard line; the pack is his gift, the bedroll named (DEC-713). Cards 3 to 5 are lessons: the map up,
- *  its Shopping page, a waypoint for practice (any shop; main.js takes it off once the map is shut). [DEFAULT] words. */
+ *  its Shopping page, a waypoint on the ranch, where Katie's call then sends you (FEAT-400: main.js getNextStop puts it first on
+ *  the list; the tutorial's own pin on it takes over once the map is shut). [DEFAULT] words. */
 export const LARRY_PACK = [
     { speaker: 'Uncle Larry', text: `Hey sport, I heard ol' <i>greasebeard</i> let you go. It's too bad you got fired.` },
     { speaker: 'Uncle Larry', text: `What's that? You brought my old pack? Thanks, kiddo. Hang onto it. There's a bedroll in there and everything.` },
@@ -116,7 +117,7 @@ export const LARRY_PACK = [
         text: `That list on the side is everybody with work. The other page is the shops: `
         + `<span class="kc-kb"><span class="dlg-key">Q</span></span><span class="kc-pad"><span class="dlg-key">X</span></span>.` },
     { speaker: 'Uncle Larry', until: 'mapshut', allow: ['map: drop / clear the waypoint'], hi: ['#map-list .ml-shop:first-child'],
-        text: `Walk down the list to one with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
+        text: `Your friend Katie's been going on about the old McGill ranch. It's first on the list. Pick it with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
         + `<span class="kc-pad">the <span class="dlg-key">D-pad</span></span> and drop a waypoint on it: `
         + `<span class="kc-kb"><span class="dlg-key">N</span></span><span class="kc-pad"><span class="dlg-key">Y</span></span>. `
         + `Then close the map: <span class="dlg-key">M</span>.` },
@@ -193,11 +194,11 @@ export const TUT = {
             text: `A patch won't last forever. The shop has tire plugs, and even new tires: `
             + `<span class="kc-kb"><span class="dlg-key">E</span></span><span class="kc-pad"><span class="dlg-key">RB</span></span>. Then come home, it's late.` },
     ],
-    // Stage 5: the night drive home after the shop.
-    'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: [], text: `It's pitch dark out there. `
+    // Stage 5: the night drive home after the shop. It speaks over the open shop, whose free tire it must not gray out.
+    'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: ['#svc-screen'], text: `It's pitch dark out there. `
         + `<span class="kc-kb"><span class="dlg-key">L</span> turns</span><span class="kc-pad">the <span class="dlg-key">left stick</span> click turns</span> `
         + `the headlights on. Follow the line home.` },
-        { speaker: 'Mom', live: true, text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325; FEAT-403 (DEC-804): read on the move
+        { speaker: 'Mom', live: true, allow: ['#svc-screen'], text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325; FEAT-403 (DEC-804): read on the move
     'tut-park': [{ speaker: 'Mom', until: 'park', allow: [], hi: ['#poi-prompt'], text: `Pull over and park out front, in the marked spot. Come to a full stop, then `
         + `<span class="kc-kb">tap <span class="dlg-key">Space</span></span><span class="kc-pad">tap <span class="dlg-key" data-pad="brake">RB</span></span> to set the handbrake.` }],
     // At hers that night, when her sleep card opens: glad you're home safe (DEC-325), then hunger and energy (DEC-315: the
@@ -315,6 +316,14 @@ export const BEATS = {
     'beat-morning3': [
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Good morning, sport! Everybody keeps asking me who the kid in the truck is.` },
         { speaker: 'Uncle Larry', phone: true, live: true, text: `I told them that's my nephew, and he's going to drive for that expedition one of these days.` },
+    ],
+    'beat-halfway': [   // Larry's, like the third morning: 3 of the 6 deeds
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Hey sport! I hear you're halfway to that expedition already.` },
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Your mom is telling everybody she knows. When she tells you, act surprised.` },
+    ],
+    'beat-note': [   // the payoff of the private note's own line, "Keep it secret, would ya?"
+        { speaker: KATIE, phone: true, live: true, text: `Billy, were you the one who carried that private note? The whole town knows about it already!` },
+        { speaker: KATIE, phone: true, live: true, text: `They said yes! There's going to be a wedding, and you delivered the question.` },
     ],
     'beat-oneshort': [
         { speaker: KATIE, phone: true, live: true, text: `Billy, I've been counting. One more good deed and the expedition has to take you!` },
