@@ -123,7 +123,7 @@ import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './cam
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
 import { figureFor } from './portraits.js'
-import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
+import { CampGear, slotXZ, guestView } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
 import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
@@ -6805,8 +6805,10 @@ function _enterCampScene (site) {
   const groundAt = (x, z) => { const gy = terrainSystem?.analyticHeight(x, z); return Number.isFinite(gy) ? gy : pad.y }
   const fire = slotXZ(pad, 'fire')
   campfire.show(fire.x, groundAt(fire.x, fire.z), fire.z)
-  campGear.show(pad, inventorySystem.packed(), groundAt, _firingDay() ? figureFor('Katie', null, 'sit') : null)   // DEC-836: the picnic is the firing day's one camp (DEC-308); she sits there till it is broken
-  setCameraFocus({ x: pad.x, y: groundAt(pad.x, pad.z) + 1, z: pad.z })
+  const guest = _firingDay() ? figureFor('Katie', null, 'sit') : null
+  campGear.show(pad, inventorySystem.packed(), groundAt, guest)   // DEC-836: the picnic is the firing day's one camp (DEC-308); she sits there till it is broken
+  if (guest) { const g = guestView(pad, groundAt); setCameraFocus(g.p, { theta: g.theta, phi: 0.45 }) }   // FEAT-400: Katie above her own cards
+  else setCameraFocus({ x: pad.x, y: groundAt(pad.x, pad.z) + 1, z: pad.z })
   document.body.classList.add('camp-on')   // FEAT-155: the key is off (FEAT-128), so the gauges go too
 }
 

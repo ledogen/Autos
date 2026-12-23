@@ -47,6 +47,14 @@ export function slotXZ (pad, slot) {
   return { x: pad.x + s.u * pad.tx + s.v * pad.nx, z: pad.z + s.u * pad.tz + s.v * pad.nz }
 }
 
+/** FEAT-400: the camera's focus while somebody sits by the fire: { p, theta } for setCameraFocus. It looks at their seat, low,
+ *  so they stand above the cards at the bottom of the screen, from across the fire and the bed's side: their face, and never
+ *  off the flat pad (the default radius ends inside it), whichever way the truck pulled in. */
+export function guestView (pad, groundAt) {
+  const { x, z } = slotXZ(pad, 'guest')
+  return { p: { x, y: groundAt(x, z) + 0.1, z }, theta: Math.atan2(pad.nx - pad.tx, pad.nz - pad.tz) }
+}
+
 /** The yaw that turns a model's front (−Z) toward the road (−n). */
 export const padYaw = (pad) => Math.atan2(pad.nx, pad.nz)
 
