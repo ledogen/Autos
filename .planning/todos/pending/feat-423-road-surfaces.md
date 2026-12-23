@@ -41,6 +41,9 @@ A corner's unsprung mass went from 18 kg to **45 kg front, 65 kg rear**, from a 
 | 10 cm × 1 m hole, peak load at 30/60/90 km/h | 10.5 / 10.6 / 11.4 kN | 12.6 / 12.2 / 13.4 kN | |
 | 20 cm × 2 m hole, rim contact | none | at 30 and 60 km/h (37 kN) | |
 | Load swing, D road at 90 km/h, front / rear | 26 / 28 % | 29 / 35 % | |
+| Rollover, slow steer ramp at 72 km/h | 1.139 g | 1.134 g | |
+| Stop from 72 km/h, flat / D road | 27.2 / 27.2 m | 27.2 / 27.2 m | |
+| Damper wear, D road at 60 km/h, front / rear | 21.8 / 17.1 %/h | 22.8 / 17.5 %/h | |
 | Rock strikes that pop a tire (`census-rock-strike --big`) | 119 of 2970 | 204 of 2970 | |
 
 **The wheel still does not ring**, because the dampers are firm: the struts give 3500 / 4000 N·s/m and the tire 1500. A real truck
