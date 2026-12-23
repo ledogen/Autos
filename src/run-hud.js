@@ -153,18 +153,27 @@ function _rankTimerSource () {
 // out: the rank scroller's creep says what is about to be lost. The courier's clock (Q-6, owner 2026-10-31) is the held band's
 // line as a countdown until the scroller shows (R-22); the scroller then replaces it.
 function _promiseRows (m) {
+  const p = paperRouteSystem
+  if (p?.isCarrying() && p.run && !p.run.expired) return _clockRow(p.run, p.run.elapsed, 'rank')   // FEAT-400: a round's letter is its clock's too
   const j = m.mission
   if (!j || !m.isOnJob() || j.expired || j.failed || !j.fromPoi) return null
   const kind = _missionKind(j)
-  if (kind === 'haul') { const n = getHaul()?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }] }
-  if (kind === 'freight') return [{ label: 'Cargo', what: formatMass(j.cargoKg) }]
-  if (kind || _rtShown || !_rtLayout || _rtKey !== j) return null
-  if (j.rankPar && j.rankT0 == null) return [{ label: 'Clock', what: 'starts at first hit' }]   // DEC-827 [DEFAULT] wording
-  const e = m.rankElapsed(), b = _rtLayout.bands.find(b => e < b.t1)
+  if (kind === 'haul') { const n = getHaul()?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }, ...(_clockRow(j, m.rankElapsed(), 'tip') ?? [])] }
+  if (kind === 'freight') return [{ label: 'Cargo', what: formatMass(j.cargoKg) }, ...(_clockRow(j, m.rankElapsed(), 'tip') ?? [])]
+  if (kind) return null
+  if (j.rankPar && j.rankT0 == null && !_rtShown) return [{ label: 'Clock', what: 'starts at first hit' }]   // DEC-827 [DEFAULT] wording
+  return _clockRow(j, m.rankElapsed(), 'rank')
+}
+/** The clock from the start of the job to the moment the scroller shows (null from there): what the held band is worth, a rank, or on a
+ *  haul or freight job the tip alone (DEC-181, DEC-628: the letter there is the count or the kg). FEAT-400: papers and calm jobs too,
+ *  their clock was first seen as the S ran out. [DEFAULT] the two tip wordings. */
+function _clockRow (key, e, earns) {
+  if (_rtShown || !_rtLayout || _rtKey !== key) return null
+  const b = _rtLayout.bands.find(b => e < b.t1)
   if (!b || !isFinite(b.t1)) return null
   // BUG-245: the minutes are padded too, so the line keeps one width and the box never shifts.
   const s = Math.max(0, b.t1 - e), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
-  return [{ label: 'Clock', what: `${b.letter} rank - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')} real time` }]   // FEAT-400: beside Due in, which is game time. DEC-567: one line, "S rank - 02:56"
+  return [{ label: 'Clock', what: `${earns === 'tip' && b.letter === 'S' ? 'full' : b.letter} ${earns} - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')} real time` }]   // FEAT-400: beside Due in, which is game time. DEC-567: one line, "S rank - 02:56"
 }
 // BUG-245: the rows (labels) are built only when they change; the live text is then written into the SAME elements.
 let _jpRoot = null, _jpKey = null
