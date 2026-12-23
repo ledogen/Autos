@@ -4280,11 +4280,12 @@ function _updatePoiNightLights () {
     if (lit !== hl.on) { hl.on = lit; setGlow(hl.mats, lit) }
   }
 }
-/** DEC-836: a giver with a job on offer waves; anybody else keeps the pose data/people.js gives them. */
+/** DEC-836: a giver with a job on offer waves; anybody else keeps the pose data/people.js gives them. The offers come through
+ *  _takeableOffers, as every reader's do (BUG-341): nobody waves for an offer that opens nothing. */
 function _updateFigures () {
   const quiet = _tutDrive(), now = daySystem.clockH()   // no giver has work while the tutorial drives (DEC-152)
   for (const f of _figures) {
-    const hail = !quiet && offerBoard?.offers(f.q.id, now).some(o => { const p = offerBoard.spec(o).person; return p && personLabel(p) === f.p.name })
+    const hail = !quiet && _takeableOffers(f.q.id, now).some(o => { const p = offerBoard.spec(o).person; return p && personLabel(p) === f.p.name })
     const key = figureKey(f.p, hail ? 'wave' : f.p.pose)
     if (key === f.key) continue
     f.key = key
