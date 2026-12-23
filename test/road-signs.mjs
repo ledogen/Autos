@@ -18,6 +18,10 @@
 //      advisory bend in the region has its sign, or an exemption with its reason (no spot clear inside its window). Exemptions ≤ 5 % a type.
 //   4. DETERMINISM — the same seed places the identical set, and a network adopted through the worker's export
 //      (exportNetwork → structuredClone → adoptNetwork, what postMessage carries) places the identical set again.
+//   5. ROADSIDE (DEC-837, src/roadside.js) — the cones, barriers and farm things: the same set for the same seed and on the
+//      adopted network; every corner of every piece ≥ 0.3 m off every road's asphalt (5 m from its centerline), so ≥ 2.8 m from the
+//      nearest lane's middle; none on a junction pad, a POI lot or parking spot, in a tunnel, in water or by a `story` run (the
+//      boss road, the camp leg); level with the driven shoulder; a ROAD WORK stand only on worn-out asphalt; sparse.
 // Reports signs per km per direction against the dive's census (FEAT-279-signs.html), and the ms per region.
 // Heavy: ~20 s a seed.
 import { RoadSystem } from '../src/road.js'
@@ -25,6 +29,9 @@ import { RANGER_PARAMS as P } from '../data/ranger.js'
 import { REGION_RADIUS_M } from '../src/story.js'
 import { parseWorldSeed } from '../src/seed.js'
 import { placeRoadSigns, runHazards, SIGN_PARAMS as SP } from '../src/road-signs.js'
+import { placeRoadside, ROADSIDE } from '../src/roadside.js'
+import { roadQuality } from '../src/road-quality.js'
+import { PROP_MODELS } from '../data/prop-models.js'
 import { runAt } from '../src/rockslide.js'
 import { overDropZone } from '../src/poi.js'
 import { buildStoryRegion } from './lib/story-region.mjs'
@@ -92,6 +99,47 @@ for (const seedStr of SEEDS) {
     const same = JSON.stringify(A) === JSON.stringify(W)
     log(same, `${seedStr}: adopted network (worker export) == built network`, same ? 'identical set' :
         `built ${A.signs.length} vs adopted ${W.signs.length}`)
+
+    // 5. the roadside clusters, placed as main.js places them
+    {
+        const side = { ...opts, seed, farms: reg.poi.list().filter(q => q.type === 'farm'),
+            avoid: [...A.signs, ...reg.poi.mailboxes(), ...reg.poi.barricades(), ...reg.poi.list().flatMap(q => q.satellites ?? [])] }
+        const R = placeRoadside(road, side), n = new Set(R.map(p => p.cluster)).size, km = (k) => new Set(R.filter(p => p.kind === k).map(p => p.cluster)).size
+        const R2 = placeRoadside(road2, { ...side, height: terr2.analyticHeight })
+        log(JSON.stringify(R) === JSON.stringify(placeRoadside(road, side)) && JSON.stringify(R) === JSON.stringify(R2),
+            `${seedStr}: same seed, same roadside clusters, adopted network too`, `${n} clusters (${km('bend')} bend, ${km('work')} work, ${km('farm')} farm), ${R.length} pieces`)
+        const bad = []
+        let least = Infinity
+        for (const p of R) {
+            const [hx, , hz] = PROP_MODELS[p.key].collision.size.map(v => v / 2), c = Math.cos(p.yaw), sn = Math.sin(p.yaw)
+            let own = null
+            for (const [key, e] of road._network) {
+                if (!e.polyCum || !e.points.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 60)) continue
+                for (const [u, v] of [[hx, hz], [hx, -hz], [-hx, hz], [-hx, -hz]]) {
+                    const f = project(e, p.x + u * c + v * sn, p.z - u * sn + v * c)
+                    if (!own || f.d < own.d) own = { ...f, key, e }
+                }
+            }
+            least = Math.min(least, own.d)
+            const at = `${p.kind} ${p.key} @${p.x.toFixed(0)},${p.z.toFixed(0)}`
+            if (own.d < P.roadHalfWidth + 0.3) bad.push(`${at}: ${own.d.toFixed(2)} m from a centerline`)
+            if (road.junctionPadBlocked(p.x, p.z) || road.poiPadBlocked(p.x, p.z)) bad.push(`${at}: on a pad`)
+            if (road._padsAll.some(q => q.park && overDropZone(q, p.x, p.z, 0.5, q.park))) bad.push(`${at}: in a parking spot`)
+            if (own.e.tunnelSpans?.some(t => own.s > t.s0 && own.s < t.s1)) bad.push(`${at}: in a tunnel`)
+            if (isWater(p.x, p.z)) bad.push(`${at}: in water`)
+            if (Math.abs(road.sampleRoadTopY(p.x, p.z) - p.y) > 1e-6) bad.push(`${at}: off the shoulder's top`)
+            if (p.kind === 'work' && !(roadQuality(own.s, own.key, seed) <= ROADSIDE.wornQ + 0.02)) bad.push(`${at}: road work on sound asphalt`)
+        }
+        log(!bad.length, `${seedStr}: every roadside piece is off the lane and out of the places nothing may stand`,
+            bad.length ? bad.slice(0, 5).join('; ') : `nearest corner ${least.toFixed(2)} m from a centerline: ${(least - P.roadHalfWidth).toFixed(2)} m off the asphalt, ${(least - P.roadHalfWidth / 2).toFixed(2)} m from the lane's middle`)
+        log(n >= 6 && n <= 20, `${seedStr}: sparse (6 to 20 clusters a region)`, `${n}`)
+        // The boss road and the camp leg are `story` runs: turn every run under a bend or work cluster into one, and none stands there.
+        const under = [...new Set(R.filter(p => p.kind !== 'farm').map(p => road.queryNearest(p.x, p.z, 20).runKey))]
+        for (const k of under) road._network.get(k).story = true
+        const S = placeRoadside(road, side).filter(p => p.kind !== 'farm' && under.includes(road.queryNearest(p.x, p.z, 20).runKey))
+        for (const k of under) delete road._network.get(k).story
+        log(under.length > 0 && !S.length, `${seedStr}: nothing by a boss road or camp-leg run`, `${under.length} runs marked, ${S.length} pieces left on them`)
+    }
 
     // graph degree + through pair, recomputed here from the run ends
     const ends = new Map()   // node key → [{ key, e, atStart, wx, wz }]

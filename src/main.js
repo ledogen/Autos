@@ -3937,6 +3937,7 @@ const CLUTTER_MS = 1
 // Knocked like the lawn furniture (_ornaments): "it stands again when its patch re-streams" (DEC-473's path).
 // DEC-837: and the roadside clusters (src/roadside.js; their rows carry `roadside`).
 let _roadSigns = []
+window.__roadSigns = () => _roadSigns   // dev handle — test/dec837-shots.mjs finds the clusters
 // FEAT-72 (DEC-512, owner: "dont glow at night unless illuminated by the headlights … real signs have retroreflectors").
 // A sign face is RETROREFLECTIVE sheeting, which sends light back toward its source. Two terms, both honest:
 //  • by day the open sky lights the face whichever side the sun is on: an emissive of SIGN_SKY × its own paint, scaled

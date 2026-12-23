@@ -98,7 +98,7 @@ curvature, ear-clip, the BUG-82 Delaunay pad fill) · `corridor-router.js` (v2 c
 network Worker's nested pool) · `road-route-worker.js` (route Worker module entry) ·
 `road-network-worker.js` (PERF-30 network Worker module entry — the whole build off-thread) ·
 `road-network-client.js` (PERF-30 main-thread client: dispatch + atomic adopt) · `menu-bake.js` (PERF-58: key, encode/decode and fetch of `data/menu-network.json`) ·
-`road-quality.js` (per-stretch quality) · `road-signs.js` (FEAT-72 / DEC-501 + DEC-512 warning signs derived from the built road: winding series, hairpins, advisory MPH double signs (par's approach speed), downgrades, T/crossroad + STOP; pure, main.js places a region's at go-live; gate `test/road-signs.mjs`) · `centerline.js` (curvature-bounded centerline model) ·
+`road-quality.js` (per-stretch quality) · `road-signs.js` (FEAT-72 / DEC-501 + DEC-512 warning signs derived from the built road: winding series, hairpins, advisory MPH double signs (par's approach speed), downgrades, T/crossroad + STOP; pure, main.js places a region's at go-live; gate `test/road-signs.mjs`) · `roadside.js` (DEC-837 the knockable clusters on the shoulder: cones round a bend, a road-work site on worn asphalt, tires or hay by a farm; pure, placed after the signs; same gate, picture script `test/dec837-shots.mjs`) · `centerline.js` (curvature-bounded centerline model) ·
 `world-validate.js` (BUG-56 "is this world playable": one routine behind story entry's seed check and
 the `play-area` gate; since BUG-85 also the region's connected PIECES — `regionPieces` — whose main
 piece's nodes filter the planners and POI siting).
