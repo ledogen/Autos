@@ -86,6 +86,13 @@
 //                       length, so callers pass a raw hash and never think about the count.
 //                       DETERMINISM: the caller owns it. Derive n from the seed the way poi.js
 //                       does for modelKey (hash32(`...:${seed}:${id}`)), never Math.random().
+//   knockable  object — a sleeping rigid body near the truck instead of a fixed collider (FEAT-251/268), hulled from the
+//                       mesh: { massKg } for a fixed mass, or { emptyKg, fullKg, shell: 'cylinder'|'box' } for a load drawn
+//                       per placement (poi.js knockMass). Optional: restitution (0.3), friction (0.6), crushN (the most a
+//                       tire can push on it before the thing gives, N), flattenN (the squeeze between truck and ground that
+//                       folds the hull and mesh, debris.js FEAT-400: without it a stiff hollow thing wedges under the frame).
+//   stack      [{ key, y }, ...] — DEC-837: loose bodies that stand ON this one, each a registry key and the height of its
+//                       base above this model's base [m] (a trash can's lid, a bird bath's bowl, more tires).
 //   credit     string — attribution if third-party; also recorded in assets/models/CREDITS.md
 
 // FEAT-313 (DEC-454) — the route houses' recolor banks. Each is a coordinated outfit per index: siding / trim / roof / the door-and-shutter accent
@@ -1571,6 +1578,62 @@ export const PROP_MODELS = {
   hiLiftJack: { url: 'assets/models/item-hi-lift-jack.glb', collision: { shape: 'hull-from-mesh', size: [1.48, 0.16, 0.78] } },   // 1164 tris
   radiator: { url: 'assets/models/item-radiator.glb', collision: { shape: 'hull-from-mesh', size: [0.89, 0.07, 0.52] } },   // 1924 tris
   airFilter: { url: 'assets/models/item-air-filter.glb', collision: { shape: 'hull-from-mesh', size: [0.30, 0.05, 0.20] } },   // 240 tris
+
+  // ---- DEC-837 — the knockable kit: "more lawn ornaments maybe some random cones and signs and barriers occasionally"
+  // (owner). One generator, assets/models/src/knockables.py; sizes measured off the GLBs, no textures, every bounding box
+  // centered on its origin. NO TAGS: nothing places these yet, and a tag is what would. The orange ones are road
+  // furniture, never demolition targets (DEC-430 keeps the work-zone SIGNS for those lines).
+  // Masses are the real article's; crushN is the force at which a thin shell folds, so a tire cannot fire it off;
+  // flattenN is the same idea for the frame: rigid, the sawhorse, the boards and the barrier hung the truck up at 3 m/s.
+
+  // By the road.
+  // ASSET-97 — 28 in highway cone, 704 tris: a 1.4 kg PVC body on a 1.8 kg rubber base.
+  trafficCone: { url: 'assets/models/traffic-cone.glb', collision: { shape: 'hull-from-mesh', size: [0.37, 0.71, 0.37] },
+    knockable: { massKg: 3.2, friction: 0.8, restitution: 0.2, crushN: 800 } },
+  // ASSET-98 — 42 in delineator post, 760 tris: a 1.3 kg tube in a 6 kg recycled-rubber foot.
+  delineator: { url: 'assets/models/delineator.glb', collision: { shape: 'hull-from-mesh', size: [0.38, 1.10, 0.38] },
+    knockable: { massKg: 7.3, friction: 0.8, restitution: 0.2, crushN: 1200 } },
+  // ASSET-99 — sawhorse barricade with a striped rail and an amber flasher, 856 tris: ~0.024 m³ of pine and the lamp.
+  sawhorse: { url: 'assets/models/sawhorse.glb', collision: { shape: 'hull-from-mesh', size: [1.22, 1.24, 0.58] },
+    knockable: { massKg: 14, friction: 0.6, restitution: 0.15, crushN: 3000, flattenN: 3000 } },
+  // ASSET-100 — folding A-frame board, two faces off one builder: ROAD WORK (1044 tris) and EGGS (1100). Lettering is
+  // geometry. ~9 kg of 9 mm ply and pine frame.
+  sandwichSignWork: { url: 'assets/models/sandwich-sign-work.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 1.00, 0.55] },
+    knockable: { massKg: 9, friction: 0.6, restitution: 0.15, crushN: 2500, flattenN: 2500 } },
+  sandwichSignEggs: { url: 'assets/models/sandwich-sign-eggs.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 1.00, 0.55] },
+    knockable: { massKg: 9, friction: 0.6, restitution: 0.15, crushN: 2500, flattenN: 2500 } },
+  // ASSET-101 — 1.2 m water-filled plastic barrier, 828 tris. 18 kg of polyethylene; full is 95 % of its 0.27 m³, 252 kg.
+  waterBarrier: { url: 'assets/models/water-barrier.glb', collision: { shape: 'hull-from-mesh', size: [1.27, 0.83, 0.49] },
+    knockable: { emptyKg: 18, fullKg: 270, shell: 'box', friction: 0.5, restitution: 0.1, flattenN: 2500 } },
+  // ASSET-102 — one worn 235/75R15 lying flat, no wheel, 1344 tris; `stack` makes the pile of three. On its tread it rolls.
+  oldTire: { url: 'assets/models/old-tire.glb', collision: { shape: 'hull-from-mesh', size: [0.72, 0.23, 0.72] },
+    knockable: { massKg: 11, friction: 0.9, restitution: 0.45, crushN: 1500 }, stack: [{ key: 'oldTire', y: 0.2285 }, { key: 'oldTire', y: 0.457 }] },
+  // ASSET-103 — small square bale with orange twine, 1272 tris; loose straws reach ~6 cm past the 0.95 x 0.36 x 0.45 m bale.
+  hayBale: { url: 'assets/models/hay-bale.glb', collision: { shape: 'hull-from-mesh', size: [1.07, 0.41, 0.57] },
+    knockable: { massKg: 23, friction: 0.8, restitution: 0.05, crushN: 3000, flattenN: 3000 } },
+
+  // In yards.
+  // ASSET-104 — concrete bird bath, two bodies: the column (656 tris) and the bowl that sits on it by its own weight (636).
+  birdBath: { url: 'assets/models/bird-bath-pedestal.glb', collision: { shape: 'hull-from-mesh', size: [0.34, 0.64, 0.34] },
+    knockable: { massKg: 26, friction: 0.7, restitution: 0.1 }, stack: [{ key: 'birdBathBowl', y: 0.64 }] },
+  birdBathBowl: { url: 'assets/models/bird-bath-bowl.glb', collision: { shape: 'hull-from-mesh', size: [0.60, 0.29, 0.70] },
+    knockable: { massKg: 14, friction: 0.7, restitution: 0.1 } },
+  // ASSET-105 — contractor's wheelbarrow, 1040 tris, wheel to -Z. The body is the hull, so the wheel does not turn.
+  wheelbarrow: { url: 'assets/models/wheelbarrow.glb', collision: { shape: 'hull-from-mesh', size: [0.70, 0.74, 1.61] },
+    knockable: { massKg: 17, friction: 0.5, restitution: 0.25, crushN: 3000, flattenN: 3000 },
+    palette: { BarrowTray: [[0.020, 0.150, 0.055], [0.300, 0.022, 0.016], [0.025, 0.110, 0.300]] } },   // green — AUTHORED · barn red · blue
+  // ASSET-106 — 31 gal galvanized can (1704 tris, a full black bag inside) and its loose lid (760). 5 kg empty, 20 kg of trash.
+  trashCan: { url: 'assets/models/trash-can.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 0.68, 0.53] },
+    knockable: { emptyKg: 5, fullKg: 25, shell: 'cylinder', friction: 0.4, restitution: 0.3, crushN: 2000 }, stack: [{ key: 'trashCanLid', y: 0.68 }] },
+  trashCanLid: { url: 'assets/models/trash-can-lid.glb', collision: { shape: 'hull-from-mesh', size: [0.57, 0.13, 0.57] },
+    knockable: { massKg: 1.2, friction: 0.4, restitution: 0.4, crushN: 800 } },
+  // ASSET-107 — one-piece plastic patio chair, 472 tris (the silhouette is all there is), sitter faces -Z.
+  plasticChair: { url: 'assets/models/plastic-chair.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 0.86, 0.65] },
+    knockable: { massKg: 2.6, friction: 0.4, restitution: 0.3, crushN: 800 },
+    palette: { ChairPlastic: [[0.760, 0.760, 0.730], [0.020, 0.120, 0.050], [0.110, 0.230, 0.360]] } },   // white — AUTHORED · hunter green · faded blue
+  // ASSET-108 — lawn windmill, 1384 tris: lapped tower, gallery, four lattice sails facing -Z (they do not turn).
+  gardenWindmill: { url: 'assets/models/garden-windmill.glb', collision: { shape: 'hull-from-mesh', size: [0.56, 0.93, 0.40] },
+    knockable: { massKg: 6, friction: 0.5, restitution: 0.2, crushN: 1500 } },
 }
 
 /** Every registry key carrying `tag`, in registry order — the pool a roster slot draws from. */

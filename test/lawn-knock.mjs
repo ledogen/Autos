@@ -27,6 +27,8 @@
 //      at 54× before its shell got a crush strength).
 //   §8 FEAT-400: two empty demolition drums run over at 3 m/s fold under the truck (debris.js DRUM_FLATTEN_N) and it drives
 //      on; as rigid bodies they held it up by its frame, driven wheels off the ground, at any throttle.
+//   §9 DEC-837 the knockable kit: each prop's hull builds from its GLB (no bounding-box fallback), weighs its row, and stands
+//      still on flat ground for 2 s from a 1 cm drop, its stacked parts on top; struck at 20–80 km/h nothing leaves past 3×.
 //
 // Run: node test/lawn-knock.mjs
 
@@ -68,9 +70,14 @@ const MASS = { flamingoUp: 0.3, flamingoDown: 0.3, campChair: 3.5, gnome: 10, be
 
 /** main.js's ornament spec for a registry key (the _buildPoiMeshes satellite loop). */
 const ornamentSpec = (key) => { const k = PROP_MODELS[key].knockable
-  return { model: key, massKg: k.massKg ?? k.emptyKg, friction: 0.6, restitution: k.restitution ?? 0.3, crushN: k.crushN } }
+  return { model: key, massKg: k.massKg ?? k.emptyKg, friction: k.friction ?? 0.6, restitution: k.restitution ?? 0.3, crushN: k.crushN, flattenN: k.flattenN } }
 // FEAT-268: the farm's knockables (the yardClutter drums and crates) and the one that stays solid.
 const FARM = ['drumClosed', 'drumOpen', 'drumCrushed', 'barrelPlastic', 'barrelWood', 'smallCrate', 'largeCrate']   // ASSET-95: + the oak barrel
+
+// DEC-837: the kit, untagged until a placement lane pools it: [least, most] kg the real article weighs.
+const KIT = { trafficCone: [2, 5], delineator: [5, 9], sawhorse: [9, 18], sandwichSignWork: [6, 12], sandwichSignEggs: [6, 12], waterBarrier: [15, 280],
+  oldTire: [9, 13], hayBale: [18, 28], birdBath: [18, 35], birdBathBowl: [9, 18], wheelbarrow: [13, 22], trashCan: [4, 30], trashCanLid: [0.8, 1.6],
+  plasticChair: [2, 3.5], gardenWindmill: [4, 9] }
 
 /** A flat world: engine, 6 km ground slab, the real DebrisSystem, every lawn knockable loaded. */
 async function world () {
@@ -78,7 +85,7 @@ async function world () {
   const ground = engine.createBody({ type: 'static', position: { x: 0, y: -5, z: 0 } })
   engine.addBox(ground, { x: 3000, y: 5, z: 3000 }, { friction: 0.9, group: GROUP_TERRAIN })
   const debris = new DebrisSystem(engine, new THREE.Scene())
-  for (const key of [...Object.keys(MASS), ...FARM]) await debris.load(`ornament:${key}`, ornamentSpec(key))
+  for (const key of [...Object.keys(MASS), ...FARM, ...Object.keys(KIT)]) await debris.load(`ornament:${key}`, ornamentSpec(key))
   return { engine, debris }
 }
 
@@ -390,6 +397,84 @@ for (const ox of [-0.3, 0, 0.3]) {
   check(`${ox} m off centre at 3 m/s, throttle 0.64: over both in ${(s * DT).toFixed(1)} s (10.0 = never: rigid drums hold the truck up by its frame), the thinner drum ${thin.toFixed(2)} m of 0.58, its mass unchanged`,
     t.vs.position.z <= -16 && thin < 0.5 && Math.abs(engine.getMass(drums[0]) - m0) < 1e-3)
   engine.dispose()
+}
+
+// ── §9 DEC-837: the knockable kit ─────────────────────────────────────────────────────────────────────
+console.log('\n§9 the knockable kit (DEC-837)')
+{
+  const warned = [], warn = console.warn
+  console.warn = (...a) => { warned.push(a.join(' ')); warn(...a) }
+  const { engine, debris } = await world()
+  console.warn = warn
+  const still = { x: 0, y: 0, z: 0 }, p = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
+  const lin = new THREE.Vector3(), ang = new THREE.Vector3(), standing = []
+  for (const key of Object.keys(KIT)) {
+    const row = PROP_MODELS[key], half = debris.halfExtents(`ornament:${key}`), k = row.knockable
+    const box = new THREE.Box3().setFromObject((await getModel(key)).template), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3())
+    const off = Math.max(...[size.x, size.y, size.z].map((v, i) => Math.abs(v - row.collision.size[i])))
+    // In plan a thinned hull may drop a can's bail handles or a bale's loose straws; its height is what it stands on.
+    const short = Math.max(size.x - 2 * half.x, size.z - 2 * half.z), low = size.y - 2 * half.y
+    check(`${key}: based at y 0 and centered, registry size within ${(1000 * off).toFixed(0)} mm, hull ${(1000 * short).toFixed(0)} mm short in plan, ${(1000 * low).toFixed(0)} in height, untagged`,
+      Math.abs(box.min.y) < 1e-3 && Math.hypot(c.x, c.z) < 2e-3 && off <= 0.01 && short < 0.09 && low <= 0.015 && !row.tags && !warned.some(w => w.includes(`'${key}'`)))
+    for (const fill of k.fullKg ? [0, 1] : [null]) {
+      const x = 4 * standing.length, bodies = []
+      for (const part of [{ key, y: 0 }, ...(row.stack ?? [])]) {
+        const h = debris.halfExtents(`ornament:${part.key}`)
+        const b = debris.spawn(`ornament:${part.key}`, { x, y: part.y + h.y + 0.01 * (bodies.length + 1), z: 200 }, still,
+          { spin: still, quaternion: { x: 0, y: 0, z: 0, w: 1 }, pinned: true })
+        const md = knockMass({ key: part.key, x, z: 0, variant: 0 }, h, fill)
+        if (md) engine.setMassData(b, md.massKg, md.inertia, md.center)
+        bodies.push({ key: part.key, body: b, y: part.y + h.y })
+      }
+      const m = engine.getMass(bodies[0].body), want = fill == null ? k.massKg : fill ? k.fullKg : k.emptyKg
+      check(`${key}${fill == null ? '' : fill ? ' full' : ' empty'}: ${m.toFixed(1)} kg (row ${want}, the real thing ${KIT[key].join('–')})`,
+        Math.abs(m / want - 1) < 0.01 && m >= KIT[key][0] && m <= KIT[key][1])
+      standing.push({ key, x, bodies })
+    }
+  }
+  for (let s = 0; s < 120; s++) engine.step(DT)
+  for (const { key, x, bodies } of standing) {
+    let tilt = 0, drift = 0, speed = 0
+    for (const { body, y } of bodies) {
+      engine.getTransform(body, p, q); engine.getVelocity(body, lin, ang)
+      tilt = Math.max(tilt, up.copy(Y).applyQuaternion(q).angleTo(Y) * 180 / Math.PI)
+      drift = Math.max(drift, Math.hypot(p.x - x, p.y - y, p.z - 200))
+      speed = Math.max(speed, lin.length(), ang.length() * 0.5)
+    }
+    check(`${[key, ...bodies.slice(1).map(b => b.key)].join(' + ')}: after 2 s tilted ${tilt.toFixed(2)}°, ${(1000 * drift).toFixed(0)} mm from its place, moving ${speed.toFixed(3)} m/s`,
+      tilt < 1.5 && drift < 0.02 && speed < 0.02)
+  }
+  engine.dispose()
+  // Struck by the bumper and by a wheel. The flat ones pass under the bumper, so half their rows are the wheel's alone.
+  for (const key of Object.keys(KIT)) {
+    let worst = 0, at = '', reached = 0
+    for (const kmh of [20, 50, 80]) for (const ox of [0, 0.6]) {
+      const speed = kmh / 3.6, r = await strike(key, speed, undefined, { ox, fill: PROP_MODELS[key].knockable.fullKg ? 0 : null })
+      if (r.hit >= 0) reached++
+      for (let s = Math.max(0, r.hit); r.hit >= 0 && s < r.bv.length; s++) {
+        const v = r.bv[s].length() / speed
+        if (v > worst) { worst = v; at = `${kmh} km/h, ${ox} m off center` }
+      }
+    }
+    check(`${key}: struck ${reached}/6 times, the fastest launch ${worst.toFixed(2)}× the truck's speed (${at}) — ≤ 3×`, reached >= 3 && worst <= 3)
+  }
+  // FEAT-400's trap: a body under the frame that holds the driven wheels off the ground. Slowly over each, center and off it.
+  for (const key of Object.keys(KIT)) {
+    let worst = 0
+    for (const ox of [-0.3, 0, 0.3]) for (const fill of PROP_MODELS[key].knockable.fullKg ? [0, 1] : [null]) {
+      const { engine, debris } = await world(), t = truck(engine, 3, DEFAULT_VEHICLE_MODEL.bed)
+      stand(debris, engine, key, ox, -6, 0, undefined, fill)
+      let s = 0
+      for (; s < 600 && t.vs.position.z > -16; s++) {
+        t.vs.throttle = fwdSpeed(t.vs) < 3 ? 0.64 : 0; t.vs.brake = 0
+        debris.beforeStep(t.chassis, null)
+        stepPhysics(t.vs, t.P, DT, flat, { engine, chassis: t.chassis })
+      }
+      worst = Math.max(worst, s * DT)
+      engine.dispose()
+    }
+    check(`${key}: the truck gets past at 3 m/s, slowest ${worst.toFixed(1)} s for 16 m (10.0 = hung up on it)`, worst < 9.9)
+  }
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall lawn-knock checks passed')
