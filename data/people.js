@@ -39,7 +39,8 @@ export const AT_POI = {
 /** Where the first person stands at a model whose own front says so: [x, z] in the model's frame, or the nearest free spot to
  *  it (src/people.js). Any other model's people stand at the front of the pad, ahead of the parked truck. */
 export const STAND_AT = {
-  trailerHomeA:     [2.1, -2.6],    // beside the stoop (the door is at x 1.05)
+  trailerHomeA:     [4.0, -3.2],    // out from the stoop (the door is at x 1.05), ahead of the truck in the spot
+  burgerJoint:      [3.3, -3.8],    // in front of the menu board: above the card in the firing's orbit, ahead of the parked truck
   gasStation:       [10.9, 3.5],    // past the storefront's stall, off the lot
   serviceStation:   [-1.7, -1.0],   // between the two lifts, behind the door pillar: in the service screen's fixed view
   generalStore:     [0.9, -3.5],    // on the store's step, between the stalls and the wall

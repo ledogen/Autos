@@ -60,10 +60,12 @@ export function standPeople (q, who) {
     const dx = x - p.x, dz = z - p.z, along = dx * fx + dz * fz, off = Math.abs(dx * fz - dz * fx)
     return Math.atan2(off, CHASE_M + along) + 0.6 * Math.atan2(off, CHASE_M - along)
   }
-  const seen = (x, z) => {   // no wall between the truck and the person
-    for (let t = 0.1; t < 1; t += 0.05) if (solids.some(b => b.tall && inBox(b, p.x + (x - p.x) * t, p.z + (z - p.z) * t, 0))) return false
+  /** No wall (nor Larry's van) between the person and the truck, or the camera behind it. */
+  const seen = (x, z) => [0, CHASE_M].every(back => {
+    const ex = p.x - fx * back, ez = p.z - fz * back
+    for (let t = 0.05; t < 1; t += 0.05) if (solids.some(b => b.tall && inBox(b, ex + (x - ex) * t, ez + (z - ez) * t, 0))) return false
     return true
-  }
+  })
   /** The height underfoot at (x, z): 0 the pad, a deck's own, null at an edge or on something nobody stands on. */
   const footing = (x, z) => {
     for (const [x0, x1, z0, z1, y] of UNDERFOOT[q.modelKey] ?? []) {
@@ -87,7 +89,8 @@ export function standPeople (q, who) {
   for (const w of who) {
     const s = spots.find(s => q.people.every(o => Math.hypot(o.x - s.x, o.z - s.z) >= APART))
     if (!s) break
-    const tx = p.x - fx * 2 - s.x, tz = p.z - fz * 2 - s.z   // facing the cab, a little toward the camera behind it
+    // Facing the cab, a little toward the camera behind it; in the service bay, that screen's fixed camera.
+    const [ex, , ez] = q.camera?.eye ?? [p.x - fx * 2, 0, p.z - fz * 2], tx = ex - s.x, tz = ez - s.z
     q.people.push({ ...w, key: figureKey(w), x: s.x, y: s.y, z: s.z, yaw: Math.atan2(-tx, -tz) })
   }
   q.collision = withStanding(q.collision, q.people, PEOPLE)

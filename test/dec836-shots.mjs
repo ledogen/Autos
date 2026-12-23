@@ -16,7 +16,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), CDP = 9836
 const out = arg('out', 'wip/dec836'), seed = arg('seed', String((Math.random() * 2 ** 32) >>> 0)), only = arg('only', '')
 mkdirSync(out, { recursive: true })
 const v = await startVite(ROOT)
-const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,900', extraArgs: ['--autoplay-policy=no-user-gesture-required'] })
+const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,900', extraArgs: ['--disable-audio-output'] })
 const client = await connect({ port: CDP }), ctl = pageCtl(client), { js, key, tap } = ctl
 const errors = []
 client.on('Runtime.consoleAPICalled', p => { if (p.type === 'error') errors.push(p.args.map(a => a.value ?? a.description).join(' ')) })
@@ -69,7 +69,7 @@ try {
   if (!only || only === 'run') {
     console.log(`the run: seed ${seed}`)
     await goLive(client, ctl, { port: v.port, seed }); await skipOpening(ctl)
-    const types = ['larrysHouse', 'foodVendor', 'expeditionCamp', 'gasStation', 'generalStore', 'autoShop', 'tackleShop', 'firewoodYard', 'workSite', 'residence', 'farm', 'office', 'school', 'doctor', 'strandedMotorist']
+    const types = ['larrysHouse', 'foodVendor', 'expeditionCamp', 'gasStation', 'generalStore', 'autoShop', 'tackleShop', 'firewoodYard', 'workSite', 'residence', 'farm', 'office', 'school', 'doctor', 'strandedMotorist'].filter(t => !arg('types') || arg('types').split(',').includes(t))
     let n = 10
     for (const t of types) {
       const has = await until(() => js(`!!${poi(t)}`), 1000)
@@ -78,7 +78,7 @@ try {
         if (!await js(`!!${poi(t)}`)) { console.log(`${t}: never there`); continue }
       }
       await parkAt(poi(t)); await shot(`${n++}-${t}`); console.log(t, JSON.stringify(await seen(poi(t))))
-      await js('window.__openMenus().length') && await tap('Escape'); await sleep(300)
+      if (await js('window.__openMenus().length')) { await tap('Escape'); await sleep(1200); await shot(`${n - 1}-${t}-card-closed`) }
     }
     // The busiest place: draw calls and frame time, the figures hidden then shown, alternating.
     const busy = `window.__poi().list().filter(q => !q.hidden).sort((a, b) => (b.people?.length ?? 0) - (a.people?.length ?? 0))[0]`
@@ -93,6 +93,7 @@ try {
     for (const t of ['residence', 'farm', 'larrysHouse']) {
       await parkAt(poi(t)); if (!await js('!!window.__lit')) { await tap('l'); await js('window.__lit = true') }
       await sleep(2500); await shot(`${n++}-night-${t}`); console.log('night', t, JSON.stringify(await seen(poi(t))))
+      if (await js('window.__openMenus().length')) { await tap('Escape'); await sleep(1200); await shot(`${n - 1}-night-${t}-card-closed`) }
     }
   }
 } finally {
