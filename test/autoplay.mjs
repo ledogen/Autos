@@ -862,7 +862,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const views = async () => {
     A.viewsDone = true
     for (const v of ['chase', 'hood', 'cockpit']) {
-      if (getCameraMode() !== v) key('c', 'KeyC')
+      for (let i = 0; i < 3 && getCameraMode() !== v; i++) { key('c', 'KeyC'); await wait(200) }   // (a place capture's freecam ends in the chase view)
       await frame('the view: ' + v, 1500)
       if (!await until(() => A.mode !== 'drive', 13000)) continue
       break
