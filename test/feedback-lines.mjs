@@ -1,6 +1,6 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { damageLine, rankGapLine, careLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
+import { damageLine, rankGapLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
 import { gradeRun } from '../src/par.js'
@@ -15,9 +15,12 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
     careLine(1).join() === 'Delivered without a scratch,' && careLine(0.999) === null && careLine(undefined) === null)
   check('care bonus: one line, the praise and the money at 100 %, "Handled with care" under it, none when docked',
     careLine(1, 0.86).join(' · ') === 'Delivered without a scratch · +$0.86' && careLine(0.99, 0.86).join(' · ') === 'Handled with care · +$0.86' && careLine(0.8, 0) === null)
+  check('DEC-848: the deed row says why the condition moved it, and nothing when it did not',
+    [deedMoveLine('C', 1, 1), deedMoveLine('D', 0.93, 1), deedMoveLine('A', 0.4, -1), deedMoveLine('B', 1)].join('|') === 'C, and not a scratch on it|D, and handled with care|the load arrived badly knocked about|')
   const src = (f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8'), main = src('main'), hud = src('run-hud')
   check('FEAT-400: both result cards print the gap, a haul or freight card does not',
-    main.includes("_missionKind(m.mission) ? '' : _rankGap(r.next)") && main.split('_rankGap(r.next)').length === 3 && main.includes('care: careLine(r.health, r.care)'))
+    main.includes("_missionKind(m.mission) ? '' : _rankGap(r.next)") && main.split('_rankGap(r.next)').length === 3 && main.includes('care: careLine(r.health, r.care)')
+    && main.includes('deedWhy: deedMoveLine(r.letter, r.health, r.deedMove)') && src('mission').includes('this.result.deedMove = s.deedMove'))
   check('FEAT-400: one wording for a lost item, on the bar and on the card',
     ITEM_LOST === 'Optional item lost' && hud.includes('f.lost ? ITEM_LOST') && main.includes('data-miss>${ITEM_LOST}') && !hud.includes('Bonus lost'))
 }

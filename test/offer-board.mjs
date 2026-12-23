@@ -40,7 +40,7 @@
 //  14. IMPORT DISCIPLINE — the board imports only its tables, requisition.js and economy.js, and never
 //      reads Math.random.
 import { readFileSync } from 'node:fs'
-import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, itemPrice, deedRule, rewardValue, windowPick, PAY_UP, PAY_DOWN, PAY_SITE } from '../src/offer-board.js'
+import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, itemPrice, deedRule, rewardValue, windowPick, PAY_UP, PAY_DOWN, PAY_SITE, DEED_CARE } from '../src/offer-board.js'
 import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
@@ -460,6 +460,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             const p = payRange(360, 1, sp.payMult, sp.tipMult ?? 1, dockLines(sp.fragile.tier, 2.4)), pays = c.rows.find(x => x.label === 'Pays')
             if (pays.value !== `$${formatMoney(p.min)} – $${formatMoney(p.max)}` || pays.effects.join() !== `${PAY_UP},${PAY_DOWN}` || c.facts[1] !== `${PAY_UP} · ${PAY_DOWN}` || !(p.min < p.base) || /docks the base/.test(text)) bad ||= `pay: ${text}`
             if (c.bonus && /intact/.test(c.bonus)) bad ||= c.bonus
+            if ((c.rows[0].effects?.join() === DEED_CARE) !== (sp.deeds !== 'none')) bad ||= `care line: ${JSON.stringify(c.rows[0])}`   // DEC-848
             eg ||= `${pays.value} | ${pays.effects.join(' | ')}`
         }
         check('DEC-821..823: a fragile card prints the true range with "+ + speed" and "− − damage" under it; a letter job\'s deed is only its exception chip', frag > 0 && chips > 0 && !bad, bad || `${frag} fragile, ${chips} chips; e.g. ${eg}`)
@@ -1078,7 +1079,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check(`FEAT-400: the offer prints one price for its item, never more than the least a drive that wins it is paid, and says the other choice (${n} cards)`, n > 50 && !off && !over && choice === n, `${off} off, ${over} over, ${eg}`)
     check('FEAT-400: the result card charges that same figure', main.includes('m.bonus = s.bonus && { ...s.bonus, cost: itemPrice(s, m.par, ') && main.includes('s.award.cost = Math.min(s.payout, mission.bonus.cost ?? '))
     check('FEAT-400: a short deed states the rule (pointsFor: C a half, B a whole)', deedRule(null) === 'a C earns 1/2, a B earns 1' && deedRule('haul') === '14 bundles earn 1/2, 18 earn 1'
-        && /or more earns 1$/.test(deedRule('freight')) && deedRule(null, 'extraHalf') === 'a C earns 1, a B earns 1.5')
+        && /or more earns 1$/.test(deedRule('freight')) && deedRule(null, 'extraHalf') === 'a C earns 1, a B earns 1.5' && deedRule('fragile') === 'a C earns 1/2, a B earns 1; care adds 1/2')
 
     // One face, one opener: over every pair of people on a board who share a portrait, no first line can come from both.
     let pairs = 0, same = 0

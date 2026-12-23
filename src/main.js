@@ -136,7 +136,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, careLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, careLine, deedMoveLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -5278,7 +5278,7 @@ missionSystem = new MissionSystem({
     // was loaded: the rank is chosen at the dock, and the job is surviving the drive with it.
     if (mission?.cargoKg && !mission.fragile) result.letter = amountGrade(mission.cargoKg, rankTable('freight', region))
     // DEC-822 (was FEAT-97's condition letter): a fragile job keeps mission.js's TIME letter, like a courier's. The condition it
-    // arrived in only moves the pay, a dock or the care bonus (economy.js splitPayout, dockLines). Read here, before the load comes off.
+    // arrived in moves the pay, a dock or the care bonus (economy.js splitPayout), and the deed one step (DEC-848, deedsFor). Read here, before the load comes off.
     if (mission?.fragile) result.health = _freight?.mission === mission && _freight.health ? _freight.health.health : 0
     // FEAT-267 (DEC-399): a demolition job is hurried — lettered on time like courier and the paper round (mission.js
     // gradeRun), and it settles only with every target down, so it pays the whole line. The count rides to the card.
@@ -8580,7 +8580,7 @@ const _rankGap = (next) => next ? ` <span class="mp-dim">&middot; ${rankGapLine(
  *
  * `base`/`tip`/`spot` are dollars to the cent, all printed through formatMoney.
  */
-function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, care = null, gate = null, deedNeed = null, letter = null, offBooks = false, site = null }) {
+function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, care = null, gate = null, deedNeed = null, deedWhy = null, letter = null, offBooks = false, site = null }) {
   // N-04 / FEAT-131 (owner, 2026-10-24: "yes pls build it"): the rows LAND in the promise order — what
   // was delivered, the base, the tip, the deed — a beat apart (.mp-reveal, one delay per row). The
   // cash tip counts up and the deed tally ticks from the old total to the new (_revealResult).
@@ -8592,9 +8592,10 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
   const halfNow = economySystem.snapshot().halfPoints
   const goal = (h) => `${formatDeeds(h)} / ${ECONOMY_PARAMS.campDeeds}`
   const tally = `<span class="mp-dim" data-tally="${goal(halfNow)}">· ${goal(halfNow - points * 2)}</span>`
+  const why = deedWhy ?? (points < 1 ? deedNeed : null)   // DEC-848: a fragile load's condition moved it, else what a whole one needed
   const deed = points > 0
     ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${deedLabel(points)} deed</span>`
-        + (points < 1 && deedNeed ? ` <span class="mp-dim">(${deedNeed})</span>` : '') + ` ${tally}`)
+        + (why ? ` <span class="mp-dim">(${why})</span>` : '') + ` ${tally}`)
     : offBooks ? beat(`<br><span class="mp-dim">off the books &middot; no deed on offer</span>`)   // BUG-332: deeds:'none' never offered one
     : deedNeed ? beat(`<br><span class="mp-bad">no deed</span> <span class="mp-dim">(${deedNeed})</span> ${tally}`) : ''
   // FEAT-88: the load's count, answered — and N-08: what became of the rest, so a short count has a cause.
@@ -8814,7 +8815,8 @@ function _renderMissionUI () {
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
                        damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), care: careLine(r.health, r.care), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
-                       deedNeed: deedRule(_missionKind(m.mission), m.mission?.deeds, m.mission?.terms?.region), letter: r.letter, offBooks: m.mission?.deeds === 'none' })
+                       deedNeed: deedRule(m.mission?.fragile ? 'fragile' : _missionKind(m.mission), m.mission?.deeds, m.mission?.terms?.region),
+                       deedWhy: deedMoveLine(r.letter, r.health, r.deedMove), letter: r.letter, offBooks: m.mission?.deeds === 'none' })
           : (m.mission?.fromPoi ? '' : `<br><span class="mp-dim">test job &mdash; no pay</span>`))
       if (paid && !r.line) _revealResult(body, r.letter)   // N-04: the staged reveal — tip count-up, deed tally tick
       // The result card is two actions: retry · continue (R-31, owner 2026-10-24: no "back to free roam"
