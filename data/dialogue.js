@@ -317,6 +317,14 @@ export const BEATS = {
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Good morning, sport! Everybody keeps asking me who the kid in the truck is.` },
         { speaker: 'Uncle Larry', phone: true, live: true, text: `I told them that's my nephew, and he's going to drive for that expedition one of these days.` },
     ],
+    'beat-halfway': [   // Larry's, like the third morning: 3 of the 6 deeds
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Hey sport! I hear you're halfway to that expedition already.` },
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Your mom is telling everybody she knows. When she tells you, act surprised.` },
+    ],
+    'beat-note': [   // the payoff of the private note's own line, "Keep it secret, would ya?"
+        { speaker: KATIE, phone: true, live: true, text: `Billy, were you the one who carried that private note? The whole town knows about it already!` },
+        { speaker: KATIE, phone: true, live: true, text: `They said yes! There's going to be a wedding, and you delivered the question.` },
+    ],
     'beat-oneshort': [
         { speaker: KATIE, phone: true, live: true, text: `Billy, I've been counting. One more good deed and the expedition has to take you!` },
         { speaker: KATIE, phone: true, live: true, text: `I always knew you were too good for that burger shop.` },

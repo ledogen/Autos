@@ -5308,6 +5308,7 @@ missionSystem = new MissionSystem({
       return { payout: 0, base: 0, tip: 0, points: 0 }
     }
     const s = economySystem.settle(result, mission)
+    if (mission?.thingId === 'note') dialogueSystem.restoreSeen(['note-given'])   // FEAT-400: 'beat-note' is due once he drives; the seen set is what the save carries
     // FEAT-199: an earned item is a CHOICE on the result card — the full cash (already paid), or the cash
     // less its cost with the item (the mp-item button). Nothing is granted here. A dine-in meal (the dinner
     // invitation) is never stowed: 'dinner' marks it, and staying is the same choice. The cost is capped at
@@ -6133,7 +6134,7 @@ function _beatTick () {
   const p = vehicleState.position, v = vehicleState.velocity, s = economySystem.snapshot(), m = _mom()
   const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), campM = c ? Math.hypot(c.x - p.x, c.z - p.z) : Infinity
   const key = beatDue({ missions: s.missions, day: daySystem.day(), hour: daySystem.hour(), deedsMet: s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds,
-    oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
+    half: s.halfPoints >= ECONOMY_PARAMS.campDeeds, oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
     bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM,
     closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
   if (key) _tut(key, _fillCamp(BEATS[key === 'beat-morning' && m && Math.hypot(m.x - p.x, m.z - p.z) < EVENING_PARK_M ? 'beat-morning-mom' : key]), null, true)
@@ -6588,6 +6589,7 @@ function _planOne (o, exclude) {
     if (s.tipMult !== 1) m.tipMult = (m.tipMult ?? 1) * s.tipMult
     m.thresholdScale = s.thresholdScale
     m.deeds = s.deeds
+    m.thingId = s.thingId
     m.tutPay = s.pay ?? null   // FEAT-395: the tutorial's job pays its table by letter and cannot be failed
     m.noFail = !!s.pay
     // The pickup wait (the tire change) runs on the job's clock, so par carries it (owner,

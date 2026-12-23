@@ -5,7 +5,7 @@
 
 export const BEAT = { roadM: 1200, roadMinM: 500, campM: 80, bigOrder: 75 }   // [DEFAULT] m to the camp; $ of one checkout
 
-/** The run's next main beat, or null, one at a time. `s`: { missions, day, hour, deedsMet, oneShort (a whole deed or less to go), bossTaken, bossLive, campM (m,
+/** The run's next main beat, or null, one at a time. `s`: { missions, day, hour, deedsMet, oneShort (a whole deed or less to go), half (half of the deeds), bossTaken, bossLive, campM (m,
  *  Infinity with no camp), closing (driving toward it, no job in hand) }; `has(key)`: said this run. */
 export function beatDue (s, has) {
     const toCamp = s.deedsMet && !s.bossTaken
@@ -17,6 +17,8 @@ export function beatDue (s, has) {
         ['beat-firstjob', s.missions === 1],
         ['beat-morning', s.day === 2 && s.hour >= 5 && s.hour < 12],   // DEC-360: free play opens on day 1
         ['beat-morning3', s.day === 3 && s.hour >= 5 && s.hour < 12 && !s.deedsMet],
+        ['beat-note', has('note-given')],   // main.js marks it at the delivery of the private note
+        ['beat-halfway', s.half && !s.oneShort && !s.deedsMet],
         ['beat-oneshort', s.oneShort && !s.deedsMet],
     ]) if (when && !has(key)) return key
     return null
