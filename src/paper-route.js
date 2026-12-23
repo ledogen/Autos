@@ -215,7 +215,7 @@ export function scoreRoute (accuracies, customers, elapsed, par, payTier = 1, P 
     // customers — and only a finished round (N delivered) is settled at all; the deadline is par ×
     // 1.5 (data/offers.js DEADLINE_SLACK.papers), so D is the band between par and the deadline. The
     // coverage-scaled par (parEff, owner 2026-08-15) retired with it: an unfinished round expires.
-    const letter = gradeRun(elapsed, par, thresholds).letter
+    const { letter, next } = gradeRun(elapsed, par, thresholds)
 
     // TIPS are per delivery, derived rather than authored so the round tracks the same economy
     // everything else does. Degenerate par (a broken tour) pays zero rather than NaN-ing the
@@ -244,7 +244,7 @@ export function scoreRoute (accuracies, customers, elapsed, par, payTier = 1, P 
     // IS the fare. What the player is told matches what the money is.
     const spot   = Math.max(0, perPaper * eff)
     const payout = Math.max(0, timeMoney)
-    return { coverage, meanAccuracy, effDeliveries: eff, score, letter, perPaper, timeMoney,
+    return { coverage, meanAccuracy, effDeliveries: eff, score, letter, next, perPaper, timeMoney,
              base, tip, spot, payout, total: spot + payout, complete }
 }
 

@@ -997,7 +997,7 @@
 
     /* FEAT-87: the live rank timer, the rank scroller (FEAT-342). It POPS UP 15 s before the S/A line and stays to the end of
        the job (R-22: near the goal on a courier job). The tape is five cells, one per letter; the offer's bonus gate is a gold
-       mark on the tape and crossing it plays the "bonus lost" word. No digits anywhere (SM-INV-3 as amended 2026-08-17). */
+       mark on the tape and crossing it plays the "optional item lost" word. No digits anywhere (SM-INV-3 as amended 2026-08-17). */
     /* The column under the mission readout: the rank timer, then the job's due time (FEAT-113).
        Each child shows and hides on its own; the stack keeps the due line tucked under the rank. */
     #job-stack {
@@ -2146,7 +2146,7 @@
   <!-- FEAT-87: the live rank timer, FEAT-342 (DEC-555): the rank scroller, the same geometry as energy and hunger. The tape is
        five cells (S..D, painted from RANK_COLOR by main.js) under a fixed arrow; the offer's gold gate mark sits on the tape,
        the deed pips under it (DEC-822),
-       and #rt-beat is the "bonus lost" / "too slow" word. -->
+       and #rt-beat is the "optional item lost" / "too slow" word. -->
   <div id="job-stack">
   <div id="rank-timer">
     <div class="sc"><span class="sc-l">Rank</span><div class="sc-v"><i class="sc-arrow"></i>

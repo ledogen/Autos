@@ -18,7 +18,7 @@
 //   • THE CREEP AND THE HEARTBEAT ARE THE WARNING (DEC-555, DEC-560; the heartbeat returned by DEC-627): no
 //     glow, no letter tile. The next cell slides toward the arrow, and in the last `escalateS` seconds before a
 //     line a kick-drum heartbeat rises from 48 to 140 bpm (`intensity`, `heartbeatStep`; heartbeat-audio.js).
-//   • THE OFFER'S GATE IS MARKED, AND CROSSING IT IS THE "BONUS LOST" BEAT. A gate of X is earned
+//   • THE OFFER'S GATE IS MARKED, AND CROSSING IT IS THE "OPTIONAL ITEM LOST" BEAT. A gate of X is earned
 //     at X or better (economy.js bonusEarned), so the bonus lapses the instant the X band ends:
 //     gate 'S' is the S/A line, 'A' the A/B line, 'B' the B/C line, 'C' the C/D line. `lost` fires
 //     on exactly the frame elapsed steps over it.
@@ -74,7 +74,7 @@ export const RANK_TIMER_PARAMS = {
     // to the end of the job. A paper round has no one goal, so it keeps appearS.
     nearFrac:   0.25,
     nearMinM:   400,    // m
-    beatS:      3,      // s — how long the "bonus lost" / "too slow" beat holds on screen
+    beatS:      3,      // s — how long the "optional item lost" / "too slow" beat holds on screen
     // The heartbeat (FEAT-87, back by DEC-627) [owner, 2026-10-01: "slow and mild leading into fast, stronger
     // pulsing right before breakaway"; top 140 bpm, 2026-10-02]: ONE oscillator whose frequency ramps with
     // intensity² and whose peaks fire the kick. No randomness.

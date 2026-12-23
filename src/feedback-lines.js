@@ -13,6 +13,18 @@ export const SKIP_SAY_H = 2
 /** DEC-823: a fragile job's damage line, [what, how much]; null when nothing was docked (the card then says nothing). */
 export const damageLine = (dockPct, dock) => dockPct > 0 ? [`−${dockPct} % damage`, `−$${formatMoney(dock)}`] : null
 
+/** FEAT-400: how close a time-ranked drive came to the next better rank (par.js gradeRun `next`): "16 s off a B". Null at the
+ *  top rank. Rounded up, so a miss never reads 0 s. [DEFAULT] words. */
+export function rankGapLine (next) {
+  if (!next) return null
+  const s = Math.ceil(next.s), m = Math.floor(s / 60)
+  return `${m ? `${m} min ` : ''}${s % 60 || !m ? `${s % 60} s ` : ''}off ${'AS'.includes(next.letter) ? 'an' : 'a'} ${next.letter}`
+}
+/** FEAT-400: a fragile load that arrived at 100 % (the live bar's own floor: anything under 1 reads 99 %). [DEFAULT] words. */
+export const intactLine = (health) => health >= 1 ? 'Delivered without a scratch' : null
+/** FEAT-400: the ONE wording of a lost item, the offer card's own words (DEC-254): the rank bar's beat and the result card. [DEFAULT] */
+export const ITEM_LOST = 'Optional item lost'
+
 export const towLine = (km, price, hours) =>
   `Towed ${formatDistance(km * 1000)} · ${price > 0 ? '$' + formatMoney(price) : 'free'} · ${formatGameDuration(hours)}`
 

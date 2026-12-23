@@ -133,7 +133,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, intactLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -8502,6 +8502,8 @@ document.getElementById('mp-count')?.addEventListener('input', () => _renderMiss
 /** The panel's default band text, and the Back button's face (the key that does the same as it, DEC-556). */
 const _STORY_BAND = 'story mode'
 const _BACK_HTML = `${keycap('Esc')}Back`
+/** FEAT-400: a time-ranked result's distance to the next better rank, beside its time. */
+const _rankGap = (next) => next ? ` <span class="mp-dim">&middot; ${rankGapLine(next)}</span>` : ''
 /**
  * THE MONEY ROWS, shared by both result cards (owner, 2026-09-29: the offer card and the result
  * card are a pair). The offer card quotes ONE number, "Base pay" — the guaranteed amount. The
@@ -8516,7 +8518,7 @@ const _BACK_HTML = `${keycap('Esc')}Back`
  *
  * `base`/`tip`/`spot` are dollars to the cent, all printed through formatMoney.
  */
-function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
+function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, intact = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
   // N-04 / FEAT-131 (owner, 2026-10-24: "yes pls build it"): the rows LAND in the promise order — what
   // was delivered, the base, the tip, the deed — a beat apart (.mp-reveal, one delay per row). The
   // cash tip counts up and the deed tally ticks from the old total to the new (_revealResult).
@@ -8546,6 +8548,7 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
         + (site ? ` <span class="mp-dim">paid per target</span>` : ''))   // DEC-403: already in the wallet, a share a hit
     + row('Speed tip', formatMoney(tip), ` data-countup="${tip}"`)
     + (damage ? beat(`<br><span class="mp-dim">${damage[0]} &middot;</span> <span class="mp-pay mp-bad">${damage[1]}</span>`) : '')
+    + (intact ? beat(`<br><span class="mp-dim">${intact}</span>`) : '')
     + (spot != null ? row('Accuracy bonus', formatMoney(spot)) : '')
     + beat(_totalLine(total + (spot ?? 0)))
     // FEAT-199: the optional item — earned (the buttons below pick: the cash, or the cash less its cost
@@ -8553,7 +8556,7 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
     + (bonus
       ? (award
         ? beat(`<br><span class="mp-dim">Optional item</span> <span class="mp-pay">${bonus.name} &check;</span> <span class="mp-dim">(&minus;$${formatMoney(award.cost)})</span>`)
-        : beat(`<br><span class="mp-dim">Optional item</span> <span class="mp-dim" data-miss>${bonus.name} missed &mdash; ${gate ?? gateText(bonus.gate)}</span>`))
+        : beat(`<br><span class="mp-dim" data-miss>${ITEM_LOST} &middot; ${bonus.name} &mdash; ${gate ?? gateText(bonus.gate)}</span>`))
       : '')
     + (haul?.bought > 0 ? beat(`<br><span class="mp-dim">Stock bought</span> <span class="mp-pay mp-bad">&minus;$${formatMoney(haul.bought)}</span>`) : '')
     + deed
@@ -8742,11 +8745,12 @@ function _renderMissionUI () {
       // 2026-10-24 for courier too): the letter decides the item and the deeds and lives only on the live
       // rank bar, so every type's card reads the time, then the money, then the deed.
       body.innerHTML = (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
+        + (r.line || _missionKind(m.mission) ? '' : _rankGap(r.next))
         + (r.line ? _lineRows(r)
           : paid
           ? _payRows({ base: r.base, tip: r.tip, total: r.payout, points: r.points, bonus: m.mission?.bonus, award: r.award,
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
-                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
+                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), intact: intactLine(r.health), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
                        deedNeed: _missionDeedNeed(m.mission), offBooks: m.mission?.deeds === 'none' })
           : (m.mission?.fromPoi ? '' : `<br><span class="mp-dim">test job &mdash; no pay</span>`))
@@ -8926,7 +8930,7 @@ function _renderPaperUI () {
         break
       }
       body.innerHTML = `<span class="mp-big" style="color:${RANK_COLOR[r.letter] || 'var(--text-bright)'}">${r.letter}</span>`
-        + ` &nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${formatTime(r.elapsed)}</span>`
+        + ` &nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${formatTime(r.elapsed)}</span>` + _rankGap(r.next)
         // The "+N% early" badge went with the expediency bonus it reported [2026-08-17]. Pace is
         // now paid through the shared margin line, so the letter and the time money already say it
         // and a third restatement was just the old bonus wearing a percentage.

@@ -520,8 +520,10 @@ export function rankBand (ratio, t) {
  * display only — the result card, and live on the FEAT-87 rank timer) — payout is computed from the ratio, never from the letter.
  * `thresholds` is injected by the caller (economy.js rankTable, by region); nothing here may learn
  * what a run day is, and `day` must never reach computePar.
+ * `next` = the next better rank and the seconds this drive missed its line by, `{letter, s}`; null at S (FEAT-400).
  */
 export function gradeRun(elapsed, par, thresholds = RANK_THRESHOLDS_DEFAULT) {
     const ratio = par > 0 ? elapsed / par : Infinity
-    return { ratio, letter: rankBand(ratio, thresholds), margin: par - elapsed }
+    const letter = rankBand(ratio, thresholds), up = { A: 'S', B: 'A', C: 'B', D: 'C' }[letter]
+    return { ratio, letter, margin: par - elapsed, next: up && par > 0 ? { letter: up, s: elapsed - thresholds[up] * par } : null }
 }

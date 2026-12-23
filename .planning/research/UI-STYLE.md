@@ -248,7 +248,7 @@ The role tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...; §
   colours behind white words (olive, mustard, orange, red; rank S blue). `tapeX` (src/rank-timer.js) places the value; the creep
   toward the next cell is the only warning. The last cell is open-ended and the arrow stops mid-cell. Colour owners:
   `STAGE_COLOR` / `HUNGER_COLOR` / `RANK_COLOR` (src/ui-colors.js). The tape fades out at both edges of its window (a CSS mask, DEC-567). The rank scroller keeps the offer's gold gate mark and the
-  "bonus lost" / "too slow" word. Where the letter earns the deed the bar also draws its rule (DEC-822): a pip and "1 deed" ending on the B line, a half pip
+  "optional item lost" / "too slow" word. Where the letter earns the deed the bar also draws its rule (DEC-822): a pip and "1 deed" ending on the B line, a half pip
   and "1/2 deed" on the C line, under the tape; a line gone past strikes its pip. Neither pip is ever cut: one whose line is outside the window waits at that edge
   without its tick, and a label with no room is dropped, the glyph stays (`pipLayout`, src/rank-timer.js).
 - **Rows** (job block): every row is ONE line and never wraps. A dim 13 px label in sentence case and a bold ink 13 px value, in one
