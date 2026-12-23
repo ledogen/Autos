@@ -73,8 +73,17 @@ All on main, checked by gates; the full smoke and pad test passed at a04a3318 (b
   not yet under `--playtest`. Its game answers: the flat was a 98.9 kN hit on the road bank against an 80 kN pinch limit at 50 % tire;
   a tow is sold 19 m from the shop's own ground for about $9 (no minimum distance in `_towQuote`); a player with a flat and $3.40 is
   NOT hard-locked (a flat still drives, a patch is $4.50, and a run with nothing left ends itself with "You broke down").
-- Running 12-22 17:05: lane W3 (the review's text and screen errors) and lane H4 (the review's other bot faults, the wrong pump first).
-  After both land: one full smoke, then a 60-minute playtest from the Mac's spare checkout.
+- Lane H4 landed (a4d7567f, test/ only): the bot drives to the objective's own pump (the wrong pump came from 79dd5980's distance
+  read), holds a card 0.25 s a word (1.5 to 8 s), starts the pack job on the road, takes the best flat campsite within 300 m, and
+  repairs a dead tire mid-job when it can pay. One live tutorial run: ended on its own at 1687 s (`wip/playtest/lane-h4/`).
+- Lane W3 landed (55fe8041), the review's text and screen errors; 38 affected gates green on main. The tutorial's spare reads flat
+  from the start; "Orange is the view"; "Say, I hear"; the live job line no longer clips; an open shop card's wallet and clock stay
+  live; the demolition offer reads "+ base per target" / "+ + speed: one clock, drive and targets" (placeholder words); a lost bonus
+  is one plain line for 3 s, "Bonus lost, job still pays" / "Too slow, job still pays"; the optional item's hover says who pays;
+  no wrong-way toast over a phone call; the gas objective flips on Mom's "Pull up at a pump" card. Shots in `wip/polish/w3/`.
+  Left alone by standing records: "want's" / "dont" (DEC-277), "break camp" (DEC-747), the rank line (DEC-567), the two M prompts
+  (DEC-148, DEC-782), the wallet topped up TO $10 (DEC-802), a tip at D (DEC-572).
+- Running 12-22 17:50: `cdp-smoke` + `pad-e2e` on 55fe8041, then a 60-minute playtest from the Mac's spare checkout.
 - Katie's two lines that said fragile cargo in one piece "is all that matters" now say damage comes out of the pay (5656dfde; a draft for the owner to edit).
 - `cdp-smoke` and `pad-e2e` on 8df53994, 12-22 16:50: PASS, 51 steps, zero console errors; pad test ALL OK on the first run.
 - Post-alpha by the owner's call: animals, traffic (DEC-821).
