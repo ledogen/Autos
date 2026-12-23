@@ -182,15 +182,20 @@ CUTS = {
 }
 
 
+def hang(S, u, z, o, pin=.36, flare=0.0):
+    """The point o off S at (u, z); below z=pin it hangs from that ring, flaring (hair past the jaw, a long beard)."""
+    if z >= pin:
+        return S.pt(u, z, o)
+    p, k = S.pt(u, pin, o), 1 + flare * (pin - z)
+    return Vector((p.x * k, p.y * k, z))
+
+
 def shell(S, cols, top, bot, off, hex_, rows=6, closed=False, seed=1, jit=0.012, pin=0.36, flare=0.0):
     """A skin of thickness off(z) over S between bot(u) and top(u). Below z=pin it hangs from that ring, flaring."""
     rnd = random.Random(seed)
 
     def P(u, z, o):
-        if z >= pin:
-            return S.pt(u, z, o)
-        p, k = S.pt(u, pin, o), 1 + flare * (pin - z)
-        return Vector((p.x * k, p.y * k, z))
+        return hang(S, u, z, o, pin, flare)
 
     grid = [[P(u, bot(u), -.03) for u in cols]]
     for i in range(rows + 1):
@@ -238,6 +243,28 @@ HATS = {   # rings, front z, back z, brim (reach, lift)
 }
 
 
+# Beard: how low it hangs at the chin, how thick; its top edge, u -> z.
+BEARDS = {"short": (-.03, .035), "full": (-.13, .065), "long": (-.36, .075)}
+BEARD_TOP = [(0, .15), (17, .15), (30, .30), (62, .34), (80, .48), (98, .56)]
+
+
+def beard_low(low):
+    return [(0, low), (28, low * .8), (56, .06), (98, .34)]
+
+
+def skull(width=1.0, jaw=1.0, long=1.0):
+    """The head surface of a recipe, and Z(z), which stretches a face height with it. people.py stands on the same skull."""
+    w = width
+
+    def Z(z):
+        return z * long + (1 - long) * .5
+
+    return Surf([(Z(z), x * w, f, c, b) for z, x, f, c, b in [
+        (0, .13 * jaw, -.36, -.22, -.08), (.07, .215 * jaw, -.405, -.18, .06), (.19, .285 * jaw, -.395, -.08, .20),
+        (.34, .335, -.385, -.02, .31), (.50, .36, -.365, 0, .39), (.66, .365, -.385, 0, .42), (.80, .34, -.345, .01, .41),
+        (.91, .26, -.235, .02, .33), (.985, .11, -.08, .03, .17)]], 2.35), Z
+
+
 def bust(skin="fair", hair="brown", cut="crop", vol=.05, wear=None, wear_col="#C4302A", panel=None, glasses=None,
          beard=None, tache=None, top="shirt", col="#2F6FA8", under="#E9E1CB", jaw=1.0, width=1.0, long=1.0, neck=.17,
          shoulders=1.0, age=False, smile=.02, brow=0, brow_w=.016, eye=INK, nose=1.0, lips=None, bun=None,
@@ -246,13 +273,7 @@ def bust(skin="fair", hair="brown", cut="crop", vol=.05, wear=None, wear_col="#C
     shade, dark = tint(sk, .78), tint(col, .72)
     w = width
 
-    def Z(z):   # face heights stretch with the head
-        return z * long + (1 - long) * .5
-
-    H = Surf([(Z(z), x * w, f, c, b) for z, x, f, c, b in [
-        (0, .13 * jaw, -.36, -.22, -.08), (.07, .215 * jaw, -.405, -.18, .06), (.19, .285 * jaw, -.395, -.08, .20),
-        (.34, .335, -.385, -.02, .31), (.50, .36, -.365, 0, .39), (.66, .365, -.385, 0, .42), (.80, .34, -.345, .01, .41),
-        (.91, .26, -.235, .02, .33), (.985, .11, -.08, .03, .17)]], 2.35)
+    H, Z = skull(w, jaw, long)
     H.solid(sk)
 
     # Neck and torso
@@ -353,9 +374,8 @@ def bust(skin="fair", hair="brown", cut="crop", vol=.05, wear=None, wear_col="#C
 
     # Face hair
     if beard:
-        low, thick = {"short": (-.03, .035), "full": (-.13, .065), "long": (-.36, .075)}[beard]
-        shell(H, [-98 + k * 14 for k in range(15)], keys([(0, .15), (17, .15), (30, .30), (62, .34), (80, .48), (98, .56)]),
-              keys([(0, low), (28, low * .8), (56, .06), (98, .34)]), lambda z: thick * (1 if z < .3 else .6), hr, rows=5,
+        low, thick = BEARDS[beard]
+        shell(H, [-98 + k * 14 for k in range(15)], keys(BEARD_TOP), keys(beard_low(low)), lambda z: thick * (1 if z < .3 else .6), hr, rows=5,
               pin=.10, flare=0 if beard == "short" else -.9, seed=seed)
         tache = tache or "small"
     if tache:

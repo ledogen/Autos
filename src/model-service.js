@@ -22,6 +22,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { PROP_MODELS } from '../data/prop-models.js'
+import { PEOPLE } from '../data/people.js'
 
 const _records = new Map()   // key → Promise<record>; the promise IS the dedup + cache
 const _loaded = new Map()    // key → record, once its load resolved (FEAT-278: spawnModel clones those synchronously)
@@ -106,7 +107,7 @@ function _fallbackTemplate () {
 
 /**
  * Resolve a registry key to a cached model record.
- * @param {string} key — a key of PROP_MODELS
+ * @param {string} key — a key of PROP_MODELS or PEOPLE
  * @returns {Promise<{key, spec, template: THREE.Group, collision, failed: boolean}>}
  *   template is the SHARED master — clone it (spawnModel does); never add it to a scene directly.
  */
@@ -114,7 +115,7 @@ export function getModel (key) {
   let promise = _records.get(key)
   if (promise) return promise
 
-  const spec = PROP_MODELS[key]
+  const spec = PROP_MODELS[key] ?? PEOPLE[key]
   promise = new Promise((resolve) => {
     if (!spec) {
       console.warn(`[model-service] unknown model key '${key}'; pink-cube fallback`)
