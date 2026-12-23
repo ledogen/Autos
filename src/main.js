@@ -5405,7 +5405,7 @@ const _tutDrive = () => _firingDay() || _morningLeg()
  *  'home' (the flat, the tow, the shop, her bed); in the morning, 'joint' (the last paycheck). Read off the seen keys,
  *  the truck and the ground (the save carries all three, and the pump: `eve`), so a resume lands on the same stop. */
 const _dayStop = () => _morningLeg() ? 'joint'
-  : _evePump && !_evePump.done && _gasCallPaid() ? 'pump'   // FEAT-403 (DEC-776): her gas call sends you there first, from the card that says so (FEAT-400), not its ring
+  : _evePump && !_evePump.done ? 'pump'   // DEC-776: the first stop, DEC-835: from the start (the pump itself waits for her $3, _pumpsShut)
   : !dialogueSystem.has('tut-handover') ? 'mom'
   : !dialogueSystem.has(DLG.larryPack) ? (!_packOnBoard() ? 'pack' : dialogueSystem.has('tut-abandon') || !_tutJobOk() ? 'larry' : 'offer')
   : dialogueSystem.has('tut-katie') ? 'home'
@@ -5491,11 +5491,11 @@ function _tutWaypointOk (p) {
 }
 /** Mom's money at her door (DEC-305, DEC-777): the bag's shelf price today in whole dollars — the wallet is topped up to it
  *  from her hand-over until the bag is bought, so spending it on something else first cannot strand the errand. Her gas
- *  money (TUT_PARAMS.gasCash) comes with her gas call instead (_gasCallPaid). */
+ *  money (TUT_PARAMS.gasCash) comes with her call instead (_gasCallPaid). */
 const _momCash = () => Math.ceil(shelfPrice({ id: TUT_SNACK }) * economySystem.tierNow())
-/** FEAT-403 (DEC-777: "your wallet can move while shes on the phone"): her gas money is in hand from the card of her gas
- *  call that names it (`pays: 'gas'`) until the fill-up is done — not before it (her ring, her first card). */
-const _gasCallPaid = () => dialogueSystem.has('tut-gas') && !(dialogueSystem.current()?.call === 'ring' || TUT['tut-gas'].slice(0, TUT['tut-gas'].findIndex(c => c.pays === 'gas')).includes(dialogueSystem.current()))
+/** FEAT-403 (DEC-777: "your wallet can move while shes on the phone"): her gas money is in hand from the card of her call
+ *  that names it (`pays: 'gas'`) until the fill-up is done — not before it. */
+const _gasCallPaid = () => dialogueSystem.has(DLG.momCall) && !MOM_CALL.slice(0, MOM_CALL.findIndex(c => c.pays === 'gas')).includes(dialogueSystem.current())
 /** The camping area's door: the road point the camp zone nearest the station was grown from (its middle, FEAT-299), as
  *  the waypoint's door is (`_setWaypoint`). Looked for until found, then kept for the region (onRegionLive clears it). */
 let _snackCampDoor = null
@@ -5571,7 +5571,7 @@ function _undoWorstDay () {
 }
 
 /** FEAT-184 stage 3: at a played opening's start, the near-empty tank and its fill-up — FEAT-403 (DEC-776): at the station
- *  nearest the joint, the first stop, once mom's gas call has played. */
+ *  nearest the joint, the first stop. */
 const _gasShop = () => {
   const j = _joint(), d = q => Math.hypot(q.x - j.x, q.z - j.z)
   return j ? poiSystem.list().filter(q => q.type === 'gasStation').sort((a, b) => d(a) - d(b))[0] ?? null : null
@@ -5709,8 +5709,7 @@ function _eveningBeats () {
     _stampClock(stop)
     // DEC-305: parked at her door, her hand-over — Larry's old pack tossed by her steps, the pick-up lesson — and her
     // money (DEC-306); parked at Larry's with the pack, his gift.
-    // FEAT-403 (DEC-776): not while the early fill-up is still due — her gas call (below) sends you back to the pump first.
-    if (stop === 'mom' && !(_evePump && !_evePump.done) && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
+    if (stop === 'mom' && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
     if (stop === 'pack') { _tossPack(); if (_packOnGround()) _tut('tut-pickup') }
     // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; its cards
     // on accept, the details lesson once the run is under way.
@@ -5725,9 +5724,8 @@ function _eveningBeats () {
     // her map beat had you drop on it is spent here (it was the lesson's: no pin may outlive the tutorial).
     if (stop === 'snack' && serviceScreen.isOpen && _servicePoi?.id === _snackShop()?.id && !dialogueSystem.has('tut-shop')) { _setWaypoint(null); _tut('tut-shop') }
     if (dialogueSystem.has('tut-handover') && !_snackBought() && economySystem.money() < _momCash()) economySystem.addSpot(_momCash() - economySystem.money())
-    // FEAT-403 (DEC-776, DEC-777): mom's call over, she calls back about the gas — live, on the way — and her $3 lands in
-    // the wallet on the card that names it; it stays topped up until the fill-up, so no other spend can strand the pump.
-    if (stop === 'mom' && _evePump && !_evePump.done && dialogueSystem.has(DLG.momCall)) _tut('tut-gas')
+    // FEAT-403 (DEC-777): her $3 lands in the wallet on the card of her call that names it, and stays topped up until the
+    // fill-up, so no other spend can strand the pump.
     if (stop === 'pump' && _gasCallPaid() && economySystem.money() < TUT_PARAMS.gasCash) economySystem.addSpot(TUT_PARAMS.gasCash - economySystem.money())
     // DEC-346: the camping area, the old McGill ranch — mom's send-off, the line and the map's pin already on it
     // (_tutRanchPin); arrived (its zone, or the waypoint's radius at its door) Katie calls and walks you through the camp:
@@ -6111,7 +6109,7 @@ function _checkOpeningEnd () {
   if (_returnSeed) { _returnToRunWorld(); return }
   if (skipped && !dialogueSystem.has(DLG.bossCheck)) { _tut(DLG.bossCheck, BOSS_CHECK, null, true); return }
   _topUpLunches()
-  _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL, null, true)   // DEC-805: Larry's call, after Katie's on a skip
+  _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL.map(c => ({ ...c, live: true })), null, true)   // DEC-805: Larry's call, after Katie's on a skip; DEC-835: on the move after a played tutorial
   _markPlayed()   // FEAT-184: the tutorial is over
 }
 
@@ -6930,7 +6928,7 @@ pad.atRest = () => !!vehicleState.parked || Math.hypot(vehicleState.velocity.x, 
 /** One physics step of an open pump. Handbrake down (or leaving story mode) settles the sale. */
 function _stepFuelStop (dt) {
   if (!fuelStop.isOpen) return
-  if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; if (!dialogueSystem.active) _tut('tut-fillup') }   // FEAT-400: never queued behind her gas call, to land after the $3 is spent (the pump's own line says it meanwhile)
+  if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; if (!dialogueSystem.active) _tut('tut-fillup') }   // FEAT-400: never queued behind her call, to land after the $3 is spent (the pump's own line says it meanwhile)
   if (!vehicleState.parked || !storySystem.isActive()) { _settlePump(); return }
   fuelStop.step(dt, _fHeld, vehicleState.fuel, RANGER_PARAMS, _pumpWallet())   // DEC-719: the tutorial's pump stops at mom's $3
   switch (fuelStop.event) {
@@ -7438,7 +7436,6 @@ function _updateParkTriggers (zParked = false) {
     if (pump && (pulled || _towOwed || _shopAfterCard || _shopAfterHand)) {
       _towOwed = _shopAfterCard = _shopAfterHand = false
       fuelStop.open(pump.id, _pumpPrice(pump), inventorySystem.cans())   // the cans fill on the same counter
-      if (!dialogueSystem.active) _tut('tut-fuel')   // FEAT-147; FEAT-400: with her gas call still up it would wait and say "fill up here" after the $3 is spent
     }
     if (poiEl) {
       poiEl.style.display = fuelStop.isOpen ? 'none' : 'block'
