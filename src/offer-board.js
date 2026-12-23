@@ -158,7 +158,7 @@ const fragileOf = (thing) => thing.family === 'fragile'
 /** DEC-821 (owner's sketch): what moves the pay, under the range. */
 export const PAY_UP = '+ + speed', PAY_DOWN = '− − damage'
 /** FEAT-400: a demolition's own lines (DEC-403): the base is a share a target; the tip's one clock runs from accept to the last target. PLACEHOLDER words. */
-export const PAY_SITE = ['+ base per target', '+ + speed: one clock, drive and smashing']
+export const PAY_SITE = ['+ base per target', '+ + speed: one clock, drive and targets']
 
 /** "S only" / "A or better" — how a card states a rank gate. */
 export function gateText (gate) { return gate === 'S' ? 'S only' : `${gate} or better` }
@@ -1115,7 +1115,7 @@ export class OfferBoard {
             facts.push([sp.fragile?.tierName,
                 sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : formatMass(sp.massKg),
                 payRng ? `pays: ${payRng}` : sp.family === 'papers' ? 'planning the route…' : null].filter(Boolean).join(' · '))
-            if (payRow?.effects) facts.push(payRow.effects.join(' · '))   // DEC-821: the same words under the map card's range
+            if (payRow?.effects) facts.push(sp.targets ? PAY_SITE[1] : payRow.effects.join(' · '))   // DEC-821: the same words under the map card's range (a line holds ~46 characters: a site's clock alone)
         }
         // The clocks ride their OWN line (BUG-162: a haul shows both). A never-expiring offer (Larry's) shows no
         // board timer (owner, 2026-10-07). R-10: the board clock is how long the offer stays POSTED; the other is the
