@@ -92,7 +92,10 @@ try {
     await js('window.__day().advanceMinutes(((22 - window.__day().hour() + 24) % 24) * 60)'); await sleep(1500)
     for (const t of ['residence', 'farm', 'larrysHouse']) {
       await parkAt(poi(t)); if (!await js('!!window.__lit')) { await tap('l'); await js('window.__lit = true') }
-      await sleep(2500); await shot(`${n++}-night-${t}`); console.log('night', t, JSON.stringify(await seen(poi(t))))
+      await js(`(() => { const s = window.__towSeat(${poi(t)}); window.__seated = false   // the way in: 18 m short of the spot, the beam on them
+        window.__teleport(s.x + 18 * Math.sin(s.heading), s.z + 18 * Math.cos(s.heading), s.heading).then(() => { window.__seated = true }) })()`)
+      await until(() => js('window.__seated'), 30000); await sleep(3000); await shot(`${n}-night-${t}-way-in`); console.log('way in', t, JSON.stringify(await seen(poi(t))))
+      await parkAt(poi(t)); await shot(`${n++}-night-${t}`); console.log('night', t, JSON.stringify(await seen(poi(t))))
       if (await js('window.__openMenus().length')) { await tap('Escape'); await sleep(1200); await shot(`${n - 1}-night-${t}-card-closed`) }
     }
   }
