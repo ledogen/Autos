@@ -53,7 +53,7 @@ ok(shopJobs(false)?.length === 1 && shopJobs(true)?.length === 0 && /const offer
 }
 
 const saveBlock = (job, paper) => run('_saveBlock', { missionSystem: { isOnJob: () => false, ...job }, paperRouteSystem: { isCarrying: () => false, ...paper },
-  _jobSnapshot: () => null, serviceCenter: { pending: () => false }, fuelStop: { isOpen: false } })
+  _jobSnapshot: () => null, serviceCenter: { pending: () => false }, fuelStop: { isOpen: false }, runTaken: () => false })
 const card = { state: 'done', result: { award: {} } }
 ok(saveBlock(card, {}) && saveBlock({}, card) && saveBlock({ state: 'done', result: {} }, {}) === null, 'a result card with an item to choose holds the save; one without does not')
 
