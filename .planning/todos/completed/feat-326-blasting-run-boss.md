@@ -647,3 +647,4 @@ manifold points; seven-size piles over ~800 rocks (they ran off the harness's co
   (a narrowed one-site run of 563656175 site 4 settles a different heap and HOLDS at both e91c64f7 and head), so one heap is one sample.
   Proof flags 760c9fe8 / 3f8e8c37 / 2aff4f10: --site, --ram, --variants=K, --opt=k:v, TRACE=1. Unverified: hold RATE head vs BUG-281
   reverted (not run), the depthM/rocks options (not run); DEC-523 allows ramming, so whether a 30 km/h THROUGH is a fail is the owner's.
+- 2026-12-22 (audit A3 F5; owner: no restoring the attempt, "it prevents save scumming"): the save holds only that an attempt is live (`boss`); Continue ends it as a failed one, told to the player, at the camp at 22:00. Gate `run-lifecycle`; the smoke's expedition step reloads mid-attempt.

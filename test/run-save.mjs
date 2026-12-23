@@ -225,35 +225,5 @@ for (const seed of [6, 1536014377, 42]) {
   check('a paper in the air is saved as stock', p.run.stock === 0 && run.stock === 1 && !('inFlight' in run), JSON.stringify(run))
 }
 
-// ── FEAT-326: the final mission's attempt rides the save, at the last slide boundary ─────────────────
-{
-  const { saveAttempt, resumeAttempt, reachSite, clearPassed, seatShort, failRun, heapLenM, RESUME } = await import('../src/boss-slide.js')
-  const poly = Array.from({ length: 1001 }, (_, i) => ({ x: 0, y: 0, z: -4 * i })), polyCum = poly.map(p => -p.z)   // 4 km due north
-  const world = () => ({ taken: false, done: false, deadlineH: null, end: poly.at(-1), route: { poly, polyCum }, sites: [600, 1400, 2200].map(at => ({ s: at, leftM: 4000 - at, built: false })) })
-  const reload = (run, charges) => { const st = memory(); putRun({ boss: saveAttempt(run, charges) }, st); return loadRun(st).boss }
-  const run = world()
-  check('no attempt saves as null', reload(run, 0) === null)
-  Object.assign(run, { taken: true, deadlineH: 93.3 })
-  let s = reload(run, 18), back = world()
-  check('taken, no slide reached: live again, deadline and charges kept', resumeAttempt(back, s) && back.taken && back.deadlineH === 93.3 && s.charges === 18 && !back.sites.some(q => q.built))
-  reachSite(run.sites[0], 18); clearPassed(run, 0, -600)
-  check('a truck in the middle of the heap has not cleared it', !run.sites[0].cleared)
-  clearPassed(run, 0, -600 - heapLenM() / 2 - RESUME.pastM - 4)
-  check('past it, it is cleared; the ones ahead are not', run.sites[0].cleared && !run.sites[1].cleared)
-  check('between slides the charges in hand are saved', reload(run, 14).charges === 14)
-  reachSite(run.sites[1], 14)
-  s = reload(run, 9); back = world(); resumeAttempt(back, s)
-  check('a partly broken slide comes back whole with the charges it was reached with', s.charges === 14 && !back.sites[1].built && !back.sites[1].cleared)
-  check('a cleared slide stays cleared: it counts as built, so nothing rebuilds it', back.sites[0].built && back.sites[0].cleared)
-  check('a second reload before that slide is reached again changes nothing', JSON.stringify(reload(back, s.charges)) === JSON.stringify(s))
-  const at = seatShort(back, 3, -1400)
-  check('a truck inside the slide to be rebuilt is seated on the road short of it, facing it', at && Math.abs(at.x) < 1e-6 && Math.abs(at.heading) < 1e-6
-    && Math.abs(-at.z - (1400 - heapLenM() / 2 - RESUME.seatM)) < 1e-6, JSON.stringify(at))
-  check('...and one on a cleared slide, or clear of any, stays where it was', !seatShort(back, 0, -600) && !seatShort(back, 0, -1370) && !seatShort(back, 0, -1000))
-  check('an attempt this world cannot take is refused, the run untouched', [null, 'lost', { ...s, cleared: [true] }, { ...s, charges: null }].every(q => { const w = world(); return !resumeAttempt(w, q) && !w.taken })
-    && !resumeAttempt(null, s) && !resumeAttempt({ sites: [], done: true }, s))
-  check('a failed attempt forgets its cleared slides', !failRun(back).sites.some(q => q.built || q.cleared) && reload(back, 0) === null)
-}
-
 console.log(fails ? `RUN-SAVE: ${fails} FAIL` : 'ALL RUN-SAVE CHECKS PASSED')
 process.exit(fails ? 1 : 0)

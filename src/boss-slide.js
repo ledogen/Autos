@@ -23,7 +23,7 @@
  * scores each exit by the boss ground beyond it and opens the best, routes the camp leg (~2 km) and puts the camp at
  * its end, picks five sites with a 45° barrier 3 m up the slope on both sides (dug in up to 3 m where the ground lacks
  * one), and routes one dead-end boss road through them to an end pad. A pure function of the seed, built cold at story
- * go-live; nothing of it is saved (only the player's attempt is: saveAttempt). main.js builds each slide at the low-quality render distance and clears all rubble at the end.
+ * go-live; nothing is saved. main.js builds each slide at the low-quality render distance and clears all rubble at the end.
  */
 
 import * as THREE from 'three'
@@ -31,7 +31,7 @@ import { rockGeo, runAt, runNear, SLIDE } from './rockslide.js'
 import { ECONOMY_PARAMS } from './economy.js'
 import { computePar, PAR_REF } from './par.js'
 import { DAY_PARAMS } from './day.js'
-import { REGION_MARGIN, routeLeftM } from './mission.js'
+import { REGION_MARGIN } from './mission.js'
 import { thinHull } from './debris.js'
 import { mulberry32 } from './seed.js'
 import { sphereVsMesh } from './props/prop-collider.js'
@@ -694,49 +694,8 @@ export class BypassGuard {
  *  rubble, the barrier, the clock and the truck. */
 export function failRun (run) {
   run.taken = false; run.deadlineH = null
-  for (const st of run.sites) st.built = st.cleared = false
+  for (const st of run.sites) st.built = false
   return run
-}
-
-// ── The attempt in the run save (DEC-056: a crash must not cost the run) ─────────────────────────────────────────────
-// Player state only: the deadline, the charges, which slides are behind the truck. The road and the slides rebuild from the seed.
-// [DEFAULT] A slide is saved cleared or not, never rock by rock: one only partly broken comes back WHOLE, with the charges
-// the truck first reached it with (`arrival`), so a reload costs at most one slide's progress and never leaves fewer
-// charges than a fresh arrival had.
-
-/** [DEFAULT]s, m along the road: a slide is cleared once the truck is pastM beyond its heap; a truck resumed within nearM
- *  short of a heap about to be rebuilt is seated seatM short of it. */
-export const RESUME = { pastM: 6, nearM: 10, seatM: 20 }
-
-/** Slide `st` was just built: the charges the truck reached it with. */
-export function reachSite (st, charges) { st.built = true; st.arrival = charges }
-
-/** Mark the built slides the truck at (x, z) has got past (`st.leftM` = the road left to the end at the slide's middle). */
-export function clearPassed (run, x, z, R = RESUME) {
-  const left = routeLeftM(run.route, x, z)
-  for (const st of run.sites) if (st.built && left < st.leftM - heapLenM() / 2 - R.pastM) st.cleared = true
-}
-
-/** The live attempt as plain data for the run save, or null when there is none. `charges` = in hand now. */
-export const saveAttempt = (run, charges) => run?.taken && !run.done
-  ? { deadlineH: run.deadlineH, charges: run.sites.find(st => st.built && !st.cleared)?.arrival ?? charges, cleared: run.sites.map(st => !!st.cleared) }
-  : null
-
-/** Put a saved attempt back on this world's run; false (the run untouched) when it does not fit. A cleared slide counts as built, so its rocks stay gone. */
-export function resumeAttempt (run, s) {
-  if (!run?.end || run.done || !Array.isArray(s?.cleared) || s.cleared.length !== run.sites.length || !Number.isFinite(s.charges)) return false
-  run.taken = true; run.deadlineH = s.deadlineH ?? null
-  run.sites.forEach((st, i) => { st.built = st.cleared = !!s.cleared[i] })
-  return true
-}
-
-/** Where a truck resumed at (x, z) must stand instead: on the road short of an uncleared slide it would be inside of, facing it. Null = leave it. */
-export function seatShort (run, x, z, R = RESUME) {
-  const left = routeLeftM(run.route, x, z), half = heapLenM() / 2
-  const st = run.sites.find(q => !q.cleared && left > q.leftM - half - R.pastM - 1 && left < q.leftM + half + R.nearM)
-  if (!st) return null
-  const { poly, polyCum } = run.route, p = runAt(poly, polyCum, polyCum.at(-1) - st.leftM - half - R.seatM)
-  return { x: p.x, z: p.z, heading: Math.atan2(-p.tx, -p.tz) }
 }
 
 // ── DEC-507: the live slides on the camp leg ─────────────────────────────────────────────────────────────────────────
