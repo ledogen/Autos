@@ -27,6 +27,10 @@ export const careLine = (health, care = 0) => {
   const what = health >= 1 ? 'Delivered without a scratch' : care > 0 ? 'Handled with care' : null
   return what && [what, care > 0 ? `+$${formatMoney(care)}` : null]
 }
+/** DEC-848: why a fragile job's deed is not its letter's (economy.js settle `deedMove`), for the deed row's brackets; null when it
+ *  is. [DEFAULT] words. */
+export const deedMoveLine = (letter, health, move = 0) => move > 0 ? `${letter}, and ${health >= 1 ? 'not a scratch on it' : 'handled with care'}`
+  : move < 0 ? 'the load arrived badly knocked about' : null
 /** FEAT-400: the ONE wording of a lost item, the offer card's own words (DEC-254): the rank bar's beat and the result card. [DEFAULT] */
 export const ITEM_LOST = 'Optional item lost'
 

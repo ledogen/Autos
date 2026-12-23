@@ -24,7 +24,7 @@
 import {
   ECONOMY_PARAMS, dayTier, rankTable, payoutFor, pointsFor,
   runEconomy, EconomySystem, formatDeeds, deedLabel, basePay, payRange, splitPayout, bonusEarned, RANKS,
-  expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid, dockLines,
+  expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid, dockLines, deedsFor,
 } from '../src/economy.js'
 import { RANK_COLOR } from '../src/ui-colors.js'
 import { gradeRun, rankBand, RANK_THRESHOLDS_DEFAULT, amountGrade, PAR_SLACK } from '../src/par.js'
@@ -442,9 +442,34 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
       const adds = (s) => c(s.base) + c(s.tip) + c(s.care ?? 0) - c(s.dock) === c(s.payout)
       if (!(c(on.care) === step && c(full.care) === step && on.dock === 0 && under.care === 0 && c(under.dock) === step
         && !('care' in plain) && gone.payout === 0 && gone.care === 0 && [plain, on, full, under, gone].every(adds)
-        && [on, full, under].every(s => s.points === plain.points && s.base === plain.base && s.tip === plain.tip))) bad++
+        && [on, full, under].every(s => s.base === plain.base && s.tip === plain.tip))) bad++
     }
-    check(`care bonus: ${tier} at ${km} km is paid on ${top} and at 100 %, docked a hair under, adds up, same deed`, bad === 0, `${bad} off`)
+    check(`care bonus: ${tier} at ${km} km is paid on ${top} and at 100 %, docked a hair under, adds up, same base and tip`, bad === 0, `${bad} off`)
+  }
+  // DEC-848: the deed by letter × condition × tier (eased and not), fragile or not. Up on exactly the line that pays the care bonus.
+  {
+    const want = { S: [1, 1, 0.5], A: [1, 1, 0.5], B: [1, 1, 0.5], C: [1, 0.5, 0.5], D: [0.5, 0, 0] }   // cared for, between, smashed
+    const ratioOf = { S: 0.3, A: 0.7, B: 0.8, C: 0.95, D: 1.5 }, eps = 1e-6
+    let bad = '', n = 0, half = 0
+    eco.start()
+    for (const tier of ['veryFragile', 'fragile', 'sturdy']) for (const km of [0, 2.4]) {
+      const L = dockLines(tier, km), low = L.at(-1), at = [[1, 0], [L[0], 0], [L[0] - eps, 1], [L[1], 1], [low, 1], [low - eps, 2], [0.01, 2]]
+      for (const [letter, w] of Object.entries(want)) for (const [health, col] of at) for (const deeds of [undefined, 'none', 'extraHalf']) {
+        const r = { par, ratio: ratioOf[letter], letter, health }, base = [1, 0.5, 0][Math.max(0, 'BCD'.indexOf(letter))]
+        const extra = deeds === 'extraHalf' && letter !== 'D' ? 0.5 : 0, exp = deeds === 'none' ? 0 : w[col] + extra
+        const s = eco.settle(r, { terms, deeds, fragile: { tier }, distance: km * 1000 }), plain = eco.settle(r, { terms, deeds, distance: km * 1000 })
+        half += 2 * (s.points + plain.points); n++
+        if (s.points !== exp || (s.deedMove ?? 0) !== (deeds === 'none' ? 0 : Math.sign(w[col] - base)) || (s.care > 0) !== (col === 0)
+          || plain.points !== (deeds === 'none' ? 0 : base + extra) || 'deedMove' in plain || runEconomy.halfPoints !== half || !Number.isInteger(runEconomy.halfPoints))
+          bad ||= JSON.stringify({ tier, km, letter, health, deeds, exp, got: s, plain: plain.points })
+      }
+    }
+    check(`DEC-848: the deed table, fragile and not, and the run's half-deed tally (${n} settles each)`, n === 630 && !bad, bad)
+    check('DEC-848: a destroyed load earns no deed', ['S', 'C', 'D'].every(l => deedsFor(l, 0, dockLines('fragile', 1)) === 0 && deedsFor(l, NaN, dockLines('fragile', 1)) === 0))
+    eco.start(); eco.settle({ par, ratio: 0.95, letter: 'C', health: 0.99 }, { terms, fragile: { tier: 'fragile' } })
+    eco.settle({ par, ratio: 1.5, letter: 'D', health: 0.99 }, { terms, fragile: { tier: 'fragile' } })
+    const saved = JSON.parse(JSON.stringify(runEconomy)); eco.start(); Object.assign(runEconomy, saved)
+    check('DEC-848: 1 + 1/2 deeds survive a save as 3 halves', runEconomy.halfPoints === 3 && formatDeeds(runEconomy.halfPoints) === '1.5' && runEconomy.ranks.C === 1 && runEconomy.ranks.D === 1)
   }
   const pr = payRange(par, terms.payTier)
   check('payRange: base is basePay, max is the whole line at ratio 0 (R-03)',

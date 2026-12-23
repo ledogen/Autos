@@ -878,6 +878,7 @@ export class MissionSystem {
                         this.result.base = s.base ?? s.payout; this.result.tip = s.tip ?? 0   // the result card's two rows
                         this.result.dock = s.dock ?? 0; this.result.dockPct = s.dockPct ?? 0   // DEC-823: …and its damage line
                         if (s.care) this.result.care = s.care   // …or its care line
+                        if (s.deedMove) this.result.deedMove = s.deedMove   // DEC-848: the condition moved the deed; the card says why
                     }
                 } catch (e) {
                     console.warn('[mission] settle failed — run graded but unpaid', e)

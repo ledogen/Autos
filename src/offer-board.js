@@ -158,6 +158,8 @@ export function jobBadge (sp) {
 const fragileOf = (thing) => thing.family === 'fragile'
     ? { tier: thing.tier, tierName: thing.tierName, shockFloorG: thing.shockFloorG, onePctG: thing.onePctG, breakG: thing.breakG, sound: thing.sound } : null
 
+/** DEC-848: under a fragile job's tier on the offer card, when the job offers a deed at all. [DEFAULT] */
+export const DEED_CARE = '+ care counts toward the deed'
 /** DEC-821 (owner's sketch): what moves the pay, under the range. */
 export const PAY_UP = '+ + speed', PAY_DOWN = '− − damage'
 /** FEAT-400: a demolition's own lines (DEC-403): the base is a share a target; the tip's clock runs from the first target down to the last (DEC-827). PLACEHOLDER words. */
@@ -213,7 +215,7 @@ export function deedRule (kind, deeds = null, region = 1) {
     const [half, whole] = deeds === 'extraHalf' ? ['1', '1.5'] : ['1/2', '1']
     if (kind === 'haul') { const t = rankTable('haul', region ?? 1, 'firewood'); return `${t.C} bundles earn ${half}, ${t.B} earn ${whole}` }
     if (kind === 'freight') return `${formatMass(rankTable('freight', region ?? 1).B)} or more earns ${whole}`
-    return `a C earns ${half}, a B earns ${whole}`
+    return `a C earns ${half}, a B earns ${whole}${kind === 'fragile' ? '; care adds 1/2' : ''}`   // DEC-848
 }
 
 /**
@@ -1164,7 +1166,7 @@ export class OfferBoard {
                 detail: `${formatMass(HAUL_BUNDLE_KG)} a bundle; you choose how many at the yard and the picker shows the total` }
             : sp.targets ? { label: 'Targets', value: `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets`, lead: true,
                 detail: 'a share of the base is paid for each one down; the tip is time alone' }
-            : sp.fragile ? { label: 'Type', value: sp.fragile.tierName, lead: true,
+            : sp.fragile ? { label: 'Type', value: sp.fragile.tierName, lead: true, ...(sp.deeds !== 'none' && { effects: [DEED_CARE] }),
                 detail: `the pay drops ${ECONOMY_PARAMS.dockPct}% for each of these its condition ends below: ${lines.map(x => Math.round(x * 100)).join(' / ')}%` }
             : sp.load ? { label: 'Weight', value: formatMass(sp.massKg), lead: true,
                 detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
