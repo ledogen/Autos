@@ -177,7 +177,8 @@ On the branch, in order:
   tire-pop rate (DEC-847, DRAFT, the owner's call against DEC-169). Dampers not retuned: wants the owner's drive.
 - DR care moves the deed one step on a fragile job (349ac506, DEC-848, inside DEC-843). The rank bar's pips do not follow
   it yet (lane Q3).
-- Checks: full `cdp-smoke` PASS, 51 steps, on a8f99d3d, on fe562d47 and on 349ac506 (the Mac); the PC's first full smoke
+- Checks: full `cdp-smoke` PASS, 51 steps, on a8f99d3d and on 349ac506 (the Mac; fe562d47 ran only boot and opening: a
+  filtered run still prints "51 steps", the size of the list); the PC's first full smoke
   and pad pass was on 416aed5d. The tip is 349ac506.
 - The PC's 300-seed sweep on 2052df61: 208 clean, 92 failed; triage `wip/audit/ws1-sweep-triage.md`. WS2 and SG took the
   real ones they could; a rerun of the sweep is owed after the PC's playtests.
