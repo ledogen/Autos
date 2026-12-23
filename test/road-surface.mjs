@@ -19,7 +19,7 @@ for (const s of seeds) {
   addBossWorld(reg)
   const pois = poi.list(), o = { road, pois, center: C, radius: REGION_RADIUS_M }
   const g = road.networkGraph(), rev = road._networkRev, r = markRoadSurfaces(o), loose = new Map(r.marked.map(m => [m.key, m]))
-  const edge = (k) => g.edges.find(x => x[2] === k), at = `seed ${s}:`, N = r.marked.length
+  const at = `seed ${s}:`, N = r.marked.length
   check(`${at} the share is ${(r.share * 100).toFixed(1)} %`, r.share > LOOSE_SHARE - 0.03 && r.share < LOOSE_SHARE + 0.03)
   check(`${at} no loose road over the grade limit, short, or with a bore`, r.marked.every(m => m.grade <= LOOSE_MAX_GRADE && m.len >= LOOSE_MIN_M && !road._network.get(m.key).tunnelSpans?.length && !road._network.get(m.key).story))
   const must = pois.filter(q => PAVED_POIS.includes(q.type))
@@ -53,13 +53,22 @@ for (const s of seeds) {
   const pads = [...road._nodeJunctions.values()].filter(n => n.legs?.length > 2)
   const mixed = pads.filter(n => { const k = n.legs.map(l => loose.has(l.runKey)); return k.includes(true) && k.includes(false) })
   check(`${at} the ${mixed.length} pads where a loose road meets pavement are paved`, mixed.length > 0 && mixed.every(n => !road.padSurface(n).loose))
-  // Par over the longest loose road, as marked and as if paved.
-  const long = r.marked.reduce((a, b) => a.len > b.len ? a : b), q = road.edgeParData(...edge(long.key))
-  const T = (surface) => { const cl = Object.create(q.centerline, { surface: { value: surface } }); return computePar([{ centerline: cl, gradeAt: q.gradeAt, s0: 0, s1: cl.length }]).time }
-  const asIs = computePar([{ ...q, s0: 0, s1: q.centerline.length }]).time, paved = T(undefined)
-  check(`${at} par on its longest loose road (${long.surface}, ${long.len.toFixed(0)} m): ${paved.toFixed(1)} s if paved, ${asIs.toFixed(1)} s as it is`, asIs === T(SURFACES[long.surface]) && asIs > paved)
+  // The ends a road's key names, as a place on it keeps them: the story's trim gives a cut end a new id, not a new key.
+  const ends = (key) => key.slice(2).split(':').map(t => t.split(',').map(Number))
+  // Par over every loose road, as marked and as if paved. One whose bends never bind (R > ~150 m) prices the same: its time is power and drag.
+  let asIs = 0, paved = 0, right = 0, slower = 0
+  for (const m of r.marked) {
+    const q = road.edgeParData(...ends(m.key)), L = q.centerline.length
+    const T = (surface) => computePar([{ centerline: Object.create(q.centerline, { surface: { value: surface } }), gradeAt: q.gradeAt, s0: 0, s1: L }]).time
+    const t = computePar([{ ...q, s0: 0, s1: L }]).time, tp = T(undefined)
+    let bend = 0; for (let x = 2; x < L - 2; x += 2) { const u = q.centerline.tangentAt(x - 2), w = q.centerline.tangentAt(x + 2); bend = Math.max(bend, Math.abs(Math.atan2(u.x * w.z - u.z * w.x, u.x * w.x + u.z * w.z)) / 4) }
+    if (t === T(SURFACES[m.surface]) && (bend > 1 / 100 ? t > tp : t >= tp)) right++
+    else console.log(`    ${m.key} ${m.surface}: tightest bend R ${(1 / bend).toFixed(0)}, ${tp.toFixed(1)} s paved, ${t.toFixed(1)} s as it is`)
+    asIs += t; paved += tp; slower += t > tp
+  }
+  check(`${at} par on its ${N} loose roads: ${paved.toFixed(0)} s if paved, ${asIs.toFixed(0)} s as they are; ${slower} slower, the rest too straight for grip to bind`, right === N && asIs > paved)
   const g1 = r.marked.filter(m => m.surface === 'gravel').length
-  rows.push({ seed: s, 'share %': +(r.share * 100).toFixed(1), gravel: g1, dirt: N - g1, 'longest m': Math.round(long.len), 'steepest 20 m %': +(100 * Math.max(...r.marked.map(m => m.grade))).toFixed(1), 'must-reach joined by pavement': `${must.filter(q => pav.has(g.key(q.aId))).length}/${must.length}`, 'other places on or past a loose road': `${pois.filter(q => q.aId && q.bId && (loose.has(road.edgeParData(q.aId, q.bId).key) || !pav.has(g.key(q.aId)))).length}/${pois.length - must.length}` })
+  rows.push({ seed: s, 'share %': +(r.share * 100).toFixed(1), gravel: g1, dirt: N - g1, 'longest m': Math.round(Math.max(...r.marked.map(m => m.len))), 'steepest 20 m %': +(100 * Math.max(...r.marked.map(m => m.grade))).toFixed(1), 'must-reach joined by pavement': `${must.filter(q => pav.has(g.key(q.aId))).length}/${must.length}`, 'other places on or past a loose road': `${pois.filter(q => q.aId && q.bId && (loose.has(road.edgeParData(q.aId, q.bId).key) || !pav.has(g.key(q.aId)))).length}/${pois.length - must.length}` })
 }
 console.table(rows)
 done()
