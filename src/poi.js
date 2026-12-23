@@ -648,7 +648,7 @@ export function poiTopY (q) {
 }
 
 /**
- * ASSET-32: a model's collision plus what stands on its pad (`placed`, each { key, x, z, yaw } in the model's frame, its
+ * ASSET-32: a model's collision plus what stands on its pad (`placed`, each { key, x, y?, z, yaw } in the model's frame, its
  * boxes in `table`): the vehicles its roster slot parks, and its people (DEC-836, src/people.js). A collider box carries no
  * yaw of its own, so each is boxed at the nearest quarter turn to the model: its boxes then stay axis-aligned, x and z
  * swapped. `col` null = the placeholder cube.
@@ -660,7 +660,7 @@ export function withStanding (col, placed, table = PROP_MODELS) {
     for (const v of placed) {
         const q = Math.round(v.yaw / (Math.PI / 2)) * Math.PI / 2, cs = Math.round(Math.cos(q)), sn = Math.round(Math.sin(q))
         for (const b of boxesOf(table[v.key].collision)) {
-            boxes.push({ c: [v.x + cs * b.c[0] + sn * b.c[2], b.c[1], v.z - sn * b.c[0] + cs * b.c[2]],
+            boxes.push({ c: [v.x + cs * b.c[0] + sn * b.c[2], (v.y ?? 0) + b.c[1], v.z - sn * b.c[0] + cs * b.c[2]],
                          s: sn ? [b.s[2], b.s[1], b.s[0]] : b.s })
         }
     }

@@ -121,6 +121,8 @@ import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122:
 import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
+import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
+import { figureFor } from './portraits.js'
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
 import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
@@ -3927,6 +3929,7 @@ const _poiMeshes = new Map()
 // customer.id → [ring, pip]. FEAT-61: a delivery target is only lit when it is ON your route and
 // still owed a paper — see _updateCustomerRings.
 const _customerRings = new Map()
+const _figures = []   // DEC-836: [{ g, p, q, key }] — the people at the POIs (q.people), rebuilt with the markers
 const _ornaments = []   // FEAT-149: [{ kind, mesh, lift, body }] — knockable yard ornaments, rebuilt with the markers
 // FEAT-278: world clutter goes in after the loading screen, nearest the truck first, inside the PERF-33 streaming budget
 // (src/clutter.js). Its own ceiling per frame: a yard piece is one clone, ~0.1–0.3 ms.
@@ -3992,6 +3995,7 @@ function _rebuildPoiMarkers () {
   drivePhysics.clear()
   _poiRings.clear()
   _poiMeshes.clear()
+  _figures.length = 0
   _homeLamps.clear(); _shopLampMats.clear(); _shopLampsOn = null
   for (const { mesh } of _dropMarks.values()) mesh.geometry.dispose()   // per-mark geometry, not shared
   _dropMarks.clear()
@@ -4032,6 +4036,14 @@ function _rebuildPoiMarkers () {
       cube.castShadow = true
       yard.add(cube)
       _poiMeshes.set(q.id, cube)
+    }
+    // DEC-836: its people, in the marker's frame, so they stand, hide and retire with it (the wreck's driver). Solid: q.collision.
+    for (const p of q.people ?? []) {
+      const g = new THREE.Group()
+      g.position.set(p.x, p.y - (q.modelKey ? 0 : half), p.z)
+      g.rotation.y = p.yaw
+      _poiMeshes.get(q.id).add(g)
+      _figures.push({ g, p, q, key: null })
     }
     const rib = driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z), 0.02)
     if (rib) {
@@ -4256,6 +4268,18 @@ function _updatePoiNightLights () {
                  !!offerBoard && offerBoard.slotStates(id, now).some(s => s.state === 'live')
     const lit = lampsOn('home', h, keep)
     if (lit !== hl.on) { hl.on = lit; setGlow(hl.mats, lit) }
+  }
+}
+/** DEC-836: a giver with a job on offer waves; anybody else keeps the pose data/people.js gives them. */
+function _updateFigures () {
+  const quiet = _tutDrive(), now = daySystem.clockH()   // no giver has work while the tutorial drives (DEC-152)
+  for (const f of _figures) {
+    const hail = !quiet && offerBoard?.offers(f.q.id, now).some(o => { const p = offerBoard.spec(o).person; return p && personLabel(p) === f.p.name })
+    const key = figureKey(f.p, hail ? 'wave' : f.p.pose)
+    if (key === f.key) continue
+    f.key = key
+    f.g.clear()   // clones share the template's geometry and material
+    f.g.add(spawnModel(key, { receiveShadow: true }))
   }
 }
 function _updatePoiPresence (force = false) {
@@ -6772,7 +6796,7 @@ function _enterCampScene (site) {
   const groundAt = (x, z) => { const gy = terrainSystem?.analyticHeight(x, z); return Number.isFinite(gy) ? gy : pad.y }
   const fire = slotXZ(pad, 'fire')
   campfire.show(fire.x, groundAt(fire.x, fire.z), fire.z)
-  campGear.show(pad, inventorySystem.packed(), groundAt)
+  campGear.show(pad, inventorySystem.packed(), groundAt, _firingDay() ? figureFor('Katie', null, 'sit') : null)   // DEC-836: the picnic is the firing day's one camp (DEC-308); she sits there till it is broken
   setCameraFocus({ x: pad.x, y: groundAt(pad.x, pad.z) + 1, z: pad.z })
   document.body.classList.add('camp-on')   // FEAT-155: the key is off (FEAT-128), so the gauges go too
 }
@@ -10316,6 +10340,7 @@ const storySystem = new StorySystem({
       seed: worldSeed, pois: poiSystem.list(), nowH: daySystem.clockH(),
       region: economySystem.terms().region,   // FEAT-114: which rank row a bonus gate must be reachable on
     })
+    for (const q of poiSystem.list()) standPeople(q, whoAt(q, offerBoard.people(q.id)))   // DEC-836: the names are the board's, so after it
     _boardLog = logBoard(offerBoard, daySystem.clockH())   // FEAT-42: the board's history, for the run save
     rockslides.lines = storySlideLines(worldSeed, offerBoard.lines().map(l => l.id))   // DEC-425: which lines get a slide (from the seed)
     rockslides.fired = new Set()
@@ -12435,6 +12460,7 @@ function loop (t) {
     // FEAT-102: the motorist's car comes and goes with its work — before the rings read the flag.
     _updatePoiPresence()
     _updatePoiNightLights()
+    _updateFigures()
     // FEAT-46: the orange interaction ring ↔ green start-zone ring swap rides the same poll.
     _updateMissionRings()
 

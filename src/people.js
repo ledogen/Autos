@@ -4,7 +4,7 @@
 // the chassis and the landing scan meet a person as they meet a wall. A person therefore never stands where the truck is
 // put or driven: not in a park box, a pump lane, a drop zone, a lot or a driveway. test/story-start-clear.mjs holds that.
 
-import { AT_POI, STAND_AT, PEOPLE } from '../data/people.js'
+import { AT_POI, STAND_AT, UNDERFOOT, PEOPLE } from '../data/people.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { personLabel } from './offer-board.js'
 import { withStanding, satReach, POI_PARAMS } from './poi.js'
@@ -12,24 +12,24 @@ import { padSd, driveAt } from './road-carve.js'
 import { figureFor } from './portraits.js'
 
 const REACH = 0.35      // m — a figure's plan reach (its 0.55 x 0.40 box's half diagonal, 0.34)
-const TRUCK_GAP = 0.3   // m — and this much more to any ground the truck uses (main.js PARK_SLACK)
+const TRUCK_GAP = 0.6   // m — and this much more to any ground the truck uses
 const GAP = 0.15        // m — to the model's solids and the yard's pieces
 const APART = 0.9       // m — between two people
 const STEP = 0.25       // m — the search grid
 const CHASE_M = 6.5     // m — the chase camera behind the parked truck
 
 /** The people at POI `q`: those of data/people.js AT_POI, then the offer board's (`people` = offerBoard.people(q.id)) where it
- *  posts work. [{ name, sex, pose, person }]: name and sex are the card's own, so the face is the card's (src/portraits.js). */
+ *  posts work. [{ name, sex, pose }]: name and sex are the card's own, so the face is the card's (src/portraits.js). */
 export function whoAt (q, people) {
-  return [...(AT_POI[q.type] ?? []).map(p => ({ sex: null, pose: 'stand', person: null, ...p })),
-    ...(q.jobs ? people : []).map(person => ({ name: personLabel(person), sex: person.sex, pose: 'stand', person }))]
+  return [...(AT_POI[q.type] ?? []).map(p => ({ sex: null, pose: 'stand', ...p })),
+    ...(q.jobs ? people : []).map(person => ({ name: personLabel(person), sex: person.sex, pose: 'stand' }))]
 }
 
 /** The model key of person `p` (a whoAt row) in `pose`. */
 export const figureKey = (p, pose = p.pose) => figureFor(p.name, p.sex, pose)
 
 /**
- * Stand `who` at POI `q`: sets q.people = [{ ...who, key, x, z, yaw }] in the MODEL's frame, on the pad's flat ground, and
+ * Stand `who` at POI `q`: sets q.people = [{ ...who, key, x, y, z, yaw }] in the MODEL's frame, on the pad's flat ground or a step of the model's, and
  * adds their boxes to q.collision. Someone with no free spot is left out. Call once, after PoiSystem.build has settled the
  * pad's parking spot, driveway and yard.
  */
@@ -64,6 +64,14 @@ export function standPeople (q, who) {
     for (let t = 0.1; t < 1; t += 0.05) if (solids.some(b => b.tall && inBox(b, p.x + (x - p.x) * t, p.z + (z - p.z) * t, 0))) return false
     return true
   }
+  /** The height underfoot at (x, z): 0 the pad, a deck's own, null at an edge or on something nobody stands on. */
+  const footing = (x, z) => {
+    for (const [x0, x1, z0, z1, y] of UNDERFOOT[q.modelKey] ?? []) {
+      if (x < x0 - REACH || x > x1 + REACH || z < z0 - REACH || z > z1 + REACH) continue
+      return y !== undefined && x > x0 + 0.3 && x < x1 - 0.3 && z > z0 + 0.25 && z < z1 - 0.25 ? y : null
+    }
+    return 0
+  }
   const spots = []
   for (let u = -q.halfLen; u <= q.halfLen; u += STEP) for (let v = -q.halfWid; v <= q.halfWid; v += STEP) {
     const dx = q.tx * u + q.nx * v, dz = q.tz * u + q.nz * v, [x, z] = local(dx, dz)
@@ -72,14 +80,15 @@ export function standPeople (q, who) {
     if (p.strip && !q.drive?.parts.some(m => m.run) && q.drive?.parts.some(m => Math.abs(u - m.u - m.shear) < m.hw + REACH)) continue
     if (truckGround.some(b => inBox(b, x, z, REACH + TRUCK_GAP)) || solids.some(b => inBox(b, x, z, REACH + GAP))) continue
     if (yard.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r + REACH + GAP) || !seen(x, z)) continue
-    spots.push({ x, z, k: cost(x, z) })
+    const y = footing(x, z)
+    if (y !== null) spots.push({ x, y, z, k: cost(x, z) })
   }
   spots.sort((a, b) => a.k - b.k)
   for (const w of who) {
     const s = spots.find(s => q.people.every(o => Math.hypot(o.x - s.x, o.z - s.z) >= APART))
     if (!s) break
     const tx = p.x - fx * 2 - s.x, tz = p.z - fz * 2 - s.z   // facing the cab, a little toward the camera behind it
-    q.people.push({ ...w, key: figureKey(w), x: s.x, z: s.z, yaw: Math.atan2(-tx, -tz) })
+    q.people.push({ ...w, key: figureKey(w), x: s.x, y: s.y, z: s.z, yaw: Math.atan2(-tx, -tz) })
   }
   q.collision = withStanding(q.collision, q.people, PEOPLE)
 }

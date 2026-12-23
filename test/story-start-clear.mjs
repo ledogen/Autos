@@ -29,11 +29,15 @@
 //   6. DEC-836: the people (src/people.js). Everyone the place has (data/people.js AT_POI, the offer board's people) stands
 //      there, wearing the face of their card, solid (their box is in q.collision, so 1 and 4 above see them too), on the
 //      pad, and clear of every ground the truck is put on or driven over: the parking spot, the drop zone, a pump lane, a
-//      lot, the driveway, the tow's seat.
+//      lot, the driveway, the tow's seat. Their feet are on what the model draws there (its .glb, rays down over the
+//      footprint): the pad, or a step whose height data/people.js UNDERFOOT gives, with nothing of the model through them.
 //
 // Seeds: the tutorial's, the report's shape, 1701194613 (the old seat on her propane tank), 1 and 1780111592, plus three RANDOM seeds
 // per run, printed so a miss replays. No default seed: seed 6 is not in the sample.
 // Heavy: builds a full story region per seed (~25 s each).
+import { readFileSync } from 'node:fs'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { PROP_MODELS } from '../data/prop-models.js'
@@ -51,6 +55,27 @@ import { buildPalette, blobRadii } from '../src/props/prop-palette.js'
 import { REGION_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { buildRoadRegion } from './lib/story-region.mjs'
+
+/** The model's surfaces below 1.7 m over a figure's footprint at (x, z), model frame: their heights, 0 for the bare pad. */
+globalThis.self ??= globalThis
+const glbs = new Map(), rc = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0)
+async function underfoot (key, x, z) {
+  if (!glbs.has(key)) {
+    const b = readFileSync(new URL(`../${PROP_MODELS[key].url}`, import.meta.url)), warn = console.error
+    console.error = () => {}   // three cannot decode a .glb's image in node; the geometry is all that is read
+    const { scene } = await new Promise((res, rej) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '', res, rej))
+    console.error = warn
+    scene.updateMatrixWorld(true)
+    scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.side = THREE.DoubleSide })
+    glbs.set(key, scene)
+  }
+  const out = []
+  for (const dx of [-0.25, 0, 0.25]) for (const dz of [-0.18, 0, 0.18]) {
+    rc.set(new THREE.Vector3(x + dx, 1.7, z + dz), DOWN)
+    out.push(Math.max(0, rc.intersectObject(glbs.get(key), true)[0]?.point.y ?? 0))
+  }
+  return out
+}
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -209,10 +234,14 @@ for (const s of SEEDS) {
       if ((driveAt(q, w.x - q.x, w.z - q.z)?.sd ?? 9) < 0.6) bad.push(`${p.name} stands in the driveway`)
       for (const [what, r] of used) if (overlap(b, r)) bad.push(`${p.name} stands in ${what}`)
     })
+    for (const p of got) {
+      const ys = q.modelKey ? await underfoot(q.modelKey, p.x, p.z) : [0]
+      if (ys.some(y => Math.abs(y - p.y) > 0.04)) bad.push(`${p.name} stands at ${p.y} m where the model is at ${ys.map(y => y.toFixed(2)).join(' ')}`)
+    }
     const own = boxesOf({ ...q, collision: { boxes: q.collision?.boxes?.slice(0, -got.length || undefined) ?? [] } }, 0)
     if (got.length && boxes.some(b => own.some(o => overlap(b, o)))) bad.push('someone stands in the model')
     if (want.length || bad.length) check(`${q.type} (${q.modelKey ?? 'cube'}): ${got.map(p => p.name).join(', ')} in clear ground`, !bad.length, bad.join('; '))
-    if (process.env.PEOPLE_DUMP) for (const p of got) console.log(`       ${q.modelKey} set-back ${(q.setback ?? 0).toFixed(1)} ${q.drive?.fit ?? '-'} park ${JSON.stringify([q.park?.x, q.park?.z].map(v => v && +v.toFixed(1)))} ${p.name} at ${p.x.toFixed(2)}, ${p.z.toFixed(2)} yaw ${(p.yaw * 57.3).toFixed(0)}`)
+    if (process.env.PEOPLE_DUMP) for (const p of got) console.log(`       ${q.modelKey} set-back ${(q.setback ?? 0).toFixed(1)} ${q.drive?.fit ?? '-'} park ${JSON.stringify([q.park?.x, q.park?.z].map(v => v && +v.toFixed(1)))} ${p.name} at ${p.x.toFixed(2)}, ${p.y}, ${p.z.toFixed(2)} yaw ${(p.yaw * 57.3).toFixed(0)}`)
   }
   console.log(`       ${stood} people stand at ${poi.list().filter(q => q.people?.length).length} places`)
   // 3. the ruler: the old seat on mom's pad strip.
