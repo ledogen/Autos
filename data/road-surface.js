@@ -34,4 +34,21 @@ export const SURFACES = {
     ground: { id: 'ground', kind: 0, grip: 1,    roll: 1, loose: true },
 }
 /** The asphalt's age by its road-quality.js value: the tiers of the paint and the look (road-mesh.js). */
-export const asphaltOf = (q) => q >= 0.66 ? SURFACES.new : q >= 0.33 ? SURFACES.aged : SURFACES.old
+export const NEW_ABOVE = 0.66
+export const asphaltOf = (q) => q >= NEW_ABOVE ? SURFACES.new : q >= 0.33 ? SURFACES.aged : SURFACES.old
+
+// Potholes (src/road-potholes.js, DEC-846), asphalt only. Each side of the road is cut into cells along it and a cell holds one
+// hole or none; its chance is HOLE_MAX_CHANCE x (how far the asphalt's quality is under NEW_ABOVE, 0..1) squared. Per lane that is
+// a hole about every 25 m on the worst road, 40 m on the average old one, 300 m on the average aged one, and none on new.
+export const HOLE_CELL_M = 14
+export const HOLE_MAX_CHANCE = 0.6
+export const HOLE_CHIPPED = 0.7       // the share that is the wide shallow kind
+/**
+ * r      m, the rim's radius · depth  m, at the floor (less where the road's own waviness already dips)
+ * flat   the level floor's share of the radius · shade  x the asphalt's colour on the floor
+ * chipped: the top coat came off. sunk: a soft spot under the asphalt went down.
+ */
+export const HOLE_KINDS = {
+    chipped: { r: [0.42, 0.75], depth: [0.03, 0.05], flat: 0.7,  shade: 0.55 },
+    sunk:    { r: [0.22, 0.35], depth: [0.07, 0.11], flat: 0.4,  shade: 0.45 },
+}

@@ -34,6 +34,7 @@ import { crownProfile, potholeNoise, padFillDelaunay } from './road-carve.js'
 // terrain.js circular import that SURF-06 would otherwise create.
 import { roadQuality } from './road-quality.js'
 import { SURFACES } from '../data/road-surface.js'   // FEAT-423
+import { holesBetween, rimAt } from './road-potholes.js'   // DEC-846
 import { perfAdd, perfEvent } from './perf.js'  // ?hitch / ?prof timing buckets (no-op otherwise)
 import { streamScore } from './stream-priority.js'   // PERF-33: near-then-ahead queue ordering
 import { gateSunInBore } from './shadow-fade.js'      // BUG-259: no sun deep in a bore
@@ -42,6 +43,9 @@ import { gateSunInBore } from './shadow-fade.js'      // BUG-259: no sun deep in
 // CROSS_SEGS: number of lateral segments across the road width.
 // 8 gives 1.25 m lateral resolution on a 10 m road — sufficient for crown/camber.
 const CROSS_SEGS = 8
+// HOLE_SEGS: DEC-846: vertices round a pothole; in rings at the rim, half way down the side and the floor's edge, and one in the middle.
+// WALL_SHADE: x the asphalt's colour on the side: lighter than the floor, so the sun picks out the wall that faces it.
+const HOLE_SEGS = 12, WALL_SHADE = 0.85
 
 // Build cap: one road tile per frame alongside terrain's MAX_BUILDS_PER_FRAME.
 const MAX_ROAD_BUILDS_PER_FRAME = 1
@@ -79,7 +83,8 @@ const MARK_EDGE_DASH_ON       = 8   // m: painted length per Mid-tier edge cycle
 //   new (q ≥ 0.66)  the dark base, clean · aged (0.33–0.66)  mid gray, thin cracks · old (< 0.33)  pale gray, more cracks,
 //   square darker patches, a ragged edge. The better half of each worn tier had its cracks poured full of tar (a crew seals
 //   a whole stretch at once, so the flag never changes inside one); the worse half's are open, and old ones web.
-// Drawn only: nothing here moves a vertex, so the wheels feel none of it (the waviness is road-carve.js potholeNoise).
+// Drawn only: nothing here moves a vertex, so the wheels feel none of it (the waviness is road-carve.js potholeNoise, the holes
+// road-potholes.js).
 const WEAR_GLSL = /* glsl */`
 // A line of half-width hw at distance d, antialiased; thinner than a pixel → its share of it.
 float rsLine(float d, float hw, float aa) { return (1.0 - smoothstep(hw - aa, hw + aa, d)) * min(1.0, 2.0 * hw / aa); }
@@ -502,11 +507,14 @@ export class RoadMeshSystem {
         // Skirts: (N_LONG-1) * 2 quads — one left-edge skirt quad + one right-edge skirt quad
         //         per section pair. Total quads = (N_LONG-1) * (CROSS_SEGS + 2).
         const nQuads = (N_LONG - 1) * CROSS_SEGS  +  (N_LONG - 1) * 2
-        const indices = new Uint32Array(nQuads * 6)
+        // DEC-846: each pothole takes the quads round it out of the strip and fills their place with its own finer ones.
+        const stamp = this._stampHoles(runKey, arcS0, arcS1, camberSign, params, positions, colors, marks, N_LONG, vertsPerSection)
+        const indices = new Uint32Array((nQuads - (stamp?.cut.size ?? 0)) * 6 + (stamp?.idx.length ?? 0))
         let ii = 0
         for (let i = 0; i < N_LONG - 1; i++) {
             // ── Top-surface quad strip ─────────────────────────────────────────
             for (let j = 0; j < CROSS_SEGS; j++) {
+                if (stamp?.cut.has(i * CROSS_SEGS + j)) continue
                 const a = i       * vertsPerSection + j
                 const b = i       * vertsPerSection + (j + 1)
                 const c = (i + 1) * vertsPerSection + j
@@ -547,10 +555,13 @@ export class RoadMeshSystem {
             }
         }
 
+        if (stamp) indices.set(stamp.idx, ii)
+        // The stamped vertices go after the strip's, whose numbers stay as they are.
+        const all = (a, more) => { if (!more) return a; const r = new Float32Array(a.length + more.length); r.set(a); r.set(more, a.length); return r }
         const geo = new THREE.BufferGeometry()
-        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-        geo.setAttribute('color',    new THREE.BufferAttribute(colors,    3))
-        geo.setAttribute('aMark',    new THREE.BufferAttribute(marks,     4))  // BUG-28: per-fragment markings
+        geo.setAttribute('position', new THREE.BufferAttribute(all(positions, stamp?.pos), 3))
+        geo.setAttribute('color',    new THREE.BufferAttribute(all(colors, stamp?.col),    3))
+        geo.setAttribute('aMark',    new THREE.BufferAttribute(all(marks, stamp?.mark),    4))  // BUG-28: per-fragment markings
         geo.setIndex(new THREE.BufferAttribute(indices, 1))
 
         // computeVertexNormals: smooth normals reflecting crown/camber.
@@ -559,6 +570,78 @@ export class RoadMeshSystem {
         geo.computeVertexNormals()
 
         return geo
+    }
+
+    /**
+     * DEC-846: the potholes of one swept slice, as extra geometry. Each hole takes the smallest block of whole quads that holds it
+     * out of the strip (`cut`, quad numbers i·CROSS_SEGS + j) and puts its own rings there, joined to the block's border, whose
+     * vertices do not move: so the ribbon's edges, its mouths and the tile seams are the strip's own. The border and the rim both
+     * run once round the hole's middle, so joining them in order of angle covers the gap with no crack and no fold.
+     * Every new vertex's height is the one a tire at the hole reads there (surfacePatch, _sampleCarveWorld). null: no hole in this slice.
+     */
+    _stampHoles(runKey, arcS0, arcS1, camberSign, params, positions, colors, marks, nLong, stride) {
+        const road = this._road
+        if (!road.potholeCell || nLong < 2) return null
+        const holes = holesBetween(road, runKey, Math.min(arcS0, arcS1), Math.max(arcS0, arcS1))
+        if (!holes.length) return null
+        const base = positions.length / 3, patch = {}
+        const out = { cut: new Set(), pos: [], col: [], mark: [], idx: [] }
+        const f = this._rpScratch ??= { gradeY: 0, tx: 1, tz: 0 }
+        const u = (j) => (j / CROSS_SEGS - 0.5) * (params.roadWidth ?? 10)
+        // How far the hole's middle is ahead of section i.
+        const ahead = (h, i) => {
+            const a = i * stride * 3, b = a + CROSS_SEGS * 3, dx = positions[b] - positions[a], dz = positions[b + 2] - positions[a + 2]
+            return ((h.z - positions[a + 2]) * dx - (h.x - positions[a]) * dz) / Math.hypot(dx, dz)
+        }
+        for (const h of holes) {
+            const need = h.reach + 0.15, lat = h.lat * camberSign
+            let i0 = 0, j0 = CROSS_SEGS, j1 = 0
+            while (i0 < nLong - 1 && (marks[(i0 + 1) * stride * 4 + 1] - h.s) * camberSign < 0) i0++   // the last section short of it by arc
+            let i1 = i0
+            while (i0 >= 0 && ahead(h, i0) < need) i0--
+            while (i1 < nLong && ahead(h, i1) > -need) i1++
+            while (j0 >= 0 && lat - u(j0) < need) j0--
+            while (j1 <= CROSS_SEGS && u(j1) - lat < need) j1++
+            if (i0 < 0 || i1 >= nLong || j0 < 0 || j1 > CROSS_SEGS) continue   // road-potholes.js keeps holes off the slice's ends
+            for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) out.cut.add(i * CROSS_SEGS + j)
+            // The border, in the strip's own winding; seen from above both it and the rings run with atan2(z, x) falling.
+            const loop = []
+            for (let i = i0; i < i1; i++) loop.push(i * stride + j0)
+            for (let j = j0; j < j1; j++) loop.push(i1 * stride + j)
+            for (let i = i1; i > i0; i--) loop.push(i * stride + j1)
+            for (let j = j1; j > j0; j--) loop.push(i0 * stride + j)
+            const angle = (v) => Math.atan2(positions[v * 3 + 2] - h.z, positions[v * 3] - h.x), a0 = angle(loop[0])
+            const turn = loop.map((v, k) => k ? ((a0 - angle(v)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) : 0)
+            turn.push(2 * Math.PI)
+            const first = base + out.pos.length / 3, v0 = loop[0]
+            const put = (rho, a, shade, worn = 0) => {
+                const r = rho * rimAt(h, a), x = h.x + r * Math.cos(a), z = h.z + r * Math.sin(a)
+                out.pos.push(x, road._sampleCarveWorld(x, z, 0, patch).gradeY, z)
+                for (let c = 0; c < 3; c++) out.col.push(colors[v0 * 3 + c] * shade)
+                const s = h.s + r * (Math.cos(a) * f.tx + Math.sin(a) * f.tz), l = h.lat + r * (Math.cos(a) * f.tz - Math.sin(a) * f.tx)   // what the paint and the cracks read
+                out.mark.push(l * camberSign, s, q, worn)   // 0 inside: the paint, the tar lines and the patches went with the surface
+            }
+            const N = HOLE_SEGS, side = (1 + h.flat) / 2, q = roadQuality(h.s, runKey, this._worldSeed)
+            road.runFrameAt(h.s, runKey, f); road.surfacePatch(h.x, h.z, undefined, patch)
+            // The rim and the floor's edge are each laid twice, once in either colour: a hard edge, in tone and in light, not a smudge.
+            for (const [rho, shade] of [[1, 1], [1, WALL_SHADE], [side, WALL_SHADE], [h.flat, WALL_SHADE], [h.flat, h.shade]]) for (let k = 0; k < N; k++) put(rho, a0 - 2 * Math.PI * k / N, shade, shade === 1 ? marks[v0 * 4 + 3] : 0)
+            put(0, 0, h.shade)
+            const at = (v, c) => v < base ? positions[v * 3 + c] : out.pos[(v - base) * 3 + c]
+            const up = (a, b, c) => (at(b, 2) - at(a, 2)) * (at(c, 0) - at(a, 0)) > (at(b, 0) - at(a, 0)) * (at(c, 2) - at(a, 2))
+            // Border to rim: step whichever is behind in angle, but only while the rim's next edge faces the border vertex it joins.
+            for (let i = 0, k = 0; i < loop.length || k < N;) {
+                const o = loop[i % loop.length], o1 = loop[(i + 1) % loop.length], r = first + k % N, r1 = first + (k + 1) % N
+                const behind = turn[i] + turn[i + 1] < 2 * Math.PI * (2 * k + 1) / N
+                if (k >= N || (i < loop.length && (!up(o, r1, r) || (behind && up(o1, r1, r))))) { out.idx.push(o, o1, r); i++ }
+                else { out.idx.push(o, r1, r); k++ }
+            }
+            for (let k = 0; k < N; k++) {
+                const n = (k + 1) % N
+                for (const o of [first + N, first + 2 * N]) out.idx.push(o + k, o + n, o + N + k, o + n, o + N + n, o + N + k)
+                out.idx.push(first + 4 * N + k, first + 4 * N + n, first + 5 * N)
+            }
+        }
+        return out.pos.length ? out : null
     }
 
     /**

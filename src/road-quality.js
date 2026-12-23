@@ -14,7 +14,7 @@
  *   - mission.js    (a column in the run export; par does NOT read it — a worn road costs no par time)
  *
  * D-03: same per-stretch roadQuality value drives the look (road-mesh.js) and the
- * waviness (physics+mesh, SURF-06: road-carve.js potholeNoise — smooth lumps, no holes).
+ * waviness (physics+mesh, SURF-06: road-carve.js potholeNoise — smooth lumps) and how often a pothole comes (road-potholes.js, DEC-846).
  *
  * Phase: 09-road-surface
  * Plan: 09-06 (extracted from 09-05)

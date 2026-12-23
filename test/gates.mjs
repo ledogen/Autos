@@ -152,6 +152,8 @@ export const GATES = [
     desc: 'INFRA-19: camp-reach, poi-headroom, poi-driveway and stub-turnaround (FEAT-392) in one process on 3 pinned seeds, each region built once; each also runs alone' },
   { file: 'road-surface.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
     desc: 'FEAT-423 (DEC-838): which roads are gravel and dirt: share, grade limit, must-reach places on pavement, all joined by pavement, same on an adopted copy' },
+  { file: 'potholes.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
+    desc: 'FEAT-423 slice 4 (DEC-846): potholes come from the seed and the road\'s condition, the drawn hole is the one the tires read, and none is a wall' },
   { file: 'road-battery-gates.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'INFRA-19: the eleven road-battery gates in one process, each of the 9 windows built once; each also runs alone' },
   { file: 'hint-reuse.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],

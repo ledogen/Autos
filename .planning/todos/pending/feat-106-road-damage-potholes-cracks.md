@@ -12,7 +12,7 @@ lane: unplaced
 # FEAT-106: Potholes with real geometry
 
 ## Next steps
-After the alpha: this ticket is slice 6 of FEAT-423. The cracks half shipped as FEAT-423 slice 1.
+Built as DEC-846 under FEAT-423 (sizes and the drive table there). Left: the open question below, a drive, and the rename.
 
 ## Summary
 Old asphalt gets potholes you see, judge and steer round. DEC-838 (2026-12-23) asks for "the potholes with geometry", so a
@@ -47,11 +47,11 @@ dirt road, say. No pothole rule goes into `src/damage.js`: the lever is the hole
 
 ## Tracker
 - [x] Cracks, sealed or open per 500 m stretch, on aged and old asphalt; none on new (FEAT-423 slice 1).
-- [ ] Same seed, same holes, whatever the streaming window (gate).
-- [ ] Drawn, collider and felt heights agree within 3 mm inside a hole (gate).
-- [ ] New and aged asphalt unchanged; no gaps in the mesh.
-- [ ] The left-wheels-over-a-hole table above, as a gate.
-- [ ] Tile build time: worst case measured before and after.
+- [x] Same seed, same holes, whatever the streaming window (gate).
+- [x] Drawn, collider and felt heights agree within 3 mm inside a hole (gate).
+- [x] New asphalt unchanged, aged asphalt gets a few (DEC-846); no gaps in the mesh.
+- [x] The left-wheels-over-a-hole table above, as a gate.
+- [x] Tile build time: worst case measured before and after.
 - [ ] A hole reads as a hole at 30 m from the chase camera (screenshot).
 - [ ] `potholeNoise` renamed to what it is.
 
@@ -66,4 +66,5 @@ dirt road, say. No pothole rule goes into `src/damage.js`: the lever is the hole
 `src/road-carve.js` · `src/road.js` · `src/road-mesh.js` · `src/terrain-physics.js`
 
 ## Log
+- 2026-12-23: potholes built by lane PH to DEC-846, which replaces the Placement and Shape sections above where they differ.
 - 2026-12-23: rewritten for DEC-838; cracks half delivered by FEAT-423 slice 1.
