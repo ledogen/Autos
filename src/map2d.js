@@ -574,7 +574,8 @@ export class Map2D {
         this._sheetRect = this._computeSheet(0, 0)   // the drawable sheet; real values set in _resize
         this._bgPanX  = 0                // transform the cached bg was rendered at
         this._bgPanZ  = 0
-        this._bgZoom  = 0
+        this._bgZoom  = 0                // 0 = no valid sheet: render() blits nothing until a rebuild swaps one in
+        this._bgBox   = null             // { cx, cy, x, y, w, h }: the canvas the cached bg was drawn FOR, CSS px (its sheet center, the bitmap's corner and size)
         this._bgTimer = 0                // settle-redraw debounce handle
         this._bgNext  = document.createElement('canvas')   // the rebuild in progress — see GROUND_TEX
         this._bgJob   = null             // { panX, panZ, zoom, rect, lv, step, glyphs, todo, done, work } while one is in flight
@@ -821,8 +822,7 @@ export class Map2D {
         this._win.style.display = 'flex'
         this._syncGiver()
         this._measure()
-        // Resize only when the window actually changed: assigning canvas.width wipes the cached
-        // background even at the same size, and _resize marks it dirty for exactly that case.
+        // Resize only when the window actually changed: _resize asks for a new background.
         if (this._sizeStale()) this._resize()
 
         // Rebuild the map's RoadSystem only when the seed or a road param actually changed (so the
@@ -1236,8 +1236,8 @@ export class Map2D {
         this._regionFrozen = null   // BUG-68: a new seed / road params is a new world to freeze
         this._bgDirty = true        // the cached sheet shows the old world — see show()
         this._bgJob = null          // …and so would a half-built one
-        this._bgZoom = 0            // BUG-184: …so nothing is valid to blit: the first frame builds the new sheet whole,
-                                    // as a first open does, rather than show the last world under a sliced rebuild
+        this._bgZoom = 0            // BUG-184: …so nothing is valid to blit: bare paper until the sliced rebuild is in,
+                                    // never the last world under it
         // FEAT-17: re-apply the water no-go so the fresh instance routes around ponds like play does.
         if (this._waterNoGoFns) this._road.setWaterNoGo(this._waterNoGoFns[0], this._waterNoGoFns[1])
         // PERF-30: register with the network-Worker client (whole builds off-thread — see _pump).
@@ -1428,9 +1428,8 @@ export class Map2D {
         // The cached background is bigger than the screen on every side — see BG_OVERSCAN.
         this._bgOffX = Math.round(w * (BG_OVERSCAN - 1) / 2)
         this._bgOffY = Math.round(h * (BG_OVERSCAN - 1) / 2)
-        this._bg.width  = Math.round(w * BG_OVERSCAN * dpr)
-        this._bg.height = Math.round(h * BG_OVERSCAN * dpr)
-        this._bgZoom = 0      // resizing cleared the bitmap: nothing valid to blit while rebuilding
+        // The old sheet stays in _bg and on screen (_bgBox places it) while the new size builds in slices (_bgWork sizes its own
+        // canvas). Clearing it here made the next frame build a whole one: 1.8 s on the PC when the side column hid at a giver.
         this._bgJob = null    // a half-built one is the old size
         // The CSS size, kept so render-time code never reads clientWidth/Height (a layout read —
         // forced synchronous if any HUD DOM was written earlier in the frame). Equal by
@@ -1667,8 +1666,8 @@ export class Map2D {
         }
         if (!this._atGiver) this._refreshList()
         if (this._bgDirty && !this._bgJob) { this._startBackground(); this._bgDirty = false }
-        // Nothing valid on screen yet (first open, resize) → finish now rather than paint in bands.
-        if (this._bgJob) this._stepBackground(this._bgZoom ? BG_SLICE_MS : Infinity)
+        // Always in slices: only preload(), behind the loading screen, builds a whole sheet in one go.
+        if (this._bgJob) this._stepBackground(BG_SLICE_MS)
 
         const ctx = this._ctx
         const W = this._cssW, H = this._cssH
@@ -1677,16 +1676,15 @@ export class Map2D {
         // Blit the cached bg through the delta between its transform and the current one — during a
         // drag/zoom gesture this is the whole cost of the background (the sharp rebuild waits for
         // the gesture to settle; see _deferBgRedraw). At rest the delta is identity.
-        const k = this._bgZoom ? this._zoom / this._bgZoom : 1
-        const s = this._sheet()
-        // (dx, dy) maps a SCREEN coord in the bg's frame to one in the current frame. The bitmap's
-        // pixel (0,0) is screen (-bgOffX, -bgOffY) in that frame — it was drawn through a translate
-        // by the overscan margin — so the destination corner backs off by that margin, scaled.
-        const dx = s.cx - k * s.cx + (this._bgPanX - this._panX) * this._zoom
-        const dy = s.cy - k * s.cy + (this._bgPanZ - this._panZ) * this._zoom
-        ctx.drawImage(this._bg,
-                      dx - k * this._bgOffX, dy - k * this._bgOffY,
-                      W * BG_OVERSCAN * k, H * BG_OVERSCAN * k)
+        // The bitmap may have been drawn for another canvas size (a resize keeps it until the rebuild swaps), so
+        // its own sheet center and corner come from _bgBox, the current ones from _sheet().
+        if (this._bgZoom) {
+            const k = this._zoom / this._bgZoom, s = this._sheet(), b = this._bgBox
+            ctx.drawImage(this._bg,
+                          s.cx + k * (b.x - b.cx) + (this._bgPanX - this._panX) * this._zoom,
+                          s.cy + k * (b.y - b.cy) + (this._bgPanZ - this._panZ) * this._zoom,
+                          b.w * k, b.h * k)
+        }
 
         this._padStep()          // FEAT-133: before the hover pick, which reads the cursor it moves
         this._updateHover()      // FEAT-67: before the layers — the hovered offer replaces the drawn route
@@ -1825,15 +1823,16 @@ export class Map2D {
         }
 
         const water = yield* this._waterPlate(job.rect)
-        // End the step here, so the draw starts a step of its own (unless the step is unbounded: first open).
+        // End the step here, so the draw starts a step of its own (unless the step is unbounded: preload).
         if (this._bgDeadline !== Infinity) this._bgDeadline = 0
         yield
 
         // The draw is ONE unit, all canvas calls: spread over frames, the canvas rasterizes it in several
         // flushes, and Chrome then antialiases the strokes differently (measured: the edge pixels of roads
         // and streams changed with frame timing).
-        const n = this._bgNext
-        if (n.width !== this._bg.width || n.height !== this._bg.height) { n.width = this._bg.width; n.height = this._bg.height }
+        const n = this._bgNext, w = this._cssW * BG_OVERSCAN, h = this._cssH * BG_OVERSCAN
+        const nw = Math.round(w * this._dpr), nh = Math.round(h * this._dpr)
+        if (n.width !== nw || n.height !== nh) { n.width = nw; n.height = nh }
         const ctx = n.getContext('2d')
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, n.width, n.height)
@@ -1852,6 +1851,7 @@ export class Map2D {
         // through the delta.
         const b = this._bg; this._bg = n; this._bgNext = b
         this._bgPanX = job.panX; this._bgPanZ = job.panZ; this._bgZoom = job.zoom
+        this._bgBox = { cx: this._sheetRect.cx, cy: this._sheetRect.cy, x: -this._bgOffX, y: -this._bgOffY, w, h }
         this._bgJob = null
     }
 
