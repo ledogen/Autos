@@ -83,14 +83,14 @@ export const withBtnSig = S => { if (S && S.sig != null && !S.btnSig) { S.btnSig
 export const driveStep = (d, dtS) => d >= 0.2 && d < 60 ? Math.min(2, dtS) : 0
 /** The loop breaker (12-22: 387 reseats of one flat, 900 frames of it): STALL_N troubles in a row with under STALL_M m DRIVEN between each and the next is a stall, whatever was tried.
  *  Driven, not moved: a reseat puts the truck 60 m on, so "the same spot" would never match. Feed it each trouble { t, why, action, droveM (the odometer) } → null, or the stall's words. */
+export const clock = ms => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
 export const STALL_N = 5, STALL_M = 100
 export function stallWatch (t0) {
   let n = 0, first = 0, m = -Infinity
   return r => {
     if (r.droveM - m < STALL_M) n++; else { n = 1; first = r.t }
     m = r.droveM
-    const s = Math.round((first - t0) / 1000)
-    return n < STALL_N ? null : `the bot is stuck: ${r.why} (${r.action}, ${n} times with no drive between) at ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+    return n < STALL_N ? null : `the bot is stuck: ${r.why} (${r.action}, ${n} times with no drive between) at ${clock(first - t0)}`
   }
 }
 /** A tow is the last resort: never a second one until the truck has driven STALL_M m since the last. */

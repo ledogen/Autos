@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, preSkipStep, closeStall, frameWaits, keyToPress, cardStopsDrive, cardTurns, flatFrame, choreWords, withBtnSig, tutorialOnlyFill, stallWatch, STALL_M, towAllowed, clickAgain, driveStep, loopGuard, LOOP_MAX, LOOP_ROUNDS, onPad, lineReversed, keyNamed, noteSeen, seatHolds } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, preSkipStep, closeStall, frameWaits, keyToPress, cardStopsDrive, cardTurns, flatFrame, choreWords, withBtnSig, tutorialOnlyFill, stallWatch, clock, STALL_M, towAllowed, clickAgain, driveStep, loopGuard, LOOP_MAX, LOOP_ROUNDS, onPad, lineReversed, keyNamed, noteSeen, seatHolds } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -167,7 +167,14 @@ const PAGE = (seed) => String.raw`(async () => {
     this._ap = createAutopilot({ car: P, route: this._route, inBore, flat: () => !A.limp && this._h.flat(), ...((A.limp ? { ...(A.job?.pass && JB.RAM_DRIVER), vMax: NP.NEED.limpMs, kLat: 0.25, kBrake: 0.25 } : A.job?.pass ? JB.RAM_DRIVER : A.fast && FAST) || DRIVER || { vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE }), seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
     // Run 5c fix 1: A.slow = the foot brake with the hands still steering (throttle 0, brake full, handbrake off); chore / halt set it, then switch the AI off.
-    const step0 = this._ap.step; this._ap.step = (v, dt) => { const c = step0(v, dt); if (A.slow) { c.throttle = 0; c.brake = 1; c.hand = false } else if (A.job?.pass && A.off && Math.hypot(v.velocity.x, v.velocity.z) > JB.RAM_OFF_MS) { c.throttle = 0; c.brake = 0.3 } return c }
+    // Limping, stopped on a climb: the driver's throttle stands at what it thinks the rear tires take (0.42 on a 21 % climb with a flat: it stood there 3 min and never called it stuck).
+    // A player presses harder: up to the floor over 2 s, and after 10 s of that it is stuck (a reseat).
+    let push = 0
+    const step0 = this._ap.step; this._ap.step = (v, dt) => { const c = step0(v, dt)
+      push = A.limp && !A.slow && c.throttle > 0.2 && Math.hypot(v.velocity.x, v.velocity.z) < 2 ? push + dt : Math.max(0, push - dt)
+      if (push > 0 && c.throttle > 0) c.throttle = c.throttleDemand = Math.max(c.throttle, Math.min(1, push / 2))
+      if (push > 10 && !c.trouble) c.trouble = 'stuck limping'
+      if (A.slow) { c.throttle = 0; c.brake = 1; c.hand = false } else if (A.job?.pass && A.off && Math.hypot(v.velocity.x, v.velocity.z) > JB.RAM_OFF_MS) { c.throttle = 0; c.brake = 0.3 } return c }
   }
   AD._off = function (why) { A.lastAp = this._ap; A.lastRoute = this._route; off0.call(this, why) }   // keep the driver that gave up (its resume() is the reseat pose) and its route
 
@@ -1649,7 +1656,7 @@ async function world (seed, seconds) {
         if (d.ended) { why = 'the run ended'; break }
         if (stall) { why = stall; over = true; if (PLAYTEST) pt.tl.line({ ev: 'harness', why: `the recording stopped here (${stall})` }); break }
         // FROZEN (§4.5): the driver drives and its route arc has not gained 30 m in FROZEN_S (rolling back and forth is not progress)
-        if (frozen) { why = 'frozen'; writeEvent({ t: Date.now(), x: Math.round(last?.x ?? 0), z: Math.round(last?.z ?? 0), v: 0, rec: 'undrivable', kind: 'frozen', mode: d.mode, trail: rec.trailRows(), capture: null }); break }
+        if (frozen) { why = 'frozen'; if (PLAYTEST) { stall = `the bot is stuck: the drive made no progress for ${FROZEN_S} s at ${clock(Date.now() - t0)}`; over = true; pt.tl.line({ ev: 'harness', why: `the recording stopped here (${stall})` }) }; writeEvent({ t: Date.now(), x: Math.round(last?.x ?? 0), z: Math.round(last?.z ?? 0), v: 0, rec: 'undrivable', kind: 'frozen', mode: d.mode, trail: rec.trailRows(), capture: null }); break }
       }
       status.tows += tows; status.reseats += reseats
       if (why === 'the run ended') status.ended++
