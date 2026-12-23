@@ -77,7 +77,7 @@ const G = 9.81
 
 // ── Run geometry (the census's readings, on the registered deck points) ──────────────────────────────
 
-function resample (e, ds) {
+export function resample (e, ds) {
     const pc = e.polyCum, pts = e.points, L = pc[pc.length - 1]
     const n = Math.max(2, Math.ceil(L / ds)), out = []
     let j = 0
@@ -128,7 +128,7 @@ export function postedMph (R, vLim, P = SIGN_PARAMS) {
 }
 
 /** Same-hand stretches with |κ| ≥ 1/bendR turning ≥ bendTurnDeg: [{ i0, i1, imin, R, turn (signed rad, +arc sense) }]. */
-function bendsOf (kap, P) {
+export function bendsOf (kap, P) {
     const out = [], n = kap.length, kMin = 1 / P.bendR
     for (let i = 0; i < n;) {
         if (Math.abs(kap[i]) < kMin) { i++; continue }
@@ -250,7 +250,7 @@ export function junctionLegs (road) {
  * The first clear spot for a sign facing travel `dir` on run e, `dist` m before arc h, trying the distances in `tries`
  * order. Returns { x, y, z, yaw, s, dist }, or { why } (each failed check's count) when none fits.
  */
-function seat (ctx, e, h, dir, tries, placed) {
+export function seat (ctx, e, h, dir, tries, placed) {
     const { road, height, isWater, inRegion, P } = ctx
     const L = e.polyCum[e.polyCum.length - 1], why = {}
     const no = (r) => { why[r] = (why[r] || 0) + 1 }

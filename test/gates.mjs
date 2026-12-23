@@ -466,7 +466,7 @@ export const GATES = [
   { file: 'tutorial-seed.mjs', subsystem: 'story', cost: 'heavy', extraDeps: ['src/main.js'],
     desc: 'FEAT-184 (DEC-149), FEAT-229 (DEC-304): the tutorial seed (DEC-526) still plays' },
   { file: 'road-signs.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
-    desc: 'FEAT-72 / FEAT-279 Tier 1 (DEC-501): signs are derived only and no false sign appears' },
+    desc: 'FEAT-72 / FEAT-279 Tier 1 (DEC-501): signs are derived only and no false sign appears; DEC-837: the roadside clusters keep off the lane' },
   { file: 'demolition-site.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
     desc: 'FEAT-65: demolition job targets stand at valid sites at their spawns' },
   { file: 'paper-tour.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],

@@ -40,6 +40,8 @@ const { RANGER_PARAMS: P } = await import('../data/ranger.js')
 const { REGION_RADIUS_M } = await import('../src/story.js')
 const { POI_PARAMS, startSeat, towSeat } = await import('../src/poi.js')
 const { placeRoadSigns } = await import('../src/road-signs.js')
+const { placeRoadside } = await import('../src/roadside.js')
+const { parseWorldSeed } = await import('../src/seed.js')
 const { getModel } = await import('../src/model-service.js')
 const { CHASSIS_PROFILE } = await import('../src/physics.js')
 const { clearLanding, truckRect, rectsOverlap, solidRects, placedRects, placedRect, modelHalf } = await import('../src/landing.js')
@@ -74,6 +76,8 @@ for (const s of SEEDS) {
   poi.buildHouses(reg.C, REGION_RADIUS_M, reg.rep.mainNodes)
   const isWater = (x, z) => !!water.pondAt(x, z) || !!water.streamChannelAt(x, z).inChannel
   const signs = placeRoadSigns(road, { height: terr.analyticHeight, isWater, region: { x: reg.C.x, z: reg.C.z, r: REGION_RADIUS_M } }).signs
+  signs.push(...placeRoadside(road, { seed: parseWorldSeed(s), height: terr.analyticHeight, isWater, region: { x: reg.C.x, z: reg.C.z, r: REGION_RADIUS_M }, farms: poi.list().filter(q => q.type === 'farm'),   // DEC-837, as main.js does
+    avoid: [...signs, ...poi.mailboxes(), ...poi.barricades(), ...poi.list().flatMap(q => q.satellites ?? [])] }))
   const sats = [...poi.list().flatMap(q => q.satellites ?? []), ...poi.mailboxes(), ...signs]
   const bars = poi.barricades()
   await loadHalves(new Set([...sats.map(t => t.key), 'roadBarrier']))
