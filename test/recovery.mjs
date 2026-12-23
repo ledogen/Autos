@@ -30,6 +30,7 @@
 //   8. The jerry can: pours what the tank takes and stays, lighter; empty or into a full tank, nothing.
 //
 // Pure node: no THREE, no DOM.
+import { readFileSync } from 'node:fs'
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, plugTire, plugMethods, spareFitHours, swapCorners, swapCornerHours, fitRoadside, fieldRepair, pourCan } from '../src/recovery.js'
 import { REPAIR_CAP, PARTS, PATCH, HUB, BEAD } from '../data/parts.js'
 import { towPrice, towHours, fuelDeliveryQuote } from '../src/fuel-stop.js'
@@ -84,7 +85,7 @@ check('on its side with a hi-lift aboard: not stuck', !recoveryCard({ ...base, r
 c = recoveryCard({ ...base, rolled: 1, dry: true, money: 15 })
 check('dry and on its side: the pump\'s tow truck sets it upright too', !c.canEnd && c.cure?.acts.join() === 'towFuel' && c.head === 'out of fuel')
 c = recoveryCard({ ...base, dry: true, seized: true, money: 15 })
-check('dry and seized: the fuel tow cures only the tank, so the run ends', c.canEnd && c.cure?.acts.join() === 'towShop')
+check('dry and seized: it takes both tows, so the run ends', c.canEnd && c.cure?.acts.join() === 'towFuel,towShop')
 c = recoveryCard({ ...base, dry: true, collapsed: [1], money: 27, shopTow: tow(30), tireService: tow(12) })
 check('dry with a collapsed wheel: the fuel tow and the tire service between them', !c.canEnd
   && c.cure?.acts.join() === 'towFuel,tireService' && near(c.cure.price, 26))
@@ -98,6 +99,24 @@ check('a wheel short at the shop: one wheel and its fitting', c.canEnd && c.cure
 c = recoveryCard({ ...base, rolled: 2, money: 12, shopTow: { price: 10, km: 0, hours: 3 }, atShop: shop })
 check('…but on its roof at the shop, the tow truck still sets it on its wheels', !c.canEnd && c.cure?.acts.join() === 'towShop')
 check('a sound truck at the shop: nothing to cure', recoveryCard({ ...base, money: 0, atShop: shop }).cure === null)
+
+// ── 3d. The A2 audit (FEAT-400) ────────────────────────────────────────────────────────────────
+const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+check('F3: dry, the shop tow is no cure (no fuel there), even when it is all the wallet covers',
+  recoveryCard({ ...base, dry: true, fuelTow: tow(30), money: 20 }).canEnd && main.includes('no fuel there'))
+// F2: `call` keeps the chip up on a POI's ground (main.js _updateRecovery).
+const call = (s) => recoveryCard({ ...base, ...s }).call
+check('F2: stuck with the money for a call (dry, seized, rolled, a wheel gone; dry on the lift): the card stays up on a POI\'s ground',
+  [{ dry: true }, { seized: true }, { rolled: 2 }, { collapsed: [1] }, { dry: true, atShop: shop }, { seized: true, atPump: { price: 0.02 } }].every(call)
+  && /_atPoi\(\) \|\| recoveryCard\(_recoveryState\(\)\)\.call/.test(main))
+check('…not for a sound truck, a broke one, or one its own bench or pump cures',
+  ![{}, { dry: true, money: 1 }, { seized: true, money: 300, atShop: shop }, { dry: true, atPump: { price: 0.02 } }].some(call))
+check('…and on the lift the 0 km shop tow is not sold to a truck on its wheels', acts(recoveryCard({ ...base, dry: true, atShop: shop })) === 'towFuel')
+const pump = { price: 0.02 }
+check('F5: dry at a pump with any fuel in the wallet: no ending; with none, the ending', !recoveryCard({ ...base, dry: true, money: 5, atPump: pump }).canEnd
+  && recoveryCard({ ...base, dry: true, money: 0, atPump: pump }).canEnd && recoveryCard({ ...base, dry: true, seized: true, money: 5, atPump: pump }).canEnd
+  && main.includes('atPump: pump &&'))
+check('F4: the confirm step says what the wallet will hold after', main.includes('you will have $${formatMoney(money - ask.tow.price)} left'))
 
 // ── 4. The spare ──────────────────────────────────────────────────────────────────────────────
 const params = { ...RANGER_PARAMS }
@@ -246,7 +265,7 @@ check('not dry: no delivery', !acts(c).includes('fuelDelivery'))
 c = recoveryCard({ ...base, dry: true, fuelDelivery: null })
 check('no seller known: no delivery', !acts(c).includes('fuelDelivery'))
 c = recoveryCard({ ...base, dry: true, seized: true, fuelDelivery: dlv })
-check('dry AND seized: the delivery cures dry only, the shop tow is the cure', c.cure.acts.join() === 'towShop')
+check('dry AND seized: the delivery cures dry only, the shop tow the engine', c.cure.acts.join() === 'fuelDelivery,towShop')
 c = recoveryCard({ ...base, dry: true, rolled: 2, fuelDelivery: dlv })
 check('dry on its roof: the delivery does not set it up, the fuel tow does', c.cure.acts.join() === 'towFuel')
 c = recoveryCard({ ...base, dry: true, money: 12.3, fuelDelivery: dlv })

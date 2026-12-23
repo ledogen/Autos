@@ -79,6 +79,11 @@ check('take succeeds after the drop', inv.takePending() === true && inv.pending(
 inv.grant('tireStandard')
 inv.leavePending()
 check('leave clears the prompt and stores nothing', inv.pending() === null && inv.slotsUsed() === 8)
+inv.grant('springsHD', 1, null, 'shop'); inv.grant('dampersHD', 1, null, 'shop'); inv.grant('radiatorStock', 1, null, 'shop')
+for (let k = 0; k < 2; k++) inv.drop(inv.list().findIndex(r => r.id === 'tireStandard'))
+check('FEAT-400 A2-F6: three bought with a full truck all wait, first come first: take, take, leave', inv.pending()?.id === 'springsHD' && inv.takePending()
+  && inv.pending()?.id === 'dampersHD' && inv.takePending() && inv.pending()?.id === 'radiatorStock' && (inv.leavePending(), inv.pending() === null)
+  && ['springsHD', 'dampersHD'].every(id => inv.owns(id)) && inv.slotsUsed() === 8)
 
 // ── 5. Use + quick slots ──────────────────────────────────────────────────────────────────────
 inv.start()

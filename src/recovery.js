@@ -65,10 +65,13 @@ export const PLUG_H = { pump: 2, compressor: 0.5 }          // the whole stop, b
  *   tireService               tireServiceQuote(), or null
  *   atShop                    parked at a service center: { seized, wheel }, the least its bench or shelf
  *                             charges to cure a seized engine, and to put on one wheel; else null
- * @returns {{ head: string, why: string[], stuck: boolean, opts: Array<{act, enabled, tow}>, canEnd: boolean, cure: object|null }}
+ *   atPump                    in an open pump's zone: { price }, the least fuel worth pumping; else null
+ * @returns {{ head: string, why: string[], stuck: boolean, opts: Array<{act, enabled, tow}>, canEnd: boolean, cure: object|null, call: boolean }}
  *   why     what strands the truck: 'dry' · 'seized' · 'wheel' · 'rolled' (empty: it can go on)
  *   cure    the cheapest set of options that between them cure every `why`: { acts, price }, or null
  *   canEnd  stuck, and the wallet can't cover `cure`
+ *   call    stuck, and the affordable cure takes a phone call (not only the bench or the pump it stands at): the card stays
+ *           up on a POI's ground too, or a truck stuck there would have neither a way out nor an ending
  */
 export function recoveryCard (s) {
   const why = []
@@ -78,7 +81,7 @@ export function recoveryCard (s) {
   if (s.rolled && !s.hiLift) why.push('rolled')
   const words = { dry: 'out of fuel', seized: 'the engine seized', wheel: 'a wheel gave out', rolled: s.rolled === 2 ? 'on its roof' : 'on its side' }
   const head = words[why[0]] ?? (s.dry ? words.dry : s.collapsed.length ? words.wheel : s.flats.length ? 'flat tire' : 'roadside')
-  // What each one cures: the service center takes anything, the pump only the tank, the tire service
+  // What each one cures: the service center takes anything but a dry tank (it sells no fuel), the pump only the tank, the tire service
   // only the wheels — and a tow truck sets a rolled truck back on its wheels wherever it takes it.
   const opts = []
   const opt = (act, tow, cures) => opts.push({ act, tow, cures, enabled: s.money + 1e-9 >= tow.price })
@@ -86,11 +89,12 @@ export function recoveryCard (s) {
   if (s.dry && s.fuelTow) opt('towFuel', s.fuelTow, ['dry', 'rolled'])
   // Parked at the shop already, the "tow" there is 0 km and cures nothing but a roll; its own bench and
   // shelf are the cure [DEFAULT — the orchestrator's reading of the owner's rule, 2026-11-06; the owner can
-  // overrule]. The card never shows it: the chip is hidden inside a POI's ring.
-  if (s.shopTow) opt('towShop', s.shopTow, s.atShop ? ['rolled'] : ['dry', 'seized', 'wheel', 'rolled'])
+  // overrule]. So on the lift it is offered to a rolled truck only.
+  if (s.shopTow && !(s.atShop && !s.rolled)) opt('towShop', s.shopTow, s.atShop ? ['rolled'] : ['seized', 'wheel', 'rolled'])
   if (s.tireService) opt('tireService', s.tireService, ['wheel'])
   const wheels = Math.max(0, s.collapsed.length - s.spares)
   if (s.atShop && (s.seized || wheels)) opt('shopFix', { price: (s.seized ? s.atShop.seized : 0) + wheels * s.atShop.wheel }, ['seized', 'wheel'])
+  if (s.dry && s.atPump && s.money + 1e-9 >= s.atPump.price) opt('pump', s.atPump, ['dry'])   // only when it can be bought: broke, the ending names the delivery
   // Between them: dry with a collapsed wheel is the fuel tow AND the tire service. A handful of options — try every set.
   let cure = null
   for (let m = 1; m < 1 << opts.length; m++) {
@@ -99,8 +103,8 @@ export function recoveryCard (s) {
     const price = set.reduce((a, o) => a + o.tow.price, 0)
     if (!cure || price < cure.price) cure = { acts: set.map(o => o.act), price }
   }
-  const stuck = why.length > 0
-  return { head, why, stuck, opts, canEnd: stuck && !(cure && s.money + 1e-9 >= cure.price), cure: stuck ? cure : null }
+  const stuck = why.length > 0, canEnd = stuck && !(cure && s.money + 1e-9 >= cure.price)
+  return { head, why, stuck, opts, canEnd, cure: stuck ? cure : null, call: stuck && !canEnd && cure.acts.some(a => a !== 'shopFix' && a !== 'pump') }
 }
 
 /**
