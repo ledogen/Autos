@@ -571,7 +571,7 @@ function _looseSurfaceFactorAt (x, z) {
   const hw = RANGER_PARAMS.roadHalfWidth ?? 5
   const paved = RANGER_PARAMS.dustPavedFactor ?? 0.1
   const band = 1.5                                        // m — edge feather into the shoulder
-  if (roadSystem._network.get(nr.runKey)?.surface) return 0.99   // FEAT-423: gravel and dirt fly like the ground; under 1, so no grass flies with them
+  if (lat < hw && roadSystem._network.get(nr.runKey)?.surface) return 0.99   // FEAT-423: gravel and dirt fly like the ground; under 1, so no grass flies with them
   if (lat <= hw - band) return paved
   if (lat >= hw) return 1
   return paved + (1 - paved) * (lat - (hw - band)) / band

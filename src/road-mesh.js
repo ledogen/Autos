@@ -301,7 +301,7 @@ export class RoadMeshSystem {
                 // the paint take the same factor, or they glow down a dark tube. ON_DECK: the colour IS the asphalt's, not a skirt's.
                 float boreSh = clamp(vColor.g / 0.15, 0.0, 1.0);
                 if (ON_DECK) diffuseColor.rgb = boreSh * rsRoad(vMark, vWorldPos.xz, max(fwidth(vMark.x), 1e-4), max(fwidth(vMark.y), 1e-4), max(length(fwidth(vWorldPos.xz)), 1e-4));
-                if (vMark.w > 0.003 && vMark.z < 1.0) {
+                if (vMark.w > 0.003 && vMark.z < 1.5) {
                     // vMark.w is a 0..1 FEATHER, not a binary gate (QUAL-11): 1 on open road,
                     // ramping to 0 over MARK_JUNCTION_FEATHER m into a junction mouth (and 0 on
                     // skirts/pads) — markings fade into the junction instead of hard-stopping.

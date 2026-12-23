@@ -30,8 +30,8 @@ The build plan is the scoping report's (RS0, 2026-12-23): six slices, ordered by
 
 ## Tracker
 - [x] Slice 1: asphalt you can read.
-- [ ] Slice 2: gravel and dirt roads exist.
-- [ ] Slice 3: loose roads grip less, and par knows.
+- [x] Slice 2: gravel and dirt roads exist.
+- [x] Slice 3: loose roads grip less, and par knows.
 - [ ] Slice 4: the basic bumps.
 - [ ] Slice 5: washboard and ruts.
 - [ ] Slice 6: potholes with geometry (FEAT-106).
@@ -40,8 +40,27 @@ The build plan is the scoping report's (RS0, 2026-12-23): six slices, ordered by
 - 2026-12-23, owner (DEC-838): "~20% of total network if they exist. Can't be too steep some roads are already hard enough to get
   up"; "Par will also be affected"; "I'll leave it up to you how much to build".
 
+- 2026-12-23, agent `[DEFAULT]`: 60 % of the loose roads are gravel, 40 % dirt; a loose road is a dashed line on the map; a junction
+  pad is paved unless every road on it is loose; par prices gravel and dirt but not the asphalt's age (new or old asphalt is the
+  same par).
+
+## Open questions
+None for the owner. Known approximations, for whoever touches this next:
+- Off the road (raw ground) keeps asphalt's grip, curve and rolling; only the tire's own loose-ground share applies there.
+- The loose tire curve keeps the published C and E, but its B is set for the let-go point (1.5 × asphalt's slip), not the published
+  1.53. The stored slip stops at the curve's peak on every surface, so no surface shows the fall past the peak; gravel's published
+  curve has almost none.
+- One surface per tire, read at its hub: a tire half on the shoulder is on one or the other.
+
+## Links
+DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 answers) · `.planning/story-mode/items.md` § 3g (the tire table)
+
 ## Files
-`src/road-surface.js` · `data/road-surface.js` · `src/road-mesh.js` · `src/road-quality.js` · `src/road.js`
+`src/road-surface.js` (which roads) · `data/road-surface.js` (the numbers: grade limit, share, grip, rolling, curve) ·
+`src/road-mesh.js` (the look) · `src/road.js` `surfaceAt` · `src/tire.js` `tireOn`, `surfaceGrip` · `src/physics.js` ·
+`src/par.js` · `src/autopilot.js` · gates `test/road-surface.mjs`, `test/surface-grip.mjs`, `test/tutorial-seed.mjs`
 
 ## Log
 - 2026-12-23: slice 1 built.
+- 2026-12-23: slices 2 and 3 built. On six seeds 18.4 to 21.4 % of the length is loose, no road over 20 % on its steepest 20 m, every
+  junction still joined by pavement (`node test/road-surface.mjs --seeds=…` prints the table).
