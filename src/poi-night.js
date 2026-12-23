@@ -1,6 +1,7 @@
 // FEAT-214 — places light up at night. NO real lights: the fixtures are the models' own EMISSIVE
 // materials (window curtains, soffit lenses, signs, pump faces), switched by the day clock. A
 // real PointLight per POI would add work to every lit material's shader for all of them.
+// The one exception is mom's porch (DEC-844), which borrows the shared light main.js already owns (_poiLight).
 //
 // Rules (owner, 2026-11-13): shops and pumps are open 24 h — lit from 19:00 until the day opens
 // again. A residence is lit from 19:00 to 23:00, and stays lit past 23:00 only while it offers a
@@ -19,6 +20,21 @@ export const NIGHT_PARAMS = {
   dayOpenHour: 7,   // h — the lamps go out in the morning (the run's day starts here)
   glow: 1.6,        // emissiveIntensity when lit
   warm: 0xffd27a,   // window / lens glow where the file carries no glow of its own
+}
+
+// DEC-844: mom's porch lamp, on when she expects the player. Model frame (trailerHomeA; the door is x 0.6–1.5, the siding's
+// ridges z −1.75). The lamp hangs on an arm, not flat on the wall: she stands at (4, −3.2) facing the parked truck, so a
+// light at the siding is behind her shoulder, and it would burn a hot spot on the siding. 24 cd is the campfire.
+export const PORCH = {
+  at: [1.85, 2.2, -2.45], wallZ: -1.75,
+  color: NIGHT_PARAMS.warm, intensity: 14, distance: 8,   // cd, m — her, the stoop and a few meters of yard (DEC-748: small)
+  nearM: 150, slackM: 6,        // m — in sight of her place it comes on; it goes off slackM farther out, so it never flickers there
+}
+
+/** Mom's porch lamp: at night, when the tutorial sends the player to her, when `keep` (a job on offer or ending there), or
+ *  when the truck is in sight (`distM`). `was` = lit now. */
+export function porchOn (hour, tutorial, keep, distM, was = false) {
+  return lampsOn('home', hour, true) && (tutorial || keep || distM < PORCH.nearM + (was ? PORCH.slackM : 0))
 }
 
 // material-name substring → glow colour (null = the material's own color, for signs and faces).
@@ -56,6 +72,20 @@ function _own (m, out) {
   const hit = _lampOf(HOME_LAMPS, m)
   if (!hit) return m
   const c = m.clone(); c.userData.lampHex = hit[1]; c.emissive = new THREE.Color(hit[1]); out.push(c); return c
+}
+
+/** Hang the porch lamp on mom's spawned trailer, in its own metal and curtain glass (`glass` = one of homeLamps' clones), so
+ *  no new shader. Returns the bulb's material, for setGlow. No collider: smaller than a mailbox, and 2 m up. */
+export function addPorchLamp (root, glass) {
+  let metal = glass
+  root.traverse(o => { if (o.isMesh && o.material.name?.includes('TrailerMetal')) metal = o.material })
+  const [x, y, z] = PORCH.at, arm = PORCH.wallZ - z
+  const box = (w, h, d, mat, py, pz) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, py, pz); root.add(m) }
+  const bulb = glass.clone()
+  box(0.04, 0.04, arm, metal, y + 0.14, z + arm / 2)
+  box(0.24, 0.05, 0.24, metal, y + 0.12, z)   // the shade
+  box(0.13, 0.17, 0.13, bulb, y, z)
+  return bulb
 }
 
 /** The SHARED lamp materials of a shop model (deduped across instances by the Set the caller owns). */

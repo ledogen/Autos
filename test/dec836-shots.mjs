@@ -2,7 +2,7 @@
 // The people, seen from the parked truck's chase camera. First the tutorial seed's firing day, played: the manager under the
 // firing, mom at her door, Katie at a made camp. Then a run on <seed> (default: a random one, printed) with the tutorial
 // skipped: the truck parked in the spot of one POI of each type that has people, its card up, by day, and two of them at
-// 22:00 with the headlights on. Prints per stop where each figure is on the screen, and at the busiest place the draw calls
+// 22:00 with the headlights on. --only=porch: mom's porch light at night (DEC-844). Prints per stop where each figure is on the screen, and at the busiest place the draw calls
 // and the frame time with the figures hidden and shown. 1600x900; console errors go to <out>/console.txt and fail the run.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -65,6 +65,30 @@ try {
       await sleep(3500); await shot('05-katie-camp')
       console.log('camp', await js('window.__campGear.root.children.map(c => c.name).join()'))
     }
+  }
+  if (only === 'porch') {   // DEC-844: mom's porch light, on the tutorial seed at night: parked and on the way in, lit and dark, then the free-play rule
+    const mom = poi('momsHouse')
+    const night = async (h) => { await js(`window.__day().advanceMinutes(((${h} - window.__day().hour() + 24) % 24) * 60)`); await sleep(1500) }
+    const light = () => js(`(() => { const r = []; ${scene}.traverse(o => { if (o.isPointLight) r.push([o.visible, o.intensity, o.distance].join('/')) }); return r.join(' ') + ' | hour ' + (+window.__day().hour()).toFixed(1) + ' ' + window.__tutorial().phase })()`)
+    // Dark = no light and no bulb on the arm. The page's own module instance: what the game reads.
+    const porch = (cd) => js(`import('/src/poi-night.js').then(m => { m.PORCH.intensity = ${cd}; ${scene}.traverse(o => { if (o.geometry?.type === 'BoxGeometry' && o.geometry.parameters.height === 0.17) o.visible = ${cd} > 0 }) })`)
+    const CD = await (async () => { await goLive(client, ctl, { port: v.port, seed: TUTORIAL.seed }); return js(`import('/src/poi-night.js').then(m => m.PORCH.intensity)`) })()
+    const seat = async (off) => { await js(`(() => { const s = window.__towSeat(${mom}); window.__seated = false
+      window.__teleport(s.x + ${off} * Math.sin(s.heading), s.z + ${off} * Math.cos(s.heading), s.heading).then(() => { window.__seated = true }) })()`); await until(() => js('window.__seated'), 30000); await sleep(3500) }
+    await sleep(2000); await closeDialogues(ctl); await sleep(800)
+    await js('document.getElementById("tc-play").click()'); await sleep(4000)
+    await until(() => js('window.__tutorial().phase === "day"'), 60000); await closeDialogues(ctl)
+    await night(21); await parkAt(mom); await shot('01-parked-card'); console.log('tutorial, parked', await light(), JSON.stringify(await seen(mom)))
+    await closeDialogues(ctl); await sleep(2500)
+    for (const cd of [CD, 0, CD / 2, CD * 2]) { await porch(cd); await sleep(4000); await shot(`02-parked-${cd}cd`); console.log(cd, await light()) }
+    await porch(CD); await tap('l'); await seat(18); await shot('03-way-in-lit'); console.log('way in', await light(), JSON.stringify(await seen(mom)))
+    await porch(0); await sleep(4000); await shot('04-way-in-dark'); await porch(CD)
+    await seat(60); await shot('05-from-60m'); console.log('60 m', await light())
+    // Free play, the tutorial skipped: by distance and by hour.
+    await goLive(client, ctl, { port: v.port, seed: TUTORIAL.seed }); await skipOpening(ctl); await night(2)
+    for (const d of [100, 400, 153, 100]) { await seat(d); console.log(`free play, 02:00, ${d} m`, await light()) }
+    await parkAt(mom); await shot('06-free-parked-02h'); console.log('free play, parked', await light())
+    await night(12); console.log('free play, noon, parked', await light())
   }
   if (!only || only === 'run') {
     console.log(`the run: seed ${seed}`)

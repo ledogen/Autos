@@ -177,7 +177,7 @@ import { ShadowBakeSystem, ATLAS_N, TILE_PX, shearFromSun } from './props/prop-s
 import { TerrainBake } from './terrain-bake.js'   // PERF-48 lever 6: far terrain baked into an atlas (DEC-234)
 import { installShadowEdgeFade, installNearShadowCoupling } from './shadow-fade.js'   // QUAL-18 edge fade · BUG-78 near/far coupling
 import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuning folder (self-contained)
-import { lampsOn, homeLamps, shopLamps, setGlow } from './poi-night.js'   // FEAT-214: POI night lights
+import { lampsOn, homeLamps, shopLamps, setGlow, PORCH, porchOn, addPorchLamp } from './poi-night.js'   // FEAT-214: POI night lights; DEC-844: mom's porch
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
 import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
 import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf } from './landing.js'   // BUG-286: put-downs land clear
@@ -4257,28 +4257,31 @@ function _updateCustomerRings () {
 const _SHOP_TYPES = new Set(['gasPump', 'gasStation', 'autoShop', 'foodVendor', 'generalStore', 'tackleShop'])
 const _shopLampMats = new Set()
 const pumpFaces = new PumpFaces()   // FEAT-233
-const _homeLamps = new Map()   // poi id → { mats, on }
+const _homeLamps = new Map()   // poi id → { mats, on, porch, porchLit }: porch = mom's bulb material (DEC-844), null elsewhere
 let _shopLampsOn = null
 function _wirePoiLamps (q, inst) {
   if (_SHOP_TYPES.has(q.type)) { shopLamps(inst, _shopLampMats); _shopLampsOn = null }
   else if (q.type === 'residence' || q.tags?.includes('residence')) {
     const mats = homeLamps(inst)
-    if (mats.length) _homeLamps.set(q.id, { mats, on: null })
+    if (mats.length) _homeLamps.set(q.id, { mats, on: null, porch: q.type === 'momsHouse' ? addPorchLamp(inst, mats[0]) : null, porchLit: false })
   }
 }
 function _updatePoiNightLights () {
-  _placePoiLight()
   const h = SKY_CYCLE.hour   // the sky's hour: the day clock pushes it in a run, free roam cycles it
   const on = lampsOn('shop', h)
   if (on !== _shopLampsOn) { _shopLampsOn = on; setGlow(_shopLampMats, on) }
-  if (!_homeLamps.size) return
   const now = daySystem.clockH(), m = missionSystem?.mission
   for (const [id, hl] of _homeLamps) {
     const keep = !!m && (m.endPoiId === id || m.stopIds?.includes(id)) ||
                  !!offerBoard && offerBoard.slotStates(id, now).some(s => s.state === 'live')
     const lit = lampsOn('home', h, keep)
     if (lit !== hl.on) { hl.on = lit; setGlow(hl.mats, lit) }
+    if (!hl.porch) continue
+    const q = _mom(), vp = vehicleState.position
+    const porch = !!q && porchOn(h, _firingDay(), keep, Math.hypot(q.x - vp.x, q.z - vp.z), hl.porchLit)
+    if (porch !== hl.porchLit) { hl.porchLit = porch; setGlow([hl.porch], porch) }
   }
+  _placePoiLight()   // after the porch's switch, which it reads
 }
 /** DEC-836: a giver with a job on offer waves; anybody else keeps the pose data/people.js gives them. The offers come through
  *  _takeableOffers, as every reader's do (BUG-341): nobody waves for an offer that opens nothing. */
@@ -4706,13 +4709,15 @@ const POI_LIGHT_CUTOFF_M = 200
 const _poiLight = new THREE.PointLight(0xffffff, 0, 1, 2)
 _poiLight.visible = false
 scene.add(_poiLight)
+/** The light's settings at POI `q`, or undefined where it has none. DEC-844: mom's porch is one more place it goes, while her lamp is lit. */
+const _poiLightAt = (q) => _homeLamps.get(q.id)?.porchLit ? PORCH : POI_LIGHT[q.modelKey]
 function _placePoiLight () {
   const vp = vehicleState.position
   let best = null, bd = POI_LIGHT_CUTOFF_M ** 2
-  for (const q of poiSystem.list()) if (POI_LIGHT[q.modelKey]) { const d = (q.x - vp.x) ** 2 + (q.z - vp.z) ** 2; if (d < bd) { bd = d; best = q } }
+  for (const q of poiSystem.list()) if (_poiLightAt(q)) { const d = (q.x - vp.x) ** 2 + (q.z - vp.z) ** 2; if (d < bd) { bd = d; best = q } }
   _poiLight.visible = !!best
   if (!best) return
-  const L = POI_LIGHT[best.modelKey], w = dropZoneWorld(best, { x: L.at[0], z: L.at[2] })
+  const L = _poiLightAt(best), w = dropZoneWorld(best, { x: L.at[0], z: L.at[2] })
   _poiLight.position.set(w.x, best.baseY + L.at[1], w.z)
   _poiLight.color.setHex(L.color); _poiLight.intensity = L.intensity; _poiLight.distance = L.distance
 }
