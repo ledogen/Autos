@@ -51,6 +51,20 @@ is near 1800 at the wheel, and rubber is nearer 100–300. At 1800 the hop dampi
 The cost is the body's own damping, 0.34 / 0.45 down to 0.17 / 0.20. The strut dampers were tuned for body pitch, not for the
 18 kg wheel, so they were left alone. Softening them is a ride retune that wants a drive.
 
+**Follow-on, wants the owner's drive: the damper retune.** Nothing was changed for it.
+
+**Open: tire pops rose and the one number that holds them is the owner's.** The heavier wheel squeezes the tire onto the rim harder.
+Nearly all the extra pops come through `rimPinchRoadMult` (24 × the static wheel load), not the rock's pinch energy. DEC-169 quotes the
+owner on it: "24 and 4 are fine". Not changed. What 36 would do, same samples:
+
+| Tire pops, fresh tires | 18 kg | 45 / 65 kg | with 36 |
+|---|---|---|---|
+| Rock strikes (2970) | 119 | 204 | 126 |
+| 10–20 cm kerbs at an angle (90) | 89 | 135 | 95 |
+| 10–25 cm steps head on (96) | 144 | 204 | 156 |
+| 15–30 cm holes (96) | 96 | 102 | 95 |
+| Landings from 0.5–10 m (72) | 48 | 36 | 36 |
+
 ## Tracker
 - [x] Slice 1: asphalt you can read.
 - [x] Slice 2: gravel and dirt roads exist.
