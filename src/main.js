@@ -109,7 +109,7 @@ import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
 import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
-import { ServiceCenter, goalFrom, nextPart } from './service.js'              // SM-3: repairs and part swaps at an auto shop
+import { ServiceCenter, nextPart } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
 import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
 import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
@@ -9297,7 +9297,7 @@ function _goalLine (halfPoints) {
 }
 /** FEAT-403 slice 12 (DEC-805, owner: "Buy something to eat" "Get better camping gear" "Get better tires" And "Upgrade the
  *  truck" under "get 6 good deeds", each ticked off when done, never a popup): four quiet lines while the deed beat is the goal
- *  and the tutorial is over (Larry's call names them), each open one with the cheapest price that ticks it. The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
+ *  and the tutorial is over (Larry's call names them); no price on them (DEC-842, owner: "too long and it's ugly"). The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
 const GOALS = [['eat', 'buy something to eat'], ['camp', 'get better camping gear'], ['tires', 'get better tires'], ['truck', 'upgrade the truck']]
 function _goalsHtml (goal) {
   const o = _campOffer()
@@ -9307,7 +9307,7 @@ function _goalsHtml (goal) {
   // FEAT-400: the truck line does not end at the first part: the next one, by name and price
   const part = runEconomy.goals?.truck ? nextPart(runParts.fitted, inventorySystem.list().map(r => r.id), now) : null
   const next = part && `${economySystem.money() >= cost(shelfPrice(part)) ? 'you can buy' : 'save for'} the ${shelfName(part)}, $${formatMoney(cost(shelfPrice(part)))}`
-  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}, from $${formatMoney(cost(goalFrom(k, now)))}</span>`).join('')}`
+  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}</span>`).join('')}`
     + (next ? `<span>\u00b7 ${next}</span>` : '')
     + (tier > day1 ? `<span>prices are up ${Math.round((tier / day1 - 1) * 100)}% since day 1</span>` : '') + '</span>'   // the midnight rise (MIDNIGHT): a price that moved says why
 }

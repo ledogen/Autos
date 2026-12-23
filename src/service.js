@@ -69,9 +69,6 @@ export function goalOf (m, id) {
 }
 /** The jalopy's engine swap, on every auto shop's shelf (data/parts.js): the V6 over the four-cylinder. */
 const SWAP = 'engineStock'
-/** The cheapest shelf price now ($, before the day tier) that would tick goal `k`: the HUD list's "from $N". */
-export const goalFrom = (k, nowH) => Math.min(...onSale(nowH)
-    .filter(e => goalOf('buyToInventory', e.id) === k || goalOf('buyAndFit', e.id) === k).map(shelfPrice))
 /** FEAT-400: the next part worth saving for once "upgrade the truck" is ticked, a shelf entry or null: the engine swap until it is
  *  in, then the cheapest part on sale better than what its socket holds. `fitted`: socket -> part id; `owned`: the ids aboard. */
 export function nextPart (fitted, owned, nowH) {
