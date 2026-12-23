@@ -1,10 +1,23 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { damageLine, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
+import { damageLine, rankGapLine, intactLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
+import { gradeRun } from '../src/par.js'
 
 check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is none without a dock', damageLine(20, 2.48).join(' · ') === '−20 % damage · −$2.48' && damageLine(0, 0) === null)
+{
+  const T = { S: 0.6, A: 0.7, B: 0.8, C: 1 }, gaps = [95.5, 81, 65, 60, 260].map(e => rankGapLine(gradeRun(e, 100, T).next)).join('|')
+  check('FEAT-400: the gap to the next better rank, off the thresholds that lettered it; none at S',
+    gaps === '16 s off a B|1 s off a B|5 s off an S||2 min 40 s off a C', gaps)
+  check('FEAT-400: a fragile load says so at 100 % only, never on another job',
+    intactLine(1) === 'Delivered without a scratch' && intactLine(0.999) === null && intactLine(undefined) === null)
+  const src = (f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8'), main = src('main'), hud = src('run-hud')
+  check('FEAT-400: both result cards print the gap, a haul or freight card does not',
+    main.includes("_missionKind(m.mission) ? '' : _rankGap(r.next)") && main.split('_rankGap(r.next)').length === 3 && main.includes('intact: intactLine(r.health)'))
+  check('FEAT-400: one wording for a lost item, on the bar and on the card',
+    ITEM_LOST === 'Optional item lost' && hud.includes('f.lost ? ITEM_LOST') && main.includes('data-miss>${ITEM_LOST}') && !hud.includes('Bonus lost'))
+}
 check('tow bill', towLine(1.9312, 13.2, 2 / 3) === 'Towed 1.2 mi · $13.20 · 40 min', towLine(1.9312, 13.2, 2 / 3))
 check('free tow', towLine(1.9312, 0, 3).includes('free'))
 check('clock text', clockText(6.5) === '6:30 am' && clockText(24 + 12.08) === '12:05 pm' && clockText(-0.5) === '11:30 pm')

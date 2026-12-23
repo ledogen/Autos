@@ -416,7 +416,7 @@ export const GATES = [
     desc: 'QUAL-41 lifecycle: the tutorial hop keeps the run (state, log series), a run is won once, the exit drops the boss world' },
   { file: 'run-log.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-242 (DEC-481): the run logger is on by default, stops to store, and downloads once per click' },
-  { file: 'feedback-lines.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js'],   // reads main.js as text: the import closure cannot see it
+  { file: 'feedback-lines.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js', 'src/run-hud.js'],   // reads main.js as text: the import closure cannot see it
     desc: 'FEAT-410/BUG-334: the docked-pay, tow, morning, time-skip and food-rot System lines (DEC-765, DEC-767)' },
   { file: 'economy.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
     desc: 'FEAT-53: the economy spine and SM-INV-4 payout line hold' },

@@ -12,6 +12,7 @@ import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
 import { RANK_THRESHOLDS_DEFAULT } from './par.js'
+import { ITEM_LOST } from './feedback-lines.js'
 import { RANK_TIMER_PARAMS, rankBarMode, deedPips, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
 import { hintFire } from './hints.js'
 import { endJobPrompt } from './park-badge.js'
@@ -105,7 +106,7 @@ const _hmTopH = () => DAY_PARAMS.satietyCapH
 //
 // Binding (SM-INV-3 as amended 2026-08-17; FEAT-87 rulings): NO digits on this surface — the only text is the letters on the
 // cells. Boundary proximity, never `3:41 remaining`. The creep toward the next cell and the heartbeat in the last escalateS
-// seconds before a line are the warning (DEC-555, DEC-560: no glow, no letter tile; DEC-627: the heartbeat is back). The offer's bonus gate is a gold mark on the tape; crossing it plays the "bonus lost"
+// seconds before a line are the warning (DEC-555, DEC-560: no glow, no letter tile; DEC-627: the heartbeat is back). The offer's bonus gate is a gold mark on the tape; crossing it plays the "optional item lost"
 // beat, crossing the C/D line "too slow". Both are display only — the payout underneath is the same continuous line (SM-INV-4).
 //
 // NOT ON SCREEN UNTIL IT MATTERS [owner, 2026-10-01]: the bar shows RT.appearS seconds before the S/A line (rank-timer.js `shown`)
@@ -273,7 +274,7 @@ export function _updateRankTimer () {
     E.root.classList.remove('rt-lost', 'rt-slow')
     void E.root.offsetWidth    // restart the CSS animation if a beat is already playing
     E.root.classList.add(f.lost ? 'rt-lost' : 'rt-slow')
-    E.beat.textContent = `${f.lost ? 'Bonus lost' : 'Too slow'}, job still pays`
+    E.beat.textContent = f.lost ? ITEM_LOST : 'Too slow, job still pays'
     if (f.lost) E.gate.classList.add('lost')
     _rtBeatT = now + RT.beatS
   } else if (_rtBeatT && now >= _rtBeatT) {
