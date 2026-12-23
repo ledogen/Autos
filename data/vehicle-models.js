@@ -76,6 +76,10 @@ export const VEHICLE_MODELS = {
     // only the sky's blue fill reaches in there: a neutral gray read navy. The wheel is a step darker than the dash so its
     // rim and spokes stand off it.
     cabin: { RangerInterior: [0.38, 0.325, 0.27], RangerSeat: [0.38, 0.325, 0.27], RangerWheel: [0.18, 0.155, 0.13], RangerTrim: [0.085, 0.08, 0.075] },
+    // Glass opacity while the COCKPIT view is drawn (owner, 2026-12-23: the tint "looks good from third person, but I don't want a
+    // cockpit player's view to be unnecessarily darkened"). The .glb's glass is dark at 0.45, a tint read from outside; from the
+    // driver's eye that same pane dims the whole road. A trace is kept so the pane still catches the eye at its edges.
+    glass: { RangerGlass: 0.08 },
     // The OPEN-BED collider (physics.js createVehicleChassis `bed`): floor, walls, tailgate and
     // wheelhouse boxes, in body-local meters (forward = -Z, origin at the CG). Every number is a
     // named constant from ranger.py mapped through the loader's transform: the glTF export puts
