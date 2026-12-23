@@ -138,11 +138,21 @@ for (const c of [pick, pay, bye]) ok(['inventory', 'damage screen', 'camp', 'rec
 const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
 const untils = new Set([...(mainSrc.match(/const _UNTIL = \{([\s\S]*?)\n\}/)?.[1] ?? '').matchAll(/^  (\w+): /gm)].map(m => m[1]))
 for (const [name, c] of cards) if (c.until) ok(untils.has(c.until), `${name}: until '${c.until}' is a main.js _UNTIL action`)
-// FEAT-403 (DEC-776, DEC-777, DEC-801): the gas call follows Billy's call on the road; the station nearest the joint is the
-// first stop; her $3 lands on the card that names it; every other pump of the day is shut.
-ok(/if \(stop === 'mom' && _evePump && !_evePump\.done && dialogueSystem\.has\(DLG\.momCall\)\) _tut\('tut-gas'\)/.test(mainSrc), "DEC-776: mom's gas call follows her first call, on the way")
-ok(DLG.TUT['tut-gas'].every(c => c.live && c.phone) && DLG.TUT['tut-gas'].filter(c => c.pays === 'gas').length === 1 && !DLG.TUT['tut-gas'].at(-1).holds, 'DEC-777: the gas call is live, one card pays, it hangs up')
-ok(/: _evePump && !_evePump\.done && _gasCallPaid\(\) \? 'pump'[^\n]*\n  : !dialogueSystem\.has\('tut-handover'\) \? 'mom'/.test(mainSrc), 'DEC-776: the pump is the stop before her door')
+// DEC-776, DEC-777, DEC-801, DEC-835: one call; the station nearest the joint is the stop from the start, her $3 lands on the
+// card that names it and the pump waits for it; every other pump of the day is shut. main.js's own _gasCallPaid, run here.
+ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1).pays === 'gas', 'DEC-777: her last card pays the $3')
+ok(/: _evePump && !_evePump\.done \? 'pump'[^\n]*\n  : !dialogueSystem\.has\('tut-handover'\) \? 'mom'/.test(mainSrc), 'DEC-776: the pump is the stop before her door, from the start')
+{ const paidOf = Function('dialogueSystem', 'DLG', 'MOM_CALL', `return ${mainSrc.match(/const _gasCallPaid = (.*)\n/)[1]}`)
+  const d = new DialogueSystem(DLG.PHONE), paid = paidOf(d, DLG.DLG, DLG.MOM_CALL), at = []
+  ok(!paid(), 'DEC-804: no $3 before her call')
+  d.play(DLG.DLG.momCall, DLG.MOM_CALL)
+  while (d.active) { at.push(paid()); d.advance() }
+  ok(at.join() === 'false,false,false,true,true' && paid(), `DEC-777: the $3 lands on her fourth card and stays (${at})`)
+  // a save from before DEC-835, taken between her two calls (or in the second): she is not heard again, the $3 is in hand, the pump is open
+  for (const keys of [['mom-call'], ['mom-call', 'tut-gas']]) { const r = new DialogueSystem(DLG.PHONE); r.restoreSeen(keys)
+    ok(paidOf(r, DLG.DLG, DLG.MOM_CALL)(), `an old save with ${keys} heard still gets her $3 at the pump`) } }
+for (const k of ['tut-gas', 'tut-fuel']) ok(!(k in DLG.TUT) && !mainSrc.includes(k), `DEC-835: ${k} is gone`)
+ok(DLG.TUT['tut-abandon'].every(c => c.live) && /skipped \? _runIntro\(\) : LARRY_CALL\.map\(c => \(\{ \.\.\.c, live: true \}\)\)/.test(mainSrc), "DEC-835: dropping a job and Larry's last call are read on the move")
 ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
 ok(!('tut-snackcamp' in DLG.TUT) && !/pump: 10/.test(mainSrc), 'the old send-off card and the pump stamp are gone')
 ok(/onWaypoint: \(p\) => [^\n]*_tutWaypointOk\(p\) && _setWaypoint\(p\)/.test(mainSrc), 'main.js: every waypoint drop passes _tutWaypointOk')

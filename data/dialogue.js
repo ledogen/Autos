@@ -47,7 +47,8 @@ const KATIE_CALL = [
 ]
 
 /** DEC-326 → DEC-805: Larry's call, the money's purpose — once the played tutorial's last paycheck is in hand, and after
- *  Katie's on a skip (RUN_INTRO). Never the camp: that is Katie's. [DEFAULT] words (see above). */
+ *  Katie's on a skip (RUN_INTRO). Never the camp: that is Katie's. DEC-835: after a played tutorial main.js makes the cards
+ *  live, so it plays on the move. [DEFAULT] words (see above). */
 export const LARRY_CALL = [
     { speaker: 'Uncle Larry', phone: true, text: `Heyyo Billy, it's your uncle Larry! Take a look on the map and find yourself some work. `
         + `And if you need a little cash you can always sling a few papers on the route for me.` },
@@ -79,13 +80,15 @@ export const FIRING = [   // FEAT-403 (DEC-800): the manager's line alone — Ka
 
 /** Mom's call, once the player chose the tutorial at the intro's card (FEAT-184). FEAT-403 (DEC-775): Billy calls her once
  *  the truck is rolling ("as if you just told her the news and she tells you to come home"), so the call is already going
- *  (`answered`: no ring) and her greeting (DEC-321's "Hey, how's everything going?") is gone; then her reaction (DEC-321),
- *  come by the house (DEC-304). Live cards (src/dialogue.js `live`): read while driving, each turning by itself. The key and
- *  the pedals left her call: the System prompts before it teach them (index.html #ignition-hint, #drive-hint). */
+ *  (`answered`: no ring): her reaction (DEC-321), come by the house (DEC-304), and the gas first. DEC-835: one call, not two —
+ *  the pump is the stop from the start (DEC-776) and her $3 lands in the wallet on the card that names it (`pays`, main.js
+ *  _gasCallPaid). Live cards (src/dialogue.js `live`): read while driving, each turning by itself. The key and the pedals are
+ *  the System prompts' before it (index.html #ignition-hint, #drive-hint); the map is Katie's (tut-picnic). */
 export const MOM_CALL = [
     { speaker: 'Mom', phone: true, answered: true, live: true, text: `He what?&hellip; I can't believe it. Just like that, after all the time you've been there.` },
     { speaker: 'Mom', phone: true, live: true, text: `Come on by the house, honey. I've got something for you.` },
-    { speaker: 'Mom', phone: true, live: true, text: `Press <span class="kc-kb"><span class="dlg-key">M</span></span><span class="kc-pad"><span class="dlg-key">◂ Back</span></span> for the map if you forgot the way.` },   // DEC-782: the pad's map button too
+    { speaker: 'Mom', phone: true, live: true, hi: ['#cluster'], text: `But stop for gas first. I looked over the truck last night and it was plumb outta gas.` },
+    { speaker: 'Mom', phone: true, live: true, pays: 'gas', text: `Here's three dollars for the tank.` },
 ]
 
 /** FEAT-184 (DEC-153): the played tutorial's last act — parked at the burger joint the morning after, the last paycheck,
@@ -125,8 +128,6 @@ export const LARRY_PACK = [
  * and row of the in-game cards is locked while it is up. `hi` is what gets the yellow ring. test/tut-gate.mjs checks them.
  */
 export const TUT = {
-    'tut-fuel': [{ speaker: 'Mom', hi: ['#cluster'], text: `Fill up here. That old truck drinks &mdash; keep an eye on the fuel gauge on the dashboard, `
-        + `because running dry out there means a bill you can't afford.` }],   // DEC-363: mom's, not Larry's (placeholder words)
     'tut-service': [{ speaker: 'Mom', text: `The shop fixes what you broke and sells what you need. `
         + `Every repair has a price on it &mdash; drive gentle and you'll keep more of your pay.` }],
 
@@ -164,7 +165,7 @@ export const TUT = {
     // FEAT-288 P3b (DEC-422: "Katie needs to guide you through the shopping process, how to select an item, how to check
     // out"): parked at the store, the shop open, she is still on the line — the peanuts row and its add to cart only, then
     // check out only (discard and the cart's × locked: mom's money always covers the bag, main.js _momCash), then her
-    // send-off (DEC-345, the owner's words) until you leave the shop, and her click. Mom's gas call follows (tut-gas).
+    // send-off (DEC-345, the owner's words) until you leave the shop, and her click.
     'tut-shop': [
         { speaker: KATIE, phone: true, answered: true, until: 'cart', allow: ['#svc-screen [data-act="shop"]', '#svc-screen [data-item="bagOfPeanuts"]'],
             hi: ['#svc-screen [data-act="shop"]', '#svc-screen .sv-line[data-item="bagOfPeanuts"]', '#svc-screen [data-item="bagOfPeanuts"] [data-act="stow"]'],
@@ -173,14 +174,6 @@ export const TUT = {
         { speaker: KATIE, phone: true, until: 'bought', allow: ['#svc-screen [data-act="checkout"]'], hi: ['#svc-screen [data-act="checkout"]', '#svc-screen .sv-wallet'],
             text: `Now check out. That pays for whatever's in your cart.` },
         { speaker: KATIE, phone: true, until: 'shopshut', allow: [], hi: ['#svc-screen [data-act="close"]'], text: `You know where to go, I'll see you there!` },
-    ],
-    // …and the gauge. FEAT-403 (DEC-776, DEC-777): mom calls back right after Billy's call (main.js _eveningBeats), live on
-    // the drive (DEC-804): the gas, first stop the station nearest the joint, and her $3 lands in the wallet on the card that
-    // names it (`pays`, main.js _gasCallPaid). The owner's words (DEC-345, DEC-719), but "You're right there, honey. Back out
-    // of that spot," is dropped: she now calls on the road, not at the store.
-    'tut-gas': [
-        { speaker: 'Mom', phone: true, live: true, text: `Hey, is everything alright? I almost forgot, when I looked over the truck last night I noticed it was plumb outta gas.` },
-        { speaker: 'Mom', phone: true, live: true, pays: 'gas', hi: ['#cluster'], text: `Pull up at a pump and put three dollars in her. You can check how much is in the tank on the fuel gauge on the dashboard.` },
     ],
     // FEAT-184 (DEC-151): the handbrake held at the station's pump while money is left. PLACEHOLDER words.
     'tut-fillup': [{ speaker: 'Mom', phone: true, answered: true, holds: true, text: `Not yet, honey &mdash; put the whole three dollars in. You won't get far on fumes.` }],   // DEC-719
@@ -242,8 +235,6 @@ export const TUT = {
         { speaker: 'Mom', text: `You can always rest here. It's better than sleeping in the truck.` },
         // FEAT-339 (DEC-024; owner 2026-11-17): the parked clock. PLACEHOLDER words (the owner writes them).
         { speaker: 'Mom', text: `And here's a secret, honey: while you're parked with the handbrake up, time doesn't pass, unless you've got a job going.` },
-        { speaker: 'Mom', text: `When you're out late, find flat ground off the road and make camp. A nice spot rests you better than a bad one.` },
-        { speaker: 'Mom', text: `And first thing tomorrow, go get your last paycheck from work.` },   // DEC-422: mom's, not Katie's
         // DEC-357 / DEC-426 (Q1): the last card, as it waits for the night: sleep, the slider and its Sleep only (grayed
         // until the slider reads the alarm, main.js _syncSleepRow); "leave" is locked.
         { speaker: 'Mom', until: 'slept', allow: ['#cp-sleep', '#cp-hours', '#cp-sleep-go'], hi: ['#cp-sleep', '#cp-hours', '#cp-sleep-go:not(:disabled)'],
@@ -271,7 +262,8 @@ export const TUT = {
         + `Take the job with <span class="kc-kb"><span class="dlg-key">Enter</span></span><span class="kc-pad"><span class="dlg-key">A</span></span>.` }],
     // …taken: dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's
     // (gamepad.js: J twice parked, or the B list's last row), and dropping is locked in the tutorial (src/tut-gate.js).
-    'tut-abandon': [{ speaker: 'Mom', hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
+    // DEC-835: a live card, read on the move like the calls.
+    'tut-abandon': [{ speaker: 'Mom', live: true, hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
         + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job, then <span class="dlg-key">A</span>.</span>` }],
     // …and on the road, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
     'tut-details': [{ speaker: 'Mom', until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
@@ -295,7 +287,7 @@ export const TUT = {
     'tut-vibe': [
         { speaker: KATIE, phone: true, answered: true, live: true, text: `See that bar? That's the vibe. The yellow is how flat it is &mdash; that counts the most, you don't want to roll out of the tent.` },
         { speaker: KATIE, phone: true, live: true, text: `Orange is the view, green is shade from the trees, and blue is water close by. `
-            + `Fill the bar as far as you can, then park and make camp.` },
+            + `Fill the bar as far as you can, because a better spot rests you better, then park and make camp.` },   // DEC-835: the rest was mom's to say (tut-moms)
     ],
     // DEC-355: at camp the side menu is not there (B is the card's back), so she names the camp card's own button.
     'tut-campmade': [{ speaker: KATIE, until: 'snack', allow: ['inventory', '.inv-slot[data-id="bagOfPeanuts"]', '#inv-screen:has(.inv-slot.sel[data-id="bagOfPeanuts"]) [data-act="use"]'],
@@ -308,10 +300,6 @@ export const TUT = {
         { speaker: KATIE, text: `Say, I hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
             + `I heard them say they'd take anyone with {deeds} good deeds to their name.` },
         { speaker: KATIE, text: `Don't expect it to be easy if you join up with them, but it might be the best way to get connected back up with the outside world.` },
-        { speaker: KATIE, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Damage fragile cargo and it comes out of your pay. Break it and you get nothing. `
-            + `Listen closely to the customer, because they'll tell you exactly what they need.` },
-        { speaker: KATIE, text: `The customer will also tell you the base pay ahead of time. Usually they tip better if you drive better. Some folks might even `
-            + `throw in an item.` },
         { speaker: KATIE, text: `Well, I better get going. Break camp whenever you're ready, and head on home.` },   // DEC-422: the paycheck is mom's
     ],
 

@@ -244,8 +244,8 @@ export function decide (S, tried = new Set()) {
   // run 5b: Esc never closes a pump (src/main.js _topWindowClose has no pump entry, so Esc fell through to the pause menu, 10 times); only the brake does.
   if (S.pump && wantsFuel(S)) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
   if (S.pump && !tried.has('key:Space::')) return pick([{ do: 'key', label: 'Space' }], tried, 'the pump face is up and nothing asks for fuel: handbrake off closes it')
-  // FEAT-403 round 2 (DEC-801): her gas call is a live card, so the ask can be the objective line alone
-  const pumpLeft = objectiveLeftM(S.strings), pumpAsk = pumpLeft == null ? /\bpump\b/i.test(S.lastCard ?? '') || (S.strings ?? []).includes('OBJECTIVE') : pumpLeft < PUMP_REACH_M && /\bpump\b/i.test(S.lastCard ?? '')   // at the stop the objective is its action alone, no distance, whatever its words
+  // DEC-835: the ask is the game's own stop, never a card's words
+  const pumpLeft = objectiveLeftM(S.strings), pumpAsk = pumpLeft == null ? (S.strings ?? []).includes('OBJECTIVE') : pumpLeft < PUMP_REACH_M   // at the stop the objective is its action alone, no distance, whatever its words
   if (pumpAsk && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card or the objective said pump gas')
   // run 4 fix 4: a park prompt far from the objective (the pump the lesson just paid at) does not beat the GPS line; near it, or with no line, it does
   { const left = objectiveLeftM(S.strings)
@@ -510,7 +510,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(decide({ ...base, dlg: { typed: true, waits: true, text: 'Park next to it and press G', keys: ['Park', 'G'] }, quest: true }).what === 'quest', 'the pack: drive up first')
   const rec = { ...base, screens: ['recovery-card'], buttons: [{ i: 4, text: 'call it a night', act: 'close' }, { i: 5, text: 'tow to the auto shop', act: 'towShop' }] }
   ok(decide(rec).i === 5, 'the recovery card: the tow')
-  ok(decide({ ...base, lastCard: 'pull up at a pump and fill her up', tut: { stop: 'pump' }, prompt: 'park Space · park to shop' }).what === 'pump', 'pull up at a pump')
+  ok(decide({ ...base, strings: ['OBJECTIVE', 'pump gas'], tut: { stop: 'pump' }, prompt: 'park Space · park to shop' }).what === 'pump', 'pull up at a pump')
   // every named control tried and no card: the HUD's own asks still come (the line)
   ok(decide({ ...base, lastCard: 'then sleep', buttons: [{ i: 1, text: 'sleep' }], gps: true }, new Set(['click::sleep:'])).do === 'drive', 'tried named buttons fall through to the line')
   // FEAT-400 fix 2: Mom's card says park while the objective is 360 ft away: drive; near the end: park; retried drive is a new key per call
@@ -622,8 +622,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   { // lane H4 (the 12-22T23 review): the pump of the objective, the reading time, the greyed button, the pack's start
     const far = { ...base, gps: true, strings: ['OBJECTIVE', '0.4 mi - the gas station'], tut: { stop: 'pump' } }
     ok(Math.round(objectiveLeftM(far.strings)) === 644, 'H4: the distance is read with the dash')
-    ok(decide(far).do === 'drive' && decide({ ...far, lastCard: 'Pull up at a pump' }).do === 'drive', 'H4: the station 0.4 mi off is driven to, not seated at')
-    ok(decide({ ...far, strings: ['OBJECTIVE', 'any words'] }).what === 'pump' && decide({ ...far, strings: ['OBJECTIVE', '200 ft - the gas station'], lastCard: 'Pull up at a pump' }).what === 'pump', 'H4: at the station, the pump')
+    ok(decide(far).do === 'drive', 'H4: the station 0.4 mi off is driven to, not seated at')
+    ok(decide({ ...far, strings: ['OBJECTIVE', 'any words'] }).what === 'pump' && decide({ ...far, strings: ['OBJECTIVE', '200 ft - the gas station'] }).what === 'pump', 'H4: at the station, the pump')
     const w = n => Array(n).fill('word').join(' ')
     ok(readMs('click') === 1500 && readMs(w(20)) === 5000 && readMs(w(90)) === 8000, 'H4: readMs')
     ok(stillReading({ text: w(20), upMs: 4900 }) && !stillReading({ text: w(20), upMs: 5000 }) && !stillReading({ text: w(20), upMs: 0 }, true) && !stillReading(null), 'H4: stillReading')
