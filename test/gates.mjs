@@ -252,6 +252,8 @@ export const GATES = [
     desc: 'BUG-139: a rock prop never reads a wheel outside it as inside nor reports the 2r tunnelling depth' },
   { file: 'drop-rebound.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'BUG-140: a hard drop onto the wheels does not bounce the truck back up' },
+  { file: 'unsprung-mass.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
+    desc: 'DEC-845: the 45/65 kg hubs hop as separate masses while the truck keeps its total mass and axle loads' },
   { file: 'side-slide.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'BUG-89/115/116: on its side the truck slides on the flank hull with the intended friction' },
   { file: 'rock-sink.mjs', subsystem: 'props', cost: 'fast', extraDeps: [],

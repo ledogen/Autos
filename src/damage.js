@@ -600,7 +600,7 @@ export const DAMAGE_PARAMS = {
   // condition. "It shouldn't puncture for no reason … you still have to nail the rocks kinda hard."
   // HAZARD debris only (DEBRIS_TYPES `hazard`), so road, potholes, cargo and barrels never reach it.
   // BUG-99 (2026-10-29) rebuilt the rock contact (Newton's third law on every tire–rock contact, a
-  // sprung 18 kg rim core) and with it this path. The RIM taking the rock is read two ways, each
+  // sprung rim core, 18 kg then, 45 to 65 since DEC-845) and with it this path. The RIM taking the rock is read two ways, each
   // against its own threshold — as the rim-strike track does with its two measurements:
   //   · hazardPunctureMult — the engine's force on the rim core. Kept from FEAT-93 (≈100 kN); with
   //     the core now sprung it is rarely reached (census: core peaks ≈20-40 kN).

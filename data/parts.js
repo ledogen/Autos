@@ -288,12 +288,12 @@ export const PARTS = {
 
     // ── Lift (§3g — the first Off-road part). Body offset: NEGATIVE raises the body. [DEFAULT] 5 cm.
     liftNone:      { name: 'No lift',              slot: 'lift', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
-                     patch: { suspensionBodyOffsetFront: 0.0, suspensionBodyOffsetRear: 0.035,
+                     patch: { suspensionBodyOffsetFront: 0.008, suspensionBodyOffsetRear: 0.049,
                               suspensionRestLengthFront: 0.20, suspensionRestLengthRear: 0.22,
                               suspensionTravelFront: 0.25, suspensionTravelRear: 0.25 },
                      desc: 'Factory ride height.' },
     liftKit:       { name: 'Lift kit',             slot: 'lift', family: 'offroad', rarity: 'uncommon', price: 30, massKg: 20,
-                     patch: { suspensionBodyOffsetFront: -0.05, suspensionBodyOffsetRear: -0.015,
+                     patch: { suspensionBodyOffsetFront: -0.042, suspensionBodyOffsetRear: -0.001,
                               suspensionRestLengthFront: 0.20, suspensionRestLengthRear: 0.22,
                               suspensionTravelFront: 0.30, suspensionTravelRear: 0.30 },
                      desc: 'Clears ruts and rocks. Leans more, and rolls over sooner.' },
