@@ -45,7 +45,7 @@ const copy = new RoadSystem(seed, P)
 copy.streamAt = road.streamAt
 copy.setRadius(R); copy.adoptNetwork(structuredClone(road.exportNetwork()))
 check('an adopted copy (the network Worker\'s export) has them too', same(field, fieldOf(copy)))
-const other = fieldOf(world('918273645').road)
+const other = fieldOf(world(SEED === '918273645' ? '77' : '918273645').road)
 check(`another seed has its own (${other.length})`, other.length > 0 && !same(field, other))
 
 const tiers = { new: [0, 0], aged: [0, 0], old: [0, 0] }   // [m of road, holes]
@@ -136,7 +136,7 @@ for (const [key, list] of cut.geos) {
   })
   added.push(extra)
 }
-const drawn = verts / 43
+const drawn = verts / 37   // 3 rings of 12 and the middle
 check(`every hole is drawn (${drawn} of ${field.length})`, drawn === field.length)
 check(`the ${verts} vertices put in holes stand where the tires do (worst ${(worst * 1000).toFixed(1)} mm)`, worst < 0.005, worstAt)
 check("the strip's own vertices, and every slice without a hole, are bit-identical", moved === 0, `${moved}`)

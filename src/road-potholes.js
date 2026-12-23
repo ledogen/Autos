@@ -45,7 +45,7 @@ export function makeHole (road, key, e, i, side) {
     const kind = rng() < HOLE_CHIPPED ? 'chipped' : 'sunk', K = HOLE_KINDS[kind]
     const r = K.r[0] + (K.r[1] - K.r[0]) * rng(), deep = K.depth[0] + (K.depth[1] - K.depth[0]) * rng(), reach = r * (1 + RAGGED)
     const s = mid + (rng() - 0.5) * (HOLE_CELL_M - 6.4)      // 3.2 m in from each end: past the widest hole and a mesh row
-    const lat = side * Math.max(reach + 0.1, LANE_MID + (rng() < 0.5 ? -TRACK : TRACK) + (rng() - 0.5) * 0.6)
+    const lat = side * Math.max(reach + 0.16, LANE_MID + (rng() < 0.5 ? -TRACK : TRACK) + (rng() - 0.5) * 0.6)
     const h = { kind, s, lat, r, reach, flat: K.flat, shade: K.shade, p2: rng() * 6.283, p3: rng() * 6.283, x: 0, z: 0, depth: 0 }
 
     // Not at a run's end, in a bore, or on a pad or its mouth.
