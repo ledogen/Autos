@@ -304,7 +304,7 @@ function rebuildWaterSystem () {
   // Closures read module-scope waterSystem at CALL time (same convention as makePropSamplers), so
   // they survive water rebuilds without re-injection.
   const waterNoGoFn = (x, z) => waterSystem.isRoadNoGo(x, z)
-  if (roadSystem) roadSystem.setWaterNoGo(waterNoGoFn, _pondDiscs)
+  if (roadSystem) roadSystem.setWaterNoGo(waterNoGoFn, _pondDiscs, (x, z) => !!waterSystem.streamChannelAt(x, z).stream)
   // The map's own read-only RoadSystem must route with the identical exclusion (it validates the
   // network the player drives).
   map2d.setWaterNoGo(waterNoGoFn, _pondDiscs)

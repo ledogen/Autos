@@ -272,7 +272,8 @@ const POI_ROAD_FEATHER = 2.0
 // quality hook as markings. Importing from road-quality.js (not road-mesh.js) avoids
 // the road-mesh.js → terrain.js → road.js chain issues.
 import { roadQuality } from './road-quality.js'
-import { SURFACES, asphaltOf } from '../data/road-surface.js'   // FEAT-423
+import { SURFACES, asphaltOf, HOLE_CELL_M } from '../data/road-surface.js'   // FEAT-423
+import { makeHole, holeDepth } from './road-potholes.js'
 import { perfAdd } from './perf.js'  // ?hitch sub-buckets (D-arc perf triage)
 
 // ── Module-scope scratch vectors (queryNearest allocation guard) ───────────────
@@ -2028,7 +2029,8 @@ export class RoadSystem {
      * derives from the anchor set + route specs, so changing the filter changes the network.
      * Unset (headless gates) → behavior byte-unchanged.
      */
-    setWaterNoGo(noGoFn, discsFn) {
+    setWaterNoGo(noGoFn, discsFn, streamAt = null) {
+        this.streamAt = streamAt   // (x, z) => does a stream run here: no pothole over its culvert (road-potholes.js)
         this._waterNoGo = noGoFn
         this._pondDiscsInBBox = discsFn
         this._invalidateProto()
@@ -2942,6 +2944,17 @@ export class RoadSystem {
             if (!e) return SURFACES.ground
         }
         return SURFACES[e.surface] ?? asphaltOf(roadQuality(arc, key, this._worldSeed))
+    }
+
+    /** DEC-846: the pothole in cell `i` of one side (-1 / +1) of a run, or null (road-potholes.js). Kept until the network changes. */
+    potholeCell(runKey, i, side) {
+        const e = this._params.potholeEnabled && this._network.get(runKey)
+        if (!e || !e.polyCum) return null
+        if (e._holesRev !== this._networkRev) { e._holesRev = this._networkRev; e._holes = new Map() }
+        const k = 2 * i + (side > 0 ? 1 : 0)
+        let h = e._holes.get(k)
+        if (h === undefined) e._holes.set(k, h = makeHole(this, runKey, e, i, side))
+        return h
     }
 
     /** FEAT-423: a junction pad is asphalt of its roads' mean age, unless every road that meets on it is loose: then the first's. */
@@ -9561,7 +9574,7 @@ export class RoadSystem {
         }
 
         // ── QUAL-07: leg-corridor carve (the shared cross-section) — null when nr is null or beyond toe ──
-        let cs = null, latDist = Infinity, arcSEff = 0, runKey = ''
+        let cs = null, latDist = Infinity, side = 1, arcSEff = 0, runKey = ''
         if (nr) {
             const dx = wx - nr.point.x
             const dz = wz - nr.point.z
@@ -9576,7 +9589,7 @@ export class RoadSystem {
             const off = _curvedOffset(dx * tx + dz * tz, dx * tz - dz * tx, reused ? (nr.kappa ?? 0) : 0)
             arcSEff = (nr.arcS ?? 0) + off.a
             const signedLat = off.l
-            latDist = Math.abs(signedLat)
+            latDist = Math.abs(signedLat); side = signedLat < 0 ? -1 : 1
             runKey  = nr.runKey ?? ''
             // FEAT-40: rival blend (_carveCrossSectionBlended) so self-overlap / bore seams match the mesh;
             // wx,wz forwarded through to _carveDirtY so the QUAL-10 pad-plane inter-leg RULED blend still
@@ -9671,6 +9684,8 @@ export class RoadSystem {
             if (onRun && p.potholeEnabled) {
                 const rq = roadQuality(arcSEff, runKey, this._worldSeed)
                 gradeY += potholeNoise(wx, wz, rq, p)
+                const h = this.potholeCell(runKey, Math.floor(arcSEff / HOLE_CELL_M), side)   // DEC-846
+                if (h) gradeY -= holeDepth(h, wx, wz)
             }
         }
 

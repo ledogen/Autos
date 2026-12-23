@@ -11,6 +11,6 @@ export function wirePondNoGo (road, seed, params) {
         const d = []
         for (const p of water.pondsNear(x0, z0, x1, z1)) d.push(p.floorX, p.floorZ, p.radius + p.skirt)
         return d
-    })
+    }, (x, z) => !!water.streamChannelAt(x, z).stream)
     return water
 }
