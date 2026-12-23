@@ -17,7 +17,7 @@
  */
 
 import * as THREE from 'three'
-import { formatDistance, formatMass, formatMph, pricePerVolume, setUnits } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
+import { bearingWord, formatDistance, formatMass, formatMph, pricePerVolume, setUnits } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
 import { LiveExposure } from './exposure.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry, CHASSIS_PROFILE } from './physics.js'
