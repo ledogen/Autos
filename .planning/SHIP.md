@@ -145,18 +145,37 @@ On the branch, in order:
 - W5 the drum clock (2d7c78a1): the rank clock runs from the first cluster to the last with a halt priced at each; the
   playtest's site reads S 70 s, A 76 s, B 85 s, C 107 s; a finished demolition D keeps its 25 % tip. Every other timed job
   still loses the tip past ratio 1.348, which DEC-572's words do not say: open.
-- Checks: the PC's full suite on 2052df61, all 234 gates green (01:18). The Mac's `cdp-smoke` on 2052df61 FAILED at step
-  "papers" (the fake pad did not roll the truck); lane R1 is on it (its reload step is the suspect). No smoke has passed on
-  the branch yet.
-- In flight: TC the tutorial's lose-nothing cuts (173 s, report `wip/audit/t2-tutorial-budget.md`); A1 fifteen knockable
-  props (sheet `wip/polish/a1/sheet.png`; untagged, so the world does not place them yet); RS1 road surfaces, slices 1 to 3
-  of `wip/audit/rs0-road-surfaces.md` (asphalt that shows its age; gravel and dirt on about 20 % of the network with their
-  own grip and par).
-- Waiting on the owner: the three Step B tutorial cuts (end at Mom's breakfast; peanuts at the first gas stop; Larry teaches
-  the map); the gravel grade limit (20 % taken); wheel mass (18 kg a corner, a real one is 35 to 60); bumps finer than the mesh.
-- The PC session is named "Orchestrator instructions" (the old one is lost). It started at 00:57 on the owner's word in its
-  window: suite, then the 300-seed sweep (due about 02:50), then one-hour playtests back to back until 17:30. It holds
-  anything new for the owner's yes in its own window.
+- TC the tutorial's lose-nothing cuts (f58c11f8, DEC-839): 1719 s to 1538 s on the bot's clock.
+- A1 fifteen knockable props (3c35bbd7, ASSET-97..108) and A2 their placement (0b150cd7): eight join the yard pools;
+  `src/roadside.js` stands cones and delineators outside tight bends, a road-work stand on worn asphalt, tires and hay at farm
+  pads. Sheets `wip/polish/a1/`, `wip/polish/a2/`.
+- PE1 forty-nine figures of the cast (b8073c03, ASSET-109..114, `data/people.js`). Not placed in the world yet: lane PE2.
+- RS1 road surfaces, slices 1 to 3 (2f789126, FEAT-423, FEAT-106 rewritten): asphalt that shows its age; gravel and dirt on
+  20 % of the network under a 20 % grade limit, must-reach places paved; grip, rolling drag, tire-by-surface, par. OPEN FAULT:
+  `pad-e2e` on 2f789126 fails two manual-gearbox checks (a shift with the clutch up goes in, assist off); it passed on
+  eeb25e9e; lane RS1 is on it.
+- H6 the test bot (23b4144d, `test/` only): the fast driver takes impatient jobs, result cards are filmed, a second part, the
+  spare patched, three cameras, a paper route. A first playthrough always gets the tutorial's world, by design.
+- TB the tutorial's Step B (e059f685, DEC-840): ends at Mom's breakfast, one gas-station stop, Larry teaches the map;
+  1538 s to 1097 s (18:17) on the bot's clock. Every new line is a draft.
+- Checks: full `cdp-smoke` PASS, 51 steps, on 2f789126 (05:14). No full smoke or pad run yet on anything later. The PC's
+  full suite was green on 2052df61 (234 gates).
+- The PC's 300-seed sweep on 2052df61: 208 clean, 92 failed; triage `wip/audit/ws1-sweep-triage.md`: 24 seeds real (5
+  unwinnable through the camp exit, 17 steep short roads, 14 driveway faults), 68 too-strict checks. Lane WS2 (BUG-341) fixes
+  four of the five; the short-road grade fix is written up for a later lane.
+- Playtests (FEAT-400 log; page keys in `local-links.md`): three PC hours on eeb25e9e, tutorial ended on its own each time
+  (1567, 1579, 1571 s), all C grades, money flat or falling in two of three. Reviewed: `playtest-run-1223a` (PC run 1) and
+  `playtest-run-1223b` (the Mac's hour on 0b150cd7 with H6's bot): 1 up, 3 down. Gravel was noticed by 3 of 4 readers, the
+  roadside props by none. Top finding both times: speed is the only thing that earns a deed (DEC-822, the owner's of 12-22),
+  then the empty road, then people who are only pictures.
+- In flight, each waiting its turn at the one browser: PE2 people placement, WS2 the sweep's world faults, Q1 eight free-play
+  quick wins, RS1 the gearbox fault.
+- Waiting on the owner, none of it blocking: whether care should earn something on a fragile job (recommended: a small pay
+  line for an unmarked load, letters unchanged); the gravel grade limit (20 % taken); wheel mass (18 kg a corner, a real one
+  is 35 to 60); bumps finer than the mesh. Step B's three cuts went ahead as recommended (DEC-840) for the owner's look.
+- The PC session is named "Orchestrator instructions". It plays one-hour playtests back to back until 17:30, on 0b150cd7
+  since 06:49, and holds anything new for the owner's yes in its own window.
+- At the batch's end: ONE page of the branch's diff, finding by finding, for the owner; then main takes the branch.
 
 ## 2. Release (after the builds land)
 
