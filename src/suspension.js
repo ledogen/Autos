@@ -332,7 +332,7 @@ export function carcassRadialOffset (corner, psi, runout) {
  *     tireStiffness, tireDamping, tireStopDampingRatio, wheelRadius, trackFront, trackRear, wheelbase,
  *     weightFront, weightRear, cgHeight, mass, stowedKg, fittedKg, inertia{Pitch,Yaw,Roll}, _rotateVector (injected function),
  *     _hubNormalXZ[4] (initialized by main.js), _bodyOther (physics.js, last step's non-strut force/torque),
- *     _mountG[4] (own carry, last substep's felt gravity at each mount).
+ *     _bodyExt (physics.js, what the engine pushed on the body last step), _mountG[4] (own carry, last substep's felt gravity at each mount).
  *   Writes: _tireFz[4], _suspForceAccum[4], _hubNormalXZ[4], _bodyStrutF/_bodyStrutT (the body copy's step-mean strut push).
  * @param {number} dt - Outer physics step in seconds (== PHYSICS_DT from main.js).
  * @param {function} queryContacts - (cx, cy, cz, r, footprint, corner) → Array<{normal, depth, contactPoint}>.
@@ -421,8 +421,8 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   // weight, its inertia, and its share of the pitch and roll inertia — while the truck's total mass,
   // axle loads, braking and cornering inertia stay what they were.
   // Each G depends on all four pushes, a small coupling (Σm_c/mass ≈ 0.11): three sweeps from the last
-  // substep's answer settle it (section 3). Approximation: a collision impulse on the chassis (a frame slam)
-  // is still solved by the engine on the whole lump, and the hubs do not feel that jerk.
+  // substep's answer settle it (section 3). What the engine itself pushes on the body (cargo, the ground
+  // under a slammed frame) comes in as params._bodyExt, measured by physics.js: one step late, the one approximation.
   const G = params._mountG || (params._mountG = [null, null, null, null])
   for (let i = 0; i < 4; i++) G[i] ??= 9.81 * body_up.y   // null = a fresh seat (physics.js resetStepCarry): at rest
 
@@ -457,6 +457,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   const iPitch = 1 / params.inertiaPitch, iYaw = 1 / params.inertiaYaw, iRoll = 1 / params.inertiaRoll
   const o = params._bodyOther
   const oFx = o ? o.fx : 0, oFy = o ? o.fy : 0, oFz = o ? o.fz : 0, oTx = o ? o.tx : 0, oTy = o ? o.ty : 0, oTz = o ? o.tz : 0
+  const xt = params._bodyExt   // DEC-845: the engine's own pushes last step, as accelerations
   // The step-mean force and torque (about the CG) the copy took from the struts — physics.js takes
   // it off the step's total to leave next step's _bodyOther.
   const SF = params._bodyStrutF || (params._bodyStrutF = { x: 0, y: 0, z: 0 })
@@ -780,9 +781,9 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
     // with the pushes themselves added, swept to agreement.
     {
       const ux = body_up.x, uy = body_up.y, uz = body_up.z
-      const H0 = ((Fx + oFx) * ux + (Fy + oFy) * uy + (Fz + oFz) * uz) * invM
-      const P0 = (ex.x * (Qx + oTx) + ex.y * (Qy + oTy) + ex.z * (Qz + oTz)) * iPitch
-      const R0 = (ez.x * (Qx + oTx) + ez.y * (Qy + oTy) + ez.z * (Qz + oTz)) * iRoll
+      const H0 = ((Fx + oFx) * ux + (Fy + oFy) * uy + (Fz + oFz) * uz) * invM + (xt ? xt.ax * ux + xt.ay * uy + xt.az * uz : 0)
+      const P0 = (ex.x * (Qx + oTx) + ex.y * (Qy + oTy) + ex.z * (Qz + oTz)) * iPitch + (xt ? xt.pitch : 0)
+      const R0 = (ez.x * (Qx + oTx) + ez.y * (Qy + oTy) + ez.z * (Qz + oTz)) * iRoll + (xt ? xt.roll : 0)
       for (let k = 0; k < 3; k++) {
         let H = H0, P = P0, R = R0
         for (let i = 0; i < 4; i++) {

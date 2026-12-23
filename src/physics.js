@@ -1464,6 +1464,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   for (const [body, p] of proxies) {
     for (let k = 0; k < p.pushes.length; k += 2) engine.applyImpulse(body, p.pushes[k], p.pushes[k + 1])
   }
+  _stepV.copy(vehicleState.velocity); _stepW.copy(vehicleState.angularVelocity); _stepQ.copy(vehicleState.quaternion)   // for _bodyExt below
   engine.applyForce(chassis, totalForce)
   const jt = vehicleState.jackTorque   // FEAT-138: the hi-lift's roll heave (src/hilift.js), null when idle
   if (jt) { totalTorque.x += jt.x; totalTorque.y += jt.y; totalTorque.z += jt.z }
@@ -1498,8 +1499,21 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     if (!_nanReported) { _nanReported = true; console.error('[physics] BUG-224: the engine returned a non-finite chassis state; kept the last finite pose and stopped the truck') }
     vehicleState.velocity.set(0, 0, 0); vehicleState.angularVelocity.set(0, 0, 0)
   }
+  // DEC-845: what the ENGINE pushed on the body this step (cargo in the bed, the ground under a slammed or rolled frame,
+  // a tow), as accelerations: the velocity change our own forces and gravity do not explain. The suspension's felt
+  // gravity adds it next step — without it a hub under a loaded bed or an overturned truck weighs the wrong amount.
+  const be = params._bodyExt || (params._bodyExt = { ax: 0, ay: 0, az: 0, pitch: 0, roll: 0 })
+  const m = params.mass + (params.stowedKg || 0) + (params.fittedKg || 0)   // as syncChassisMass
+  const ax = _extA.set(1, 0, 0).applyQuaternion(_stepQ), dw = _extW.copy(vehicleState.angularVelocity).sub(_stepW).divideScalar(dt)
+  be.pitch = ax.dot(dw) - ax.dot(totalTorque) / params.inertiaPitch
+  ax.set(0, 0, 1).applyQuaternion(_stepQ)
+  be.roll = ax.dot(dw) - ax.dot(totalTorque) / params.inertiaRoll
+  be.ax = (vehicleState.velocity.x - _stepV.x) / dt - totalForce.x / m
+  be.ay = (vehicleState.velocity.y - _stepV.y) / dt - totalForce.y / m + 9.81
+  be.az = (vehicleState.velocity.z - _stepV.z) / dt - totalForce.z / m
   vehicleState.quaternion.normalize()
 }
+const _stepV = new THREE.Vector3(), _stepW = new THREE.Vector3(), _stepQ = new THREE.Quaternion(), _extA = new THREE.Vector3(), _extW = new THREE.Vector3()
 /**
  * BUG-224: a seat is a fresh truck, so the state one step hands the next must start over too. Two pieces of it live
  * on `params`, not on vehicleState (which makeVehicleState already renews): `_bodyOther`, last step's non-strut
@@ -1511,6 +1525,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
 export function resetStepCarry (params) {
   if (params._bodyOther) Object.assign(params._bodyOther, { fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0 })
   params._rockGripUp?.fill(0)
+  if (params._bodyExt) Object.assign(params._bodyExt, { ax: 0, ay: 0, az: 0, pitch: 0, roll: 0 })
   params._mountG?.fill(null)   // DEC-845: the suspension's felt gravity at each mount; null = at rest
 }
 const _readP = new THREE.Vector3(), _readQ = new THREE.Quaternion(), _readV = new THREE.Vector3(), _readW = new THREE.Vector3()
