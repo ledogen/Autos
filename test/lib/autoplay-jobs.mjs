@@ -54,6 +54,8 @@ export function pickGiver (list, skip, now, visited = new Set()) {
 // ── 12-22 fix 7: the demolition drive ──
 /** The driver on the ram line: slow, on the line itself (no lane of its own). The drivers' other settings do not apply. */
 export const RAM_DRIVER = { vMax: 9, kLat: 0.35, kBrake: 0.3, keepRight: false }
+/** Off the pavement it slows to this (10 mph): at a steady 20 mph a bank at the shoulder popped a half-worn tire (12-22). A drum falls to a nudge (src/demolition.js smashMoveM 0.3 m). */
+export const RAM_OFF_MS = 4.5
 const cum = poly => { const s = [0]; for (let i = 1; i < poly.length; i++) s.push(s[i - 1] + Math.hypot(poly[i].x - poly[i - 1].x, poly[i].z - poly[i - 1].z)); return s }
 /** Where (x, z) sits on a line: { s: arc of the nearest point, lat: m to its right, len: the line's length }. */
 export function onLine (poly, x, z) {
