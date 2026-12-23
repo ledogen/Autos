@@ -247,15 +247,21 @@ torque 10.5 N·m/kg × ≤ 3 s, 5 s cooldown. Alpha = the 2500 m circle, a polis
   `bash ~/.claude/skills/window-title/scripts/title.sh <path>`.
 - Owner rules: n = 1 is not a calibration signal; a visual regression → revert first; fix the root, not the symptom.
 
-## Current state (2026-12-22 morning; REWRITE this block, never append)
+## Current state (2026-12-23, 01:30; REWRITE this block, never append)
 
-The state is the morning summary at the top of this file. The 12-21 block that stood here (cards waiting on the owner,
-branches held for a look) was overtaken by ship mode: those branches landed or were cut (16fba2fc), and the owed pile holds
-one card. To read it: `git show 7e2029c2:.planning/handoffs/HANDOFF-2026-10-25-orchestrator.md`.
+Read `.planning/SHIP.md` § 1d and § 1e first: they are the state. In short: playtest fixes no longer land on main. They land
+on the branch `loop/playtest-fixes`, checked out in the sibling folder `CarGame-loop` (DEC-834): merge a lane there with
+`git merge --no-ff`, run named gates there, then one `cdp-smoke` + `pad-e2e` from the spare checkout `CarGame-play` detached
+at the branch tip, then `bash tools/pc-test.sh loop/playtest-fixes` from `CarGame-loop` to send the PC a build. Lanes for
+the loop start from that branch (`git reset --hard loop/playtest-fixes`). At the batch's end the owner gets ONE page showing
+the branch's diff finding by finding; main takes it after their look. The morning summary at the top of this file is 12-22's
+and is history now.
 
-**PC overflow (DEC-761):** online, and its session answers within minutes. `tools/pc-test.sh main` Taildrops a bundle,
-`tools/pc-test.sh --get` collects the log into `wip/pc-test/results/`. Received files wait in the Mac's Taildrop inbox until
-`tailscale file get <dir>`. The PC is the owner's from 18:00 to 02:00.
+**PC overflow (DEC-761):** the session there is named "Orchestrator instructions" (the earlier one is lost). It answers
+cross-session messages, and holds anything new for the owner's yes in its own window: a word relayed by this session is not
+that yes. Its hourly task runs the full suite on any bundle left in Downloads, so it moves bundles to `hold\`. A bundle's ref
+is `refs/pc-test/<branch with / as ->`. Packages come back by Taildrop: `tailscale file get <new empty dir>`, check the
+sha256, unpack under `wip/playtest/`. The PC is the owner's from 18:00 to 02:00 unless they free it.
 
 **Housekeeping not done:** `land/feat-390-autoplay` to archive, stale branches and ~80 worktrees (copy each `wip/` out
 before `git worktree remove`), `CarGame-f180-preview` holds an uncommitted `src/sky.js` (the owner's call).
