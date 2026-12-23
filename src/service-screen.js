@@ -152,6 +152,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 /* FEAT-212: a closed shelf row's fixed columns (condition, price, time left), so they line up down the list */
 #svc-screen .sv-cond.sv-ccol { width: 104px; flex: none; justify-content: flex-end; gap: 8px; }
 #svc-screen .sv-each { width: 56px; flex: none; text-align: right; }
+#svc-screen .sv-free { color: var(--money); }
 #svc-screen .sv-left { width: 88px; flex: none; text-align: right; white-space: nowrap; }
 #svc-screen .sv-line[data-slot] .sv-name { display: flex; align-items: center; min-width: 0; }   /* the icon, then the clipped name box */
 #svc-screen .sv-clipbox { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -750,7 +751,9 @@ export class ServiceScreen {
    *  wheel new), price, how long before it's gone. An item with no condition leaves its column blank. */
   _shelfInfo (e, i, now) {
     const cond = e.cond === null ? '' : PARTS[e.id]?.mounted ? pctIn('T', e.cond) + pctIn('W', 1) : bar(e.cond)
-    return `<span class="sv-cond sv-ccol">${cond}</span><span class="sv-desc sv-each">${this.service.onMom?.(e.id, 'part') ? 'on mom' : `$${formatMoney(this.service.shelfPrice(i))}`}</span>`   // the tutorial's tire (FEAT-184): "That one's on me, honey", never a bare $0.00
+    // the tutorial's tire (FEAT-184): free, and who pays, in the price's and the time's columns; never a bare $0.00
+    if (this.service.onMom?.(e.id, 'part')) return `<span class="sv-cond sv-ccol">${cond}</span><b class="sv-desc sv-each sv-free">free</b><b class="sv-desc sv-left sv-free">from Mom</b>`
+    return `<span class="sv-cond sv-ccol">${cond}</span><span class="sv-desc sv-each">$${formatMoney(this.service.shelfPrice(i))}</span>`
       + `<span class="sv-desc sv-left">${e.expiresAt === Infinity ? 'always' : `${formatGameDuration(e.expiresAt - now)} left`}</span>`
   }
 

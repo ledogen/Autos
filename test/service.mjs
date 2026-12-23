@@ -543,6 +543,14 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('fit row: over the stock exhaust there is nothing to say', text('exhaustHeaders', 1) === '')
 }
 
+// FEAT-400: mom's tire says it is free and from her on the closed row; every other row keeps its price
+{
+    const v = Object.create(ServiceScreen.prototype)
+    v.service = { onMom: (id) => id === 'tireStandard', shelfPrice: () => 8.16 }
+    const text = (id) => v._shelfInfo({ id, cond: 1, expiresAt: Infinity }, 0, 0).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
+    check("shelf row: mom's tire is free, from Mom", text('tireStandard') === '100% free from Mom' && text('wheelSteel') === '100% $8.16 always', text('tireStandard'))
+}
+
 // FEAT-403 slice 12 (DEC-805): the optional goals' classifier, and the ticks land at checkout only (never on queue or discard)
 {
     check('goals: food carried or eaten ticks eat, a camp item ticks camp', goalOf('buyToInventory', 'bagOfPeanuts') === 'eat'

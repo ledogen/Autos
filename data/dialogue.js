@@ -193,11 +193,11 @@ export const TUT = {
             text: `A patch won't last forever. The shop has tire plugs, and even new tires: `
             + `<span class="kc-kb"><span class="dlg-key">E</span></span><span class="kc-pad"><span class="dlg-key">RB</span></span>. Then come home, it's late.` },
     ],
-    // Stage 5: the night drive home after the shop.
-    'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: [], text: `It's pitch dark out there. `
+    // Stage 5: the night drive home after the shop. It speaks over the open shop, whose free tire it must not gray out.
+    'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: ['#svc-screen'], text: `It's pitch dark out there. `
         + `<span class="kc-kb"><span class="dlg-key">L</span> turns</span><span class="kc-pad">the <span class="dlg-key">left stick</span> click turns</span> `
         + `the headlights on. Follow the line home.` },
-        { speaker: 'Mom', live: true, text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325; FEAT-403 (DEC-804): read on the move
+        { speaker: 'Mom', live: true, allow: ['#svc-screen'], text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325; FEAT-403 (DEC-804): read on the move
     'tut-park': [{ speaker: 'Mom', until: 'park', allow: [], hi: ['#poi-prompt'], text: `Pull over and park out front, in the marked spot. Come to a full stop, then `
         + `<span class="kc-kb">tap <span class="dlg-key">Space</span></span><span class="kc-pad">tap <span class="dlg-key" data-pad="brake">RB</span></span> to set the handbrake.` }],
     // At hers that night, when her sleep card opens: glad you're home safe (DEC-325), then hunger and energy (DEC-315: the
