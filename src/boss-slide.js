@@ -392,25 +392,32 @@ export function onWayOut (way, x, z, r = 25) {
   return false
 }
 
-/** True when run `key`'s inner end (the one nearer `c`) joins, through the world's runs end to end, a point within `rIn` of `c`. */
-function leadsIn (road, key, c, rIn) {
-  const d = p => Math.hypot(p.x - c.x, p.z - c.z), id = cell => JSON.stringify(cell), ends = new Map()
+/**
+ * True when run `key`'s inner end joins the region's MAIN piece (`main`: world-validate.js mainNodes) along runs whose
+ * nodes stand out past `rIn` of `c` (the way out, wayOut: past the wall only those are driven free of the edge fade).
+ * BUG-341: a road that reached in to `rIn` was enough before, so a stranded pocket passed, and on 5 of 300 random seeds
+ * the camp hung off roads nobody could drive to. `main` null (no piece filter: story.js's validator threw): that old test.
+ */
+export function leadsIn (road, key, c, rIn, main = null) {
+  const d = p => Math.hypot(p.x - c.x, p.z - c.z), id = cell => cell.join(','), ends = new Map()
   for (const e of road._network.values()) if (!e.story) for (const [u, v, p] of [[e.cellA, e.cellB, e.points.at(-1)], [e.cellB, e.cellA, e.points[0]]])
     (ends.get(id(u)) ?? ends.set(id(u), []).get(id(u))).push([id(v), p])
-  const e = road._network.get(key), start = d(e.points[0]) < d(e.points.at(-1)) ? id(e.cellA) : id(e.cellB)
+  const e = road._network.get(key), inA = d(e.points[0]) < d(e.points.at(-1)), start = id(inA ? e.cellA : e.cellB)
+  if (main) { if (main.has(start)) return true; if (d(e.points.at(inA ? 0 : -1)) <= rIn) return false }
   const seen = new Set([start]), open = [start]
   while (open.length) for (const [v, p] of ends.get(open.pop()) ?? []) {
-    if (d(p) <= rIn) return true
-    if (!seen.has(v)) { seen.add(v); open.push(v) }
+    if (main ? main.has(v) : d(p) <= rIn) return true
+    if (!seen.has(v) && d(p) > rIn) { seen.add(v); open.push(v) }
   }
   return false
 }
 
-export function buildBossWorld ({ road, pois, center, R, rawH, heightAt, isWet = () => false }) {
+/** `nodes`: the region's main piece (world-validate.js mainNodes), which the open exit must join (leadsIn). */
+export function buildBossWorld ({ road, pois, center, R, nodes = null, rawH, heightAt, isWet = () => false }) {
   const t0 = performance.now(), trimR = R + ROUTE.trimM
-  // An exit must lead in: its inner end reaches the way out's start along the world's roads (2415355188: an exit whose
-  // inner end, 2559 m out, joined only another road out, so the open exit could not be driven to).
-  const exits = road.storyTrim(center, trimR).filter(ex => leadsIn(road, ex.key, center, R - ROUTE.wayInM))
+  // An exit must lead in: its inner end joins the main piece along the world's roads (2415355188: an exit whose inner end,
+  // 2559 m out, joined only another road out, so the open exit could not be driven to; BUG-341: one that led into a pocket).
+  const exits = road.storyTrim(center, trimR).filter(ex => leadsIn(road, ex.key, center, R - ROUTE.wayInM, nodes))
   const plan = planBossWorld(exits, center, trimR, rawH, isWet)
   const msPlan = performance.now() - t0
   if (!plan) { road.storyRoadsDone(); return null }

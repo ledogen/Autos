@@ -177,11 +177,11 @@ function checkPose (s, label, p, road, runs = null) {
 }
 
 function checkStoryRoads (s) {
-    const { seed, C, road } = buildRoadRegion(s.seed)
+    const { seed, C, road, rep } = buildRoadRegion(s.seed)
     const terr = makeTerrainHeadless(seed, RANGER_PARAMS, road)
     const water = new WaterSystem(seed, RANGER_PARAMS, (x, z) => terr.rawHeightWorld(x, z))
     const isWet = (x, z) => { const h = water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!water.isRoadNoGo(x, z) }
-    const bw = buildBossWorld({ road, pois: null, center: C, R: REGION_RADIUS_M, isWet,
+    const bw = buildBossWorld({ road, pois: null, center: C, R: REGION_RADIUS_M, nodes: rep.mainNodes, isWet,
         rawH: (x, z) => terr.rawHeightWorld(x, z), heightAt: (x, z) => terr.analyticHeight(x, z) })
     check(`B ${s.id}: the seed builds a boss road`, !!bw?.boss)
     if (!bw?.boss) return

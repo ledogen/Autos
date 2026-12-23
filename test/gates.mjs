@@ -187,6 +187,8 @@ export const GATES = [
     desc: 'BUG-60: a long-lived static hull keeps answering wheel-sized contact queries while shapes churn' },
   { file: 'boss-deck-smooth.mjs', subsystem: 'story', cost: 'heavy', extraDeps: [],
     desc: 'FEAT-326: on seed 563656175 each boss site straight changes grade at most 1.5x (rms) as much as the boss road beside it' },
+  { file: 'boss-exit.mjs', subsystem: 'story', cost: 'fast', extraDeps: [],
+    desc: 'BUG-341: the exit opened for the camp joins the main piece of roads, never a stranded pocket' },
   { file: 'boss-prep.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['assets/models/expedition-load.glb'],
     desc: 'FEAT-326: the boss preparation card reads live state; BOSS_LOAD is 300 kg and its model is on disk (DEC-532)' },
   { file: 'rockslide-director.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],

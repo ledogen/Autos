@@ -193,7 +193,7 @@ async function worldChecks ({ seed, C, road, rep }, { fail, info }) {
 
   // main.js _buildBossWorld: no camp leg or no boss road refuses the seed. A throw here ends the seed (generation throws).
   const isWet = (x, z) => { const h = water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!water.isRoadNoGo(x, z) }
-  const bw = buildBossWorld({ road, pois: poi, center: C, R, isWet, rawH: terrain.rawHeightWorld, heightAt: terrain.analyticHeight })
+  const bw = buildBossWorld({ road, pois: poi, center: C, R, nodes: rep.mainNodes, isWet, rawH: terrain.rawHeightWorld, heightAt: terrain.analyticHeight })
   if (!bw?.leg || !bw.boss) return 'no boss road'
   poi.buildHouses(C, R, rep.mainNodes)
 

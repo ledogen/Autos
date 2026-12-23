@@ -3296,10 +3296,10 @@ let _legSlides = null   // FEAT-326 slice 5 (DEC-507): the camp leg's live slide
 const _legSigns = new THREE.Group(); scene.add(_legSigns)   // DEC-507/512: the ROCK SLIDE sign at each end of the leg
 const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
 const BOSS_END_M = 20   // [DEFAULT] the end pad's reach
-/** The boss world's roads on the play network (boss-slide.js buildBossWorld); `pois` null = roads only (FEAT-381's trial). */
-function _bossRoads (center, radius, pois) {
+/** The boss world's roads on the play network (boss-slide.js buildBossWorld); `pois` null = roads only (FEAT-381's trial); `nodes` the region's main piece. */
+function _bossRoads (center, radius, pois, nodes) {
   const isWet = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!waterSystem?.isRoadNoGo(x, z) }
-  return buildBossWorld({ road: roadSystem, pois, center, R: radius, isWet,
+  return buildBossWorld({ road: roadSystem, pois, center, R: radius, nodes, isWet,
     rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
 }
 /** QUAL-41 LIFE-03: the boss world is the run's — dropped at every build and every region exit (free roam has none). */
@@ -3310,7 +3310,7 @@ function _clearBossWorld () {
 function _buildBossWorld (center, radius) {
   _clearBossWorld()
   const heightAt = (x, z) => terrainSystem.analyticHeight(x, z)
-  const bw = _bossRoads(center, radius, poiSystem)
+  const bw = _bossRoads(center, radius, poiSystem, storySystem.region()?.nodes ?? null)
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
   if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return false }
   _legSlides = new LegSlides({ road: roadSystem, leg: bw.leg })
@@ -10060,7 +10060,8 @@ async function _holdStoryRoads () {
   roadSystem.setRadius(REGION_WARM_RADIUS_M)
   if (netClient) await netClient.buildNow('play', c.x, c.z, REGION_WARM_RADIUS_M)
   else roadSystem.update(c)
-  if (!_bossRoads(c, REGION_RADIUS_M, null)?.boss) console.warn('[FEAT-381] no boss road for this seed')
+  const { mainNodes } = validateArea(roadSystem, c, discArea(REGION_RADIUS_M, REGION_MARGIN), RANGER_PARAMS)   // so it opens the exit story mode opens
+  if (!_bossRoads(c, REGION_RADIUS_M, null, mainNodes)?.boss) console.warn('[FEAT-381] no boss road for this seed')
 }
 
 /** Leave the scenario. Does not reseat — whatever comes next (menu, story, lab) seats the truck. */
