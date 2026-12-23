@@ -8973,6 +8973,8 @@ function _renderPaperUI () {
     case 'done': {
       if (_paperScenario) { show(panel, false); show(hud, false); _renderPaperScenarioCard(); break }   // FEAT-62: the scenario's card
       show(panel, true); show(hud, false); show(acts, true, 'flex')
+      // FEAT-400: the last throw's low view was held under the parked truck behind the card. The card gets the chase view.
+      if (_aimHoldTimer) { clearTimeout(_aimHoldTimer); _aimHoldTimer = 0; setAimMode(false); snapCamera() }
       panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
       const r = p.result
       if (r.expired || r.outOfPapers) panel.dataset.trouble = ''   // FEAT-342 (DEC-560): the red band
@@ -8999,7 +9001,7 @@ function _renderPaperUI () {
         + `${Math.round(r.meanAccuracy * 100)}% <span class="mp-dim">accuracy</span>`
         // The same rows the POI result card shows (_payRows), plus the accuracy bonus — a third
         // payment, banked as the papers landed. Showing only the settlement would look like a pay cut.
-        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award, letter: r.letter })
+        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award, letter: r.letter, deedNeed: deedRule('time') })   // FEAT-400: short of a whole deed, what earns it
         + (r.advanced
           ? `<br><span style="color:var(--money)">Larry&rsquo;s giving you a bigger route &mdash; ${r.nextTier} houses next time</span>`
           : '')
