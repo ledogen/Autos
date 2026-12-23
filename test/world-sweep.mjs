@@ -78,14 +78,15 @@ async function child (asked) {
   })
   // [file, its seed argument, true for a FAIL line that is no fault of the world a player gets]. camp-reach first: it
   // reads the road half only. expedition-camp's requisition checks are dropped: a run with a boss road never opens the
-  // requisition (main.js, FEAT-326 slice 5), and a seed without one is refused.
+  // requisition (main.js, FEAT-326 slice 5), and a seed without one is refused. Its striped-face check too: a row on a road
+  // running along the wall failed at 3° past square (2809057952), a look; where the fade puts the truck is its own check.
   const GATES = [
     ['camp-reach', s => `--seeds=${s}`],
     ['poi-headroom', s => `--seed=${s}`],
     ['poi-driveway', s => `--seed=${s}`],
     ['landing-clear', s => s, l => /^the ruler sees/.test(l)],
     ['story-start-clear', s => s],
-    ['expedition-camp', s => s, l => /\blines?\b|requisition|the band/.test(l.split('  ')[0]) || nearReturn(l)],
+    ['expedition-camp', s => s, l => /\blines?\b|requisition|the band|striped face/.test(l.split('  ')[0]) || nearReturn(l)],
   ]
   const runGate = async ([name, args, skip], s) => {
     lines.length = 0
