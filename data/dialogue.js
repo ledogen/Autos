@@ -317,6 +317,10 @@ export const BEATS = {
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Good morning, sport! Everybody keeps asking me who the kid in the truck is.` },
         { speaker: 'Uncle Larry', phone: true, live: true, text: `I told them that's my nephew, and he's going to drive for that expedition one of these days.` },
     ],
+    'beat-prices': [   // DEC-026: why everything costs more each day, and that it does not stop. [DEFAULT]
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Hey sport! Did you see the price tags today? The supplies are drying up around here, so everything costs a little more every day.` },
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `It won't stop until that new supply route opens. Whatever you want for that truck, it's never going to be cheaper than it is today.` },
+    ],
     'beat-halfway': [   // Larry's, like the third morning: 3 of the 6 deeds
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Hey sport! I hear you're halfway to that expedition already.` },
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Your mom is telling everybody she knows. When she tells you, act surprised.` },

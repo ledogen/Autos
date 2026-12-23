@@ -6135,7 +6135,7 @@ function _beatTick () {
   const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), campM = c ? Math.hypot(c.x - p.x, c.z - p.z) : Infinity
   const key = beatDue({ missions: s.missions, day: daySystem.day(), hour: daySystem.hour(), deedsMet: s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds,
     half: s.halfPoints >= ECONOMY_PARAMS.campDeeds, oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
-    bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM,
+    bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM, pricesUp: economySystem.tierNow() > dayTier(1),
     closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
   if (key) _tut(key, _fillCamp(BEATS[key === 'beat-morning' && m && Math.hypot(m.x - p.x, m.z - p.z) < EVENING_PARK_M ? 'beat-morning-mom' : key]), null, true)
 }

@@ -347,7 +347,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   const B = DLG.BEATS, idle = { missions: 0, day: 1, hour: 9, deedsMet: false, bossTaken: false, bossLive: false, campM: 2000, closing: false }
   const run = [   // one run, in order: what changed, and the beat it must bring (null: none)
     [{}, null], [{ missions: 1 }, 'beat-firstjob'], [{ missions: 2 }, null], [{ day: 2, hour: 2 }, null], [{ hour: 7 }, 'beat-morning'],
-    [{ campM: 60 }, null], [{ campM: 900, closing: true }, null], [{ closing: false, day: 3, hour: 3 }, null], [{ hour: 8 }, 'beat-morning3'], [{ hour: 14, half: true }, 'beat-halfway'], [{ oneShort: true }, 'beat-oneshort'],
+    [{ campM: 60 }, null], [{ campM: 900, closing: true }, null], [{ closing: false, day: 3, hour: 3 }, null], [{ hour: 8, pricesUp: true }, 'beat-morning3'], [{ hour: 12 }, 'beat-prices'], [{ hour: 14, half: true }, 'beat-halfway'], [{ oneShort: true }, 'beat-oneshort'],
     [{ deedsMet: true }, 'beat-deeds'], [{}, null],
     [{ closing: true }, 'beat-road'], [{ campM: 300 }, null], [{ campM: 60 }, 'beat-camp'], [{ day: 4, hour: 13, bossTaken: true, bossLive: true }, 'beat-final'], [{ bossLive: false }, null]]
   let d = new DialogueSystem(DLG.PHONE), s = { ...idle }
@@ -366,6 +366,9 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(beatDue({ ...idle, day: 3, hour: 8, deedsMet: true, oneShort: true }, k => k === 'beat-deeds') === null, 'beat: no "one more deed" and no "one of these days" once the camp takes him')
   ok(/expedition/.test(B['beat-morning3'].map(c => c.text).join()) && /expedition/.test(B['beat-oneshort'].map(c => c.text).join()), 'FEAT-400: both late calls say "expedition"')
   ok(/^\{deeds\} good deeds/.test(DLG.CAMP_GATE) && /expedition/.test(DLG.CAMP_GATE) && /CAMP_GATE\.replace\('\{deeds\}', ECONOMY_PARAMS\.campDeeds\)/.test(mainSrc), 'FEAT-400: the camp turns him away with the number and where they are going')
+  ok(B['beat-prices'].length <= 2 && /drying up/.test(B['beat-prices'][0].text) && /every day/.test(B['beat-prices'][0].text) && /never going to be cheaper/.test(B['beat-prices'][1].text)
+    && /pricesUp: economySystem\.tierNow\(\) > dayTier\(1\)/.test(mainSrc), 'the prices call: two cards at most, why, that it goes on, and that waiting costs; off the live cost curve')
+  ok(beatDue({ ...idle, day: 9, hour: 14, pricesUp: true, bossTaken: true }, k => k === 'beat-final') === null, 'beat: no prices call once the boss run is taken')
   const said = new Set(), buy = (spend, ...lines) => { const k = shopBeat(lines, spend, x => said.has(x)); if (k) said.add(k); return k }
   const tire = (family) => ({ m: 'buyAndFit', goal: family === 'oem' ? null : 'tires', tire: true, family }), food = { m: 'buyAndEat', goal: 'eat', tire: false }
   ok(buy(0, food) === null, 'shop: nothing spent, nothing said')
