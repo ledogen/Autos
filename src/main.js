@@ -1578,7 +1578,8 @@ function _paintAlerts (dt) {
   if (document.body.classList.contains('win-open')) { for (const [id, at] of _wordExpiry) _wordExpiry.set(id, at + dt * 1000); return }
   const t = performance.now()
   for (const [id, at] of _wordExpiry) if (t >= at) { _alerts.close(id); _wordExpiry.delete(id) }
-  if (gpsSystem?.wrongWay && !map2d.isOpen()) _alerts.open('wrongWay', 'Wrong way. Turn around')   // BUG-280: never over the map
+  const card = dialogueSystem.current()
+  if (gpsSystem?.wrongWay && !map2d.isOpen() && !card?.phone && !card?.call) _alerts.open('wrongWay', 'Wrong way. Turn around')   // BUG-280: never over the map; FEAT-400: nor while a call is on
   else _alerts.close('wrongWay')
   const a = _alerts.tick(dt)
   const el = document.getElementById('machine-word')
@@ -5393,7 +5394,7 @@ const _tutDrive = () => _firingDay() || _morningLeg()
  *  the truck and the ground (the save carries all three), so a resume lands on the same stop — except the pump, not
  *  saved, which a resume skips. */
 const _dayStop = () => _morningLeg() ? 'joint'
-  : _evePump && !_evePump.done && dialogueSystem.has('tut-gas') ? 'pump'   // FEAT-403 (DEC-776): her gas call sends you there first
+  : _evePump && !_evePump.done && _gasCallPaid() ? 'pump'   // FEAT-403 (DEC-776): her gas call sends you there first, from the card that says so (FEAT-400), not its ring
   : !dialogueSystem.has('tut-handover') ? 'mom'
   : !dialogueSystem.has(DLG.larryPack) ? (!_packOnBoard() ? 'pack' : dialogueSystem.has('tut-abandon') || !_tutJobOk() ? 'larry' : 'offer')
   : dialogueSystem.has('tut-katie') ? 'home'
@@ -5525,12 +5526,13 @@ function _tossPack () {
 }
 
 /** FEAT-184 stage 4: the worst day's spare is flat — the jalopy's own, or one granted for the evening. Made so when the
- *  flat happens, so a skip before it never touches the spare. Remembers which, for _undoWorstDay. */
-let _eveSpare = null   // { granted } once the spare was made flat
+ *  tutorial's drive starts (FEAT-400: the inventory never reads "holding air" first), and again at the flat in case it was
+ *  lost since. Remembers a granted one, for _undoWorstDay. */
+let _eveSpare = null   // { granted } once the spare was made flat (not saved: after a resume it reads as the jalopy's own)
 function _flatSpare () {
   let i = inventorySystem.list().findIndex(r => r.id === 'spareTire'), granted = false
   if (i < 0 && inventorySystem.grant('spareTire', 1, null, 'tutorial') === 'taken') { i = inventorySystem.list().findIndex(r => r.id === 'spareTire'); granted = true }
-  if (i >= 0) { inventorySystem.amend(i, { flat: true }); _eveSpare = { granted } }
+  if (i >= 0) { inventorySystem.amend(i, { flat: true }); _eveSpare = { granted: granted || !!_eveSpare?.granted } }
 }
 
 /** FEAT-184 (owner: "Skipping the tutorial should completely clear it"): a skip mid-evening puts back what the worst day
@@ -5544,8 +5546,8 @@ function _undoWorstDay () {
     vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * RANGER_PARAMS.fuelStartFrac
   }
   if (_eveFlat) damageModel.flat[0] = false
-  const i = _eveSpare ? inventorySystem.list().findIndex(r => r.id === 'spareTire' && r.flat) : -1
-  if (i >= 0) { if (_eveSpare.granted) inventorySystem.take(i); else inventorySystem.amend(i, { flat: false }) }
+  const i = inventorySystem.list().findIndex(r => r.id === 'spareTire' && r.flat)
+  if (i >= 0) { if (_eveSpare?.granted) inventorySystem.take(i); else inventorySystem.amend(i, { flat: false }) }
   _evePump = null; _eveFlat = false; _eveTowed = false; _eveSpare = null
   if (_dayStop() === 'snack') _setWaypoint(null)   // FEAT-288 P3b: the pin Katie's map beat had you drop on the station
   if (missionSystem.mission?.noFail) missionSystem.exit()   // FEAT-395: her job in hand goes with the tutorial
@@ -5963,6 +5965,7 @@ function _playTutorial () {
   // DEC-238: the starting pack is Larry's old one, at mom's until her errand (DEC-305).
   const pi = inventorySystem.list().findIndex(r => r.id === 'pack')
   if (pi >= 0) inventorySystem.remove(pi)
+  _flatSpare()
   _syncTutCard()
   if (TUT_SEED_RETURNS && !_returnSeed) _returnSeed = _resolveSeed('')
   // FEAT-403 (DEC-775): no card here — the first drive's prompts and mom's call are _firstDrive's
@@ -6915,7 +6918,7 @@ pad.atRest = () => !!vehicleState.parked || Math.hypot(vehicleState.velocity.x, 
 /** One physics step of an open pump. Handbrake down (or leaving story mode) settles the sale. */
 function _stepFuelStop (dt) {
   if (!fuelStop.isOpen) return
-  if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; _tut('tut-fillup') }
+  if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; if (!dialogueSystem.active) _tut('tut-fillup') }   // FEAT-400: never queued behind her gas call, to land after the $3 is spent (the pump's own line says it meanwhile)
   if (!vehicleState.parked || !storySystem.isActive()) { _settlePump(); return }
   fuelStop.step(dt, _fHeld, vehicleState.fuel, RANGER_PARAMS, _pumpWallet())   // DEC-719: the tutorial's pump stops at mom's $3
   switch (fuelStop.event) {
@@ -7418,7 +7421,7 @@ function _updateParkTriggers (zParked = false) {
     if (pump && (pulled || _towOwed || _shopAfterHand)) {
       _towOwed = _shopAfterHand = false
       fuelStop.open(pump.id, _pumpPrice(pump), inventorySystem.cans())   // the cans fill on the same counter
-      _tut('tut-fuel')   // FEAT-147
+      if (!dialogueSystem.active) _tut('tut-fuel')   // FEAT-147; FEAT-400: with her gas call still up it would wait and say "fill up here" after the $3 is spent
     }
     if (poiEl) {
       poiEl.style.display = fuelStop.isOpen ? 'none' : 'block'
@@ -9076,7 +9079,7 @@ function _updateJobBlock () {
   _hudText(band[1], card.sentence[0].t)
   _hudText(document.getElementById('jb-due'), _jobDueText)
   const pay = card.rows.find(r => r.label === 'Pays' || r.label === 'Bundle')
-  _hudText(document.getElementById('jb-pays'), pay?.value ?? '')
+  _hudText(document.getElementById('jb-pays'), pay?.live ?? pay?.value ?? '')
   if (!_jbDetails) return
   // The sheet is the offer card's own table minus the board's clocks, with the live due time written into its row (a 1 Hz
   // rewrite of the whole sheet would drop the hover on its expand boxes).

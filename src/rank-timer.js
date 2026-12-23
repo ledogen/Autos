@@ -74,7 +74,7 @@ export const RANK_TIMER_PARAMS = {
     // to the end of the job. A paper round has no one goal, so it keeps appearS.
     nearFrac:   0.25,
     nearMinM:   400,    // m
-    beatS:      1.4,    // s — how long the "bonus lost" / "too slow" beat holds on screen
+    beatS:      3,      // s — how long the "bonus lost" / "too slow" beat holds on screen
     // The heartbeat (FEAT-87, back by DEC-627) [owner, 2026-10-01: "slow and mild leading into fast, stronger
     // pulsing right before breakaway"; top 140 bpm, 2026-10-02]: ONE oscillator whose frequency ramps with
     // intensity² and whose peaks fire the kick. No randomness.

@@ -40,7 +40,7 @@
 //  14. IMPORT DISCIPLINE — the board imports only its tables, requisition.js and economy.js, and never
 //      reads Math.random.
 import { readFileSync } from 'node:fs'
-import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, rewardValue, windowPick, PAY_UP, PAY_DOWN } from '../src/offer-board.js'
+import { OfferBoard, gateText, formatGameDuration, formatDue, personLabel, stockPrice, gateLine, giverLine, REWARD_LIST, pickReward, rewardsIn, itemCost, rewardValue, windowPick, PAY_UP, PAY_DOWN, PAY_SITE } from '../src/offer-board.js'
 import { ITEMS } from '../data/items.js'
 import { STOCK_WEIGHT } from '../data/stock-weights.js'
 import { GIVER_LINES, GIVER_LINE_P, THINGS, REWARD_CATS, RARE_PULL, BONUS_CHANCE, TRAITS, TRAIT_COUNT_WEIGHTS, DEADLINE_SLACK, SOURCES, BUDGET_JOBS, EXPIRY_NOISE, HAUL_STOCK, HAUL_STOCK_PRICE, HAUL_BUNDLE_KG, HAUL_PAY_PER_BUNDLE, HAUL_PAR_SLACK, ITEM_COST_FRAC, REWARD_WINDOW_LO, REWARD_WINDOW_HI } from '../data/offers.js'
@@ -347,7 +347,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('a demolition card names its count in the sentence, no smash line (FEAT-256), states no deed line (DEC-822) and the gate as a time letter (FEAT-267), its time limit is par × 2.25, and its pay line says the base is paid per target, the tip on time (DEC-403)',
         /needs \d+ /.test(card?.sentence.map(x => x.t).join('')) && !/\{n\}/.test(card?.sentence.map(x => x.t).join(''))
             && !card.facts.some(t => /smash/.test(t)) && card.deed === null   // DEC-822: the bar draws the rule
-            && /^\$[\d.]+ – \$[\d.]+: base per target, tip on time$/.test(card.rows.find(r => r.label === 'Pays')?.value)   // DEC-403
+            && /^\$[\d.]+ – \$[\d.]+$/.test(card.rows.find(r => r.label === 'Pays')?.value) && card.rows.find(r => r.label === 'Pays').effects === PAY_SITE   // DEC-403
             && /^\d+ targets · pays: \$[\d.]+-\$[\d.]+$/.test(card.facts[0])   // FEAT-359
             && gateLine('B', 'demolition', 1) === 'if B or better' && DEADLINE_SLACK.demolition === 1.25,
         JSON.stringify(card && { facts: card.facts, deed: card.deed, rows: card.rows }))

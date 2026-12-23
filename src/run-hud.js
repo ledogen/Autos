@@ -272,7 +272,7 @@ export function _updateRankTimer () {
     E.root.classList.remove('rt-lost', 'rt-slow')
     void E.root.offsetWidth    // restart the CSS animation if a beat is already playing
     E.root.classList.add(f.lost ? 'rt-lost' : 'rt-slow')
-    E.beat.textContent = f.lost ? 'bonus lost' : 'too slow'
+    E.beat.textContent = `${f.lost ? 'Bonus lost' : 'Too slow'}, job still pays`
     if (f.lost) E.gate.classList.add('lost')
     _rtBeatT = now + RT.beatS
   } else if (_rtBeatT && now >= _rtBeatT) {

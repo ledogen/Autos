@@ -353,6 +353,7 @@ export class ServiceScreen {
   update () {
     if (!this.isOpen) return
     if (!this.vehicleState.parked) { this.close(); return }
+    if (this._head !== this._headHtml()) this.render()   // FEAT-400: the wallet or the clock moved under the open card (the last paycheck)
     // FEAT-411: the room left of the card, for the dyno panel (CSS above). Rects are viewport px; / the zoom (rect over layout
     // width) gives the card's own px. On change only: no style write per frame.
     const r = this.card.getBoundingClientRect(), free = Math.round(r.left / (r.width / (this.card.offsetWidth || r.width || 1)))
@@ -526,9 +527,13 @@ export class ServiceScreen {
     this.close(); then()
   }
 
+  /** The card head's wallet and clock. */
+  _headHtml () { return `$${formatMoney(this.service.money())}<br><span class="sv-clock">${formatDue(Math.floor(this.nowH() * 60) / 60)}</span>` }
+
   render () {
     if (!this.isOpen) return
     const s = this.service
+    this._head = this._headHtml()
     const jobs = this.jobs()
     this.card.classList.toggle('choose', !!this.choosing)
     if (this.choosing) {
@@ -541,7 +546,7 @@ export class ServiceScreen {
     const [lines, foot] = this._cart(), top = this.card.querySelector('.sv-body')?.scrollTop ?? 0, cartTop = this.card.querySelector('.sv-cartlines')?.scrollTop ?? 0
     this.card.innerHTML = `<div class="sv-cols"><div class="sv-main">`
       + `<div class="sv-body"><div class="sv-head"><span class="sv-title">${this.name}${this.store ? '' : ' · service'}</span>`
-      + `<span class="sv-wallet">$${formatMoney(s.money())}<br><span class="sv-clock">${formatDue(Math.floor(this.nowH() * 60) / 60)}</span></span>`
+      + `<span class="sv-wallet">${this._head}</span>`
       + `</div>`
       + `<div class="sv-tabs">${this.store ? tab('shop', 'Shop') : tab('maint', 'Maintenance') + tab('shop', 'Shop')}</div>`
       + (this.tab === 'maint' ? this._maintenance() : this._shop())

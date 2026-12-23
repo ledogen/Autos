@@ -142,7 +142,7 @@ for (const [name, c] of cards) if (c.until) ok(untils.has(c.until), `${name}: un
 // first stop; her $3 lands on the card that names it; every other pump of the day is shut.
 ok(/if \(stop === 'mom' && _evePump && !_evePump\.done && dialogueSystem\.has\(DLG\.momCall\)\) _tut\('tut-gas'\)/.test(mainSrc), "DEC-776: mom's gas call follows her first call, on the way")
 ok(DLG.TUT['tut-gas'].every(c => c.live && c.phone) && DLG.TUT['tut-gas'].filter(c => c.pays === 'gas').length === 1 && !DLG.TUT['tut-gas'].at(-1).holds, 'DEC-777: the gas call is live, one card pays, it hangs up')
-ok(/: _evePump && !_evePump\.done && dialogueSystem\.has\('tut-gas'\) \? 'pump'[^\n]*\n  : !dialogueSystem\.has\('tut-handover'\) \? 'mom'/.test(mainSrc), 'DEC-776: the pump is the stop before her door')
+ok(/: _evePump && !_evePump\.done && _gasCallPaid\(\) \? 'pump'[^\n]*\n  : !dialogueSystem\.has\('tut-handover'\) \? 'mom'/.test(mainSrc), 'DEC-776: the pump is the stop before her door')
 ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
 ok(!('tut-snackcamp' in DLG.TUT) && !/pump: 10/.test(mainSrc), 'the old send-off card and the pump stamp are gone')
 ok(/onWaypoint: \(p\) => [^\n]*_tutWaypointOk\(p\) && _setWaypoint\(p\)/.test(mainSrc), 'main.js: every waypoint drop passes _tutWaypointOk')

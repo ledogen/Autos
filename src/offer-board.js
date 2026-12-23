@@ -157,6 +157,8 @@ const fragileOf = (thing) => thing.family === 'fragile'
 
 /** DEC-821 (owner's sketch): what moves the pay, under the range. */
 export const PAY_UP = '+ + speed', PAY_DOWN = '− − damage'
+/** FEAT-400: a demolition's own lines (DEC-403): the base is a share a target; the tip's one clock runs from accept to the last target. PLACEHOLDER words. */
+export const PAY_SITE = ['+ base per target', '+ + speed: one clock, drive and targets']
 
 /** "S only" / "A or better" — how a card states a rank gate. */
 export function gateText (gate) { return gate === 'S' ? 'S only' : `${gate} or better` }
@@ -1095,9 +1097,9 @@ export class OfferBoard {
         // R-20 (owner, 2026-10-24): the range and what moves it. DEC-821 (owner, 2026-12-22): "show the pay range, then say
         // plus plus speed and a minus minus damage underneath the range" — `effects`, one line each. A haul reads as a trade: "Bundle costs $0.25 · sells for $0.50 – $1.00 by speed".
         const payRow = !range ? null
-            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed` }
-            // DEC-403: a demolition base is paid a share per target as each falls; the tip is time alone. PLACEHOLDER words.
-            : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}: base per target, tip on time` }
+            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed`,
+                live: `${money(range.base)} – ${money(range.max)} a bundle` }   // the job block's one line (main.js _updateJobBlock)
+            : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}`, effects: PAY_SITE }
             : { label: 'Pays', value: `${money(range.min)} – ${money(range.max)}`, effects: lines ? [PAY_UP, PAY_DOWN] : [PAY_UP] }
         // FEAT-359 (owner, 2026-12-03): the map card's body is four lines in one order — distance (set larger),
         // the facts (haul: bundles, cost, profit; the rest: what is carried and what it pays), the clocks, the deed.
@@ -1113,7 +1115,7 @@ export class OfferBoard {
             facts.push([sp.fragile?.tierName,
                 sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : formatMass(sp.massKg),
                 payRng ? `pays: ${payRng}` : sp.family === 'papers' ? 'planning the route…' : null].filter(Boolean).join(' · '))
-            if (payRow?.effects) facts.push(payRow.effects.join(' · '))   // DEC-821: the same words under the map card's range
+            if (payRow?.effects) facts.push(sp.targets ? PAY_SITE[1] : payRow.effects.join(' · '))   // DEC-821: the same words under the map card's range (a line holds ~46 characters: a site's clock alone)
         }
         // The clocks ride their OWN line (BUG-162: a haul shows both). A never-expiring offer (Larry's) shows no
         // board timer (owner, 2026-10-07). R-10: the board clock is how long the offer stays POSTED; the other is the
@@ -1144,7 +1146,8 @@ export class OfferBoard {
             !lead && sp.family !== 'papers' && { label: 'Load', value: formatMass(sp.massKg) },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
-            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText }].filter(Boolean)
+            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText,
+                detail: `earn it and you choose: take it and ${money(itemCost(sp.bonus.rewardId))} comes off this job's pay, or leave it and keep the full pay` }].filter(Boolean)
         // FEAT-148: who receives it, by first name ("Deb, Nadia and Earl" on a multi-drop), for a line's [name].
         const names = (route?.stopIds ?? [route?.endPoiId]).map(id => this.people(id)[0]?.first)
         const receiver = names.every(Boolean) ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : null

@@ -1067,24 +1067,12 @@
       -webkit-mask: var(--fade); mask: var(--fade); }   /* the tape fades at the edges, the pips' line does not */
     #rank-timer.rt-deeds .sc { height: 46px; }
     #rank-timer:is([data-at=C], [data-at=D]) #rt-pip, #rank-timer[data-at=D] #rt-half { opacity: 0.45; text-decoration: line-through; }
-    /* The beat: a flash over the view plus a word, played once when the bonus gate or the C/D line goes past. */
-    #rank-timer .rt-beat {
-      display: none;
-      position: absolute; inset: 0;
-      align-items: center; justify-content: center;
-      font-weight: bold; font-size: 14px; letter-spacing: 3px; text-transform: uppercase;
-      color: var(--text-bright);
-      text-shadow: 0 0 6px #000, 0 0 2px #000;
-    }
-    #rank-timer.rt-lost .rt-beat, #rank-timer.rt-slow .rt-beat {
-      display: flex;
-      animation: rt-flash 1.4s ease-out forwards;   /* RANK_TIMER_PARAMS.beatS */
-    }
-    @keyframes rt-flash {
-      0%   { background: rgba(255, 255, 255, 0.95); color: #000; text-shadow: none; letter-spacing: 6px; }
-      18%  { background: rgba(255, 70, 50, 0.85); color: var(--text-bright); text-shadow: 0 0 6px #000, 0 0 2px #000; letter-spacing: 3px; }
-      100% { background: rgba(255, 70, 50, 0); color: rgba(255, 255, 255, 0); text-shadow: none; }
-    }
+    /* The beat: one plain line in the scroller's place (FEAT-400: a stamp over the letters left neither readable), for
+       RANK_TIMER_PARAMS.beatS once the bonus gate or the C/D line goes past. */
+    #rank-timer .rt-beat { display: none; position: absolute; inset: 0; align-items: center; background: var(--r-paper);
+      font: 700 14px var(--font); white-space: nowrap; color: var(--bad-text); }
+    #rank-timer:is(.rt-lost, .rt-slow) .rt-beat { display: flex; }
+    #rank-timer:is(.rt-lost, .rt-slow) .sc-v { -webkit-mask: none; mask: none; }
 
     /* FEAT-53: payout / good-deeds line on the mission result card (and FEAT-61's route card). */
     #mission-panel .mp-pay, #paper-panel .mp-pay { font-size: 18px; color: var(--money); }
