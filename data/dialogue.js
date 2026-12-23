@@ -232,11 +232,11 @@ export const TUT = {
         + `Take the job with <span class="kc-kb"><span class="dlg-key">Enter</span></span><span class="kc-pad"><span class="dlg-key">A</span></span>.` }],
     // …under way (data/tutorial.js DRIVE_CALLS says when): dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's
     // (gamepad.js: J twice parked, or the B list's last row), and dropping is locked in the tutorial (src/tut-gate.js).
-    // DEC-835: a live card, read on the move like the calls.
-    'tut-abandon': [{ speaker: 'Mom', live: true, hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
+    // DEC-835: her call on the way there, read on the move; she stays on the line for the next one.
+    'tut-abandon': [{ speaker: 'Mom', phone: true, live: true, holds: true, hi: ['#job-block'], text: `Just so you know, if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
         + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job, then <span class="dlg-key">A</span>.</span>` }],
     // …and further on, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
-    'tut-details': [{ speaker: 'Mom', until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
+    'tut-details': [{ speaker: 'Mom', phone: true, answered: true, until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
         text: `Forget where you're going? <span class="kc-kb">Press <span class="dlg-key">N</span></span><span class="kc-pad">Hold <span class="dlg-key" data-pad="menu">B</span> and pick job details</span> to see the job again.` }],
     'tut-pickup': [{ speaker: 'Mom', until: 'pickup', allow: [], hi: ['#poi-prompt'], quest: 'pack', text: `<span class="dlg-key">Park</span> next to it and `
         + `<span class="kc-kb">press <span class="dlg-key">G</span></span><span class="kc-pad">press <span class="dlg-key">D-pad ↓</span></span> `

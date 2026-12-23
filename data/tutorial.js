@@ -83,9 +83,9 @@ export const FIRING_CAM = { radius: 16, lift: 2, swing: 0.35, rate: 0.05, resume
 // pace (DEC-804); a resume further along than that goes without it. Spaced so no drive goes 90 s in silence at the test bot's
 // pace (test/tut-gate.mjs section 7). All [DEFAULT].
 export const DRIVE_CALLS = {
-    mom: [['tut-callrank', 40], ['tut-calldeeds', 1700]],
+    mom: [['tut-callrank', 600], ['tut-calldeeds', 2000]],
     larry: [['tut-abandon', 950], ['tut-details', 1900]],
-    camp: [['tut-picnic', 40]],
+    camp: [['tut-picnic', 300]],
 }
 export const CALL = { kmh: 90, spareM: 200 }
 /** Is a drive's call due: `goneM` of the leg behind, `leftM` of road to the stop, `callS` the call's length in seconds, its `atM`. */
