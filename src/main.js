@@ -2730,9 +2730,11 @@ const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s
 // when the markup is the same, and the frame then pays a whole-document style recalculation for it (~0.8 ms). The
 // element's serialization is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
 const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
+/** A "park [Space] to …" line for a truck that IS parked: the brake is on, so it has to come off before it can be the answer. */
+const _brakeFirst = (s) => vehicleState.parked ? s.replace(/(^|<br>)park /, '$1release the handbrake, then park ') : s
 /** The POI prompt's text, plus the way off the pad while the truck sits parked there with no window up (park-badge.js
  *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone. */
-const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${s}<span class="pp-leave">${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}</span>` : s)
+const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${_brakeFirst(s)}<span class="pp-leave">${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}</span>` : s)
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
 // D-10: passes mutable RANGER_PARAMS ref so sliders write directly to the object physics.js reads.
@@ -7629,7 +7631,7 @@ function _updateParkTriggers (zParked = false) {
             :                      'not flat'
   _hudHtml(document.getElementById('camp-prompt-text'),
       camp.fast ? campFastLine(camp.fastZone)
-    : site      ? parkPrompt(parked ? 'park again to make camp' : 'park to make camp')
+    : site      ? _brakeFirst(parkPrompt('park to make camp'))
     : moms      ? why
     : onRoad    ? `${why}<br>park on the shoulder to sleep in the truck`
     :             `${why}<br>${parkPrompt('park to sleep in the truck')}`)
