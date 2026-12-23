@@ -51,6 +51,9 @@ None for the owner. Known approximations, for whoever touches this next:
   1.53. The stored slip stops at the curve's peak on every surface, so no surface shows the fall past the peak; gravel's published
   curve has almost none.
 - One surface per tire, read at its hub: a tire half on the shoulder is on one or the other.
+- Older than this ticket: where the story's trim cuts a road at the region wall (20 of 107 roads on one seed) the cut end gets a new
+  id but the road keeps its key, so `edgeParData` asked by the graph's ids misses it and routes a fresh line, with no surface.
+  Harmless today (nothing drives through a stub, and a place on one keeps the old ids); a new caller should go by the key.
 
 ## Links
 DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 answers) · `.planning/story-mode/items.md` § 3g (the tire table)
@@ -68,3 +71,5 @@ DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 ans
 - 2026-12-23: the rule changed from the scoping report's. "Mark a road only if its two ends stay joined by pavement" gave 20 % on
   the untrimmed network, but the story trims the roads that leave the region, and there it stops at 7 to 14 %. A second pass now
   fills the share with roads that only leave the must-reach places joined.
+- 2026-12-23: the bot wove on gravel (45 km/h where the paved road gave 74, 20° of body slip): the softer tire answers later. It now
+  aims ahead by the ratio of the let-go angles (1.4×): 65 km/h and 8° on Standard, 70 km/h on All-terrain.
