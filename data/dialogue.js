@@ -233,7 +233,7 @@ export const TUT = {
     // …under way (data/tutorial.js DRIVE_CALLS says when): dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's
     // (gamepad.js: J twice parked, or the B list's last row), and dropping is locked in the tutorial (src/tut-gate.js).
     // DEC-835: her call on the way there, read on the move; she stays on the line for the next one.
-    'tut-abandon': [{ speaker: 'Mom', phone: true, live: true, holds: true, hi: ['#job-block'], text: `Just so you know, if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
+    'tut-abandon': [{ speaker: 'Mom', phone: true, live: true, holds: true, hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
         + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job, then <span class="dlg-key">A</span>.</span>` }],
     // …and further on, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
     'tut-details': [{ speaker: 'Mom', phone: true, answered: true, until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
