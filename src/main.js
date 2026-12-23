@@ -5725,12 +5725,12 @@ function _eveningBeats () {
   const stop = _dayStop(), vp = vehicleState.position
   if (_morningLeg()) {
     // DEC-835: at her table (a truck that left it is guided back, _eveTarget): four packed lunches in hand (DEC-426 Q4), eat one,
-    // then the last paycheck — the end (_checkOpeningEnd). DEC-357: woken at 06:30 on her alarm, the meal stamps 07:00, 24 h
-    // after the firing (DEC-159, DEC-299).
+    // then the last paycheck — the end (_checkOpeningEnd). DEC-357: woken at 06:30 on her alarm, and 06:30 it stays until the
+    // lunch is eaten (her card gone, not merely up); the meal stamps 07:00, 24 h after the firing (DEC-159, DEC-299).
     if (vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) {
       if (!dialogueSystem.has('tut-breakfast') && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')
       _tut('tut-breakfast')
-      if (dialogueSystem.has('tut-breakfast')) { _stampClock('morning'); _tut(DLG.paycheck, PAYCHECK, null, true) }
+      if (dialogueSystem.has('tut-breakfast') && dialogueSystem.current()?.until !== 'lunch') { _stampClock('morning'); _tut(DLG.paycheck, PAYCHECK, null, true) }
     }
   } else if (q && dialogueSystem.has(DLG.played)) {
     _stampClock(stop)
