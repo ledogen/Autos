@@ -125,6 +125,39 @@ after 02:00. A catch-up file and a build went to the PC by Taildrop at 20:35 (`R
 suite, the 300-seed sweep, then playtests back to back. A one-shot check-in at 01:42 sends the final build. Reviews of that
 batch may carry four readers (`tools/extra-readers.mjs` in the session scratchpad adds a racing fan and a casual player).
 
+## 1e. The playtest loop's branch (DEC-834), 12-23
+
+Since the night of 12-22 every playtest fix lands on the branch `loop/playtest-fixes` (its own checkout, a sibling folder
+`CarGame-loop`), NOT on main. The PC plays that branch. The owner is shown its diff, finding by finding, before main takes it.
+Rulings behind it, all on main: DEC-826 story beats back in the alpha, DEC-827 the drum clock starts at the first drum,
+DEC-828 the pad paper-throw hint names the right stick, DEC-829 a tow is sold anywhere, DEC-830 a new stock tire ticks
+"get better tires", DEC-831 a reload during the final mission ends the attempt aloud, DEC-832 portraits, DEC-833 shorter card
+runs and tutorial, DEC-835 the tutorial's target is 20 minutes, DEC-836 static low-poly people, DEC-837 more knockable
+things, DEC-838 road surfaces. On main since 1d: W4 the result card's "28 s off a B" and its wording (7b543bc5), DEC-828's
+hint (54ac9782), DEC-830's goal tick (d8d0b28d, 3b59b406).
+On the branch, in order:
+- 13 more job-giver openers (ef6855c0, `[DEFAULT]`, the agent's words in the game's voice).
+- B1 story beats (f50b90d0): `src/story-beats.js`, `BEATS` in `data/dialogue.js`. Larry on the first job, Katie on the second
+  morning, the sixth deed and the road up, the foreman at the camp, shopkeeper lines. 14 lines are drafts.
+- R1 the final mission and a reload (f8d7b502): save field `boss`; Continue ends the attempt with a toast.
+- P1 portraits (fe17b1fb, 2052df61): `assets/models/src/portraits.py`, 26 PNGs, `src/portraits.js`. The foreman wears a pool
+  face. A second pass is open: long necks, dark faces under hats, one pose.
+- W5 the drum clock (2d7c78a1): the rank clock runs from the first cluster to the last with a halt priced at each; the
+  playtest's site reads S 70 s, A 76 s, B 85 s, C 107 s; a finished demolition D keeps its 25 % tip. Every other timed job
+  still loses the tip past ratio 1.348, which DEC-572's words do not say: open.
+- Checks: the PC's full suite on 2052df61, all 234 gates green (01:18). The Mac's `cdp-smoke` on 2052df61 FAILED at step
+  "papers" (the fake pad did not roll the truck); lane R1 is on it (its reload step is the suspect). No smoke has passed on
+  the branch yet.
+- In flight: TC the tutorial's lose-nothing cuts (173 s, report `wip/audit/t2-tutorial-budget.md`); A1 fifteen knockable
+  props (sheet `wip/polish/a1/sheet.png`; untagged, so the world does not place them yet); RS1 road surfaces, slices 1 to 3
+  of `wip/audit/rs0-road-surfaces.md` (asphalt that shows its age; gravel and dirt on about 20 % of the network with their
+  own grip and par).
+- Waiting on the owner: the three Step B tutorial cuts (end at Mom's breakfast; peanuts at the first gas stop; Larry teaches
+  the map); the gravel grade limit (20 % taken); wheel mass (18 kg a corner, a real one is 35 to 60); bumps finer than the mesh.
+- The PC session is named "Orchestrator instructions" (the old one is lost). It started at 00:57 on the owner's word in its
+  window: suite, then the 300-seed sweep (due about 02:50), then one-hour playtests back to back until 17:30. It holds
+  anything new for the owner's yes in its own window.
+
 ## 2. Release (after the builds land)
 
 | Step | Who | Status |
