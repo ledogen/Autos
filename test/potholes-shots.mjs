@@ -3,7 +3,8 @@
 // old-road.png: the chase view up the stretch with the most holes near the spawn; chipped.png / sunk.png: one hole of each kind from
 // 3 m, with chipped-low / sunk-low across the deck (a crack or a leak at the refined quads shows there); new-road.png: new asphalt.
 import { mkdirSync } from 'node:fs'
-import { launchChrome, connect, until, sleep, jsOrThrow, screenshot, startVite, freePort } from './lib/cdp.mjs'
+import { launchChrome, connect, until, sleep, screenshot, startVite, freePort } from './lib/cdp.mjs'
+import { pageCtl } from './lib/story-boot.mjs'
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d
 const OUT = arg('out', null), SEED = arg('seed', '2468999461')
@@ -12,7 +13,7 @@ mkdirSync(OUT, { recursive: true })
 const HTTP = await freePort(), CDP = await freePort()
 await startVite(new URL('..', import.meta.url).pathname, HTTP)
 const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,900', extraArgs: ['--disable-audio-output'] })
-const client = await connect({ port: CDP }), js = e => jsOrThrow(client, e), errors = []
+const client = await connect({ port: CDP }), { js } = pageCtl(client), errors = []
 client.on('Runtime.consoleAPICalled', p => { if (p.type === 'error') errors.push(p.args.map(a => a.value ?? a.description).join(' ')) })
 client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text))
 const shot = (n) => screenshot(client, `${OUT}/${n}.png`)
