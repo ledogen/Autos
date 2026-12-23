@@ -53,9 +53,10 @@ The cost is the body's own damping, 0.34 / 0.45 down to 0.17 / 0.20. The strut d
 
 **Follow-on, wants the owner's drive: the damper retune.** Nothing was changed for it.
 
-**Open: tire pops rose and the one number that holds them is the owner's.** The heavier wheel squeezes the tire onto the rim harder.
+**Tire pops rose; `rimPinchRoadMult` 24 → 36 holds them (DEC-847, draft, awaiting the owner).** The heavier wheel squeezes the tire onto the rim harder.
 Nearly all the extra pops come through `rimPinchRoadMult` (24 × the static wheel load), not the rock's pinch energy. DEC-169 quotes the
-owner on it: "24 and 4 are fine". Not changed. What 36 would do, same samples:
+owner on it: "24 and 4 are fine", approved on the 18 kg wheel. Set to 36 on the branch by the orchestrator; one number to put back.
+Same samples:
 
 | Tire pops, fresh tires | 18 kg | 45 / 65 kg | with 36 |
 |---|---|---|---|
@@ -64,6 +65,7 @@ owner on it: "24 and 4 are fine". Not changed. What 36 would do, same samples:
 | 10–25 cm steps head on (96) | 144 | 204 | 156 |
 | 15–30 cm holes (96) | 96 | 102 | 95 |
 | Landings from 0.5–10 m (72) | 48 | 36 | 36 |
+| Rubble heaps rammed at 10 m/s (40) | 4 | not run | 1 |
 
 ## Tracker
 - [x] Slice 1: asphalt you can read.

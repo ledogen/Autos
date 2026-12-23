@@ -547,14 +547,17 @@ export const DAMAGE_PARAMS = {
   //   · A ROAD rim strike past rimPinchRoadMult pinch-flats an inflated tire, at any condition (the
   //     carcass bottomed on the flange hard enough to cut it). Before this a fresh tire could never pop
   //     on a landing (the bump-stop puncture curve stops at punctureCond), so a 7–10 m drop bent, then
-  //     wrote off, the wheel with the tire still holding air. 24 is the old onset of wheel damage: what
+  //     wrote off, the wheel with the tire still holding air. 24 (36 since DEC-845) is the old onset of wheel damage: what
   //     used to start bending the rim now pops the tire instead.
   //   · rimInflatedMult raises BOTH yields while the tire holds air, so the wheel survives every strike
   //     the tire survives and a margin past it. On rocks too: the rim used to yield (≈85 kN) below the
   //     hazard pop (≈100 kN). The overload scales (rimFull*) are unchanged.
   // A strike is priced on the state it struck in: the pinch that pops the tire is still priced as an
   // inflated strike (the air leaves after the hit, not during it).
-  rimPinchRoadMult: 24,   // x static wheel load (≈80 kN, a 7 m drop): a road rim strike pinch-flats an inflated tire
+  // 24 → 36, DEC-847 (draft, awaiting the owner): re-pinned for the real unsprung mass (DEC-845), outcome held. The owner's 24
+  // (DEC-169) was approved on an 18 kg wheel; a 45–65 kg one squeezes the tire onto the rim harder. Pops in the rock census
+  // (2970 strikes): 119 on the 18 kg wheel, 204 on the real one at 24, 126 at 36.
+  rimPinchRoadMult: 36,   // x static wheel load (≈120 kN): a road rim strike pinch-flats an inflated tire
   rimInflatedMult:  2,    // x both rim yields while the tire holds air (road ≈160 kN, debris ≈170 kN)
   // BUG-160 (owner, 2026-11-14, DEC-169): "wheels do not seem to take damage from impacts unless the tire lets go …
   // i wouldnt mind some wheel damage triggering 50% above the amount of energy as it takes to damage the springs".
