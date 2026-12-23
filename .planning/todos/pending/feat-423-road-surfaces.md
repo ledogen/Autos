@@ -28,10 +28,31 @@ The build plan is the scoping report's (RS0, 2026-12-23): six slices, ordered by
 5. Washboard and ruts.
 6. Potholes with geometry (FEAT-106).
 
+### Unsprung mass (DEC-845, before slice 4)
+A corner's unsprung mass went from 18 kg to **45 kg front, 65 kg rear**, from a parts estimate (table at `wheelMass` in
+`data/ranger.js`; range 40–55 and 55–80). Total mass (1432 kg on the tires) and axle loads did not move: the added part
+(`carrierMassFront/Rear`) was always inside `mass`, and `src/suspension.js` now lets it move with the hub instead of the body.
+
+| | before | now | a real light truck |
+|---|---|---|---|
+| Wheel hop, front / rear | 13.7 / 13.7 Hz | 8.7 / 7.2 Hz | 8–12 Hz |
+| Hop damping ratio | 1.62 / 1.78 | 1.02 / 0.94 | 0.2–0.4 |
+| Ride, front / rear | 1.30 / 1.43 Hz | 1.35 / 1.56 Hz | 1.2–1.8 Hz |
+| 10 cm × 1 m hole, peak load at 30/60/90 km/h | 10.5 / 10.6 / 11.4 kN | 12.6 / 12.2 / 13.4 kN | |
+| 20 cm × 2 m hole, rim contact | none | at 30 and 60 km/h (37 kN) | |
+| Load swing, D road at 90 km/h, front / rear | 26 / 28 % | 29 / 35 % | |
+| Rock strikes that pop a tire (`census-rock-strike --big`) | 119 of 2970 | 204 of 2970 | |
+
+**The wheel still does not ring**, because the dampers are firm: the struts give 3500 / 4000 N·s/m and the tire 1500. A real truck
+is near 1800 at the wheel, and rubber is nearer 100–300. At 1800 the hop damping is 0.67 / 0.56, and 0.43 / 0.36 with a 300 tire.
+The cost is the body's own damping, 0.34 / 0.45 down to 0.17 / 0.20. The strut dampers were tuned for body pitch, not for the
+18 kg wheel, so they were left alone. Softening them is a ride retune that wants a drive.
+
 ## Tracker
 - [x] Slice 1: asphalt you can read.
 - [x] Slice 2: gravel and dirt roads exist.
 - [x] Slice 3: loose roads grip less, and par knows.
+- [x] Real unsprung mass (DEC-845).
 - [ ] Slice 4: the basic bumps.
 - [ ] Slice 5: washboard and ruts.
 - [ ] Slice 6: potholes with geometry (FEAT-106).
@@ -73,3 +94,4 @@ DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 ans
   fills the share with roads that only leave the must-reach places joined.
 - 2026-12-23: the bot wove on gravel (45 km/h where the paved road gave 74, 20° of body slip): the softer tire answers later. It now
   aims ahead by the ratio of the let-go angles (1.4×): 65 km/h and 8° on Standard, 70 km/h on All-terrain.
+- 2026-12-23: DEC-845 built (lane WM), gate `unsprung-mass`. Nobody has driven it.
