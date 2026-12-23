@@ -6692,7 +6692,7 @@ let _prevParkedForPoi = true
 // lift with the prompt up and no screen. So the tow's answer is owed until the pump or the shop takes it, or the
 // brake comes off. It answers only those two: an ordinary pull anywhere else is untouched.
 let _towOwed = false
-let _shopAfterHand = false   // BUG-313 (DEC-051): a job stop's hand-over just took the brake pull; the place's own pump/shop opens right after it
+let _shopAfterHand = false   // BUG-313 (DEC-051): a job stop's hand-over just took the brake pull; the place's own pump/shop opens HAND_BEAT_S after it
 let _shopAfterCard = false   // BUG-195: parked through a result card, the shop owed once it is put away
 
 // FEAT-102: the fetch prompts. "park to acquire mission item" in reach of the pickup; after the
@@ -6702,6 +6702,7 @@ let _shopAfterCard = false   // BUG-195: parked through a result card, the shop 
 // then "next stop: …!".
 let _fetchHomeMsg = null, _fetchHomeUntil = 0
 const FETCH_HOME_MSG_S = 4
+const HAND_BEAT_S = 2   // of those, the seconds before the stop's pump / shop opens over it: time to read it, or to drive on and never open it [DEFAULT]
 function _updateFetchPrompt (poiEl, pulled) {
   const now = performance.now()
   const pickIds = missionSystem?.pickupPoiIds() ?? []
@@ -6715,7 +6716,7 @@ function _updateFetchPrompt (poiEl, pulled) {
     if (near && pulled && missionSystem.acquire(pq.id)) {
       _shopAfterHand = true
       if (at?.min) daySystem.advanceMinutes(at.min)   // the tire change — on the job's timer too; _planOffer put it in par
-      _fetchHomeMsg = `${at ? `${at.done} — ` : ''}${j.fetch ? 'get back to' : 'next stop:'} ${_legLabel(j, missionSystem.curLeg())}!`
+      _fetchHomeMsg = `${at ? `${at.done} — ` : j.fetch ? '' : 'handed over — '}${j.fetch ? 'get back to' : 'next stop:'} ${_legLabel(j, missionSystem.curLeg())}!`
       _fetchHomeUntil = now + FETCH_HOME_MSG_S * 1000
     } else if (near) {
       if (poiEl) { poiEl.style.display = 'block'; _poiHtml(poiEl, parkPrompt(at?.park ?? (j.fetch ? 'park to acquire mission item' : 'park to hand it over'))) }
@@ -7474,7 +7475,8 @@ function _updateParkTriggers (zParked = false) {
   const fetchSays = _updateFetchPrompt(poiEl, pulled)
   const placeAnswers = fuelStop.isOpen || serviceScreen.isOpen || !!_pumpInReach() || !!_serviceInReach()
   _shopAfterHand &&= placeAnswers   // no pump or shop at this stop
-  if (fetchSays === 'pickup' || (fetchSays === 'msg' && !placeAnswers)) {
+  const handBeat = _shopAfterHand && performance.now() < _fetchHomeUntil - (FETCH_HOME_MSG_S - HAND_BEAT_S) * 1000   // the clock is running: the message first
+  if (fetchSays === 'pickup' || (fetchSays === 'msg' && (!placeAnswers || handBeat))) {
     damageScreen.blocked ||= poiEl?.style.display === 'block'   // at the pickup: the brake is the fetch's
     if (campRow) campRow.style.display = 'none'
     return
