@@ -97,3 +97,6 @@ Of 3028 roads 16 changed; over 40 %: 18 to 6; over 30 %: 61 to 59; none got stee
 - 2026-12-23: lanes 1, 2, 3 and 5 built. World fingerprint identical to the base; the tutorial's layout and exit identical.
 - 2026-12-23: the 78 seeds that failed a touched check: 0 still fail one (3 keep a grade fault, lane 4). 20 fresh random seeds
   clean. 67 affected gates green. The first 300-seed sweep has not been rerun whole; `cdp-smoke` not run.
+- 2026-12-23: lane 4 built. 115 affected gates green, and the 13 named ones. World fingerprint: one hash of six windows moved (seed 11's
+  profiles: one 80 m road at (−1753, −306), 38.7 to 27.7 %); networks and POIs identical. 20 fresh seeds: 1 road of 3530 changed (40.0
+  to 38.2 %). Tutorial seed: all 168 roads identical; par reads the routed height, not this blend, so no par moves. Not driven, no browser run.
