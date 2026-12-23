@@ -123,7 +123,8 @@ const JN_HOLD_MARGIN = 1.0
 const JN_HOLD_MAX_PLANE = 30.0
 const JN_HOLD_MAX_SURFACE = 60.0
 const JN_ANCHOR_KEEP = 15.0   // m of a T's through piece, from P, that no far-end blend may touch
-const JN_OVER_CEILING = 0.02   // rise/run — BUG-341: a run this far past the 38 % ceiling gets the relief in _applyJunctionBlend (40 %, test/world-sweep.mjs's line)
+const JN_OVER_CEILING = 0.02  // rise/run — BUG-341: a run this far past the 38 % ceiling (40 %) gets a longer junction recovery …
+const JN_HOLD_GIVES = 0.08    // … and one still this far past it (46 %, where the truck stops on a long climb) shorter deck holds
 const APRON_M = 12.5          // m — BUG-326 (DEC-688): a ≥3-way end's first station (7.5–12.5 m out, _v2GradePts) rides the deck's grade
 const BORE_FLOOR_KMAX = 0.04  // 1/m — a tube floor's vertical-curvature line, across its portals too (DEC-542, BUG-273)
 const JN_FADE_IN = 22.0
@@ -13777,27 +13778,31 @@ export class RoadSystem {
                 if (ej.jEnd.is && !ej.jEnd.curve) this._recoverFromHold(arcPos, gradeY, pts, false, hE, RgE, capE, crestHold, ej.jEnd.vNode2, own, deck(ej.jEnd, N - 1, N - 2), part(ej.jEnd, hE, keepS), bore)
             }
         }
-        // BUG-341: where all that still leaves the road past the 38 % ceiling (and past its own solved grade), its height is
+        // BUG-341: where all that still leaves the road past the 38 % ceiling and steeper than it was solved, its height is
         // squeezed between two holds, or into a recovery window too short for it: 13 m in 16 m, 110 %, on seed 213470898
-        // (579, −540). Only such a road is done again, giving way a step at a time: first a recovery that may run to the
-        // other end's hold, then shorter holds, down to the default cutback. The first that gets under the ceiling ships,
-        // else the gentlest.
-        if (relief === null && own && havePts) {
-            const C = this._params.roadV2, capG = (C.gMaxRoad ?? 0.24) + (C.gradeTol ?? 0.14)
-            const over = (y) => {
-                let m = 0
-                for (let i = 1; i < N; i++) { const ds = (arcPos[i] - arcPos[i - 1]) || 1; m = Math.max(m, (Math.abs(y[i] - y[i - 1]) - Math.abs(own[i] - own[i - 1])) / ds > 0 ? Math.abs(y[i] - y[i - 1]) / ds - capG : 0) }
-                return m
+        // (579, −540). Only such a road is done again. First its recovery may run to the other end's hold: that alone
+        // brings most under 40 %, and the shared asphalt stays on one deck. Past JN_HOLD_GIVES the holds give way too, a
+        // step at a time down to the default cutback: the two roads then part in height while their edges still touch, so
+        // only a pitch the truck cannot climb buys it. The gentlest try ships.
+        if (relief !== null || !own || !havePts) return
+        const C = this._params.roadV2, capG = (C.gMaxRoad ?? 0.24) + (C.gradeTol ?? 0.14)
+        const over = (y) => {
+            let m = 0
+            for (let i = 1; i < N; i++) {
+                const dy = Math.abs(y[i] - y[i - 1])
+                if (dy > Math.abs(own[i] - own[i - 1])) m = Math.max(m, dy / ((arcPos[i] - arcPos[i - 1]) || 1) - capG)
             }
-            let best = over(gradeY)
-            if (best > JN_OVER_CEILING) for (const k of [1, 0.75, 0.5, 0.25, 0]) {
-                const y = own.slice()
-                this._applyJunctionBlend(runKey, arcPos, y, null, pts, k)
-                const m = over(y)
-                if (process.env.DBG) console.error(runKey, k, 'was', best.toFixed(3), 'now', m.toFixed(3), hS.toFixed(1), hE.toFixed(1), span.toFixed(0))
-                if (m < best - 1e-3) { best = m; for (let i = 0; i < N; i++) gradeY[i] = y[i] }
-                if (best <= JN_OVER_CEILING) break
-            }
+            return m
+        }
+        // A road still on a sibling's asphalt where the 45 % cap cut its hold has no room of its own to give way in.
+        const roomy = Math.max(ej.jStart.hold || 0, ej.jEnd.hold || 0) <= span * 0.45
+        let best = over(gradeY)
+        for (const k of roomy ? [1, 0.75, 0.5, 0.25, 0] : [1]) {
+            if (best <= (k === 1 ? JN_OVER_CEILING : JN_HOLD_GIVES)) break
+            const y = own.slice()
+            this._applyJunctionBlend(runKey, arcPos, y, null, pts, k)
+            const m = over(y)
+            if (m < best) { best = m; for (let i = 0; i < N; i++) gradeY[i] = y[i] }
         }
     }
 
