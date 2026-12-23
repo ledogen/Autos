@@ -111,10 +111,11 @@ export const slideTarget = text => /reads\s+(wake (?:\d{1,2}:\d\d|[^.,:])+?)(?:,
 // confirm, an offer's accept): pressed when nothing on the card names anything else.
 export const CONFIRM = ['use', 'action', 'pick-do', 'towGo', 'accept', 'continue']
 
-/** The objective's distance in metres, read off the HUD line ("360 ft Drive to Mom's", "1.8 mi Drive …"), or null when none shows. */
+/** The objective's distance in metres, read off the HUD line ("0.4 mi - the gas station", "360 ft Drive to Mom's"), or null when none shows. Lane H4: the dash (DEC-785)
+ *  was not read, so every distance was null and the pump stop was "reached" from the road 0.4 mi off (the 12-22T23 review's wrong pump). */
 export function objectiveLeftM (strings) {
   for (const t of strings ?? []) {
-    const m = /^([\d,.]+)\s*(ft|mi|km|m)\s+[A-Za-z]/.exec(t); if (!m) continue
+    const m = /^([\d,.]+)\s*(ft|mi|km|m)\s+(?:-\s+)?[A-Za-z]/.exec(t); if (!m) continue
     return +m[1].replace(/,/g, '') * { ft: 0.3048, mi: 1609.34, km: 1000, m: 1 }[m[2]]
   }
   return null
@@ -128,6 +129,12 @@ export function objectiveName (strings) {
 export const PARK_REACH_M = 8   // run 2 fix 1: 30 m parked the truck 21 m short, in the lane; the helper (seatPlace) puts it in the spot from here
 /** Farther than this from the objective, a park prompt is only a place on the way (the drive's stop uses the same 80 m). */
 export const PARK_PROMPT_FAR_M = 80
+/** Lane H4: the truck is put at a pump only within this of the objective's own station; farther, the line is driven. */
+export const PUMP_REACH_M = 120
+/** Lane H4: how long a card is read before it is turned: 0.25 s a word (240 words a minute, a person reading to themselves), 1.5 s at least, 8 s at most. */
+export const readMs = t => Math.min(8000, Math.max(1500, 250 * (t ?? '').split(/\s+/).length))
+/** ...and is this card still being read? `upMs` (the page's stamp) is how long its whole text has stood. A truck rolling with nobody steering does not wait: the card owns the brake key. */
+export const stillReading = (d, coasting = false) => !!d && !coasting && (d.upMs ?? Infinity) < readMs(d.text)
 /** A stall in the tutorial: reseat on the GPS line while the tries last, the skip only as a last resort (FEAT-400). */
 // 12-20 (run 18-24-39): never while a card's screen is up (a waiting card over an open map or screen): the seat closes every menu, and
 // run 18-24-39 then pressed the waypoint card's ↑ ↓ N on the road for 4 reseats (8 min) before the skip.
@@ -228,11 +235,12 @@ export function decide (S, tried = new Set()) {
   if (S.pump && wantsFuel(S)) return pick([{ do: 'fill', label: 'F' }, { do: 'key', label: 'Space' }], tried, 'the pump: hold F, then the handbrake off pays')
   if (S.pump && !tried.has('key:Space::')) return pick([{ do: 'key', label: 'Space' }], tried, 'the pump face is up and nothing asks for fuel: handbrake off closes it')
   // FEAT-403 round 2 (DEC-801): her gas call is a live card, so the ask can be the objective line alone
-  const pumpAsk = /\bpump\b/i.test(S.lastCard ?? '') || ((S.strings ?? []).includes('OBJECTIVE') && objectiveLeftM(S.strings) == null)   // at the stop the objective is its action alone, no distance, whatever its words
+  const pumpLeft = objectiveLeftM(S.strings), pumpAsk = pumpLeft == null ? /\bpump\b/i.test(S.lastCard ?? '') || (S.strings ?? []).includes('OBJECTIVE') : pumpLeft < PUMP_REACH_M && /\bpump\b/i.test(S.lastCard ?? '')   // at the stop the objective is its action alone, no distance, whatever its words
   if (pumpAsk && !S.pump && S.tut?.stop === 'pump') return pick([{ do: 'assist', what: 'pump' }], tried, 'the card or the objective said pump gas')
   // run 4 fix 4: a park prompt far from the objective (the pump the lesson just paid at) does not beat the GPS line; near it, or with no line, it does
   { const left = objectiveLeftM(S.strings)
     if ((S.campSite || /\bpark\b/i.test(S.prompt ?? '')) && unparked && !(S.gps && left != null && left > PARK_PROMPT_FAR_M)) return pick([{ do: 'park' }], tried, 'the park prompt: ' + S.prompt) }
+  if (S.makeLocked) return { do: 'wait', why: 'the camp card\'s "make camp" is greyed out while she talks' }   // lane H4: five clicks on it, 12-22
   if (S.screens?.includes('camp-panel')) { const b = (S.buttons ?? []).find(x => x.act === 'camp-make'); if (b) return pick([{ do: 'click', i: b.i, text: b.text }], tried, 'the camp card offers "make camp": the one live button') }   // run 3 fix 4
   if (S.campRow && S.tut?.stop === 'camp' && !S.screens?.length && !tried.has(akey({ do: 'assist', what: 'campsite' }))) return pick([{ do: 'assist', what: 'campsite' }], tried, 'the camp hunt')   // run 3 fix 3: before the GPS line, which won and left toCampsite unrun
   // 12-20: mom's card in the morning says "leave" (the 12-15 run drove against it for 4 min); 3 s with no card, so a card still to come (breakfast) is not left
@@ -307,6 +315,14 @@ export function lineReversed (line, p, fwd) {
   let k = 0; for (let i = 1; i < line.length; i++) if (Math.hypot(line[i].x - p.x, line[i].z - p.z) < Math.hypot(line[k].x - p.x, line[k].z - p.z)) k = i
   const a = line[Math.min(k, line.length - 2)], b = line[Math.min(k + 3, line.length - 1)], tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) * Math.hypot(fwd.x, fwd.z)
   return l > 0 && (tx * fwd.x + tz * fwd.z) / l < -0.5
+}
+/** Lane H4: the line lies behind the truck (over 4 m off it, its nearest point > 120° off the nose): at the pack by Mom's steps the Driving AI
+ *  set off away from the road and tipped on the slope. Seated on the line first. */
+export function lineBehind (line, p, fwd) {
+  const q = (line ?? []).reduce((b, a) => !b || Math.hypot(a.x - p.x, a.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? a : b, null)
+  if (!q) return false
+  const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz)
+  return d > 4 && (dx * fwd.x + dz * fwd.z) / (d * Math.hypot(fwd.x, fwd.z)) < -0.5
 }
 /** Run 12-20T23-16-57 fix 3: a key the screen named, now or earlier this session (a person remembers a lesson): a keycap or a
  *  card's key, or the label as its own token in a visible string ("W gas · S brake", the pump face's "hold [F] till…"). I and A
@@ -589,6 +605,18 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   ok(onPad('park Space for service') && onPad("park Space to sleep at mom's house") && !onPad('park') && !onPad(null), 'fix 1 (12-20T23): onPad')
   { const L = [0, 10, 20, 30, 40].map(x => ({ x, z: 0 }))
     ok(lineReversed(L, { x: 12, z: 2 }, { x: -1, z: 0 }) && !lineReversed(L, { x: 12, z: 2 }, { x: 1, z: 0.2 }) && !lineReversed(L, { x: 12, z: 2 }, { x: 0, z: 1 }) && lineReversed(L, { x: 41, z: 0 }, { x: -1, z: 0 }), 'fix 4 (12-20T23): lineReversed') }
+  { // lane H4 (the 12-22T23 review): the pump of the objective, the reading time, the greyed button, the pack's start
+    const far = { ...base, gps: true, strings: ['OBJECTIVE', '0.4 mi - the gas station'], tut: { stop: 'pump' } }
+    ok(Math.round(objectiveLeftM(far.strings)) === 644, 'H4: the distance is read with the dash')
+    ok(decide(far).do === 'drive' && decide({ ...far, lastCard: 'Pull up at a pump' }).do === 'drive', 'H4: the station 0.4 mi off is driven to, not seated at')
+    ok(decide({ ...far, strings: ['OBJECTIVE', 'any words'] }).what === 'pump' && decide({ ...far, strings: ['OBJECTIVE', '200 ft - the gas station'], lastCard: 'Pull up at a pump' }).what === 'pump', 'H4: at the station, the pump')
+    const w = n => Array(n).fill('word').join(' ')
+    ok(readMs('click') === 1500 && readMs(w(20)) === 5000 && readMs(w(90)) === 8000, 'H4: readMs')
+    ok(stillReading({ text: w(20), upMs: 4900 }) && !stillReading({ text: w(20), upMs: 5000 }) && !stillReading({ text: w(20), upMs: 0 }, true) && !stillReading(null), 'H4: stillReading')
+    const cp = { ...base, gps: true, screens: ['camp-panel'], tut: { stop: 'camp' }, buttons: [{ i: 3, text: 'back', act: 'close' }] }
+    ok(decide({ ...cp, makeLocked: true }).do === 'wait' && decide({ ...cp, buttons: [{ i: 5, text: 'make camp', act: 'camp-make' }] }).i === 5, 'H4: a greyed "make camp" is waited for')
+    const R = [{ x: -50, z: 0 }, { x: 0, z: 0 }, { x: 50, z: 0 }]
+    ok(lineBehind(R, { x: 0, z: 12 }, { x: 0, z: 1 }) && !lineBehind(R, { x: 0, z: 12 }, { x: 0, z: -1 }) && !lineBehind(R, { x: 0, z: 12 }, { x: 1, z: 0 }) && !lineBehind(R, { x: 0, z: 2 }, { x: 0, z: 1 }), 'H4: lineBehind') }
   { const seen = { caps: new Set(), strings: new Set() }
     ok(keyNamed('S', { strings: ['W gas · S brake · A D steer'] }, seen), 'fix 3 (12-20T23): S in the hint text')
     ok(keyNamed('S', { strings: [] }, seen), 'fix 3: still named once the hint has closed')

@@ -52,7 +52,8 @@ export const flatFix = (flat, tireCond, collapsed) => [...(collapsed ? ['wheel']
 /** ...and about what the four corners cost (0 = nothing flat). corners: [flatFix(…) × 4]. */
 export const flatCost = (corners, th = NEED) => corners.flat().reduce((k, w) => k + th[w + '$'], 0)
 /** A flat is taken to the shop between jobs, once the wallet covers it; till then the truck limps on it, as a player can (a flat still drives). */
-export const flatDue = s => !s.job && s.flat$ > 0 && s.money >= s.flat$
+// Lane H4: with a job in hand too once the tire itself is gone (0 %): from there every metre eats the wheel.
+export const flatDue = s => (!s.job || !!s.deadTire) && s.flat$ > 0 && s.money >= s.flat$
 
 /** Hours in the Recovery card's words ("4h 13m on the hook") → 4.22. */
 export const cardHours = text => (+(/(\d+)\s*h/.exec(text ?? '')?.[1] ?? 0)) + (+(/(\d+)\s*m/.exec(text ?? '')?.[1] ?? 0)) / 60
@@ -231,7 +232,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     plan({ wear: w1 }) === 'service' && plan({ wear: w1, job: true }) === null && plan({ wear: w1, money: 5 }) === null && plan({ wear: [] }) === null && plan({ wear: w1, benched: ['service'] }) === null && plan({ wear: w1, energyH: 2 }) === 'sleep'
   // a flat: patched between jobs when the wallet has it; short of it or with a job in hand the truck limps on (no shop, no tow)
   const okFlat = flatFix(true, 0.5, false).join() === 'patch' && flatFix(true, 0, false).join() === 'tire' && flatFix(true, 0, true).join() === 'wheel,tire' && !flatFix(false, 0.3, false).length &&
-    flatCost([['patch'], [], ['wheel', 'tire'], []]) === 35 && plan({ flat$: 5, money: 12.43 }) === 'service' && plan({ flat$: 5, money: 3.4 }) === null && plan({ flat$: 5, job: true }) === null && plan({ flat$: 0 }) === null && plan({ flat$: 5, benched: ['service'] }) === null
+    flatCost([['patch'], [], ['wheel', 'tire'], []]) === 35 && plan({ flat$: 5, money: 12.43 }) === 'service' && plan({ flat$: 5, money: 3.4 }) === null && plan({ flat$: 5, job: true }) === null && plan({ flat$: 10, job: true, deadTire: true }) === 'service' && plan({ flat$: 30, job: true, deadTire: true }) === null && plan({ flat$: 0 }) === null && plan({ flat$: 5, benched: ['service'] }) === null
   const okService = Math.abs(cardHours('4h 13m to come out and fit it') - 4.217) < 0.01 && Math.abs(cardHours('4 h 13 m') - 4.217) < 0.01 && cardHours('45m') === 0.75 &&
     serviceFits({ clockH: 11.63, waitH: 4.22, dueH: 16.84, dropM: 300 }) && !serviceFits({ clockH: 11.63, waitH: 4.22, dueH: 15.5, dropM: 300 }) && !serviceFits({ clockH: 11.63, waitH: 4.22, dueH: 16.84, dropM: 5000 })   // the 12-22 job: it fitted
   if (!okService) console.log('FAIL\n  the tire service')
