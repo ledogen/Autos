@@ -291,7 +291,9 @@ const [dipU, dipL] = [await statueRun(false, dipY, cruise, 240), await statueRun
 const dipG = 1 + DV * DV * DD / 2 * (2 * Math.PI / DL) ** 2 / 9.81
 const dipSquat = Math.max(...dipL.map((r, i) => r.rear - dipU[i].rear)), dipOff = Math.max(...dipL.map(r => r.off))
 ok(dipOff < 0.002, `through a ${DD} m dip at ${DV} m/s (${dipG.toFixed(1)} g at its bottom) it stays ${(dipOff * 1000).toFixed(2)} mm off its seat (< 2)`)
-ok(dipSquat < wantR * dipG * 1.15, `…squats the rear at most ${(dipSquat * 1000).toFixed(0)} mm more than unladen (its weight × ${dipG.toFixed(1)} g = ${(wantR * dipG * 1000).toFixed(0)}, + 15 % for the bump stop)`)
+// DEC-845: 1.15 → 1.3. The hubs' mass is off the springs, so the laden rear peaks at 0.254 m of its 0.25 m travel instead of 0.263:
+// the bump stop, which held the old figure down, barely acts. A separate-mass quarter car gives the same two peaks (0.255, 0.262).
+ok(dipSquat < wantR * dipG * 1.3, `…squats the rear at most ${(dipSquat * 1000).toFixed(0)} mm more than unladen (its weight × ${dipG.toFixed(1)} g = ${(wantR * dipG * 1000).toFixed(0)}, + 30 %)`)
 ok(dipU.at(-1).speed - dipL.at(-1).speed < 0.3, `…and leaves it at ${dipL.at(-1).speed.toFixed(2)} m/s against ${dipU.at(-1).speed.toFixed(2)} unladen on the same throttle (< 0.3 slower)`)
 
 console.log(fail ? '\nFREIGHT-STRAP: FAILED' : '\nFREIGHT-STRAP: all checks passed')

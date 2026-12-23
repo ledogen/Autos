@@ -337,7 +337,7 @@ export const RANGER_PARAMS = {
 
   // ── Tire Spring-Damper ───────────────────────────────────────────────────
   // tireStiffness: radial spring constant. At rest, each corner compresses ~38mm (mg/4 / k).
-  // tireDamping: ζ≈0.56 relative to critical (2·√(k·m)=2683 N·s/m). Kept below critical so
+  // tireDamping: ζ≈0.56 relative to critical (2·√(k·m)=2683 N·s/m) on the old 18 kg wheel; 0.35 front / 0.29 rear since DEC-845. Kept below critical so
   // the wheel returns to ground quickly but doesn't prematurely unload — overdamped tire
   // damping causes tireFz to hit zero while hub is still 2 cm in ground (hubVy drives damping
   // term negative, triggering spurious airborne flag at high hub velocities).
@@ -351,9 +351,9 @@ export const RANGER_PARAMS = {
   // the rubber pinched against the rim. Its own rate so pumping the tire up does not stiffen the rim
   // contact with it (src/suspension.js tireContactTerms). 100 kN/m = the value it always had.
   tireCarcassStiffness: 100000,  // N/m
-  tireDamping:     1500,  // N·s/m — ζ≈0.56; reduced from 4000 to prevent premature wheel lift-off
+  tireDamping:     1500,  // N·s/m — reduced from 4000 to prevent premature wheel lift-off
   // The same carcass damper against a DEBRIS body (a rock), BUG-99. The road value is a ride tune
-  // (ζ≈0.56 on the 18 kg wheel, with the rim-strike ×8 past half the band); against a free rock at
+  // (ζ≈0.56 on the old 18 kg wheel, with the rim-strike ×8 past half the band); against a free rock at
   // speed it bats the rock away before the carcass can bottom, so no pinch flat ever happens where
   // the energy says it must (½·40 kg·(22 m/s)² ≈ 9.7 kJ vs ≈2 kJ of carcass). Owner, 2026-10-29: a
   // separate damper for rocks, so the road keeps its tune.
@@ -464,9 +464,22 @@ export const RANGER_PARAMS = {
   suspensionDampingRear:      4000,   // N·s/m
   suspensionRestLengthFront:  0.20,   // m — travel allowance front axle (typical road truck)
   suspensionRestLengthRear:   0.22,   // m — slightly more rear travel (lighter unloaded rear)
-  // wheelMass: unsprung mass per corner (tire + wheel + stub axle).
-  // I = 0.5 × wheelMass × r²; wheelMass ≈ 18 kg matches wheelInertia derivation above.
-  wheelMass:                    18,   // kg — per-corner unsprung mass (D-02)
+  // UNSPRUNG MASS (DEC-845, owner 2026-12-23: "You're absolutely good to increase the wheel mass"). A corner's
+  // unsprung mass is wheelMass + carrierMass: 45 kg front, 65 kg rear. It was 18 kg (D-02), a tire and wheel with nothing
+  // behind them, so the wheel hop sat at 13.7 Hz and well overdamped. Parts, estimated from general knowledge, not weighed:
+  //   both   tire 12 + 15 in steel wheel 9                                                  = 21 kg
+  //   front  hub and rotor 10, caliper and pads 5, knuckle 5, half the arms, damper, tie rod 4 = 24 → 45 (range 40–55)
+  //   rear   drum and brake 10, half the 7.5 in axle housing, diff and shafts 25, half the leaf
+  //          spring 6, half the damper and driveshaft share 3                               = 44 → 65 (range 55–80)
+  // wheelMass is the share that sits OUTSIDE `mass` (as it always has; src/parts.js moves it with the tire and wheel
+  // fitted, FEAT-333), carrierMass the share INSIDE it. So the truck's total (mass + 4 × wheelMass = 1432 kg)
+  // and its axle loads did not move, only the split: src/suspension.js takes carrierMass off the springs.
+  // APPROXIMATIONS: the live rear axle is two independent corners (no tramp coupling through the housing). The
+  // 4 × 18 kg outside `mass` weigh on the tires but have no fore-aft or sideways inertia (5 %, as before).
+  // wheelInertia (what SPINS) is its own quantity: hubs, calipers and axle housing do not turn with the wheel.
+  wheelMass:                    18,   // kg — tire and wheel (D-02; 3 kg of the 21 is counted in the carrier)
+  carrierMassFront:             27,   // kg — hub, brake, knuckle, arm share (DEC-845)
+  carrierMassRear:              47,   // kg — brake, half the live axle, leaf share (DEC-845)
 
   // wheelFootprint: the wheel's ground contact solved for the tire CYLINDER it is (src/tire-contact.js,
   // FEAT-70) — the surface point closest to the axle across three lines of the tread, so the tire
@@ -492,8 +505,10 @@ export const RANGER_PARAMS = {
   // 0 = mount at -(cgHeight - wheelRadius) body-Y. The offset is ADDED to that, so positive moves
   // the mount UP in the body and the body sits LOWER on its wheels (computeStaticEquilibrium
   // subtracts it from the spawn height).
-  suspensionBodyOffsetFront:   0.0,    // m — positive = mount higher in body space (LOWERS ride height) (D-08)
-  suspensionBodyOffsetRear:    0.035,  // m — (D-08)
+  // DEC-845: + carrierMass × g / the spring rate (8 mm front, 14 mm rear). The springs carry that much less, so they stand
+  // taller; this puts the body, and its CG, back at the height it had (data/parts.js liftNone and liftKit carry the same).
+  suspensionBodyOffsetFront:   0.008,  // m — positive = mount higher in body space (LOWERS ride height) (D-08)
+  suspensionBodyOffsetRear:    0.049,  // m — (D-08)
 
   // suspensionSpringFree: the strut compression at which the spring is at its free length (FEAT-331). 0 = the
   // factory spring, which just reaches its free length at full droop. Negative = a longer spring, still compressed
@@ -512,9 +527,9 @@ export const RANGER_PARAMS = {
   bumpStopDamping:           4000,     // N·s/m — stop rubber absorbs on compression only (never springs back)
 
   // DROOP_STOP_STIFFNESS: fixed constant; engages at strutComp <= 0 (fully extended).
-  // Sized so static hub weight (~18 kg) deflects < 10 mm: k > 18*9.81/0.010 = 17 658 N/m.
-  // 20 000 N/m gives ~8.8 mm deflection at hub weight → meets the <10 mm target.
-  DROOP_STOP_STIFFNESS:        20000,  // N/m — not a slider; fixed constant (D-08)
+  // Sized so the static weight of a hanging corner deflects it < 10 mm: k > 65*9.81/0.010 = 63 765 N/m on the
+  // 65 kg rear (DEC-845; it was 20 000 for the 18 kg wheel). 72 000 N/m gives 8.9 mm, as before.
+  DROOP_STOP_STIFFNESS:        72000,  // N/m — not a slider; fixed constant (D-08)
 
   // ── Phase 6/7 Terrain (TERR-06 / TERR-01–04) ─────────────────────────────
   // Phase 7: Three-layer seeded height function parameters (TERR-01/02/03).

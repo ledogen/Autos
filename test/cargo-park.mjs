@@ -90,8 +90,8 @@ function step (t) {
   return vexp > 0.1 ? t.vs.position.distanceTo(p0) / vexp : 1
 }
 
-async function strike (riders, seed) {
-  const t = await rig(0.5, riders, seed)
+async function strike (riders, seed, hump = 0.5) {
+  const t = await rig(hump, riders, seed)
   let parked = 0, rel = 0, top = 0
   for (let s = 0; s < 4 * 60; s++) {
     if (step(t) < 0.5) parked++
@@ -103,9 +103,11 @@ async function strike (riders, seed) {
   return out
 }
 
-console.log(`(1) control — riders off, ${N} bundles at ${SPEED} m/s over a 0.5 m belly strike:`)
+console.log(`(1) control — riders off, ${N} bundles at ${SPEED} m/s over a 0.45 m belly strike:`)
 {
-  const r = await strike(false)
+  // DEC-845: 0.5 → 0.45 m. Parking is a knife edge in the hump's height; with the lighter sprung body 0.5 m glances (0 parks),
+  // 0.45 m parks 23 steps (14 before). The fix below still meets the 0.5 m hump.
+  const r = await strike(false, undefined, 0.45)
   ok(r.parked >= 8 && r.aboard <= N / 2,
     `the truck parks ${r.parked} steps and the load leaves the bed: ${r.aboard}/${N} aboard, fastest in the bed ${r.rel.toFixed(2)} m/s, fastest anywhere ${r.top.toFixed(1)} m/s (the gate sees the bug)`)
 }

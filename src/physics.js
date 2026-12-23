@@ -220,7 +220,7 @@ export function rollBalance (params) {
  * against whatever the soft path already put there.
  *
  * This is the rim-strike signal, and it is the engine's own answer rather than anything derived.
- * Each wheel carries a rigid core at `wheelRadius − WHEEL_SOFT_BAND` — its own 18 kg body (BUG-99),
+ * Each wheel carries a rigid core at `wheelRadius − WHEEL_SOFT_BAND` — its own body of the corner's unsprung mass (BUG-99),
  * riding the strut-derived hub position and colliding with debris only. That geometry IS the model of a
  * tire: the outer 0.15 m band is rubber, handled by our analytic soft path, and the core is the
  * rim. So "the rubber ran out and the rim is taking the load" needs no threshold and no proxy —
@@ -443,15 +443,15 @@ export function createVehicleChassis (engine, vehicleState, params, { bed = null
   // Each core is its OWN body of the wheel's unsprung mass (wheelMassOf, FEAT-333) (BUG-99, owner
   // 2026-10-29). Until then the cores were hulls on the chassis, so a rock pinched against a rim was
   // answered by the whole truck — rigidly, at the hub, with a lever arm to the CG — and that impulse
-  // flipped it. A real wheel answers along its strut with its own ~18 kg on its spring, and across
+  // flipped it. A real wheel answers along its strut with its own mass (45 kg front, 65 rear, DEC-845) on its spring, and across
   // the strut through its arms, i.e. with the truck. So: the core is seated on its hub every step
   // (seatWheelCores), touches debris only, and after the step what debris did to it is split —
   // along the strut into strutCompVel (our spring and stops hand it on), across it onto the
   // chassis at the hub (readWheelCores). The core is FREE during the engine step, not jointed: a
   // prismatic joint was tried and measured — at the engine's default stiffness it went unstable
   // against the per-step re-seat (body-contact-energy: 3 MJ out of a 0.1 MJ slam), and it moved
-  // the wheels' 72 kg off the body, which changes ride and handling (owner: road feel stays). The
-  // cost, within one engine step only: a rock pushing a rim SIDEWAYS meets 18 kg, not the truck; the
+  // the wheels' mass off the body, which changes ride and handling (owner: road feel stays). The
+  // cost, within one engine step only: a rock pushing a rim SIDEWAYS meets the wheel's mass, not the truck; the
   // core is back at truck speed the next step, so a wedged rock is shoved over a few steps instead
   // of one, and the truck takes every newton of it. With no rock on a core, nothing here acts.
   const rims = []
@@ -1464,6 +1464,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
   for (const [body, p] of proxies) {
     for (let k = 0; k < p.pushes.length; k += 2) engine.applyImpulse(body, p.pushes[k], p.pushes[k + 1])
   }
+  _stepV.copy(vehicleState.velocity); _stepW.copy(vehicleState.angularVelocity); _stepQ.copy(vehicleState.quaternion)   // for _bodyExt below
   engine.applyForce(chassis, totalForce)
   const jt = vehicleState.jackTorque   // FEAT-138: the hi-lift's roll heave (src/hilift.js), null when idle
   if (jt) { totalTorque.x += jt.x; totalTorque.y += jt.y; totalTorque.z += jt.z }
@@ -1498,8 +1499,21 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     if (!_nanReported) { _nanReported = true; console.error('[physics] BUG-224: the engine returned a non-finite chassis state; kept the last finite pose and stopped the truck') }
     vehicleState.velocity.set(0, 0, 0); vehicleState.angularVelocity.set(0, 0, 0)
   }
+  // DEC-845: what the ENGINE pushed on the body this step (cargo in the bed, the ground under a slammed or rolled frame,
+  // a tow), as accelerations: the velocity change our own forces and gravity do not explain. The suspension's felt
+  // gravity adds it next step — without it a hub under a loaded bed or an overturned truck weighs the wrong amount.
+  const be = params._bodyExt || (params._bodyExt = { ax: 0, ay: 0, az: 0, pitch: 0, roll: 0 })
+  const m = params.mass + (params.stowedKg || 0) + (params.fittedKg || 0)   // as syncChassisMass
+  const ax = _extA.set(1, 0, 0).applyQuaternion(_stepQ), dw = _extW.copy(vehicleState.angularVelocity).sub(_stepW).divideScalar(dt)
+  be.pitch = ax.dot(dw) - ax.dot(totalTorque) / params.inertiaPitch
+  ax.set(0, 0, 1).applyQuaternion(_stepQ)
+  be.roll = ax.dot(dw) - ax.dot(totalTorque) / params.inertiaRoll
+  be.ax = (vehicleState.velocity.x - _stepV.x) / dt - totalForce.x / m
+  be.ay = (vehicleState.velocity.y - _stepV.y) / dt - totalForce.y / m + 9.81
+  be.az = (vehicleState.velocity.z - _stepV.z) / dt - totalForce.z / m
   vehicleState.quaternion.normalize()
 }
+const _stepV = new THREE.Vector3(), _stepW = new THREE.Vector3(), _stepQ = new THREE.Quaternion(), _extA = new THREE.Vector3(), _extW = new THREE.Vector3()
 /**
  * BUG-224: a seat is a fresh truck, so the state one step hands the next must start over too. Two pieces of it live
  * on `params`, not on vehicleState (which makeVehicleState already renews): `_bodyOther`, last step's non-strut
@@ -1511,6 +1525,8 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
 export function resetStepCarry (params) {
   if (params._bodyOther) Object.assign(params._bodyOther, { fx: 0, fy: 0, fz: 0, tx: 0, ty: 0, tz: 0 })
   params._rockGripUp?.fill(0)
+  if (params._bodyExt) Object.assign(params._bodyExt, { ax: 0, ay: 0, az: 0, pitch: 0, roll: 0 })
+  params._mountG?.fill(null)   // DEC-845: the suspension's felt gravity at each mount; null = at rest
 }
 const _readP = new THREE.Vector3(), _readQ = new THREE.Quaternion(), _readV = new THREE.Vector3(), _readW = new THREE.Vector3()
 let _nanReported = false

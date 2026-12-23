@@ -180,7 +180,8 @@ console.log('\n§6 BUG-160: the inflated tire goes first, the wheel only well pa
     if (d.get('wheelFL') < 1) { firstBend = Math.min(firstBend, n); if (!d.flat[0]) order = false }
   }
   ok(order, 'no road strike bends a wheel whose tire it did not pop')
-  ok(firstBend >= 1.5 * firstPop, `the wheel's first loss (${(firstBend / 1000).toFixed(0)} kN) is ≥ 1.5× the pop (${(firstPop / 1000).toFixed(0)} kN): a clear margin`)
+  // 1.5 → 1.3: the pop moved up 24 → 36 (DEC-847, draft), the wheel's own inflated yield (2 × 24) did not.
+  ok(firstBend >= 1.3 * firstPop, `the wheel's first loss (${(firstBend / 1000).toFixed(0)} kN) is ≥ 1.3× the pop (${(firstPop / 1000).toFixed(0)} kN): a clear margin`)
   // On a flat the same strike that the inflated wheel shrugs off bends it.
   const mid = (pinchN + D.rimInflatedMult * D.rimYieldRoadMult * STATIC) / 2
   const air = road(fresh(), mid), flat = road(flatTires(), mid)

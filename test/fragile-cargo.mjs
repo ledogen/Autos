@@ -210,7 +210,8 @@ ok(all.every(r => r.paved.health === 1), 'paved driving at pace costs nothing, a
 // Washboard NIBBLES very fragile rather than eating it — a floor at 1 g took damage constantly (owner,
 // 2026-10-15) — and the tiers stay in order: very fragile loses the most, sturdy the least.
 const wb = (t) => res[t].washboard.health
-ok(wb('veryFragile') < 1 && wb('veryFragile') > 0.95, `5 s of washboard nibbles very fragile (${(100 * (1 - wb('veryFragile'))).toFixed(1)} % lost)`)
+// DEC-845: 0.95 → 0.92. The body on the springs is 15 % lighter, so 4 Hz washboard shakes it harder (1.19 → 1.48 g at the vase).
+ok(wb('veryFragile') < 1 && wb('veryFragile') > 0.92, `5 s of washboard nibbles very fragile (${(100 * (1 - wb('veryFragile'))).toFixed(1)} % lost)`)
 ok(wb('veryFragile') <= wb('fragile') && wb('fragile') <= wb('sturdy') && res.fragile.crest.health <= res.sturdy.crest.health,
   'the tiers stay in order: very fragile ≤ fragile ≤ sturdy on washboard and on the crest')
 ok(res.sturdy.washboard.health > 0.95, `washboard costs a sturdy piece little (${pct(res.sturdy.washboard.health)})`)
