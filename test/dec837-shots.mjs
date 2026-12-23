@@ -19,6 +19,7 @@ if (!v) throw new Error('vite never came up')
 const cdp = await freePort()
 const { cleanup } = launchChrome('about:blank', { port: cdp, windowSize: '1600,900', extraArgs: ['--disable-audio-output'] })
 const errors = []
+const KIT = ['birdBath', 'wheelbarrow', 'trashCan', 'plasticChair', 'gardenWindmill', 'sandwichSignEggs', 'oldTire', 'hayBale']   // the yard ones
 try {
   const client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
   client.on('Runtime.consoleAPICalled', p => { if (p.type === 'error') errors.push(p.args.map(a => a.value ?? a.description).join(' ')) })
@@ -62,9 +63,8 @@ try {
         }
       }
     }
-    const kit = ['birdBath', 'wheelbarrow', 'trashCan', 'plasticChair', 'gardenWindmill', 'sandwichSignEggs', 'oldTire', 'hayBale']
     const yards = await js(`window.__poi().list().map(q => ({ type: q.type, x: q.x, z: q.z, rx: q.roadX, rz: q.roadZ, keys: (q.satellites ?? []).map(s => s.key) }))`)
-    for (const y of yards) y.n = y.keys.filter(k => kit.includes(k)).length
+    for (const y of yards) y.n = y.keys.filter(k => KIT.includes(k)).length
     console.log(yards.filter(y => y.n).map(y => `${y.type}: ${y.keys.join(' ')}`).join('\n'))
     for (const [tag, list] of [['yard', yards.filter(y => y.type !== 'farm')], ['farmyard', yards.filter(y => y.type === 'farm')]]) {
       for (const [i, y] of list.sort((a, b) => b.n - a.n).slice(0, 2).entries()) {
@@ -88,12 +88,20 @@ try {
     const rows = []
     for (const s of stations) {
       await seat(s.x, s.z, s.h, 1500)
-      rows.push(await js(`new Promise(r => { const R = window.__renderer(), I = R.info, auto = I.autoReset; I.autoReset = false
-        requestAnimationFrame(() => { I.reset(); requestAnimationFrame(() => { const o = { calls: I.render.calls, tris: I.render.triangles, bodies: window.__debris.count, awake: window.__debris.awakeCount }; I.autoReset = auto; r(o) }) }) })`))
+      // The same view with the new props shown and then hidden, shadow pass included: a before/after pair of page loads differs by
+      // what had streamed in, far more than by the props. `with` a yard prop counts the older one it replaced as free.
+      rows.push(await js(`(async () => { const R = window.__renderer(), I = R.info, kit = ${JSON.stringify(KIT)}, scene = window.__props()._scene, d = window.__debris
+        const at = [...window.__roadSigns().filter(s => s.roadside), ...window.__poi().list().flatMap(q => (q.satellites ?? []).filter(s => kit.includes(s.key)))]
+        const mine = []; for (const o of scene.children) if (o.visible && o.isGroup && at.some(s => Math.hypot(o.position.x - s.x, o.position.z - s.z) < 0.3 && Math.abs(o.position.y - s.y) < 2)) mine.push(o)
+        const frame = () => new Promise(r => requestAnimationFrame(r)), auto = I.autoReset
+        const measure = async () => { await frame(); I.autoReset = false; R.shadowMap.needsUpdate = true; I.reset(); await frame(); const o = { calls: I.render.calls, tris: I.render.triangles }; I.autoReset = auto; return o }
+        const on = await measure(); for (const o of mine) o.visible = false
+        const off = await measure(); for (const o of mine) o.visible = true
+        return { ...on, dCalls: on.calls - off.calls, dTris: on.tris - off.tris, shown: mine.length, bodies: d.count, awake: d.awakeCount } })()`))
     }
     const q = (k, p) => rows.map(r => r[k]).sort((a, b) => a - b)[Math.floor(p * (rows.length - 1))]
     writeFileSync(`${OUT}/budget-${BEFORE ? 'before' : 'after'}.json`, JSON.stringify(rows))
-    console.log(`budget over ${rows.length} stations: ` + ['calls', 'tris', 'bodies', 'awake'].map(k => `${k} median ${q(k, 0.5)} p95 ${q(k, 0.95)} max ${q(k, 1)}`).join(' · '))
+    console.log(`budget over ${rows.length} stations: ` + ['calls', 'dCalls', 'tris', 'dTris', 'shown', 'bodies', 'awake'].map(k => `${k} median ${q(k, 0.5)} p95 ${q(k, 0.95)} max ${q(k, 1)}`).join(' · '))
   }
 
   if (does('drive')) {
@@ -101,6 +109,7 @@ try {
       const dx = to.x - from.x, dz = to.z - from.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, h = Math.atan2(-ux, -uz)
       await seat(from.x - ux * 14, from.z - uz * 14, h, 3000)
       if (await js('!!window.__vs.parked')) await tap(' ')
+      await js('window.__damage.setAll(1); window.__damage.flat.fill(false)')   // each run on a sound truck
       if (await js('window.__vs.ignition?.state') !== 'running') { await key('i', true); await until(() => js('window.__vs.ignition?.state === "running"'), 8000); await key('i', false) }
       await key('w', true)
       await js(`(async () => { const { RANGER_PARAMS } = await import('/data/ranger.js'), e = window.__physicsEngine, f = new window.__vs.velocity.constructor(0, 0, -16.67).applyQuaternion(window.__vs.quaternion)
