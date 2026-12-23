@@ -5738,7 +5738,7 @@ function _eveningBeats () {
     if (vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) {
       if (!dialogueSystem.has('tut-breakfast') && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')
       _tut('tut-breakfast')
-      if (dialogueSystem.has('tut-breakfast') && dialogueSystem.current()?.until !== 'lunch') { _stampClock('morning'); _tut(DLG.paycheck, PAYCHECK, null, true) }
+      if (dialogueSystem.has('tut-breakfast') && dialogueSystem.current()?.until !== 'lunch') { _stampClock('morning'); _tut(DLG.paycheck, PAYCHECK, _renderCampUI, true) }
     }
   } else if (q && dialogueSystem.has(DLG.played)) {
     _stampClock(stop)
@@ -7564,7 +7564,7 @@ function _updateParkTriggers (zParked = false) {
       _campUi = { mode: 'moms', site: null, moms: true }
       _renderCampUI()
       if (_firingDay()) { _tut('tut-home'); _tut('tut-moms', TUT['tut-moms'].map(c => ({ ...c, text: c.text.replaceAll('{alarm}', _alarmText()) }))) }   // DEC-325 home safe; DEC-315 hunger and energy; FEAT-170 stage 4
-    } else if (seeking && !camp.fast && !onRoad && !_firingDay()) {   // DEC-308: the truck is no bed on the firing day
+    } else if (seeking && !camp.fast && !onRoad && !_tutDrive()) {   // DEC-308: the truck is no bed on the firing day, nor on the morning after it
       _campUi = { mode: 'truck', site: null, moms: false, truck: true }
       _renderCampUI()
     }
@@ -8215,7 +8215,7 @@ const _campHome = (st) => st.moms ? 'moms' : st.truck ? 'truck' : 'camp'
 /** Sleep the chosen number of hours at this site's vibe (mom's house 0.5, the truck its own rate). */
 const CAMPFIRE_BURN_H = 2   // a camp fire burns two hours unattended (owner 2026-11-17)
 function _sleepAtCamp () {
-  if (!_campUi || _campBusy) return
+  if (!_campUi || _campBusy || _morningLeg()) return
   let hours = parseInt(document.getElementById('cp-hours')?.value ?? '8', 10) || 8
   // DEC-357 / DEC-426 (Q1): the tutorial's night wakes on mom's alarm — Sleep is grayed until the slider reads it
   // (_syncSleepRow) — and runs to the alarm exactly.
@@ -8360,7 +8360,7 @@ function _renderCampUI () {
 
   set('cp-title', st.exped ? 'expedition camp' : st.moms ? "mom's house" : st.truck ? 'sleep in the truck' : 'camp')
   show('cp-make',   isConfirm)
-  const noBed = (_firingDay() && !st.moms) || (st.exped && _bossLive())   // DEC-308: on the tutorial's firing day only mom's offers sleep; FEAT-326: no bed mid-attempt (a night would sleep through nightfall)
+  const noBed = _morningLeg() || (_firingDay() && !st.moms) || (st.exped && _bossLive())   // DEC-308: on the tutorial's firing day only mom's offers sleep; FEAT-326: no bed mid-attempt (a night would sleep through nightfall); nor between the tutorial's night and her last paycheck, which re-renders this
   show('cp-truck',  isConfirm && !noBed)
   // The confirm face's truck fallback obeys the same shoulder rule as the brake does.
   const truckOnRoad = isConfirm && _truckOnRibbon()
@@ -11816,6 +11816,9 @@ function loop (t) {
 
     autoDrive.step(vehicleState, PHYSICS_DT)   // FEAT-293: the AI's controls for this step (off: returns at once)
     const resetRequested = updateVehicle(vehicleState, RANGER_PARAMS, PHYSICS_DT)
+    // A camp card stands on the latch that opened it: a Space that did not close the card (the sleep timer's "back", a made
+    // camp, "leave" locked under mom's alarm card) must not let it go. It did, and her breakfast, which waits for a parked truck, never came.
+    if (_campUi) vehicleState.parked = true
     // S-61: stepIgnition clears ignition.event at the top of EVERY step, so on a 2+ step frame a
     // catch on step 1 is gone by the time the frame reads it. Latch the edge here, per step.
     const ignEv = vehicleState.ignition?.event
