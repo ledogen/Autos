@@ -4,8 +4,9 @@
  * A demolition job is an ordinary roadside job whose LAST siteM OF ROUTE is the site: its targets
  * stand on the shoulder there, off the deck. It does NOT settle on arrival (slice 2, owner 2026-11-03):
  * it settles when the last target falls, so the player can turn back for a missed one. DEC-399 (FEAT-267):
- * it is a HURRIED job like the paper round — one deadline, par × (1 + DEADLINE_SLACK.demolition), the
- * letter on time (a job settles only with every target down; at the deadline with any standing it
+ * it is a HURRIED job like the paper round — one deadline from accept, par × (1 + DEADLINE_SLACK.demolition), the
+ * letter on the smashing alone (DEC-827: the rank clock starts at the first target down, against sitePar below; a job
+ * settles only with every target down; at the deadline with any standing it
  * expires unpaid), and the GPS follows the shortest tour from the truck through the clusters still
  * standing (siteStops → paper-route.js planGuideJob, re-planned every RR_PARAMS.tourS). main.js stands each target as a
  * plain model far from the truck and, within onM, as a debris body put to SLEEP at once — a sleeping
@@ -19,6 +20,7 @@
 
 import { PROP_MODELS } from '../data/prop-models.js'
 import { djb2, mulberry32 } from './seed.js'
+import { computePar } from './par.js'
 
 export const DEMOLITION_PARAMS = {
     siteM: 1000,         // m of road before the job's end the targets stand along (owner: "approximately one kilometer")
@@ -163,6 +165,23 @@ export function siteTargets (route, dressing, key, { road, height, isWater, half
         })
     })
     return out.map(({ r: _, ...t }) => t)
+}
+
+/**
+ * DEC-827: the RANK par — the par oracle over the targets' part of the route alone (the first target to the last, along
+ * the job's own road), so the drive in is not in it. The job's `par` (the whole route) still prices its base, its tip pool
+ * and its due time. 0 with fewer than two spots to drive between.
+ */
+export function sitePar (route) {
+    const us = route.targets.map(t => t.u), from = Math.max(...us), to = Math.min(...us), out = []
+    let u = 0   // m of route before its end, at the end of the segment in hand
+    for (const g of [...route.segments].reverse()) {
+        const len = Math.abs(g.s1 - g.s0), dir = g.s1 >= g.s0 ? 1 : -1
+        const a = Math.min(from, u + len), b = Math.max(to, u)
+        if (a > b) out.unshift({ ...g, s0: g.s1 - dir * (a - u), s1: g.s1 - dir * (b - u) })
+        u += len
+    }
+    return computePar(out).time
 }
 
 /**
