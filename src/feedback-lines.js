@@ -20,8 +20,13 @@ export function rankGapLine (next) {
   const s = Math.ceil(next.s), m = Math.floor(s / 60)
   return `${m ? `${m} min ` : ''}${s % 60 || !m ? `${s % 60} s ` : ''}off ${'AS'.includes(next.letter) ? 'an' : 'a'} ${next.letter}`
 }
-/** FEAT-400: a fragile load that arrived at 100 % (the live bar's own floor: anything under 1 reads 99 %). [DEFAULT] words. */
-export const intactLine = (health) => health >= 1 ? 'Delivered without a scratch' : null
+/** The care bonus's line, [what, how much]: a fragile load at or above its top dock line (economy.js splitPayout `care`), with
+ *  FEAT-400's praise in its place at 100 % (the live bar's own floor: anything under 1 reads 99 %). A job that pays no bonus
+ *  (the tutorial's flat pay) keeps the praise alone. Null otherwise. [DEFAULT] words. */
+export const careLine = (health, care = 0) => {
+  const what = health >= 1 ? 'Delivered without a scratch' : care > 0 ? 'Handled with care' : null
+  return what && [what, care > 0 ? `+$${formatMoney(care)}` : null]
+}
 /** FEAT-400: the ONE wording of a lost item, the offer card's own words (DEC-254): the rank bar's beat and the result card. [DEFAULT] */
 export const ITEM_LOST = 'Optional item lost'
 

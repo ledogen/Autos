@@ -103,6 +103,7 @@ export const ECONOMY_PARAMS = {
     // eases every line by `dockLinePerKm` per km of route. The numbers are the old letter lines (owner, 2026-10-23, lever
     // A: the harder cargo gets the easier line; very fragile and sturdy signed off 2026-10-24); DEC-822 moved them from
     // the letter to the pay. The tier is data/offers.js `tier`. Whole percents: the card and the HUD print them.
+    // The mirror: a load at or above the TOP line earns one `dockPct` step of the whole pay on top (splitPayout `care`).
     DOCK_LINES: {
         veryFragile: [0.80, 0.72, 0.64, 0.56],
         fragile:     [0.90, 0.83, 0.77, 0.70],
@@ -277,6 +278,7 @@ export function basePay (par, payTier, payMult = 1) {
 export function payRange (par, payTier, payMult = 1, tipMult = 1, lines = null) {
     // QUAL-41 GAME-03: the max IS an S drive's settle (ratio 0, the whole tip), through splitPayout's integer-cent
     // rounding. Its own float-dollar sum rounded a half cent of a × 0.5 freight tip down: the card said $3.97, S paid $3.98.
+    // On a fragile job (`lines`) that S drive is an unhurt one, so the max holds the care bonus too.
     // DEC-823: `min` is the least a DELIVERED job settles for — no tip, and on a fragile job (`lines`) every dock.
     const at = (ratio, health) => splitPayout(par, ratio, payTier, payMult, tipMult, undefined, health, lines).total
     return { base: basePay(par, payTier, payMult), min: at(ECONOMY_PARAMS.tipZero + 1, Number.EPSILON), max: at(0, 1) }
@@ -296,11 +298,13 @@ export function splitPayout (par, ratio, payTier, payMult = 1, tipMult = 1, thre
     // FEAT-96: `tipMult` scales the tip ALONE (freight tips less — data/offers.js FREIGHT_TIP_MULT).
     const tipC  = Math.round((lineC - baseC) * tipMult)
     // DEC-822 / DEC-823: a fragile job (`lines`, its dockLines) pays this same line, then its condition docks the WHOLE of
-    // it: base + tip − dock === total. Destroyed (health 0, or not a number) has failed the job and pays nothing.
-    if (lines && !(health > 0)) return { base: 0, tip: 0, dock: 0, dockPct: 0, total: 0 }
+    // it, or a load at or above the top line earns one dock step on top (`care`, on a job with lines only):
+    // base + tip + care − dock === total. Destroyed (health 0, or not a number) has failed the job and pays nothing.
+    if (lines && !(health > 0)) return { base: 0, tip: 0, dock: 0, dockPct: 0, care: 0, total: 0 }
     const dockPct = lines ? dockAt(health, lines).pct : 0
     const dockC = Math.round((baseC + tipC) * dockPct / 100)
-    return { base: baseC / 100, tip: tipC / 100, dock: dockC / 100, dockPct, total: (baseC + tipC - dockC) / 100 }
+    const careC = lines && !dockPct ? Math.round((baseC + tipC) * ECONOMY_PARAMS.dockPct / 100) : 0
+    return { base: baseC / 100, tip: tipC / 100, dock: dockC / 100, dockPct, ...(lines && { care: careC / 100 }), total: (baseC + tipC + careC - dockC) / 100 }
 }
 
 /**
@@ -485,7 +489,7 @@ export class EconomySystem {
         // DEC-572 (D earns 25 %): `tipZero` was a whole-route D band's end. A demolition job's rank clock (DEC-827) runs over a
         // short site, so a D done before the deadline lies past it: its D keeps the D tip however late.
         const ratio = mission?.rankPar ? Math.min(result.ratio, ECONOMY_PARAMS.tipZero) : result.ratio
-        const { base, tip, dock, dockPct, total: payout } = splitPayout(mission?.par ?? result.par, ratio, tier, mult, tipMult,
+        const { base, tip, dock, dockPct, care, total: payout } = splitPayout(mission?.par ?? result.par, ratio, tier, mult, tipMult,
             mission?.terms?.thresholds, result.health ?? undefined, missionDockLines(mission))
         // FEAT-138: good deeds read the letter on EVERY type — and the letter is already the type's
         // own axis (haul's count, freight's kg, else the clock; DEC-822 put fragile there). The share and health bands retired.
@@ -498,7 +502,7 @@ export class EconomySystem {
         runEconomy.halfPoints += points * 2
         runEconomy.missions += 1
         if (result.letter in runEconomy.ranks) runEconomy.ranks[result.letter]++
-        return { payout, base, tip, points, dock, dockPct, award: this._award(mission?.bonus, result.letter) }   // BUG-334: the card prints the dock
+        return { payout, base, tip, points, dock, dockPct, ...(care != null && { care }), award: this._award(mission?.bonus, result.letter) }   // BUG-334: the card prints the dock, and the care bonus
     }
 
     /**

@@ -1,6 +1,6 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { damageLine, rankGapLine, intactLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
+import { damageLine, rankGapLine, careLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText } from '../src/feedback-lines.js'
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
 import { gradeRun } from '../src/par.js'
@@ -11,10 +11,12 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
   check('FEAT-400: the gap to the next better rank, off the thresholds that lettered it; none at S',
     gaps === '16 s off a B|1 s off a B|5 s off an S||2 min 40 s off a C', gaps)
   check('FEAT-400: a fragile load says so at 100 % only, never on another job',
-    intactLine(1) === 'Delivered without a scratch' && intactLine(0.999) === null && intactLine(undefined) === null)
+    careLine(1).join() === 'Delivered without a scratch,' && careLine(0.999) === null && careLine(undefined) === null)
+  check('care bonus: one line, the praise and the money at 100 %, "Handled with care" under it, none when docked',
+    careLine(1, 0.86).join(' · ') === 'Delivered without a scratch · +$0.86' && careLine(0.99, 0.86).join(' · ') === 'Handled with care · +$0.86' && careLine(0.8, 0) === null)
   const src = (f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8'), main = src('main'), hud = src('run-hud')
   check('FEAT-400: both result cards print the gap, a haul or freight card does not',
-    main.includes("_missionKind(m.mission) ? '' : _rankGap(r.next)") && main.split('_rankGap(r.next)').length === 3 && main.includes('intact: intactLine(r.health)'))
+    main.includes("_missionKind(m.mission) ? '' : _rankGap(r.next)") && main.split('_rankGap(r.next)').length === 3 && main.includes('care: careLine(r.health, r.care)'))
   check('FEAT-400: one wording for a lost item, on the bar and on the card',
     ITEM_LOST === 'Optional item lost' && hud.includes('f.lost ? ITEM_LOST') && main.includes('data-miss>${ITEM_LOST}') && !hud.includes('Bonus lost'))
 }

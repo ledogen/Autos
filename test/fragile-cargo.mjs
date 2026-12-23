@@ -69,22 +69,22 @@ ok(TIER_IDS.every(t => dockLines(t, 0).every((line, i) => {
   return on.dockPct === i * 10 && under.dockPct === (i + 1) * 10
     && cents(under.dock) === Math.round(cents(courier(S).total) * (i + 1) / 10) })),
   'DEC-823: on each of a tier\'s four lines no more is docked, just under it 10 % more of the WHOLE pay (10 / 20 / 30 / 40 %), every tier')
-ok(['S', 'A', 'C'].every(k => { const r = ECONOMY_PARAMS.RANK_TABLE.time[0][k], p = settle('sturdy', r, 1), c = courier(r); return p.dock === 0 && p.base === c.base && p.tip === c.tip && p.payout === c.total }),
-  `no dock at or over the top line: a courier's base, tip and total ($${courier(S).total} at S)`)
-ok(TIER_IDS.every(t => [0, SLOW].every(r => { const p = settle(t, r, 0); return p.payout === 0 && p.base === 0 && p.tip === 0 && p.dock === 0 })), 'destroyed pays $0')
+ok(['S', 'A', 'C'].every(k => { const r = ECONOMY_PARAMS.RANK_TABLE.time[0][k], p = settle('sturdy', r, 1), c = courier(r); return p.dock === 0 && p.base === c.base && p.tip === c.tip && cents(p.payout) === cents(c.total) + Math.round(cents(c.total) / 10) }),
+  `no dock at or over the top line: a courier's base and tip, and 10 % of them for care ($${courier(S).total} at S)`)
+ok(TIER_IDS.every(t => [0, SLOW].every(r => { const p = settle(t, r, 0); return p.payout === 0 && p.base === 0 && p.tip === 0 && p.dock === 0 && p.care === 0 })), 'destroyed pays $0')
 {
   let bad = 0
-  for (let par = 60; par < 500; par += 7.3) for (const r of [0.5, 0.7, 0.75, 0.95, 1.2, SLOW]) for (const h of [1, 0.93, 0.88, 0.81, 0.75, 0.6, 0.1]) {
+  for (let par = 60; par < 500; par += 7.3) for (const r of [0.5, 0.7, 0.75, 0.95, 1.2, SLOW]) for (const h of [1, 0.96, 0.93, 0.88, 0.81, 0.75, 0.6, 0.1]) {
     const p = settle('sturdy', r, h, 1.3, par), c = courier(r, par)
-    if (cents(p.base) + cents(p.tip) - cents(p.dock) !== cents(p.payout) || p.base !== c.base || p.tip !== c.tip) bad++
+    if (cents(p.base) + cents(p.tip) + cents(p.care) - cents(p.dock) !== cents(p.payout) || p.base !== c.base || p.tip !== c.tip) bad++
   }
-  ok(bad === 0, `base + tip − dock === total to the cent, base and tip a courier's (${bad} off)`)
+  ok(bad === 0, `base + tip + care − dock === total to the cent, base and tip a courier's (${bad} off)`)
 }
 // The card never lies: both ends of the range are a drive that can settle, and none settles outside it.
 ok(TIER_IDS.every(t => { const L = dockLines(t, 2), pr = payRange(180, 1, 1, 1, L)
   return settle(t, 0.5, 1, 2).payout === pr.max && settle(t, SLOW, L[3] - 0.01, 2).payout === pr.min
     && [0.5, 0.7, 0.75, 0.9, 1.2, SLOW].every(r => [1, 0.9, 0.8, 0.7, 0.5, 0.01].every(h => { const v = settle(t, r, h, 2).payout; return v >= pr.min && v <= pr.max })) }),
-  `the offer's range: top = S with no dock, bottom = no tip and every dock, both reachable, nothing outside ($${payRange(180, 1, 1, 1, dockLines('sturdy', 2)).min} – $${payRange(180, 1).max})`)
+  `the offer's range: top = S with the care bonus, bottom = no tip and every dock, both reachable, nothing outside ($${payRange(180, 1, 1, 1, dockLines('sturdy', 2)).min} – $${payRange(180, 1, 1, 1, dockLines('sturdy', 2)).max})`)
 ok(payRange(180, 1).min === payRange(180, 1).base, 'a job with nothing to dock bottoms out at its base, as before')
 {
   const L = dockLines('sturdy', 0)
