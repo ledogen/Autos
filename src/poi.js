@@ -1155,12 +1155,8 @@ export class PoiSystem {
             // level in front of it, so the home keeps most of its front yard. The ramps land on that edge. 45° first; a steep road makes the far mouth climb more
             // than the longer ramp gains, so then 27°, then straight across (a squared U), before giving up on the run.
             const L = q.halfLen - (P.poiPadCornerR ?? 0), c = L - w, run = { run: true, u0: -L, u1: L, v0: v1 - 1.5, v1: v1 - 1.5 + (P.poiDriveRunW ?? 3) }
-            // BUG-341: D is the depth at the pad's MIDDLE; at the near end of a 30° pad the road is a third as far, and the same
-            // slant ran the ramp 75° off straight-in, a strip narrower than the truck on the side of its own fill (60 % across).
-            // So where a ramp comes out that narrow (below), each is 45° by the depth at its OWN road end: `own`.
-            const k = this._edgeV(q, P, 1) - this._edgeV(q, P, 0), own = sg => Math.min(D, (D - sg * k * c) / (1 + sg * k))
-            for (const [a, b] of [[D, D], [own(-1), own(1)], [D / 2, D / 2], [0, 0]]) shapes.push(['parallel', [run,
-                { u: -c - a, hw: w, flare, shear: a, vEnd: v1 }, { u: c + b, hw: w, flare, shear: -b, vEnd: v1 }]])
+            for (const sh of [D, D / 2, 0]) shapes.push(['parallel', [run,
+                { u: -c - sh, hw: w, flare, shear: sh, vEnd: v1 }, { u: c + sh, hw: w, flare, shear: -sh, vEnd: v1 }]])
         }
         shapes.push([spec?.lot ? 'lot' : 'middle', middle()])
         for (const [fit, parts] of shapes) {
@@ -1178,7 +1174,10 @@ export class PoiSystem {
                 // DRIVE_GRADE_MAX), and no cross slope over DRIVE_TILT_MAX or the road's own grade at the mouth + 2.5 %
                 // (test/poi-driveway.mjs reads the same limits on the carved ground).
                 const v0 = edgeAt(p.u), L = Math.hypot(v1 - v0, p.shear), ex = p.shear / L, ev = (v1 - v0) / L
-                if (2 * p.hw * ev < DRIVE_RAMP_W) d.ok = false   // BUG-341: the ramp's width square across its run
+                // BUG-341: the ramp is as wide as the truck, square across its run. D is the depth at the pad's MIDDLE; at the near
+                // end of a 30° pad the road is a third as far, and the same slant ran the ramp 75° off straight-in: a 1 m strip
+                // on the side of its own fill (60 % across on the ground, which this design surface does not show). Then D / 2.
+                if (2 * p.hw * ev < DRIVE_RAMP_W) d.ok = false
                 const y = (u, v) => { const dr = driveAt(t, q.tx * u + q.nx * v, q.tz * u + q.nz * v, false); return dr.y - P.roadClearanceMargin * dr.s }
                 const gMax = fit === 'parallel' ? (P.poiRampGrade ?? 0.15) : DRIVE_GRADE_MAX
                 const roadG = Math.abs(d.ys.at(-1) - d.ys[0]) / ((d.us.at(-1) - d.us[0]) || 1)
