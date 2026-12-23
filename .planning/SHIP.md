@@ -67,6 +67,14 @@ All on main, checked by gates; the full smoke and pad test passed at a04a3318 (b
   ($24.00 down to $3.40), then a loop of 387 reseats to the end. Package `wip/playtest/pc-2026-12-22T23-00-38/`. The blind review
   runs on a copy cut at 1716 s (`trimmed-to-1716s/`). Lane H3 teaches the bot to handle a flat and to stop a loop, and answers
   whether a player with a flat and no tire money is hard-locked.
+- Lane H3 landed (6fad2451, test/ only): on a flat the bot fits a spare, uses a plug kit, calls the tire service with a job aboard,
+  else limps at 29 km/h and has the shop patch it; no tow for a flat alone and never two without 100 m driven; 5 troubles in a row
+  with under 100 m between them end the capture with a named stall. Proven by two live runs with forced flats (`wip/playtest/lane-h3/`),
+  not yet under `--playtest`. Its game answers: the flat was a 98.9 kN hit on the road bank against an 80 kN pinch limit at 50 % tire;
+  a tow is sold 19 m from the shop's own ground for about $9 (no minimum distance in `_towQuote`); a player with a flat and $3.40 is
+  NOT hard-locked (a flat still drives, a patch is $4.50, and a run with nothing left ends itself with "You broke down").
+- Running 12-22 17:05: lane W3 (the review's text and screen errors) and lane H4 (the review's other bot faults, the wrong pump first).
+  After both land: one full smoke, then a 60-minute playtest from the Mac's spare checkout.
 - Katie's two lines that said fragile cargo in one piece "is all that matters" now say damage comes out of the pay (5656dfde; a draft for the owner to edit).
 - `cdp-smoke` and `pad-e2e` on 8df53994, 12-22 16:50: PASS, 51 steps, zero console errors; pad test ALL OK on the first run.
 - Post-alpha by the owner's call: animals, traffic (DEC-821).
