@@ -2,7 +2,7 @@
 //   tools/chrome-slot.sh node test/dec837-shots.mjs --out=<dir> [--seed=<s>] [--before] [--only=shots|budget|drive|site]
 // shots: a house yard, a farm's end, a bend's cones, a road-work site, from the chase camera. budget: draw calls, triangles
 // and live bodies stepped 60 m at a time along the roads past the clusters; --before runs the same stations with the kit
-// placed nowhere (the two source files answered without it), stations.json carrying them over. drive: the truck run down a
+// placed nowhere (the two source files answered without it), stations.json and lines.json carrying them over. drive: the truck run down a
 // cone row and into a sawhorse at 60 km/h. site: a real demolition job taken, and a roadside piece by its line goes.
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { launchChrome, connect, sleep, screenshot, freePort } from './lib/cdp.mjs'
@@ -51,7 +51,7 @@ try {
   const clusters = Map.groupBy(pieces, p => p.cluster)
   console.log(`seed ${SEED}${BEFORE ? ' BEFORE' : ''}: ${clusters.size} clusters, ${pieces.length} pieces: ${[...clusters.values()].map(c => c[0].kind).join(' ')}`)
   const mean = (c, k) => c.reduce((a, p) => a + p[k], 0) / c.length
-  const shot = (name) => screenshot(client, `${OUT}/${name}.png`)
+  const shot = (name) => screenshot(client, `${OUT}/${BEFORE ? 'before-' : ''}${name}.png`)
 
   if (does('shots')) {
     for (const kind of ['bend', 'work', 'farm']) {
@@ -101,27 +101,33 @@ try {
       const dx = to.x - from.x, dz = to.z - from.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l, h = Math.atan2(-ux, -uz)
       await seat(from.x - ux * 14, from.z - uz * 14, h, 3000)
       if (await js('!!window.__vs.parked')) await tap(' ')
+      if (await js('window.__vs.ignition?.state') !== 'running') { await key('i', true); await until(() => js('window.__vs.ignition?.state === "running"'), 8000); await key('i', false) }
       await key('w', true)
-      await js(`(() => { const e = window.__physicsEngine, f = new window.__vs.velocity.constructor(0, 0, -16.67).applyQuaternion(window.__vs.quaternion)
-        e.setVelocity(window.__ch, f, { x: 0, y: 0, z: 0 }); window.__vs.velocity.copy(f); for (let i = 0; i < 4; i++) window.__vs.wheelOmega[i] = 16.67 / window.__roadSys()._params.wheelRadius
+      await js(`(async () => { const { RANGER_PARAMS } = await import('/data/ranger.js'), e = window.__physicsEngine, f = new window.__vs.velocity.constructor(0, 0, -16.67).applyQuaternion(window.__vs.quaternion)
+        e.setVelocity(window.__ch, f, { x: 0, y: 0, z: 0 }); window.__vs.velocity.copy(f); for (let i = 0; i < 4; i++) window.__vs.wheelOmega[i] = 16.67 / RANGER_PARAMS.wheelRadius
         window.__log = []; const t0 = window.__simT(); window.__iv = setInterval(() => { const c = window.__car(); window.__log.push([window.__simT() - t0, c.x, c.y, c.z, window.__vs.velocity.length() * 3.6]) }, 30) })()`)
       await sleep(650); await shot(`${name}-hit`)
       await sleep(900); await shot(`${name}-after`)
-      await key('w', false); await key('s', true); await sleep(2500); await key('s', false); await sleep(500)
+      await key('w', false); await key('s', true); await sleep(2500); await key('s', false)
+      await key('w', true); await sleep(1500); await key('w', false); await sleep(300)   // off again: what is hung under comes along
       const log = await js('clearInterval(window.__iv), window.__log')
       const under = await js(`(() => { const p = window.__vs.position, q = new p.constructor(); return window.__debris._live.filter(r => { r.mesh.getWorldPosition(q); return Math.hypot(q.x - p.x, q.z - p.z) < 1.6 }).map(r => r.kind) })()`)
       const sp = log.filter(r => r[0] < 1.5).map(r => r[4])
       console.log(`${name}: ${sp[0].toFixed(1)} km/h in, lowest ${Math.min(...sp).toFixed(1)}, ${sp.at(-1).toFixed(1)} at 1.5 s; ${log.filter((_, i) => i % 4 === 0).map(r => r[4].toFixed(0)).join(' ')}; under or on the truck at the end: ${under.join(', ') || 'nothing'}`)
       await shot(`${name}-end`)
     }
+    const lines = []
     const bend = [...clusters.values()].find(c => c[0].key === 'trafficCone' && c[0].kind === 'bend') ?? [...clusters.values()].find(c => c[0].kind === 'bend')
-    if (bend) await run('drive-cones', bend[0], bend[1])
+    if (bend) lines.push(['drive-cones', bend[0], bend[1]])
     const work = [...clusters.values()].find(c => c.some(p => p.key === 'sawhorse'))
-    if (work) { const s = work.find(p => p.key === 'sawhorse'), c = work[2]; await run('drive-sawhorse', c, s) }
+    if (work) { const s = work.find(p => p.key === 'sawhorse'), c = work[2]; lines.push(['drive-sawhorse', c, s]) }
     const wb = [...clusters.values()].find(c => c.some(p => p.key === 'waterBarrier'))
-    if (wb) { const s = wb.find(p => p.key === 'waterBarrier'); await run('drive-barrier', wb[2], s) }
+    if (wb) { const s = wb.find(p => p.key === 'waterBarrier'); lines.push(['drive-barrier', wb[2], s]) }
     const tires = pieces.find(p => p.key === 'oldTire')
-    if (tires) { const a = await along(tires.x, tires.z, -20); await run('drive-tires', a, tires) }
+    if (tires) { const a = await along(tires.x, tires.z, -20); lines.push(['drive-tires', a, tires]) }
+    if (BEFORE) lines.push(...JSON.parse(readFileSync(`${OUT}/lines.json`, 'utf8')))   // the control: the same lines with nothing standing there
+    else writeFileSync(`${OUT}/lines.json`, JSON.stringify(lines))
+    for (const l of lines) await run(...l)
   }
 
   if (does('site')) {
