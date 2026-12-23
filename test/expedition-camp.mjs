@@ -200,15 +200,19 @@ for (const s of SEEDS) {
     const badBack = rows.slice(1).filter(linked).filter((row) => {
         const c = mid(row), f = face(c), back = poi.returnPoint(c.x - 20 * f.x, c.z - 20 * f.z)
         const fx = -Math.sin(back?.heading), fz = -Math.cos(back?.heading)
+        // "The row" is the one nearest the truck, as in the game: where two roads part just inside the wall, 20 m past one row
+        // can be 17 m from the other's (3247374578), and the truck goes back on that road.
         // Within 40 m; else on the row's OWN road, at its spot nearest the truck, however far (DEC-540: "10m inside the wall"
         // replaces any cap along the road; 1482993040's road runs along the wall and is first 10 m inside it 530 m back, there
         // already 27 m inside, so no depth is asked for beyond rIn); else, ONLY where the own road has no point 10 m inside the
         // wall (`ownIn`: its inner junction is itself almost on the wall, 3531270038), the nearest spot of any road: nothing
         // nearer exists, so no distance can be asked for (BUG-341: 37 of 300 seeds failed the 40 m asked there before).
-        const dRow = back && Math.hypot(back.x - c.x, back.z - c.z), ek = [...poi._rowsOf].find(([, bs]) => bs.includes(c))?.[0]
+        const dRow = back && Math.hypot(back.x - c.x, back.z - c.z)
         const at = back && poi._returns.find((p) => p.x === back.x && p.z === back.z)
         const dOut = (p) => Math.hypot(p.x - (c.x - 20 * f.x), p.z - (c.z - 20 * f.z))
-        const near = back && (dRow <= 40 || (at?.ek === ek || !ownIn(row)) && !poi._returns.some((p) => (at.ek !== ek || p.ek === ek) && dOut(p) < dOut(back) - 1e-6))
+        const to = (rw) => Math.min(...rw.map(dOut)), nearRow = rows.reduce((a, b) => (to(b) < to(a) ? b : a))
+        const ek = [...poi._rowsOf].find(([, bs]) => bs.includes(mid(nearRow)))?.[0]
+        const near = back && (dRow <= 40 || (at?.ek === ek || !linked(nearRow) || !ownIn(nearRow)) && !poi._returns.some((p) => (at.ek !== ek || p.ek === ek) && dOut(p) < dOut(back) - 1e-6))
         if (near) farBack = Math.max(farBack, dRow)
         return !back || r(back) > rIn + 1e-6 || !near
             || road.sampleRoadTopY(back.x, back.z) == null || (C.x - back.x) * fx + (C.z - back.z) * fz < 0
