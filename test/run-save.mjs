@@ -14,6 +14,7 @@
 import * as save from '../src/save.js'
 import { putTruck, loadTruck, loadTrucks, truckName, putRun, loadRun, hasRun, clearRun, logBoard, RUN_SAVE_VERSION } from '../src/save.js'
 import { OfferBoard } from '../src/offer-board.js'
+import { PaperRouteSystem } from '../src/paper-route.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -161,6 +162,25 @@ for (const seed of [6, 1536014377, 42]) {
     const errs = errorsOf(() => logBoard(new OfferBoard({ seed, pois, nowH: T0 }), T0, saved.events))
     check(`rewound clock, seed ${seed}: ${took} jobs replay with nothing dropped`, took > 10 && !errs.length, JSON.stringify(errs))
   }
+}
+
+// A requisition line in hand (FEAT-103) re-plans as the same line: its spec is fixed, not rolled.
+{
+  const b = new OfferBoard({ seed: 6, pois: [...POIS, { id: 'poi:camp', type: 'expeditionCamp' }], nowH: T0 })
+  b.openLines(T0)
+  const o = b.offers('poi:camp', T0).find(o => b.spec(o).line), was = JSON.stringify(b.spec(o))
+  b.replan(o, { n: 0, exclude: [], placeName: null }, () => ({ par: 300 }))
+  check('a requisition line resumes as the same line', !!b.spec(o).line && JSON.stringify(b.spec(o)) === was, JSON.stringify(b.spec(o)))
+}
+
+// Larry's last paper in the air at the save: it is back in the truck, or nothing would ever end the round.
+{
+  const p = new PaperRouteSystem({ getRoad: () => null, getPois: () => null, getCar: () => null })
+  Object.assign(p, { state: 'running', offer: { id: 'l#0' }, giver: { id: 'l' }, route: { par: 300, customers: [] },
+    run: { n: 4, stock: 1, inFlight: 0, hits: new Map([['c1', 1]]), trace: [], traceTick: 0 } })
+  p.takePaper()
+  const run = JSON.parse(JSON.stringify(p.snapshot())).run
+  check('a paper in the air is saved as stock', p.run.stock === 0 && run.stock === 1 && !('inFlight' in run), JSON.stringify(run))
 }
 
 console.log(fails ? `RUN-SAVE: ${fails} FAIL` : 'ALL RUN-SAVE CHECKS PASSED')

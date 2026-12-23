@@ -323,7 +323,7 @@ export class MissionSystem {
      * @param {(offer:object)=>object|null} plan — offer → priced mission (see planOffer), or null
      */
     enterFromPoi (poi, offers = [], plan = null) {
-        if (!poi || !plan) return
+        if (!poi || !plan || this.isOnJob()) return   // a job in hand is never replaced by an offer
         this.offers = offers.slice()
         this.offerIdx = 0
         this._plan = plan
@@ -599,8 +599,9 @@ export class MissionSystem {
      */
     pickupPoiId() {
         const legs = this.mission?.legs
+        // FEAT-113: nor past its deadline, when a stop can no longer pay.
         // FEAT-144: nor while its loose load is out of the bed (main.js sets cargoOut) — go back for it.
-        return this.state === 'running' && legs && this.leg < legs.length - 1 && !this.mission.failed && !this.mission.cargoOut
+        return this.state === 'running' && legs && this.leg < legs.length - 1 && !this.mission.failed && !this.mission.expired && !this.mission.cargoOut
             ? legs[this.curLeg()].poiId : null
     }
 

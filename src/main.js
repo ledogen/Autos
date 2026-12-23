@@ -3540,10 +3540,18 @@ function _loadLoose (kind, massKg, mission) {
 // A seat (R, teleport, reseed, region re-fit) moves the truck in one jump; a weld to the load left
 // behind would yank them together across it. Re-strap the same load on the new pose instead — and
 // put the loose load back in the bed, where a reset means it to be. Not one already out of it: that
-// one is fetched (FEAT-144, 5 min), and a reset must not be the free way to fetch it.
+// one is fetched (FEAT-144, 5 min), and a reset must not be the free way to fetch it. Haul bundles the same: each one in
+// the bed keeps its place there, read first because _bedPoint moves the chassis to the new pose.
 function _restrapFreight () {
+  const aboard = _haul ? _haul.handles.filter(_inBed).map(h => ({ h, at: _bedLocalPose(h) })) : []
   if (_freight) void _loadFreight(_freight.key, _freight.massKg, _freight.mission, _freight.health)
   if (_loose && !_loose.mission?.cargoOut) _loadLoose(_loose.kind, _loose.massKg, _loose.mission)
+  for (const { h, at } of aboard) {
+    const { v, q, w } = _bedPoint({ x: at.p[0], y: at.p[1], z: at.p[2] })
+    physicsEngine.setTransform(h, _fP, _haulQd.fromArray(at.q).premultiply(q))
+    physicsEngine.setVelocity(h, v, w)
+    physicsEngine.wake(h)
+  }
 }
 
 // ── FEAT-144: loose bed cargo that fell out — fetched, not lost ─────────────────────────────────
@@ -4669,9 +4677,10 @@ const serviceScreen = new ServiceScreen(serviceCenter, vehicleState, {
   // The shop still posts work (FEAT-167). FEAT-197 / FEAT-252: the top Jobs button,
   // "go to jobs", hands the brake to the offers — the offer card over the map, as parking does elsewhere —
   // and their decline comes back to this screen (_declineOffer).
-  jobs: () => _servicePoi ? _takeableOffers(_servicePoi.id, daySystem.clockH()) : [],
+  // BUG-291's rule here too: none while a job is in hand (the shop itself stays open, DEC-051).
+  jobs: () => _servicePoi && !_jobHeld() ? _takeableOffers(_servicePoi.id, daySystem.clockH()) : [],
   openJobs: () => {
-    const offers = _takeableOffers(_servicePoi.id, daySystem.clockH())
+    const offers = serviceScreen.jobs()
     if (!offers.length) return
     missionSystem.enterFromPoi(_servicePoi, offers, _planOffer)
     _jobsShop = _servicePoi
@@ -6836,6 +6845,7 @@ function _pumpsShut () { return _firingDay() && dialogueSystem.has(DLG.played) &
 function _pumpInReach () {
   if (!storySystem.isActive() || storySystem.isEntering()) return null
   if (_campUi || _campBusy || _pumpsShut()) return null
+  if (missionSystem?.state === 'done' || paperRouteSystem?.state === 'done') return null   // BUG-195: the result card first, as at a shop (_serviceInReach)
   const vp = vehicleState.position
   for (const q of poiSystem.list()) {
     if (!q.pumpZones || q.hidden || Math.hypot(q.x - vp.x, q.z - vp.z) > 20) continue
@@ -7418,8 +7428,8 @@ function _updateParkTriggers (zParked = false) {
   const pump = fuelStop.isOpen ? null : _pumpInReach()
   if (fuelStop.isOpen || pump) {
     damageScreen.blocked = true
-    if (pump && (pulled || _towOwed || _shopAfterHand)) {
-      _towOwed = _shopAfterHand = false
+    if (pump && (pulled || _towOwed || _shopAfterCard || _shopAfterHand)) {
+      _towOwed = _shopAfterCard = _shopAfterHand = false
       fuelStop.open(pump.id, _pumpPrice(pump), inventorySystem.cans())   // the cans fill on the same counter
       if (!dialogueSystem.active) _tut('tut-fuel')   // FEAT-147; FEAT-400: with her gas call still up it would wait and say "fill up here" after the $3 is spent
     }
@@ -10788,6 +10798,9 @@ function _saveBlock () {
   if (serviceCenter.pending()) return 'check out or discard the cart to save'
   // BUG-183: the counter's fuel is in the tank unpaid — a save now, resumed, kept it free (the visit is not saved).
   if (fuelStop.isOpen && fuelStop.gal > 0) return 'pay at the pump to save'   // [DEFAULT] words
+  // An item (or a dinner) on a result card is a choice the save does not carry: the save from before the settle stands,
+  // and a resume finishes the job again.
+  if ([missionSystem, paperRouteSystem].some(s => s?.state === 'done' && s.result?.award)) return 'choose your reward to save'   // PLACEHOLDER words
   return null
 }
 /** The pause menu's save & exit: everything _saveBlock blocks, plus the truck must be parked (owner,

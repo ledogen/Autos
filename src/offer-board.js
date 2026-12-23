@@ -885,7 +885,7 @@ export class OfferBoard {
      * planDistinct — the planner draws from the offer's own seeded stream.
      */
     replan (offer, planned, planOne) {
-        if (!offer.fixed) offer._spec = this._rollSpec(offer, planned.n)   // FEAT-395: the tutorial's spec is not rolled
+        if (!offer.fixed && !offer._spec?.line) offer._spec = this._rollSpec(offer, planned.n)   // FEAT-395 / FEAT-103: the tutorial's spec and a line's are not rolled
         const m = planOne(offer, new Set(planned.exclude))
         if (m && planned.placeName) m.placeName = planned.placeName
         this._receiverBonus(offer, m, planned.n)
