@@ -386,7 +386,7 @@ export const BEATS = {
 }
 
 /** FEAT-400: the expedition camp to a driver short of its deeds: the number, and where they are going. [DEFAULT]. {deeds}: ECONOMY_PARAMS.campDeeds. */
-export const CAMP_GATE = `{deeds} good deeds and you're in.<br>the expedition is opening a new supply route past the end of this road`
+export const CAMP_GATE = `{deeds} good deeds and you're in.<br>the expedition is opening a new route past the end of this road`
 
 /** FEAT-148 (owner, 2026-10-31): the midnight overlay's words — the pressure is rising. The owner's lines. */
 export const MIDNIGHT = { main: 'Supplies are drying up', sub: 'costs keep rising' }
