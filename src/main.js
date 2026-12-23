@@ -118,15 +118,16 @@ import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, s
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
-import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
+import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
 import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
+import { beatDue, shopBeat } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
-import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
+import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, BEATS, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
 import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
@@ -4622,6 +4623,7 @@ const serviceCenter = new ServiceCenter({
   locked: (e) => _snackLock(e),   // DEC-356: the tutorial's snack stop sells the peanuts alone
   mealNote: (h) => _mealNote(h),
   goal: (k) => { if (!_tutDrive()) runEconomy.goals[k] = true },   // FEAT-403 (DEC-805): the tutorial's own buys (peanuts, mom's tire) tick nothing
+  paid: (lines, spend) => _shopBeat(shopBeat(lines.map(l => ({ m: l.m, goal: l.goal, tire: PARTS[l.id]?.slot === 'tire', family: PARTS[l.id]?.family })), spend, k => dialogueSystem.has(k))),   // FEAT-396
   onMom: (id, k) => _firingDay() && _momOwes[k] && (k === 'patch' ? id === 'patch' : id === 'spareTire' || PARTS[id]?.slot === 'tire'), useMom: (id, k) => { _momOwes[k] = false },
   onChange: () => serviceScreen.render(),
 })
@@ -5039,6 +5041,7 @@ document.addEventListener('keyup', e => {
 // driven through, paused out of, or logged over. Cards only appear while parked, but "only" is not
 // a guarantee worth relying on.
 document.addEventListener('keydown', e => {
+  if (dialogueSystem.current()?.live && serviceScreen.isOpen) return   // FEAT-396: the shopkeeper talks beside the shop's screen; Enter is the screen's
   // FEAT-403 (DEC-804): a live card (read while driving) needs no press; Enter (the pad's B) turns it early, every other
   // key drives on under it.
   if (dialogueSystem.current()?.live) {
@@ -6080,6 +6083,24 @@ function _driveCall (stop, v) {
   if (!from || !line?.poly?.length) return
   const cards = _fillCamp(TUT[key])
   if (callDue(Math.hypot(v.x - from.x, v.z - from.z), routeLeftM(line, v.x, v.z), dialogueSystem.runS(cards))) _tut(key, cards)
+}
+/** FEAT-396 (DEC-826): the free-play beats, once the tutorial and its last call are over (never in the paper scenario). */
+const _beatsOn = () => storySystem.isActive() && !storySystem.isEntering() && !_paperScenario && dialogueSystem.has(DLG.runIntro)
+/** The next main beat, as _driveCall's: under way, no other card, no menu or result card up; never on a paper round. */
+function _beatTick () {
+  if (!_beatsOn() || dialogueSystem.active || _tutQueue.length || vehicleState.parked || _winOpen()
+    || paperRouteSystem.isActive() || !['idle', 'running'].includes(missionSystem.state)) return
+  const p = vehicleState.position, v = vehicleState.velocity, s = economySystem.snapshot(), m = _mom()
+  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), campM = c ? Math.hypot(c.x - p.x, c.z - p.z) : Infinity
+  const key = beatDue({ missions: s.missions, day: daySystem.day(), hour: daySystem.hour(), deedsMet: s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds,
+    bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM,
+    closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
+  if (key) _tut(key, _fillCamp(BEATS[key === 'beat-morning' && m && Math.hypot(m.x - p.x, m.z - p.z) < EVENING_PARK_M ? 'beat-morning-mom' : key]), null, true)
+}
+/** DEC-715: a shop's beat, in the voice of the person who runs it. */
+function _shopBeat (key) {
+  const who = _beatsOn() && key && (_servicePoi.type === 'expeditionCamp' ? BEATS['beat-camp'][0].speaker : personLabel(offerBoard?.people(_servicePoi.id)[0]))
+  if (who) _tut(key, BEATS[key].map(c => ({ speaker: who, ...c })), null, true)
 }
 function _pumpTut () {
   if (!_tutQueue.length || dialogueSystem.active || _heldPause() || _pauseOpen || storySystem.isEntering()) return
@@ -7458,8 +7479,10 @@ function _updateParkTriggers (zParked = false) {
     // the shop left the truck parked in reach with the inventory and the B menu still locked ("park").
     damageScreen.blocked = serviceScreen.isOpen && serviceScreen.store
     if (shop && (pulled || _towOwed || _shopAfterCard || _shopAfterHand)) {
+      const towed = _towOwed
       _towOwed = _shopAfterCard = _shopAfterHand = false
       const store = _openShop(shop)
+      if (towed && !store) _shopBeat('beat-tow')   // FEAT-396 (DEC-715)
       if (!store) _tut('tut-service')   // FEAT-147
       if (!store && _firingDay() && damageModel.flat.some(Boolean)) _tut('tut-shopfix')   // FEAT-184 stage 4: towed here
     }
@@ -9200,6 +9223,7 @@ function _renderRunHud () {
   _syncSkipHint()      // FEAT-184: the confirmation reverts to the hold once it times out
   _checkOpeningEnd()   // FEAT-147: Larry's call once the tutorial is over
   if (!storySystem.isActive() || storySystem.isEntering()) return   // FEAT-184: …which may have left for the run's own world
+  _beatTick()          // FEAT-396
   _pumpTut()           // …and any first-use card waiting its turn
   _checkMidnight()     // FEAT-148: the midnight overlay
   _updateJobBlock()    // FEAT-342: the Roamer job block's words

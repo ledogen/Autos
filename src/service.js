@@ -176,7 +176,7 @@ export class ServiceCenter {
         this.unpreview()
         this._snap ??= this._capture()
         const r = READS[m] ?? {}, named = r.shelf ? this.stock()[args[r.shelf[0]]]?.id : r.inv ? this.inventory.list()[args[r.inv[0]]]?.id : null
-        const line = { m, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
+        const line = { m, id: named, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
         this._line = line
         let ok = false
         runLog.hold = line.events   // BUG-288: the job's fit/grant events log at checkout, and not at all if the line is removed
@@ -216,6 +216,7 @@ export class ServiceCenter {
         for (const l of this.cart) if (l.eat > 0) d.eat?.(l.eat)   // after the table time, so the hold runs from the last bite
         for (const l of this.cart) for (const [type, data] of l.events) runLog.event(type, data)
         for (const l of this.cart) if (l.goal) d.goal?.(l.goal)   // FEAT-403 slice 12: the optional goals tick on paying
+        d.paid?.(this.cart, t.spend)   // FEAT-396: the shopkeeper's word
         runLog.on && runLog.event('purchase', { at: 'service', ...t, wallet: d.money(),
             lines: this.cart.map(l => ({ m: l.m, label: l.label, args: l.args, price: l.price, earn: l.earn, hours: l.hours, eat: l.eat, free: l.free, mom: l.mom.length })) })
         this.cart = []; this._snap = null

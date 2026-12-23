@@ -346,6 +346,48 @@ export const TUT = {
     ],
 }
 
+// ── FEAT-396 (DEC-826): the free-play story beats ───────────────────────────────────────────────
+// Main beats, every run, short, live cards over the drive (DEC-695); src/story-beats.js says when, main.js _beatTick plays
+// them. World and character, never an instruction (DEC-692). "owner" = his words (DEC-714 / DEC-715), capitals and a full stop
+// added, his spelling kept (DEC-277); [DEFAULT] = a lane's draft of 2026-12-22 for him to edit. {deeds} / {dir}: main.js _fillCamp.
+const HANG = `You're getting the hang of this. Its a wonder you ever decided to work at that burger shop in the first place.`   // owner
+export const BEATS = {
+    'beat-firstjob': [
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Wow, seems like people are finding you pretty handy.` },   // owner
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Your mom is going to love this. I might even tell her it was my idea.` },   // [DEFAULT]
+    ],
+    // The second morning: mom only where you slept at hers, in person (DEC-714: never by call at camp); else Katie calls.
+    'beat-morning': [{ speaker: KATIE, phone: true, live: true, text: `Good morning! ${HANG}` }],
+    'beat-morning-mom': [{ speaker: 'Mom', live: true, text: `Good morning, honey. ${HANG}` }],
+    // The sixth good deed. Katie's: the camp is hers to tell (DEC-805). [DEFAULT], from his "they need a driver for a special expedition".
+    'beat-deeds': [
+        { speaker: KATIE, phone: true, live: true, text: `Billy! Everybody is talking about you. That's {deeds} good deeds to your name!` },
+        { speaker: KATIE, phone: true, live: true, text: `You know what that means, right? The expedition camp will take you now. They need a driver for a special expedition.` },
+        { speaker: KATIE, phone: true, live: true, text: `They're still up there at the old {dir} road, waiting on somebody like you.` },
+    ],
+    'beat-road': [   // [DEFAULT]
+        { speaker: KATIE, phone: true, live: true, text: `Wait, are you on your way up to the camp right now? You're really going!` },
+        { speaker: KATIE, phone: true, live: true, text: `Call me from up there, okay? I want to hear everything.` },
+    ],
+    'beat-camp': [
+        { speaker: 'The camp foreman', live: true, text: `You're the driver everyone is talking about? We need ya. Make sure your truck is up to the task.` },   // owner
+        { speaker: 'The camp foreman', live: true, text: `The mountain keeps coming down on that road. You'll hear it before you see it.` },   // [DEFAULT] the slides, hinted (DEC-692)
+    ],
+    'beat-final': [   // [DEFAULT]
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `I hear you took the run! Nobody has made it up that road in a good long while.` },
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Drive it like it's mine, kiddo. That truck has been through worse than a few rocks.` },
+    ],
+    // DEC-715: the shopkeeper's, beside the shop's screen, once per run each. The speaker is that shop's own person (main.js _shopBeat).
+    'beat-tire-sport': [{ live: true, text: `Those will have more grip than you need, so long as you keep it on the road.` }],   // owner
+    'beat-tire-offroad': [{ live: true, text: `Now that's a capable tire you can depend on.` }],   // owner
+    'beat-tire-hd': [{ live: true, text: `Good choice. That's a workhorse of a tire.` }],   // owner
+    'beat-upgrade': [{ live: true, text: `Would you look at that. This old truck is starting to turn into something, kid.` }],   // [DEFAULT]
+    'beat-bigorder': [{ live: true, text: `That's a hell of an order for a kid.` }],   // owner
+    'beat-order': [{ live: true, text: `Pleasure doing business with you.` }],   // owner
+    'beat-order2': [{ live: true, text: `Thanks, kid. Come again.` }],   // owner
+    'beat-tow': [{ live: true, text: `At least its in one piece.` }],   // owner
+}
+
 /** FEAT-148 (owner, 2026-10-31): the midnight overlay's words — the pressure is rising. The owner's lines. */
 export const MIDNIGHT = { main: 'Supplies are drying up', sub: 'costs keep rising' }
 

@@ -297,6 +297,37 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/\n  _driveCall\(stop, vp\)\n/.test(mainSrc) && /dialogueSystem\.has\(key\) \|\| dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked\) return/.test(mainSrc)
     && /if \(callDue\([^\n]*_tut\(key, cards\)/.test(mainSrc), 'main.js: _driveCall runs on both legs, once, never behind another card, never parked') }
 
+// 9. FEAT-396 (DEC-826): the free-play story beats. Each fires once on its trigger, not twice, never in the tutorial, and not again after a resume.
+{ const { beatDue, shopBeat, BEAT } = await import('../src/story-beats.js'), { liveS } = await import('../src/dialogue.js')
+  const B = DLG.BEATS, idle = { missions: 0, day: 1, hour: 9, deedsMet: false, bossTaken: false, bossLive: false, campM: 2000, closing: false }
+  const run = [   // one run, in order: what changed, and the beat it must bring (null: none)
+    [{}, null], [{ missions: 1 }, 'beat-firstjob'], [{ missions: 2 }, null], [{ day: 2, hour: 2 }, null], [{ hour: 7 }, 'beat-morning'],
+    [{ campM: 60 }, null], [{ campM: 900, closing: true }, null], [{ closing: false, deedsMet: true }, 'beat-deeds'], [{}, null],
+    [{ closing: true }, 'beat-road'], [{ campM: 300 }, null], [{ campM: 60 }, 'beat-camp'], [{ day: 3, hour: 13, bossTaken: true, bossLive: true }, 'beat-final'], [{ bossLive: false }, null]]
+  let d = new DialogueSystem(DLG.PHONE), s = { ...idle }
+  for (const [ch, want] of run) {
+    Object.assign(s, ch)
+    const key = beatDue(s, k => d.has(k)); ok(key === want, `beat: after ${JSON.stringify(ch)} got ${key}, want ${want}`)
+    if (key) { ok(d.play(key, B[key]) && !d.holding, `${key} plays and holds nothing`); for (let t = 0; d.active; t += 0.1) d.tickLive(t) }
+    ok(beatDue(s, k => d.has(k)) === null, `beat: ${want} is not said twice`)
+    const back = new DialogueSystem(DLG.PHONE); back.restoreSeen(JSON.parse(JSON.stringify(d.seen()))); d = back   // a save and a resume at every step
+    ok(beatDue(s, k => d.has(k)) === null, `beat: ${want} is not said again after a resume`)
+  }
+  ok(beatDue({ ...idle, missions: 1 }, () => false) === 'beat-firstjob', 'beat: a save made before it was said still brings it')
+  const said = new Set(), buy = (spend, ...lines) => { const k = shopBeat(lines, spend, x => said.has(x)); if (k) said.add(k); return k }
+  const tire = (family) => ({ m: 'buyAndFit', goal: family === 'oem' ? null : 'tires', tire: true, family }), food = { m: 'buyAndEat', goal: 'eat', tire: false }
+  ok(buy(0, food) === null, 'shop: nothing spent, nothing said')
+  ok([buy(60, tire('sport'), food), buy(60, tire('offroad')), buy(60, tire('hd')), buy(20, { m: 'buyAndFit', goal: 'truck' }), buy(BEAT.bigOrder, tire('sport')),
+    buy(5, food), buy(8, tire('oem')), buy(500, tire('sport'))].join() === 'beat-tire-sport,beat-tire-offroad,beat-tire-hd,beat-upgrade,beat-bigorder,beat-order,beat-order2,', 'shop: each line once a run, the rarest first')
+  for (const [key, cs] of Object.entries(B)) {
+    ok(cs.length <= 3 && cs.every(c => c.live && !c.until && !/dlg-key/.test(c.text)), `${key}: 1-3 live cards, no key named (DEC-695, DEC-692)`)
+    ok(cs.reduce((t, c) => t + liveS(c), 0) < 25, `${key}: short`) }
+  const m = mainSrc, fn = m.slice(m.indexOf('function _beatTick'), m.indexOf('function _pumpTut'))
+  ok(/const _beatsOn = [^\n]*!_paperScenario && dialogueSystem\.has\(DLG\.runIntro\)/.test(m) && /if \(!_beatsOn\(\) \|\| dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked \|\| _winOpen\(\)/.test(fn)
+    && /'idle', 'running'\]\.includes\(missionSystem\.state\)/.test(fn) && /const who = _beatsOn\(\) &&/.test(fn), 'main.js: no beat in the tutorial, parked, or over a card, a menu or a result')
+  ok(/\n  _beatTick\(\)[^\n]*\n  _pumpTut\(\)/.test(m) && /dialogueSeen: dialogueSystem\.seen\(\)/.test(m), 'main.js: the beats run on the HUD poll and what was said is in the save')
+  ok(/if \(dialogueSystem\.current\(\)\?\.live && serviceScreen\.isOpen\) return/.test(m), 'main.js: Enter stays the shop screen\'s under a shopkeeper\'s card') }
+
 // 8. EVERY STOP RESUMES. A card plays once, so a save taken at one (or R, or a screen closed) can bring its stop back with the
 //    card gone. Two rules hold that: a lesson still waiting for its action is saved as not heard (dialogue.js seen), and the
 //    step with no card up allows the locked action its stop still needs (betweenFor). Quitting in the camp lesson and at the
