@@ -330,7 +330,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(betweenFor({ stop: 'home', flat: true, place: true, has: () => true }) === BETWEEN, 'towed to the shop: its buttons are free, on a resume too')
   ok(allows('recovery', betweenFor({ stop: 'home', flat: true, has: () => true })), 'the flat owed off the shop\'s ground: the tow is open')
   ok(/eve: \{ pump: [^\n]*flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes \}/.test(main) && /_eveFlat = s\.eve\.flat; _eveTowed = s\.eve\.towed/.test(main)
-    && /\n  if \(_flatOwed\(\)\) _tut\('tut-flat'\)/.test(main), 'main.js: the worst day\'s flags ride the save (no second flat, no lost pump), and the flat\'s card is not tied to the bang')
+    && /if \(_eveTowed && _flatOwed\(\)\) _towOwed = true/.test(main) && /\n  if \(_flatOwed\(\)\) _tut\('tut-flat'\)/.test(main), 'main.js: the worst day\'s flags ride the save (no second flat, no lost pump), and the flat\'s card is not tied to the bang')
   ok(/_campUi = \{ mode: 'camp', site, moms: false, fireOut: s\.camp\.fireOut \}/.test(main), 'main.js: a made camp comes back with its card, so its bench can be un-dug') }
 
 console.log(fails ? `tut-gate: ${fails} FAIL` : `tut-gate: PASS (${steps} steps)`)

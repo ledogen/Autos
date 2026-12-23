@@ -11208,6 +11208,7 @@ function _restoreRun (s) {
     // autosave (_restoring would stay set and the run would never be written again).
     if (job) try { _reloadCargo(job, s.job) } catch (e) { console.warn('[save] cargo reload failed', e) }
     if (s.waypoint) _setWaypoint(s.waypoint)   // FEAT-211: planned from the truck, so once it is seated
+    if (_eveTowed && _flatOwed()) _towOwed = true   // towed, the tire not bought: the shop opens as it did off the tow (else only a fresh park would)
     if (s.camp) {   // still camped: its card, fire and gear, on the bench dug above (the seat closes every menu, so after it)
       const site = { ...s.camp.site, pad: campSystem.camps().at(-1) }
       _campUi = { mode: 'camp', site, moms: false, fireOut: s.camp.fireOut }
