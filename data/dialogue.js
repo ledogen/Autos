@@ -294,7 +294,7 @@ export const TUT = {
     // FEAT-403 (DEC-804): read during the hunt, on the move — live cards.
     'tut-vibe': [
         { speaker: KATIE, phone: true, answered: true, live: true, text: `See that bar? That's the vibe. The yellow is how flat it is &mdash; that counts the most, you don't want to roll out of the tent.` },
-        { speaker: KATIE, phone: true, live: true, text: `Purple is the view, green is shade from the trees, and blue is water close by. `
+        { speaker: KATIE, phone: true, live: true, text: `Orange is the view, green is shade from the trees, and blue is water close by. `
             + `Fill the bar as far as you can, then park and make camp.` },
     ],
     // DEC-355: at camp the side menu is not there (B is the card's back), so she names the camp card's own button.
@@ -305,7 +305,7 @@ export const TUT = {
     // {deeds} are filled from the game, as RUN_INTRO's are (main.js _fillCamp).
     'tut-katie': [
         { speaker: KATIE, text: `So what are you gonna do now that you don't have a job?` },   // DEC-355: in person, no opener
-        { speaker: KATIE, text: `say, i hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
+        { speaker: KATIE, text: `Say, I hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
             + `I heard them say they'd take anyone with {deeds} good deeds to their name.` },
         { speaker: KATIE, text: `Don't expect it to be easy if you join up with them, but it might be the best way to get connected back up with the outside world.` },
         { speaker: KATIE, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Break fragile cargo and it comes out of your pay. `

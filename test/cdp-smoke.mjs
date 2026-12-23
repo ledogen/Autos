@@ -3014,6 +3014,7 @@ const STEPS = [
     await js('document.getElementById("tc-play").click()')
     check(await until(async () => await js(live) && await world() === TUTORIAL.seed, 60000, 250), `"play" did not load the tutorial seed (world ${await world()}, ${JSON.stringify(await tut())})`)
     check((await tut()).returnSeed === '6', `the tutorial's world does not carry seed 6 back: ${JSON.stringify(await tut())}`)
+    check(await js('window.__inv.list().find(r => r.id === "spareTire")?.flat === true'), 'FEAT-400: the spare is not flat from the tutorial\'s start (it read "holding air" before the staged flat)')
     check(Math.abs(await js('window.__day().clockH()') + 17) < 0.1, `the tutorial's day is not 07:00 on day 0 (clockH ${await js('window.__day().clockH()')})`)
     // DEC-160: the tutorial saves as part of the run, the way back in it.
     check(await until(() => js('window.__autosave()'), 3000) && await js('JSON.parse(localStorage.getItem("autos-run/1")).data.returnSeed') === '6',
