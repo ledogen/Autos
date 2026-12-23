@@ -139,9 +139,9 @@ vec3 rsLooseRoad(float kind, float u, float s, float track, vec2 p, float px) {
     vec3 c = dirt ? uShoulder * 0.8 : vec3(0.36, 0.325, 0.27);
     c = mix(c, dirt ? uShoulder * 0.55 : vec3(0.425, 0.39, 0.33), rut);   // damp and packed on dirt, swept pale on gravel
     c *= 1.0 - 0.08 * step(0.55, tdVNoise(p * 0.35));
-    if (dirt) {   // a strip of grass down the middle, in stretches
-        float g = step(0.5, track) * step(0.52, tdVNoise(vec2(s * 0.012, 3.0))) * step(abs(u + wob) + 0.5 * tdVNoise(p * 2.3), 0.55);
-        c = mix(c, vec3(0.17, 0.21, 0.09), g);
+    if (dirt) {   // grass down the middle, in broken tufts that thin out toward each stretch's ends
+        float g = track * smoothstep(0.45, 0.7, tdVNoise(vec2(s * 0.03, 3.0)));
+        c = mix(c, vec3(0.2, 0.205, 0.115), step(abs(u + wob) + 0.9 * tdVNoise(p * 2.3), 0.95 * g));
     }
     // two sizes on two turned grids, so no row shows; the wheels have swept most of them off their paths
     float some = (dirt ? 0.12 : 0.75) * (1.0 - 0.7 * rut);
