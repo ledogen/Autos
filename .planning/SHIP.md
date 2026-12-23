@@ -68,7 +68,7 @@ All on main, checked by gates; the full smoke and pad test passed at a04a3318 (b
   runs on a copy cut at 1716 s (`trimmed-to-1716s/`). Lane H3 teaches the bot to handle a flat and to stop a loop, and answers
   whether a player with a flat and no tire money is hard-locked.
 - Katie's two lines that said fragile cargo in one piece "is all that matters" now say damage comes out of the pay (5656dfde; a draft for the owner to edit).
-- `cdp-smoke` and `pad-e2e` on 8df53994: running 12-22 16:15.
+- `cdp-smoke` and `pad-e2e` on 8df53994, 12-22 16:50: PASS, 51 steps, zero console errors; pad test ALL OK on the first run.
 - Post-alpha by the owner's call: animals, traffic (DEC-821).
 
 ## 2. Release (after the builds land)
