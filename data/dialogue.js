@@ -338,7 +338,7 @@ export const TUT = {
 // Main beats, every run, short, live cards over the drive (DEC-695); src/story-beats.js says when, main.js _beatTick plays
 // them. World and character, never an instruction (DEC-692). "owner" = his words (DEC-714 / DEC-715), capitals and a full stop
 // added, his spelling kept (DEC-277); [DEFAULT] = a lane's draft of 2026-12-22 for him to edit. {deeds} / {dir}: main.js _fillCamp.
-const HANG = `You're getting the hang of this. Its a wonder you ever decided to work at that burger shop in the first place.`   // owner
+const HANG = `You're getting the hang of this. It's a wonder you ever decided to work at that burger shop in the first place.`   // owner
 export const BEATS = {
     'beat-firstjob': [
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Wow, seems like people are finding you pretty handy.` },   // owner
@@ -347,6 +347,15 @@ export const BEATS = {
     // The second morning: mom only where you slept at hers, in person (DEC-714: never by call at camp); else Katie calls.
     'beat-morning': [{ speaker: KATIE, phone: true, live: true, text: `Good morning! ${HANG}` }],
     'beat-morning-mom': [{ speaker: 'Mom', live: true, text: `Good morning, honey. ${HANG}` }],
+    // FEAT-400: the calls do not stop on day 2. The third morning is Larry's, the last deed Katie's (DEC-805: the camp is hers). [DEFAULT]
+    'beat-morning3': [
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `Good morning, sport! Everybody keeps asking me who the kid in the truck is.` },
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `I told them that's my nephew, and he's going to drive for that expedition one of these days.` },
+    ],
+    'beat-oneshort': [
+        { speaker: KATIE, phone: true, live: true, text: `Billy, I've been counting. One more good deed and the expedition has to take you!` },
+        { speaker: KATIE, phone: true, live: true, text: `I always knew you were too good for that burger shop.` },
+    ],
     // The sixth good deed. Katie's: the camp is hers to tell (DEC-805). [DEFAULT], from his "they need a driver for a special expedition".
     'beat-deeds': [
         { speaker: KATIE, phone: true, live: true, text: `Billy! Everybody is talking about you. That's {deeds} good deeds to your name!` },
@@ -375,6 +384,9 @@ export const BEATS = {
     'beat-order2': [{ live: true, text: `Thanks, kid. Come again.` }],   // owner
     'beat-tow': [{ live: true, text: `At least its in one piece.` }],   // owner
 }
+
+/** FEAT-400: the expedition camp to a driver short of its deeds: the number, and where they are going. [DEFAULT]. {deeds}: ECONOMY_PARAMS.campDeeds. */
+export const CAMP_GATE = `{deeds} good deeds and you're in.<br>the expedition is opening a new supply route past the end of this road`
 
 /** FEAT-148 (owner, 2026-10-31): the midnight overlay's words — the pressure is rising. The owner's lines. */
 export const MIDNIGHT = { main: 'Supplies are drying up', sub: 'costs keep rising' }

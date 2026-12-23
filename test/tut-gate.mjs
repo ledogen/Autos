@@ -312,8 +312,9 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   const B = DLG.BEATS, idle = { missions: 0, day: 1, hour: 9, deedsMet: false, bossTaken: false, bossLive: false, campM: 2000, closing: false }
   const run = [   // one run, in order: what changed, and the beat it must bring (null: none)
     [{}, null], [{ missions: 1 }, 'beat-firstjob'], [{ missions: 2 }, null], [{ day: 2, hour: 2 }, null], [{ hour: 7 }, 'beat-morning'],
-    [{ campM: 60 }, null], [{ campM: 900, closing: true }, null], [{ closing: false, deedsMet: true }, 'beat-deeds'], [{}, null],
-    [{ closing: true }, 'beat-road'], [{ campM: 300 }, null], [{ campM: 60 }, 'beat-camp'], [{ day: 3, hour: 13, bossTaken: true, bossLive: true }, 'beat-final'], [{ bossLive: false }, null]]
+    [{ campM: 60 }, null], [{ campM: 900, closing: true }, null], [{ closing: false, day: 3, hour: 3 }, null], [{ hour: 8 }, 'beat-morning3'], [{ hour: 14, oneShort: true }, 'beat-oneshort'],
+    [{ deedsMet: true }, 'beat-deeds'], [{}, null],
+    [{ closing: true }, 'beat-road'], [{ campM: 300 }, null], [{ campM: 60 }, 'beat-camp'], [{ day: 4, hour: 13, bossTaken: true, bossLive: true }, 'beat-final'], [{ bossLive: false }, null]]
   let d = new DialogueSystem(DLG.PHONE), s = { ...idle }
   for (const [ch, want] of run) {
     Object.assign(s, ch)
@@ -324,6 +325,9 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
     ok(beatDue(s, k => d.has(k)) === null, `beat: ${want} is not said again after a resume`)
   }
   ok(beatDue({ ...idle, missions: 1 }, () => false) === 'beat-firstjob', 'beat: a save made before it was said still brings it')
+  ok(beatDue({ ...idle, day: 3, hour: 8, deedsMet: true, oneShort: true }, k => k === 'beat-deeds') === null, 'beat: no "one more deed" and no "one of these days" once the camp takes him')
+  ok(/expedition/.test(B['beat-morning3'].map(c => c.text).join()) && /expedition/.test(B['beat-oneshort'].map(c => c.text).join()), 'FEAT-400: both late calls say "expedition"')
+  ok(/^\{deeds\} good deeds/.test(DLG.CAMP_GATE) && /expedition/.test(DLG.CAMP_GATE) && /CAMP_GATE\.replace\('\{deeds\}', ECONOMY_PARAMS\.campDeeds\)/.test(mainSrc), 'FEAT-400: the camp turns him away with the number and where they are going')
   const said = new Set(), buy = (spend, ...lines) => { const k = shopBeat(lines, spend, x => said.has(x)); if (k) said.add(k); return k }
   const tire = (family) => ({ m: 'buyAndFit', goal: family === 'oem' ? null : 'tires', tire: true, family }), food = { m: 'buyAndEat', goal: 'eat', tire: false }
   ok(buy(0, food) === null, 'shop: nothing spent, nothing said')

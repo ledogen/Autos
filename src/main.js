@@ -127,7 +127,7 @@ import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatSc
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { beatDue, shopBeat } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
-import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, BEATS, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
+import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
 import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
@@ -6103,6 +6103,7 @@ function _beatTick () {
   const p = vehicleState.position, v = vehicleState.velocity, s = economySystem.snapshot(), m = _mom()
   const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), campM = c ? Math.hypot(c.x - p.x, c.z - p.z) : Infinity
   const key = beatDue({ missions: s.missions, day: daySystem.day(), hour: daySystem.hour(), deedsMet: s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds,
+    oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
     bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM,
     closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
   if (key) _tut(key, _fillCamp(BEATS[key === 'beat-morning' && m && Math.hypot(m.x - p.x, m.z - p.z) < EVENING_PARK_M ? 'beat-morning-mom' : key]), null, true)
@@ -6639,7 +6640,7 @@ function _updateLinePrompt (poiEl, pulled) {
 /** FEAT-326 (DEC-120, DEC-507): the camp's line with a boss road, or null. PLACEHOLDER words (the owner's). */
 function _campLine () {
   const boss = _campOffer()
-  return boss === 'deeds' ? 'come back when you have made a name for yourself' : boss === 'offer' ? 'the crew needs a driver past the slides'
+  return boss === 'deeds' ? CAMP_GATE.replace('{deeds}', ECONOMY_PARAMS.campDeeds) : boss === 'offer' ? 'the crew needs a driver past the slides'
     : boss ? 'the road past the camp is open' : null
 }
 function _campGateText () {
