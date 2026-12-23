@@ -62,5 +62,19 @@ const at = (state) => run('_pumpInReach', { storySystem: { isActive: () => true,
   overDropZone: () => true, PARK_SLACK: 0 })
 ok(at('idle') && at('done') === null && /pump && \([^)]*_shopAfterCard/.test(src), 'the pump waits out the result card, then opens')
 
+{ // FEAT-326: an attempt in the save is live again, or failed aloud; never the silent state in between
+  const src1 = `let _bossLost = false\n${body('function _resumeBoss (')}\n}\n`
+  const resumed = (s, fits, onBossRoad, done = false) => { let open = null
+    const lost = new Function('_boss', 'resumeAttempt', '_bossOpen', 'sparedOnWay', 's', `${src1}_resumeBoss(s, 0, 0); return _bossLost`)(
+      { done }, () => fits, c => { open = c }, (b, taken) => taken && onBossRoad, s)
+    return { open, lost } }
+  ok(resumed({ charges: 14 }, true, true).open === 14, 'FEAT-326: a saved attempt opens the barrier with its charges')
+  ok(resumed({ charges: 14 }, false, true).lost && resumed('lost', false, true).lost && resumed(undefined, false, true).lost, 'FEAT-326: one that does not fit, or an old save up the boss road, is lost aloud')
+  ok(!resumed(null, false, true).lost && !resumed(undefined, false, false).lost && !resumed(undefined, false, true, true).lost, 'FEAT-326: no attempt saved, off the boss road, or the run won: nothing to fail')
+  let why = null
+  new Function('_bossLost', '_bossFail', '_boss', 'vehicleState', `${body('function _bossTick (')}\n}\n_bossTick(0.1)`)(true, w => { why = w }, null, { position: {} })
+  ok(why && /boss: _bossLost \? 'lost' : saveAttempt\(/.test(body('function _runSnapshot (')) && /_resumeBoss\(s\.boss/.test(body('function _restoreRun (')), 'FEAT-326: the save carries the attempt; the first tick fails a lost one')
+}
+
 console.log(fails ? `\nrun-lifecycle: ${fails} FAIL` : '\nrun-lifecycle: all ok')
 process.exit(fails ? 1 : 0)

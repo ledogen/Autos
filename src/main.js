@@ -25,8 +25,8 @@ import { HiLift, basin, rollDeg } from './hilift.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero truck's open-bed collider
 import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
-import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
-import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
+import { RockslideDirector, storySlideLines, storySlideGate, runAt } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
+import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun, reachSite, clearPassed, saveAttempt, resumeAttempt, seatShort } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
 import { DebrisSystem, bedDropPoints, inBedWell, strapPose, cubeLayout, STACK_RADIUS, BARREL_CUBE_SIDE, BARREL_CUBE_LAYERS } from './debris.js'
 import { PhysicsWireframes } from './physics-debug.js'
 import { getWheelPosition, computeStaticEquilibrium } from './suspension.js'
@@ -3290,6 +3290,7 @@ bossSlide.onBlast = c => {   // FEAT-341: the blast heard from the camera, and i
 // Slice 5: the camp leg throws 3–5 live slides at every drive (DEC-507, boss-slide.js LegSlides), and a barricade row
 // closes the boss road until the mission is taken (DEC-509).
 let _boss = null   // { way, wayBoss, gate, sites: [{ e, s, built }], camp, end, taken, done, marker }
+let _bossLost = false   // the save holds an attempt this world cannot take back: _bossTick fails it once the player has the truck
 let _legSlides = null   // FEAT-326 slice 5 (DEC-507): the camp leg's live slides
 const _legSigns = new THREE.Group(); scene.add(_legSigns)   // DEC-507/512: the ROCK SLIDE sign at each end of the leg
 const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
@@ -3303,7 +3304,7 @@ function _bossRoads (center, radius, pois) {
 /** QUAL-41 LIFE-03: the boss world is the run's — dropped at every build and every region exit (free roam has none). */
 function _clearBossWorld () {
   if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
-  _boss = null; _legSlides = null; _legSigns.clear(); bossSlide.clear()
+  _boss = null; _bossLost = false; _legSlides = null; _legSigns.clear(); bossSlide.clear()
 }
 function _buildBossWorld (center, radius) {
   _clearBossWorld()
@@ -3328,6 +3329,7 @@ function _buildBossWorld (center, radius) {
   _boss = { way: bw.way, wayBoss: bw.wayBoss, bulge: bw.bulge, gate: bw.gate, sites: bw.boss.sites.map(st => ({ e: st.e, s: st.s, built: false })),
     camp: { x: first.x, z: first.z }, end: { x: last.x, z: last.z }, taken: false, done: _endlessWon, marker, deadlineH: null,
     clock: bossClock(roadSystem, bw.boss), route: { poly: e.points, polyCum: e.polyCum } }   // DEC-527: starts at 21:18 − par − five slide allowances
+  for (const st of _boss.sites) { const q = runAt(st.e.points, st.e.polyCum, st.s); st.leftM = routeLeftM(_boss.route, q.x, q.z) }
   // QUAL-41 LIFE-02: done = the run is already won (a reload after "keep playing"), so the camp offers it no more, and the
   // gate stays open as it did after the win (_bossComplete's [DEFAULT]: shutting it would trap the truck on the far side).
   if (_boss.done) poiSystem.openBossGate(_boss.gate)   // onRegionLive's _placeBarricades lays the rows after this
@@ -3380,9 +3382,8 @@ function _bossTake () {
   if (skip === null) return false
   // DEC-529: "freeze the energy level where it's at instead of running it down by waiting".
   if (skip > 0) { const e = daySystem.energyH(); daySystem.advanceMinutes(skip * 60); daySystem.setEnergy(e) }
-  b.taken = true; bossSlide.clear(); bossSlide.charges = bossSlide.P.charges; _bossGuard.offS = 0
+  b.taken = true; _bossOpen(bossSlide.P.charges)
   b.deadlineH = b.clock ? daySystem.clockH() + b.clock.endH - daySystem.hour() : null
-  poiSystem.openBossGate(b.gate); _placeBarricades()
   // DEC-532: the crew's load, 300 kg, strapped (welded) in the bed like a freight job's; a retake re-straps it, a fail keeps it.
   // [DEFAULT] a freight job's load already aboard stays (one load at a time; replacing it would strand that job).
   if (!_freight?.mission) void _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)
@@ -3392,6 +3393,17 @@ function _bossTake () {
   runLog.on && runLog.event('bossTake', { skipMin: Math.round(skip * 60), charges: bossSlide.charges, startH: ck?.startH, endH: ck?.endH,
     parS: ck && Math.round(ck.parS), allowS: ck?.allowS.map(x => +x.toFixed(1)), km: ck && +ck.km.toFixed(2) })
   return true
+}
+/** An attempt starts or resumes: no rubble, `charges` in hand, the barrier open. */
+function _bossOpen (charges) {
+  bossSlide.clear(); bossSlide.charges = charges; _bossGuard.offS = 0
+  poiSystem.openBossGate(_boss.gate); _placeBarricades()
+}
+/** DEC-056: the saved attempt back in hand, before the seat at (x, z). One that does not fit this world, or a save from before
+ *  the attempt was saved with the truck up the boss road, is failed aloud (_bossTick), never dropped in silence. */
+function _resumeBoss (s, x, z) {
+  if (s && resumeAttempt(_boss, s)) _bossOpen(s.charges)
+  else _bossLost = !!s || (s === undefined && !_boss?.done && sparedOnWay(_boss, true, x, z) && !sparedOnWay(_boss, false, x, z))
 }
 /**
  * THE COMPLETE POINT (FEAT-326): the truck reached the end pad. All rubble goes (owner: "all rubble is deleted on
@@ -3416,34 +3428,37 @@ function _bossComplete () {
 function _bossFail (why) {
   const b = _boss
   runLog.on && runLog.event('bossFail', { why, leftS: Math.round(_bossLeftS() ?? 0), charges: bossSlide.charges })   // FEAT-242
-  failRun(b); bossSlide.clear(); bossSlide.charges = 0; _bossGuard.offS = 0
-  poiSystem.closeBossGate(b.gate); _placeBarricades()
+  if (b?.camp) { failRun(b); poiSystem.closeBossGate(b.gate); _placeBarricades() }   // none: a lost attempt on a world with no boss road
+  _bossLost = false; bossSlide.clear(); bossSlide.charges = 0; _bossGuard.offS = 0
   const skip = failSkipH(daySystem.hour())
   if (skip > 0) daySystem.advanceMinutes(skip * 60)
-  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), at = c?.park ? dropZoneWorld(c, c.park) : b.camp
-  _edgeReturn({ x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() })
+  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), at = c?.park ? dropZoneWorld(c, c.park) : b?.camp
+  _edgeReturn(at && { x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() })
   _showThrowReadout(`the run is off (${why}): back at the camp, ${_hm(daySystem.hour())}`)   // PLACEHOLDER words (the owner's)
   console.info(`[FEAT-326] boss attempt failed (${why}): camp at ${_hm(daySystem.hour())}, day ${daySystem.day()}`)
 }
 let _bossWarnN = 0
 function _bossTick (dt) {
   const b = _boss, p = vehicleState.position
+  if (_bossLost) { _bossFail('it could not be picked up again'); return }   // PLACEHOLDER words
   if (!b || b.done || !b.taken) return
   if (b.deadlineH != null && daySystem.clockH() >= b.deadlineH) { _bossFail('out of time'); return }
   // The bypass guard (FEAT-326, 2026-11-23): past the region's line only (inside it the run just carries on), more than 25 m
   // from the road's edge for 5 s, after a warning. No teleport meanwhile (sparedOnWay's live reach).
   const reg = storySystem.region(), out = !!reg && Math.hypot(p.x - reg.x, p.z - reg.z) > reg.r - REGION_MARGIN + POI_PARAMS.poiEdgeFadeM
-  const left = _bossGuard.step(dt, out && BypassGuard.off(b, p.x, p.z))
+  // Past even the live reach at once: only a resume on a world whose boss road has moved gets there.
+  const left = out && !_onBossRoads(p.x, p.z) ? -1 : _bossGuard.step(dt, out && BypassGuard.off(b, p.x, p.z))
   if (left < 0) { _bossWarnN = 0; _bossFail('off the road'); return }
   const n = Math.ceil(left)
   if (n && n !== _bossWarnN) _showThrowReadout(`<span style="color:var(--bad)">back to the road: the run is off in ${n}</span>`)   // PLACEHOLDER words
   _bossWarnN = n
+  clearPassed(b, p.x, p.z)
   for (const [k, st] of b.sites.entries()) {
     if (st.built) continue
     const q = st.e.points[Math.min(st.e.points.length - 1, Math.round(st.s / 4))]
     if (Math.hypot(p.x - q.x, p.z - q.z) > BOSS_LOAD_M || !terrainPhysics.hasChunkAt(q.x, q.z)) continue
     const len = bossSlide.buildOn(st.e, st.s - heapLenM() / 2, 1, (worldSeed ^ (0xb055 + k)) >>> 0, true)?.len
-    st.built = true
+    reachSite(st, bossSlide.charges)
     if (len) console.info(`[FEAT-326] slide ${k + 1} built (${bossSlide.rocks.size} rocks standing, ${bossSlide.charges} charges)`)
     runLog.on && runLog.event('bossSlide', { k: k + 1, built: !!len, rocks: bossSlide.rocks.size, charges: bossSlide.charges })   // FEAT-242
   }
@@ -11159,6 +11174,7 @@ function _runSnapshot () {
     // the worst day's own flags (FEAT-184): what the seen keys and the truck cannot say
     eve: { pump: _evePump && { done: _evePump.done }, flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes },
     job: _jobSnapshot(), paper: paperRouteSystem.snapshot(),   // FEAT-42 part 2: work in hand
+    boss: _bossLost ? 'lost' : saveAttempt(_boss, bossSlide.charges),   // FEAT-326: the final mission's attempt (boss-slide.js)
     playedS: _playedS,   // FEAT-146: the summary's playtime
     waypoint: _waypoint && { x: _waypoint.x, z: _waypoint.z },   // FEAT-211: the player's pin (re-snapped and re-planned on resume)
     paint: _runPaint,   // FEAT-241: the run's factory paint id (null in the tutorial: the return rolls it)
@@ -11207,26 +11223,34 @@ function _restoreRun (s) {
   }
   const job = s.job ? _resumeJob(s.job) : null   // the board replay left its offer taken; re-plan it
   if (s.paper) _resumePaper(s.paper)
+  if (s.pose) _resumeBoss(s.boss, s.pose.p[0], s.pose.p[2])
   if (!s.pose) { _seatAt(_joint()); _restoring = false; return }   // DEC-158: outside the run's own joint
   // The seat: the exact saved pose, put back the way a tow does it, so R still respawns where it did.
   // A seat is a fresh parked truck, so the motion goes back on top of it once it lands.
   const prev = _spawnOverride
   _spawnOverride = { align: false, x: s.pose.p[0], y: s.pose.p[1], z: s.pose.p[2], quat: new THREE.Quaternion(...s.pose.q) }
+  // FEAT-326: not inside a slide about to be rebuilt: short of it, at rest, a running engine still running.
+  const short = _bossLive() && seatShort(_boss, s.pose.p[0], s.pose.p[2])
+  if (short) _spawnOverride = { align: true, drop: 0.3, ...short, running: s.motion.ignition.state === IGN_RUNNING }
   storySystem.notifyTeleport()
   void _reseatTruckAtSpawn().then(() => {
     _spawnOverride = prev
     const m = s.motion, vs = vehicleState
-    vs.velocity.fromArray(m.v)
-    vs.angularVelocity.fromArray(m.w)
-    for (const k of ['wheelOmega', 'strutComp', 'strutCompVel']) vs[k].splice(0, 4, ...m[k])
-    Object.assign(vs.drivetrain, m.drivetrain)
-    Object.assign(vs.ignition, m.ignition, { event: null })   // a one-shot audio cue, never replayed
-    vs.steerAngle = m.steerAngle
-    vs.handbrake = m.handbrake
-    vs.parked = m.parked
+    if (!short) {
+      vs.velocity.fromArray(m.v)
+      vs.angularVelocity.fromArray(m.w)
+      for (const k of ['wheelOmega', 'strutComp', 'strutCompVel']) vs[k].splice(0, 4, ...m[k])
+      Object.assign(vs.drivetrain, m.drivetrain)
+      Object.assign(vs.ignition, m.ignition, { event: null })   // a one-shot audio cue, never replayed
+      vs.steerAngle = m.steerAngle
+      vs.handbrake = m.handbrake
+      vs.parked = m.parked
+    }
     // After the motion: a load starts at rest relative to the bed. A throw loses the load, never the
     // autosave (_restoring would stay set and the run would never be written again).
     if (job) try { _reloadCargo(job, s.job) } catch (e) { console.warn('[save] cargo reload failed', e) }
+    if (_bossLive() && !job?.load) void _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)   // DEC-532: the crew's load, as _bossTake straps it
+    _edgeArmed = true   // a resume is no look round: past the barrier with no attempt, the edge fade brings the truck back
     if (s.waypoint) _setWaypoint(s.waypoint)   // FEAT-211: planned from the truck, so once it is seated
     if (_eveTowed && _flatOwed()) _towOwed = true   // towed, the tire not bought: the shop opens as it did off the tow (else only a fresh park would)
     if (s.camp) {   // still camped: its card, fire and gear, on the bench dug above (the seat closes every menu, so after it)
