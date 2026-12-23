@@ -3291,6 +3291,7 @@ bossSlide.onBlast = c => {   // FEAT-341: the blast heard from the camera, and i
 // Slice 5: the camp leg throws 3–5 live slides at every drive (DEC-507, boss-slide.js LegSlides), and a barricade row
 // closes the boss road until the mission is taken (DEC-509).
 let _boss = null   // { way, wayBoss, gate, sites: [{ e, s, built }], camp, end, taken, done, marker }
+let _bossLost = false   // the resumed save had an attempt live: _bossTick fails it once the player has the truck
 let _legSlides = null   // FEAT-326 slice 5 (DEC-507): the camp leg's live slides
 const _legSigns = new THREE.Group(); scene.add(_legSigns)   // DEC-507/512: the ROCK SLIDE sign at each end of the leg
 const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
@@ -3304,7 +3305,7 @@ function _bossRoads (center, radius, pois) {
 /** QUAL-41 LIFE-03: the boss world is the run's — dropped at every build and every region exit (free roam has none). */
 function _clearBossWorld () {
   if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
-  _boss = null; _legSlides = null; _legSigns.clear(); bossSlide.clear()
+  _boss = null; _bossLost = false; _legSlides = null; _legSigns.clear(); bossSlide.clear()
 }
 function _buildBossWorld (center, radius) {
   _clearBossWorld()
@@ -3417,18 +3418,20 @@ function _bossComplete () {
 function _bossFail (why) {
   const b = _boss
   runLog.on && runLog.event('bossFail', { why, leftS: Math.round(_bossLeftS() ?? 0), charges: bossSlide.charges })   // FEAT-242
-  failRun(b); bossSlide.clear(); bossSlide.charges = 0; _bossGuard.offS = 0
-  poiSystem.closeBossGate(b.gate); _placeBarricades()
+  if (b?.camp) { failRun(b); poiSystem.closeBossGate(b.gate); _placeBarricades() }   // none: a resume on a world with no boss road
+  _bossLost = false; bossSlide.clear(); bossSlide.charges = 0; _bossGuard.offS = 0
   const skip = failSkipH(daySystem.hour())
-  if (skip > 0) daySystem.advanceMinutes(skip * 60)
-  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), at = c?.park ? dropZoneWorld(c, c.park) : b.camp
-  _edgeReturn({ x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() })
-  _showThrowReadout(`the run is off (${why}): back at the camp, ${_hm(daySystem.hour())}`)   // PLACEHOLDER words (the owner's)
+  if (skip > 0) { daySystem.advanceMinutes(skip * 60); daySystem.takeSkip() }   // the fail has its own line, not the afternoon's
+  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), at = c?.park ? dropZoneWorld(c, c.park) : b?.camp
+  _edgeReturn(at && { x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() },
+    `the run is off (${why}): back at the camp, ${_hm(daySystem.hour())}`)   // PLACEHOLDER words (the owner's)
   console.info(`[FEAT-326] boss attempt failed (${why}): camp at ${_hm(daySystem.hour())}, day ${daySystem.day()}`)
 }
 let _bossWarnN = 0
 function _bossTick (dt) {
   const b = _boss, p = vehicleState.position
+  // Owner, 2026-12-22: an attempt does not survive a reload ("it prevents save scumming"); it ends as any failed one, told to the player.
+  if (_bossLost) { _bossFail('it was left partway'); return }   // PLACEHOLDER words
   if (!b || b.done || !b.taken) return
   if (b.deadlineH != null && daySystem.clockH() >= b.deadlineH) { _bossFail('out of time'); return }
   // The bypass guard (FEAT-326, 2026-11-23): past the region's line only (inside it the run just carries on), more than 25 m
@@ -8090,12 +8093,13 @@ function _checkEdge () {
   if (_edgeArmed) _edgeReturn()
 }
 
-/** Fade to black, seat the truck on the return spot (or `to`, { x, z, heading }: FEAT-326's camp) the way a tow does, reset the rows, fade back. */
-function _edgeReturn (to = null) {
+/** Fade to black, seat the truck on the return spot (or `to`, { x, z, heading }: FEAT-326's camp) the way a tow does, reset the rows, fade back and only
+ *  then say `line`, which the black would cover. */
+function _edgeReturn (to = null, line = null) {
   _edgeBusy = true
   const el = document.getElementById('camp-fade')
   el?.classList.add('on')
-  const done = () => { el?.classList.remove('on'); _edgeBusy = false }
+  const done = () => { el?.classList.remove('on'); _edgeBusy = false; if (line) _say(line) }
   setTimeout(() => {
     const p = vehicleState.position, back = to ?? poiSystem.returnPoint(p.x, p.z)
     if (!back || !storySystem.isActive() || _runEnded) { done(); return }
@@ -10958,7 +10962,8 @@ function _resumePaper (sp) {
 function _autosave () {
   if (_paperScenario) return false   // FEAT-62: the scenario's run is not the player's run — never written over it
   // A seat in flight: a tow has taken its money and its hours but not moved the truck yet, so the save from before it stands.
-  if (!storySystem.isActive() || storySystem.isEntering() || _restoring || _seatsPending > 0 || _runEnded || _saveBlock()) return false
+  // The same for a fade back (_edgeBusy): a failed boss attempt has not left the boss road yet.
+  if (!storySystem.isActive() || storySystem.isEntering() || _restoring || _seatsPending > 0 || _edgeBusy || _runEnded || _saveBlock()) return false
   return putRun(_runSnapshot())
 }
 setInterval(_autosave, AUTOSAVE_S * 1000)
@@ -11187,6 +11192,7 @@ function _runSnapshot () {
     // the worst day's own flags (FEAT-184): what the seen keys and the truck cannot say
     eve: { pump: _evePump && { done: _evePump.done }, flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes },
     job: _jobSnapshot(), paper: paperRouteSystem.snapshot(),   // FEAT-42 part 2: work in hand
+    boss: _bossLive() || _bossLost,   // FEAT-326: an attempt is live; nothing more of it is saved (_bossTick)
     playedS: _playedS,   // FEAT-146: the summary's playtime
     waypoint: _waypoint && { x: _waypoint.x, z: _waypoint.z },   // FEAT-211: the player's pin (re-snapped and re-planned on resume)
     paint: _runPaint,   // FEAT-241: the run's factory paint id (null in the tutorial: the return rolls it)
@@ -11235,6 +11241,7 @@ function _restoreRun (s) {
   }
   const job = s.job ? _resumeJob(s.job) : null   // the board replay left its offer taken; re-plan it
   if (s.paper) _resumePaper(s.paper)
+  _bossLost = !!s.boss
   if (!s.pose) { _seatAt(_joint()); _restoring = false; return }   // DEC-158: outside the run's own joint
   // The seat: the exact saved pose, put back the way a tow does it, so R still respawns where it did.
   // A seat is a fresh parked truck, so the motion goes back on top of it once it lands.
@@ -11255,6 +11262,7 @@ function _restoreRun (s) {
     // After the motion: a load starts at rest relative to the bed. A throw loses the load, never the
     // autosave (_restoring would stay set and the run would never be written again).
     if (job) try { _reloadCargo(job, s.job) } catch (e) { console.warn('[save] cargo reload failed', e) }
+    if (_bossLost && !job?.load) void _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)   // a failed attempt keeps the crew's load aboard
     if (s.waypoint) _setWaypoint(s.waypoint)   // FEAT-211: planned from the truck, so once it is seated
     if (_eveTowed && _flatOwed()) _towOwed = true   // towed, the tire not bought: the shop opens as it did off the tow (else only a fresh park would)
     if (s.camp) {   // still camped: its card, fire and gear, on the bench dug above (the seat closes every menu, so after it)

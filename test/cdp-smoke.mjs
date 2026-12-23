@@ -1963,6 +1963,17 @@ const STEPS = [
     // DEC-528: the road left at the top, the charges in the mission terms box.
     check(await until(() => js('/to the cut-off party/.test(document.getElementById("mission-hud").textContent) && document.getElementById("mission-hud").checkVisibility()'), 2000), 'no distance-left line at the top during the attempt')
     check(await until(() => js('/Charges\\s*18/.test(document.getElementById("job-promise").textContent)'), 2000), `no Charges row in the terms box: "${await js('document.getElementById("job-promise").textContent')}"`)
+    // A reload mid-attempt ends it aloud, back at the camp at 22:00 (owner, 2026-12-22: no restoring it, no save scumming).
+    await js('window.__autosave()')
+    await client.cmd('Page.navigate', { url: `http://localhost:${HTTP}/index.html?seed=6` })
+    check(await until(() => js('window.__rsReady === true && document.getElementById("mm-continue")?.offsetParent != null'), 30000, 250), 'mid-attempt reload: no continue button')
+    await js('document.getElementById("mm-continue").click()')
+    check(await until(() => js('!!window.__bossRun && document.getElementById("resume-card").style.display === "flex"'), 60000, 250), 'mid-attempt reload: the run never resumed')
+    await tap('F8')
+    check(await until(() => js('(e => e.checkVisibility() && /the run is off/.test(e.textContent))(document.getElementById("say-toast"))'), 10000, 50), 'mid-attempt reload: nothing said the attempt was over')
+    check(Math.abs(await hour() - 22) < 0.1 && !await js('window.__bossRun.taken'), `mid-attempt reload: ${(await hour()).toFixed(2)} h, not a failed attempt at 22:00`)
+    check(await js('!document.getElementById("camp-fade").classList.contains("on")'), 'mid-attempt reload: the line was said under the black')
+    await sleep(1000)
     // Stand the run down for the steps after (its nightfall would fail it and teleport the truck to the camp mid-step): the
     // test-side mirror of _bossFail without its teleport (taken off, the barrier row back, the charges spent).
     await js('(b => { b.taken = false; b.deadlineH = null; window.__bossSlide.charges = 0; window.__poi().closeBossGate(b.gate) })(window.__bossRun)')

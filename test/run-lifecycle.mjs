@@ -62,5 +62,15 @@ const at = (state) => run('_pumpInReach', { storySystem: { isActive: () => true,
   overDropZone: () => true, PARK_SLACK: 0 })
 ok(at('idle') && at('done') === null && /pump && \([^)]*_shopAfterCard/.test(src), 'the pump waits out the result card, then opens')
 
+{ // FEAT-326: an attempt live in the save is ended aloud by the first tick after Continue, never dropped in silence
+  const field = src.match(/\n    boss: (.*?),\s+\/\//)?.[1] ?? 'null'
+  const saved = (live, lost) => new Function('_bossLive', '_bossLost', `return ${field}`)(() => live, lost)
+  ok(saved(true, false) === true && saved(false, true) === true && saved(false, false) === false, 'FEAT-326: the save says an attempt is live, also until the resumed one has been ended')
+  let why = null
+  new Function('_bossLost', '_bossFail', '_boss', 'vehicleState', `${body('function _bossTick (')}\n}\n_bossTick(0.1)`)(true, w => { why = w }, null, { position: {} })
+  ok(why && /_bossLost = !!s\.boss/.test(body('function _restoreRun (')), 'FEAT-326: Continue with an attempt live fails it, as any failed attempt')
+  ok(/_edgeBusy/.test(body('function _autosave (')), 'FEAT-326: no save between the fail and the seat at the camp')
+}
+
 console.log(fails ? `\nrun-lifecycle: ${fails} FAIL` : '\nrun-lifecycle: all ok')
 process.exit(fails ? 1 : 0)
