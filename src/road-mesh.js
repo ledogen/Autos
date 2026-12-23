@@ -117,25 +117,38 @@ vec3 rsAsphalt(float q, float u, float s, float cracks, float aaL, float aaS) {
     if (isOld) c = mix(c, uShoulder, smoothstep(-aaL, aaL, 0.45 * tdVNoise(vec2(s * 1.1, side * 3.0 + 80.0)) - 0.05 - (uRoadHalf - abs(u))));
     return c;
 }
-// FEAT-423: a loose road. kind 1 gravel, 2 dirt; u, s as above (track: 0 on a pad, which has no lanes). Flat tones, stones as
-// single-colour chips that give way to their mean once a chip is under a pixel.
+// FEAT-423: a loose road. kind 1 gravel, 2 dirt; u, s as above; track 0..1 fades the wheel paths out into a pad, which has no
+// lanes. Flat tones, and loose stones as single-colour angular chips.
 float rsLoose = 0.0;   // 1 where the road is loose: it takes the shoulder's bump below
+// One stone per cell, off its middle, a turned square with its corners cut, whole inside its cell. Returns its tone, 0 off it;
+// gone once a cell is a few pixels. (mod: tdHash needs small numbers, a world is kilometers wide.)
+float rsStone(vec2 p, float cell, float some, float px) {
+    vec2 g = floor(p / cell), id = mod(g, 197.0) + 0.5;
+    float h = tdHash(id), k = tdHash(id.yx + 31.7), t = 6.28 * k;
+    if (h > some || px > 0.5 * cell) return 0.0;
+    vec2 d = p / cell - g - 0.5 - 0.3 * (vec2(k, tdHash(id + 57.3)) - 0.5);
+    d = abs(vec2(d.x * cos(t) - d.y * sin(t), (d.x * sin(t) + d.y * cos(t)) * 1.35));
+    float r = 0.16 + 0.17 * h / some, e = max(max(d.x, d.y), 0.75 * (d.x + d.y)) - r, aa = 0.5 * px / cell;
+    return (1.0 - smoothstep(-aa, aa, e)) * (1.0 - smoothstep(0.2 * cell, 0.5 * cell, px)) * (k > 0.35 ? 0.3 : -0.4);
+}
 vec3 rsLooseRoad(float kind, float u, float s, float track, vec2 p, float px) {
     rsLoose = 1.0;
     bool dirt = kind > 1.5;
-    float wob = (tdVNoise(vec2(s * 0.12, 17.0)) - 0.5) * 0.7, au = abs(abs(u + wob) - 2.2);   // each lane's two wheel paths: 0.8 m either side of its middle
-    float rut = track * (1.0 - smoothstep(0.32, 0.42, abs(au - 0.8) + 0.25 * (tdVNoise(vec2(s * 0.9, u * 2.0)) - 0.5)));
+    float wob = (tdVNoise(vec2(s * 0.09, 17.0)) - 0.5) * 0.8, au = abs(abs(u + wob) - 2.2);   // each lane's two wheel paths: 0.8 m either side of its middle
+    float rut = step(abs(au - 0.8) + 0.45 * (tdVNoise(vec2(s * 0.6, u * 1.5)) - 0.5) + 0.5 * (1.0 - track), 0.36);
     vec3 c = dirt ? uShoulder * 0.8 : vec3(0.36, 0.325, 0.27);
-    c = mix(c, dirt ? uShoulder * 0.52 : vec3(0.47, 0.435, 0.37), rut);   // damp and packed on dirt, swept pale on gravel
-    float patchy = step(0.55, tdVNoise(p * 0.35)) * 0.09;
-    c *= 1.0 - patchy;
+    c = mix(c, dirt ? uShoulder * 0.55 : vec3(0.425, 0.39, 0.33), rut);   // damp and packed on dirt, swept pale on gravel
+    c *= 1.0 - 0.08 * step(0.55, tdVNoise(p * 0.35));
     if (dirt) {   // a strip of grass down the middle, in stretches
-        float g = track * step(0.52, tdVNoise(vec2(s * 0.012, 3.0))) * step(abs(u + wob) + 0.5 * tdVNoise(p * 2.3), 0.55);
+        float g = step(0.5, track) * step(0.52, tdVNoise(vec2(s * 0.012, 3.0))) * step(abs(u + wob) + 0.5 * tdVNoise(p * 2.3), 0.55);
         c = mix(c, vec3(0.17, 0.21, 0.09), g);
     }
-    float cell = dirt ? 0.16 : 0.09, h = tdHash(floor(p / cell)), fine = 1.0 - smoothstep(0.35 * cell, 1.2 * cell, px);
-    float chip = h > (dirt ? 0.93 : 0.72) ? 0.3 : (h < (dirt ? 0.04 : 0.2) ? -0.28 : 0.0);
-    return c * (1.0 + chip * fine * (1.0 - 0.6 * rut));
+    // two sizes on two turned grids, so no row shows; the wheels have swept most of them off their paths
+    float some = (dirt ? 0.12 : 0.75) * (1.0 - 0.7 * rut);
+    c *= 1.0 + rsStone(mat2(0.83, 0.56, -0.56, 0.83) * p, 0.13, some, px) + rsStone(mat2(0.36, -0.93, 0.93, 0.36) * p, 0.24, 0.5 * some, px);
+    // the edge runs out into the shoulder
+    if (track > 0.0) c = mix(c, uShoulder, step(uRoadHalf - abs(u), 0.7 * tdVNoise(vec2(s * 0.8, sign(u) * 3.0 + 80.0)) - 0.1));
+    return c;
 }
 // The road at this fragment. mark = aMark: (uLat, arcS, 2·kind + q, feather) on a ribbon; on a pad w = -1 and x, y are how far
 // it is gravel and dirt (1 at a loose road's mouth, 0 one mesh step in), cut by a noise into a ragged edge.
@@ -145,7 +158,7 @@ vec3 rsRoad(vec4 mark, vec2 p, float aaL, float aaS, float px) {
         return k > 0.0 ? rsLooseRoad(k, 0.0, 0.0, 0.0, p, px) : rsAsphalt(mark.z, 0.0, 0.0, 0.0, aaL, aaS);
     }
     float kind = floor(mark.z * 0.5);
-    return kind > 0.0 ? rsLooseRoad(kind, mark.x, mark.y, 1.0, p, px) : rsAsphalt(mark.z, mark.x, mark.y, mark.w, aaL, aaS);
+    return kind > 0.0 ? rsLooseRoad(kind, mark.x, mark.y, mark.w, p, px) : rsAsphalt(mark.z, mark.x, mark.y, mark.w, aaL, aaS);
 }
 `
 

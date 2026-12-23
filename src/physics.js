@@ -1185,7 +1185,7 @@ export function stepPhysics (vehicleState, params, dt, queryContacts, engineCtx)
     // FEAT-423: what this tire stands on (world-contacts.js, off road.js surfaceAt). None (the lab, the gates' bare ground) = new asphalt.
     const surface = ground.surface, tp = tireOn(params, surface)
     const sBreak = tp.tireBreakawaySlip * tp.tireSlipVelRef
-    if (surface) (vehicleState.wheelSurface ??= [])[i] = surface   // read by the steering assist (vehicle.js)
+    if (surface || vehicleState.wheelSurface) (vehicleState.wheelSurface ??= [])[i] = surface   // read by the steering assist (vehicle.js)
     rollFn += Fn * (surface?.roll ?? 1)
 
     const rContact = new THREE.Vector3(

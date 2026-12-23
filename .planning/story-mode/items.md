@@ -913,7 +913,7 @@ able to lift our truck."* Tires are now a named ladder, and the lift is the firs
 | **Off-road** (all-terrain, e.g. 31×10.5R15) | Off-road | **same as standard — not a downgrade** | **+15%** (2026-10-22) — better than every other tire | taller, wider, heavier: more clearance, heavier unsprung mass, taller effective gearing. **Fits without the lift** |
 | **LT load-range-E** | Heavy-duty (§3f) | §3c's trade | — | raises the tire-pop onset |
 
-The dirt column waits on per-surface grip (FEAT-38). When dirt is built, **every non-off-road tire
+The dirt column is built (FEAT-423: `looseGrip` in `data/parts.js`). **Every non-off-road tire
 loses a tiny bit of dirt grip** against today's single grip value, so the off-road tire's advantage is
 partly made by the others dropping, not only by it gaining (owner, 2026-10-17).
 

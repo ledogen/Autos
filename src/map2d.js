@@ -124,6 +124,7 @@ const CONTOUR_W     = 0.5         // px — intermediate contour weight
 const INDEX_W       = 0.85        // px — index contour weight
 const ROAD_INK      = '#0b0b0b'   // roads — solid black, for maximum contrast against the sheet
 const ROAD_W        = 2.2         // px — road stroke weight
+const LOOSE_DASH = [6, 5]         // FEAT-423: a gravel or dirt road (the round caps take 2 px of each gap)
 // Bored stretches — the road, seen through the hill. OPAQUE on purpose: as 38%-black alpha this
 // took its color from whatever happened to be underneath, so the moment another layer painted
 // road-black under it (the camp-zone casing pass did exactly that) the bore rendered solid black
@@ -2558,8 +2559,7 @@ export class Map2D {
         ctx.strokeStyle = ROAD_INK
         ctx.lineWidth = ROAD_W / this._zoom
         ctx.stroke(path)
-        ctx.lineCap = 'butt'
-        ctx.setLineDash([6 / this._zoom, 3 / this._zoom])
+        ctx.setLineDash(LOOSE_DASH.map(d => d / this._zoom))
         ctx.stroke(this._roadPathMemo.loose)
         ctx.restore()
     }
@@ -3457,13 +3457,13 @@ export class Map2D {
         const fams = new Set(Object.values(FAMILY_COLOR)).size + 1   // colors shared by families, + NO WORK NOW
         const SYM = 34, ROW = 20, SUB = 16, PAD = 8, HEAD = 22
         const rows = ['Mission', null, 'Road',   // no Shop row: a shop is lettered on the sheet (owner, 2026-11-14, feat210-look)
-                      'Stream', 'Pond', 'Tunnel', 'Camping area']
+                      'Gravel or dirt', 'Stream', 'Pond', 'Tunnel', 'Camping area']
         const subH = Math.ceil(fams / 2) * SUB
         const ctlH = this._controlRows().length * LEGEND_CTL_ROW + 22   // FEAT-327: the CONTROLS rows under their own rule + title
         // Roamer: 3 px paper, then the double rule (3 px ink, the token's gap, 1 px ink) under the band
         const R = roamerInk(), DR = 3 + 3 + R.gap + 1
         // collapsed (click the green band): the band alone
-        return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 6 * ROW + subH + ctlH + PAD : HEAD }
+        return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 7 * ROW + subH + ctlH + PAD : HEAD }
     }
 
     /**
@@ -3535,6 +3535,7 @@ export class Map2D {
             }
             if (label === 'Mission') this._drawDiamond(ctx, mx, my, 8, [FAMILY_COLOR.delivery, FAMILY_COLOR.haul])
             else if (label === 'Road') line(ROAD_INK, ROAD_W, [[l, my], [r, my]])
+            else if (label === 'Gravel or dirt') { ctx.setLineDash(LOOSE_DASH); line(ROAD_INK, ROAD_W, [[l, my], [r, my]]); ctx.setLineDash([]) }   // FEAT-423
             else if (label === 'Stream') line(WATER_INK, WATER_W, [[l, my + 2], [mx - 4, my - 3], [mx + 4, my + 3], [r, my - 2]])
             else if (label === 'Pond') {
                 ctx.beginPath(); ctx.ellipse(mx, my, 12, 6, 0, 0, Math.PI * 2)

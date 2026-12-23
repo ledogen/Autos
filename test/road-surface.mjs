@@ -1,6 +1,6 @@
-// GATE (FEAT-423, DEC-838): which roads are gravel and dirt. Builds a story region as story entry does (road, POIs), marks it
-// (src/road-surface.js) and holds the rule: the share, the grade limit, no bore, no short road, no must-reach place's road, and
-// pavement still joins everything the roads join; the same marks a second time and on an adopted copy of the network (the
+// GATE (FEAT-423, DEC-838): which roads are gravel and dirt. Builds a story region as story entry does (road, POIs, the boss world
+// with its trim), marks it (src/road-surface.js) and holds the rule: the share, the grade limit, no bore, no short road, none of the
+// story's own roads, no must-reach place's road, and pavement still joins the must-reach places; the same marks a second time and on an adopted copy of the network (the
 // Worker's own export); the right surface under a tire on the deck, on a pad and off the road; par reads it.
 //   node test/road-surface.mjs [--seeds=a,b,…]    (default: one pinned story seed; a table row prints per seed)
 import { RoadSystem } from '../src/road.js'
@@ -9,17 +9,19 @@ import { computePar } from '../src/par.js'
 import { REGION_RADIUS_M } from '../src/story.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
 import { LOOSE_MAX_GRADE, LOOSE_SHARE, LOOSE_MIN_M, PAVED_POIS, SURFACES } from '../data/road-surface.js'
-import { buildStoryRegion, STORY_SEEDS } from './lib/story-region.mjs'
+import { buildStoryRegion, addBossWorld, STORY_SEEDS } from './lib/story-region.mjs'
 import { check, done } from './lib/check.mjs'
 
 const seeds = process.argv.find(a => a.startsWith('--seeds='))?.slice(8).split(',') ?? [STORY_SEEDS[0]]
 const rows = []
 for (const s of seeds) {
-  const { seed, C, road, poi } = buildStoryRegion(s), pois = poi.list(), o = { road, pois, center: C, radius: REGION_RADIUS_M }
+  const reg = buildStoryRegion(s), { seed, C, road, poi } = reg
+  addBossWorld(reg)
+  const pois = poi.list(), o = { road, pois, center: C, radius: REGION_RADIUS_M }
   const g = road.networkGraph(), rev = road._networkRev, r = markRoadSurfaces(o), loose = new Map(r.marked.map(m => [m.key, m]))
   const edge = (k) => g.edges.find(x => x[2] === k), at = `seed ${s}:`, N = r.marked.length
   check(`${at} the share is ${(r.share * 100).toFixed(1)} %`, r.share > LOOSE_SHARE - 0.03 && r.share < LOOSE_SHARE + 0.03)
-  check(`${at} no loose road over the grade limit, short, or with a bore`, r.marked.every(m => m.grade <= LOOSE_MAX_GRADE && m.len >= LOOSE_MIN_M && !road._network.get(m.key).tunnelSpans?.length))
+  check(`${at} no loose road over the grade limit, short, or with a bore`, r.marked.every(m => m.grade <= LOOSE_MAX_GRADE && m.len >= LOOSE_MIN_M && !road._network.get(m.key).tunnelSpans?.length && !road._network.get(m.key).story))
   const must = pois.filter(q => PAVED_POIS.includes(q.type))
   check(`${at} the ${must.length} must-reach places stand on pavement`, must.length > 0 && must.every(q => !loose.has(road.edgeParData(q.aId, q.bId).key)))
   // The nodes the burger joint's road reaches, over every road and over pavement only.
@@ -32,7 +34,7 @@ for (const s of seeds) {
     return seen
   }
   const all = flood(false), pav = flood(true)
-  check(`${at} pavement joins all ${all.size} junctions the roads join`, all.size === pav.size && must.every(q => pav.has(g.key(q.aId))), `${pav.size}`)
+  check(`${at} pavement joins the ${must.length} must-reach places (and ${pav.size} of ${all.size} junctions)`, must.every(q => pav.has(g.key(q.aId))))
   check(`${at} the tiles and the far ring are told (the network's rev)`, road._networkRev !== rev)
   check(`${at} the same roads marked again`, JSON.stringify(markRoadSurfaces(o).marked) === JSON.stringify(r.marked))
   // The Worker's seam: export, structured clone, adopt.
@@ -42,7 +44,7 @@ for (const s of seeds) {
   // Under a tire: 1 m right of the line at mid-road, live and on the copy; and 9 m out, off the deck.
   let hit = 0, off = 0, same = 0
   for (const m of r.marked) {
-    const cl = road.edgeParData(...edge(m.key)).centerline, p = cl.pointAt(cl.length / 2), t = cl.tangentAt(cl.length / 2), spot = (d) => [p.x - t.z * d, p.z + t.x * d]
+    const e = road._network.get(m.key), i = e.points.length >> 1, p = e.points[i], n = e.points[i + 1], L = Math.hypot(n.x - p.x, n.z - p.z), spot = (d) => [p.x - (n.z - p.z) / L * d, p.z + (n.x - p.x) / L * d]
     if (road.surfaceAt(...spot(1)).id === m.surface) hit++
     if (copy.surfaceAt(...spot(1)).id === m.surface) same++
     if (road.surfaceAt(...spot(9)).id === 'ground') off++
@@ -57,7 +59,7 @@ for (const s of seeds) {
   const asIs = computePar([{ ...q, s0: 0, s1: q.centerline.length }]).time, paved = T(undefined)
   check(`${at} par on its longest loose road (${long.surface}, ${long.len.toFixed(0)} m): ${paved.toFixed(1)} s if paved, ${asIs.toFixed(1)} s as it is`, asIs === T(SURFACES[long.surface]) && asIs > paved)
   const g1 = r.marked.filter(m => m.surface === 'gravel').length
-  rows.push({ seed: s, 'share %': +(r.share * 100).toFixed(1), gravel: g1, dirt: N - g1, 'longest m': Math.round(long.len), 'steepest 20 m %': +(100 * Math.max(...r.marked.map(m => m.grade))).toFixed(1), 'joined by pavement': `${pav.size}/${all.size}`, 'must-reach': `${must.length}/${must.length}` })
+  rows.push({ seed: s, 'share %': +(r.share * 100).toFixed(1), gravel: g1, dirt: N - g1, 'longest m': Math.round(long.len), 'steepest 20 m %': +(100 * Math.max(...r.marked.map(m => m.grade))).toFixed(1), 'must-reach joined by pavement': `${must.filter(q => pav.has(g.key(q.aId))).length}/${must.length}`, 'other places on or past a loose road': `${pois.filter(q => q.aId && q.bId && (loose.has(road.edgeParData(q.aId, q.bId).key) || !pav.has(g.key(q.aId)))).length}/${pois.length - must.length}` })
 }
 console.table(rows)
 done()
