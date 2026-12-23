@@ -106,7 +106,8 @@ export const BOSS_CHECK = [
 /** FEAT-184 (DEC-305, DEC-322 -> DEC-470 -> DEC-835): parked at Larry's with his old pack — the first time Billy speaks with
  *  him, in person. His meeting explains jobs and the map, and never names the expedition camp (DEC-470; that is Katie's). Card 1
  *  is the owner's own greasebeard line; the pack is his gift, the bedroll named (DEC-713). Cards 3 to 5 are lessons: the map up,
- *  its Shopping page, a waypoint for practice (any shop; main.js takes it off once the map is shut). [DEFAULT] words. */
+ *  its Shopping page, a waypoint on the ranch, where Katie's call then sends you (FEAT-400: main.js getNextStop puts it first on
+ *  the list; the tutorial's own pin on it takes over once the map is shut). [DEFAULT] words. */
 export const LARRY_PACK = [
     { speaker: 'Uncle Larry', text: `Hey sport, I heard ol' <i>greasebeard</i> let you go. It's too bad you got fired.` },
     { speaker: 'Uncle Larry', text: `What's that? You brought my old pack? Thanks, kiddo. Hang onto it. There's a bedroll in there and everything.` },
@@ -116,7 +117,7 @@ export const LARRY_PACK = [
         text: `That list on the side is everybody with work. The other page is the shops: `
         + `<span class="kc-kb"><span class="dlg-key">Q</span></span><span class="kc-pad"><span class="dlg-key">X</span></span>.` },
     { speaker: 'Uncle Larry', until: 'mapshut', allow: ['map: drop / clear the waypoint'], hi: ['#map-list .ml-shop:first-child'],
-        text: `Walk down the list to one with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
+        text: `Your friend Katie's been going on about the old McGill ranch. It's first on the list. Pick it with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
         + `<span class="kc-pad">the <span class="dlg-key">D-pad</span></span> and drop a waypoint on it: `
         + `<span class="kc-kb"><span class="dlg-key">N</span></span><span class="kc-pad"><span class="dlg-key">Y</span></span>. `
         + `Then close the map: <span class="dlg-key">M</span>.` },

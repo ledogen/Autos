@@ -2585,6 +2585,8 @@ const map2d = new Map2D({
   getWaypoint: () => _waypoint ? { x: _waypoint.x, z: _waypoint.z, poly: _waypointOn() ? _tutLine(_waypoint.route)?.poly ?? null : null }
     : scenarioSystem.isActive() ? _scnMapLeg() : _tutMapLeg(),   // FEAT-363: a scenario's next gate; DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
   onWaypoint: (p) => !dialogueSystem.holding && allows('map: drop / clear the waypoint') && _setWaypoint(p),   // a dialogue over the map keeps its Enter
+  // FEAT-400: Larry's lesson drops its waypoint on the place the day goes next, not on any shop: first on the list until she is there
+  getNextStop: () => { const d = _tutRanchPin(); return d && { x: d.x, z: d.z, name: 'The old McGill ranch' } },
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
   // Parked at a giver = "I want one of the jobs HERE": the map shows no other POI's card meanwhile.

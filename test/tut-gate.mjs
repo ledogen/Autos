@@ -122,6 +122,8 @@ ok(DLG.LARRY_PACK.length === 5 && DLG.LARRY_PACK.every(c => !c.phone && c.speake
 ok(mapBeat.every(c => allows('map', c) && allows('back (menus, cards, map)', c)), 'the map beat never locks the map or back')
 ok(mapBeat.every(c => allows('map: drop / clear the waypoint', c) === (c.until === 'mapshut')), 'the waypoint: refused on every map card but the waypoint card')
 ok(mapBeat.at(-1)?.hi.some(q => q.includes('.ml-shop')), 'the waypoint card rings a shop row')
+ok(/old McGill ranch.*first on the list/i.test(mapBeat.at(-1).text) && mapBeat.at(-1).hi.includes('#map-list .ml-shop:first-child') && /old McGill ranch/.test(DLG.TUT['tut-picnic'].map(c => c.text).join()),
+  'FEAT-400: the waypoint card names the first row, the ranch, where the next call sends you')
 const [pick, pay, bye] = DLG.TUT['tut-shop']
 ok(pick.answered && pick.phone && !bye.holds && [pick, pay, bye].map(c => c.until).join() === 'cart,bought,shopshut',
   'tut-shop: the held call, the cart, the check out, the shop left, then the click')
