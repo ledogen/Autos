@@ -25,6 +25,8 @@
 //   §7 FEAT-268 the flamingo "launched pretty hard": the light props struck at 20–80 km/h across the bumper and
 //      the wheel line leave at ≤ 3× the truck's speed (a flamingo pinched rigid under a tire took 197 kN and left
 //      at 54× before its shell got a crush strength).
+//   §8 FEAT-400: two empty demolition drums run over at 3 m/s fold under the truck (debris.js DRUM_FLATTEN_N) and it drives
+//      on; as rigid bodies they held it up by its frame, driven wheels off the ground, at any throttle.
 //
 // Run: node test/lawn-knock.mjs
 
@@ -54,6 +56,7 @@ const { DEBRIS_TYPES } = await import('../src/debris.js')
 const { PoiPhysics } = await import('../src/terrain-physics.js')
 const { makeQueryContacts } = await import('../src/world-contacts.js')
 const { getWheelPosition } = await import('../src/suspension.js')
+const { DEFAULT_VEHICLE_MODEL } = await import('../data/vehicle-models.js')
 
 const DT = 1 / 60
 let fails = 0
@@ -94,13 +97,13 @@ function stand (debris, engine, key, x, z, yaw = 0, massKg, fill = null) {
 }
 
 /** A Ranger on the flat at `speed` heading −Z, its speed held; ctx for stepPhysics. */
-function truck (engine, speed) {
+function truck (engine, speed, bed = null) {
   const P = structuredClone(RANGER_PARAMS)
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]; P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
   const vs = makeVehicleState(P, RUNNING), eq = computeStaticEquilibrium(P)
   vs.position.set(0, eq.bodyY, 0); vs.strutComp = [...eq.strutComp]
   vs.velocity.set(0, 0, -speed); vs.wheelOmega = [0, 1, 2, 3].map(() => speed / P.wheelRadius)
-  const chassis = createVehicleChassis(engine, vs, P)
+  const chassis = createVehicleChassis(engine, vs, P, { bed })
   return { P, vs, chassis, M: engine.getMass(chassis) }
 }
 const flat = (cx, cy, cz, r) => cy < r ? [{ normal: new THREE.Vector3(0, 1, 0), depth: r - cy, contactPoint: new THREE.Vector3(cx, 0, cz) }] : []
@@ -362,6 +365,31 @@ for (const key of ['flamingoUp', 'flamingoDown', 'beachBall']) {
     }
   }
   check(`${key}: the fastest launch over 40 strikes is ${worst.toFixed(2)}× the truck's speed (${at}) — ≤ 3×`, worst <= 3)
+}
+
+// ── §8 FEAT-400: a demolition drum folds under the truck ──────────────────────────────────────────────
+console.log('\n§8 a pair of demolition drums run over slowly, in the tutorial job\'s spacing (FEAT-400)')
+for (const ox of [-0.3, 0, 0.3]) {
+  const { engine, debris } = await world()
+  await debris.load('drumOpen', TARGET_TYPES.drumOpen)
+  const t = truck(engine, 3, DEFAULT_VEHICLE_MODEL.bed), still = { x: 0, y: 0, z: 0 }, h = debris.halfExtents('barrel')
+  const drums = ['drumOpen', 'barrel'].map((kind, i) => {
+    const b = debris.spawn(kind, { x: ox + 0.05 * i, y: h.y + 0.01, z: -6 - 1.83 * i }, still, { spin: still, quaternion: { x: 0, y: 0, z: 0, w: 1 }, pinned: true })
+    engine.sleep(b); return b })
+  const m0 = engine.getMass(drums[0])
+  let s = 0
+  for (; s < 600 && t.vs.position.z > -16; s++) {
+    t.vs.throttle = t.vs.position.z < -3.4 && fwdSpeed(t.vs) < 3 ? 0.64 : 0; t.vs.brake = 0
+    debris.beforeStep(t.chassis, null)
+    stepPhysics(t.vs, t.P, DT, flat, { engine, chassis: t.chassis })
+  }
+  // Least thickness of either drum's collider over its own long axis' cross-section (an upright 0.58 m drum: 0.58).
+  const thin = Math.min(...drums.map(b => { const p = debris._live.find(r => r.body === b).hull; let w = Infinity
+    for (let a = 0; a < Math.PI; a += 0.05) { let m = 0; for (let i = 0; i < p.length; i += 3) m = Math.max(m, Math.abs(p[i] * Math.cos(a) + p[i + 2] * Math.sin(a))); w = Math.min(w, 2 * m) }
+    return w }))
+  check(`${ox} m off centre at 3 m/s, throttle 0.64: over both in ${(s * DT).toFixed(1)} s (10.0 = never: rigid drums hold the truck up by its frame), the thinner drum ${thin.toFixed(2)} m of 0.58, its mass unchanged`,
+    t.vs.position.z <= -16 && thin < 0.5 && Math.abs(engine.getMass(drums[0]) - m0) < 1e-3)
+  engine.dispose()
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall lawn-knock checks passed')

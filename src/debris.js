@@ -18,7 +18,7 @@
  */
 
 import * as THREE from 'three'
-import { GROUP_DEBRIS } from './physics-engine.js'
+import { GROUP_CHASSIS, GROUP_DEBRIS, GROUP_ROAD, GROUP_STATIC, GROUP_TERRAIN } from './physics-engine.js'
 import { getModel } from './model-service.js'
 import { hash32, mulberry32 } from './seed.js'
 import { THROW_PARAMS as TP, paperHull } from './throw.js'
@@ -37,6 +37,18 @@ const _vl = { x: 0, y: 0, z: 0 }, _va = { x: 0, y: 0, z: 0 }
 const CARGO_MARGIN = 0.1     // m, round the floor, walls and tailgate
 const CARGO_ABOVE  = 0.6     // m above the rail — a rock on the way in, or heaped above it
 
+// FEAT-400: an empty steel drum folds under the truck. As a rigid 0.58 m body under a 0.37 m belly it held the truck
+// up by its frame with the driven wheels off the ground, for good, at any throttle, forward or reverse. The load is what
+// squeezes it: the truck's push on it, as far as the ground pushes back. Over `flattenN` the hull AND its mesh thin along
+// that push until it lets go (MESH == PHYSICS); a drum knocked away in the open has nothing behind it and keeps its shape.
+// 4 kN: a 1.2 mm shell between two plates yields at 8·(σt²/4)·L/D ≈ 1.1 kN, and its two heads and the hoops about
+// treble that. An estimate, well under the ~17 kN the truck rests on it.
+const DRUM_FLATTEN_N = 4000
+const FLATTEN_STEP = 0.9    // of its thickness left per step while over the load (0.58 → 0.3 m in 0.1 s)
+const FLATTEN_MIN_M = 0.12  // m, the pancake's thickness
+const GROUP_GROUND = GROUP_TERRAIN | GROUP_ROAD | GROUP_STATIC
+const _push = { x: 0, y: 0, z: 0 }, _back = { x: 0, y: 0, z: 0 }, _squash = new THREE.Matrix4()
+
 export const DEBRIS_TYPES = {
   // density kg/m³ of the SOLID hull (the engine integrates ρ over the hull volume) — these are
   // NOT material densities, they are whatever lands the real mass of a HOLLOW object on its solid
@@ -46,7 +58,7 @@ export const DEBRIS_TYPES = {
   //     mass) / 0.209 = ρ 86. The retired test cylinder was ρ 70 on a 0.254 m³ hull, same 18 kg —
   //     the drum is a smaller barrel, so the number had to move to keep the mass honest.
   //   rock — hull ≈ 0.02 m³ → 2500 ρ lands ~50 kg of granite cobble.
-  barrel: { model: 'drumClosed', density: 86, friction: 0.5, restitution: 0.3 },
+  barrel: { model: 'drumClosed', density: 86, friction: 0.5, restitution: 0.3, flattenN: DRUM_FLATTEN_N },
   // `hazard` (FEAT-93): a sharp thing a tire can split on. A hard enough strike on a wheel core pops
   // the tire at ANY condition (damage.js hazardPunctureMult). Rocks only — never cargo or barrels.
   rock: { model: 'testRock', density: 2500, friction: 0.7, restitution: 0.15, hazard: true },
@@ -462,13 +474,14 @@ export class DebrisSystem {
       angularVelocity: spin,
       userData: { kind: 'debris', debrisType: kind, noDamage: !!opts.noDamage, hazard: !!spec.hazard, crushN: spec.crushN ?? Infinity },
     })
-    this._eng.addHull(body, proto.hull, {
+    const mat = {
       density: opts.massKg ? opts.massKg / proto.volume : proto.density,
       friction: spec.friction,
       restitution: spec.restitution,
       rollingResistance: spec.rollingResistance ?? 0,
       group: GROUP_DEBRIS,
-    })
+    }
+    this._eng.addHull(body, proto.hull, mat)
 
     // Visual: the shared template cloned, child-offset so the mesh's bbox centre (= the hull's
     // origin = the body origin) coincides with the body transform.
@@ -487,6 +500,7 @@ export class DebrisSystem {
     this._scene.add(spawned)
 
     this._live.push({ body, mesh: spawned, kind, cargo: false, dragK: spec.dragK ?? 0, mass: spec.dragK ? this._eng.getMass(body) : 0, pinned: !!opts.pinned, ownMaterials: !!opts.ownMaterials,
+      flattenN: spec.flattenN ?? 0, hull: proto.hull, mat,
       prevP: new THREE.Vector3(position.x, position.y, position.z),
       prevQ: opts.quaternion ? new THREE.Quaternion(opts.quaternion.x, opts.quaternion.y, opts.quaternion.z, opts.quaternion.w)
         : new THREE.Quaternion(),
@@ -605,6 +619,33 @@ export class DebrisSystem {
     rec.mesh.traverse(o => { if (o.material?.emissive) o.material.emissive.setRGB(k * rgb[0], k * rgb[1], k * rgb[2]) })
   }
 
+  /** FEAT-400: thin a drum squeezed between the truck and the ground (DRUM_FLATTEN_N), read from the last step's contacts. */
+  _flatten (rec) {
+    const eng = this._eng
+    eng.contactImpulseOn(rec.body, _push, GROUP_CHASSIS)
+    const J = Math.hypot(_push.x, _push.y, _push.z), limit = rec.flattenN * eng.dt
+    if (!(J > limit)) return
+    eng.contactImpulseOn(rec.body, _back, GROUP_GROUND)
+    if (-(_back.x * _push.x + _back.y * _push.y + _back.z * _push.z) / J < limit) return
+    eng.getTransform(rec.body, _p, _q)
+    const d = _p.set(_push.x / J, _push.y / J, _push.z / J).applyQuaternion(_q.invert())   // the push in the body's own frame
+    let half = 0
+    for (let i = 0; i < rec.hull.length; i += 3) half = Math.max(half, Math.abs(rec.hull[i] * d.x + rec.hull[i + 1] * d.y + rec.hull[i + 2] * d.z))
+    if (2 * half <= FLATTEN_MIN_M) return
+    const k = 1 - Math.max(FLATTEN_STEP, FLATTEN_MIN_M / (2 * half))   // I − k·d·dᵀ: thinner along d, the rest as it was
+    _squash.set(1 - k * d.x * d.x, -k * d.x * d.y, -k * d.x * d.z, 0, -k * d.x * d.y, 1 - k * d.y * d.y, -k * d.y * d.z, 0,
+      -k * d.x * d.z, -k * d.y * d.z, 1 - k * d.z * d.z, 0, 0, 0, 0, 1)
+    // The drums hull to 44 vertices, at most 6·44 − 12 = 252 half-edges however the squash splits a face: under the engine's 255.
+    const hull = new Float32Array(rec.hull.length)
+    for (let i = 0; i < hull.length; i += 3) _p.fromArray(rec.hull, i).applyMatrix4(_squash).toArray(hull, i)
+    rec.hull = hull
+    eng.replaceHullLocal(rec.body, 0, hull, { ...rec.mat, updateBodyMass: false })
+    for (const c of rec.mesh.children) {
+      if (c.matrixAutoUpdate) { c.updateMatrix(); c.matrixAutoUpdate = false }
+      c.matrix.premultiply(_squash); c.matrixWorldNeedsUpdate = true
+    }
+  }
+
   /**
    * Call once per physics step, BEFORE the engine steps. Two jobs, both about debris riding the
    * truck:
@@ -640,6 +681,7 @@ export class DebrisSystem {
       // FEAT-326: a body the last step did not move still holds the pose prevP was read at.
       const rev = this._eng.poseRev(rec.body)
       if (rev !== rec.snapRev) { this._eng.getTransform(rec.body, rec.prevP, rec.prevQ); rec.snapRev = rev }
+      if (rec.flattenN && this._eng.isAwake(rec.body)) this._flatten(rec)
       if (rec.dragK) {
         // FEAT-277: quadratic air drag F = −m·k·|v|·v, held over the coming step (the engine clears forces after it).
         this._eng.getVelocity(rec.body, _vl, _va)
