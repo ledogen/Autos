@@ -1154,9 +1154,9 @@ export class OfferBoard {
         return {
             family: sp.family,
             badge: jobBadge(sp),
-            // The giver's portrait. PLACEHOLDER art today; `sex` is the field that will pick the
-            // portrait pool (ruled 2026-09-26: sex is rolled first so name and picture agree).
-            portrait: sp.person ? { sex: sp.person.sex, name: sp.person.first } : null,
+            // The giver's portrait (src/portraits.js): the full name picks the face, `sex` the pool
+            // (ruled 2026-09-26: sex is rolled first so name and picture agree).
+            portrait: sp.person ? { sex: sp.person.sex, name: personLabel(sp.person) } : null,
             // FEAT-148: the giver's line on the parked panel (data/offers.js GIVER_LINES), or null — no quote.
             flavor: sp.tut ? null : giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient'), receiver),   // FEAT-395: mom's lines are her cards'
             sentence,

@@ -16,6 +16,8 @@ import { dirname, join } from 'node:path'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { VEHICLE_MODELS } from '../data/vehicle-models.js'
 import { ITEMS } from '../data/items.js'
+import * as DIALOGUE from '../data/dialogue.js'
+import { CAST, POOL_N, portraitUrl } from '../src/portraits.js'
 import { POI_ROSTER, YARD_POOLS, MAILBOX_POOL, ROUTE_HOUSE_POOL } from '../src/poi.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -79,6 +81,19 @@ for (const [id, it] of Object.entries(ITEMS)) {
   const f = it.thumb ?? id
   if (!existsSync(join(ROOT, `assets/items/${f}.png`))) fail(`ITEMS.${id} has no thumbnail assets/items/${f}.png (render it: assets/models/src/items.py)`)
 }
+
+// DEC-832: every speaker in data/dialogue.js has a face of their own on disk, the pool is whole, a name keeps its face, and
+// the plugin enumerates assets/portraits/.
+if (!/readdirSync\(resolve\(root, 'assets\/portraits'\)\)/.test(cfg)) fail('vite.config.js no longer enumerates assets/portraits/ — faces will 404 on Pages')
+const speakers = new Set()
+JSON.stringify(DIALOGUE, (k, v) => { if (k === 'speaker') speakers.add(v); return v })
+if (speakers.size < 5) fail(`only ${speakers.size} speakers found in data/dialogue.js`)
+for (const s of speakers) if (!CAST[s]) fail(`speaker "${s}" (data/dialogue.js) has no portrait of their own (src/portraits.js CAST)`)
+const faces = [...Object.keys(CAST).map((n) => portraitUrl(n)), ...['m', 'f'].flatMap((p) => Array.from({ length: POOL_N }, (_, i) => `assets/portraits/${p}${i}.png`))]
+for (const f of faces) if (!existsSync(join(ROOT, f))) fail(`${f} is missing (render it: assets/models/src/portraits.py)`)
+const hits = new Set(Array.from({ length: 400 }, (_, i) => portraitUrl(`Name ${i}`, i % 2 ? 'male' : 'female')))
+if (hits.size !== 2 * POOL_N || [...hits].some((f) => !faces.includes(f))) fail(`the name hash reaches ${hits.size} of the ${2 * POOL_N} pool faces`)
+if (portraitUrl('Deb Hadley', 'female') !== 'assets/portraits/f4.png') fail(`the name hash moved: Deb Hadley is now ${portraitUrl('Deb Hadley', 'female')}`)
 
 if (failed) {
   console.error(`\n[dist-assets] ${failed} failure(s)`)

@@ -34,6 +34,7 @@ import { POI_PARAMS } from './poi.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { pad, PAD_PARAMS } from './gamepad.js'   // FEAT-133: the right stick drives a virtual cursor
 import { _esc } from './job-card.js'
+import { portraitUrl } from './portraits.js'
 
 // Streamed radius of the map's own RoadSystem around the pan cursor. Sized by the AREA it covers,
 // not the radius: the streamed band carries a wide margin, so 2200 actually built a 6.3 × 6.2 km
@@ -3276,24 +3277,16 @@ export class Map2D {
         }
     }
 
-    /**
-     * FEAT-67: the giver's portrait — PLACEHOLDER. A flat tile with a head-and-shoulders silhouette
-     * (flat color, faceted-simple, per ART-STYLE). The real art will be an RPG-style portrait picked
-     * from a pool by `p.sex`; swapping it in touches only this method.
-     */
+    /** FEAT-67, DEC-832: the giver's portrait on a flat tile; the tile stands alone until the picture has loaded (the map draws every frame). */
     _drawPortrait(ctx, p, x, y, S) {
-        ctx.fillStyle = '#d9d3c1'
+        const src = portraitUrl(p.name, p.sex)
+        if (this._face?.key !== src) {
+            this._face = Object.assign(new Image(), { key: src })
+            this._face.src = src
+        }
+        ctx.fillStyle = '#C9BFA6'
         ctx.fillRect(x, y, S, S)
-        ctx.fillStyle = '#8a8272'
-        ctx.beginPath()
-        ctx.arc(x + S / 2, y + S * 0.38, S * 0.2, 0, Math.PI * 2)                // head
-        ctx.fill()
-        ctx.beginPath()
-        ctx.moveTo(x + S * 0.14, y + S)                                            // shoulders
-        ctx.quadraticCurveTo(x + S * 0.16, y + S * 0.64, x + S / 2, y + S * 0.64)
-        ctx.quadraticCurveTo(x + S * 0.84, y + S * 0.64, x + S * 0.86, y + S)
-        ctx.closePath()
-        ctx.fill()
+        if (this._face.naturalWidth) ctx.drawImage(this._face, x, y, S, S)
         ctx.strokeStyle = MAP_INK; ctx.lineWidth = 1
         ctx.strokeRect(x + 0.5, y + 0.5, S - 1, S - 1)
     }

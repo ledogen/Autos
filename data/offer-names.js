@@ -28,7 +28,7 @@
 // ── People ──────────────────────────────────────────────────────────────────────────────────
 
 // A person is rolled as male or female FIRST; the first name then comes from that list. The same
-// field will pick the character portrait (RPG-style picture, not built yet) from the matching pool,
+// field picks the character portrait (src/portraits.js) from the matching pool,
 // so a name and its picture always agree. Last names and nicknames are shared.
 export const FIRST_NAMES = {
     male: [
