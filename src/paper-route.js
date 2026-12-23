@@ -1178,14 +1178,14 @@ export class PaperRouteSystem {
 
     /**
      * FEAT-42: the round in hand as plain data, or null (no papers aboard, or a round from outside
-     * the board). Papers in the air are not kept — they already left the stock — and neither are the
-     * ones on the lawns: those are scenery, the hits are the record.
+     * the board). A paper in the air goes back in the stock: its landing is lost with the page, and only a landing
+     * ends a round that is out of papers. The ones on the lawns are not kept: those are scenery, the hits are the record.
      */
     snapshot () {
         if (!this.isCarrying() || !this.offer) return null
         const { hits, trace, traceTick, inFlight, ...run } = this.run
         return { offerId: this.offer.id, giverId: this.giver.id, state: this.state, par: this.route.par,
-                 sizeIdx: this.sizeIdx, run: { ...run, hits: [...hits] } }
+                 sizeIdx: this.sizeIdx, run: { ...run, stock: run.stock + inFlight, hits: [...hits] } }
     }
 
     /**

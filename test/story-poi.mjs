@@ -420,6 +420,9 @@ function boardRig (ms, nowH = 6) {
     ms.accept()
     check('accept stamps the frozen terms onto the mission (SM-INV-4 lock)', ms.mission.terms?.day === 1)
     check('a taken offer leaves the board', !!taken && !board.offers(food.id, 6).some(o => o.id === taken.id))
+    const inHand = ms.mission
+    ms.enterFromPoi(food, offers, plan)
+    check('enterFromPoi never replaces a job in hand', ms.isOnJob() && ms.mission === inHand)
     const cancelled = ms.cancel({ kind: 'load' })
     check('cancel() ends the job on an abandoned $0 card and hands back its board offer id',
         cancelled === taken.id && ms.state === 'done' && ms.result.abandoned && ms.result.payout === 0
@@ -595,6 +598,9 @@ function boardRig (ms, nowH = 6) {
         ms.mission.cargoOut = true
         check('FEAT-144: with its loose tire out of the bed a fetch has no pickup to park at', ms.pickupPoiId() === null && ms.acquire() === false && ms.leg === 0)
         ms.mission.cargoOut = false
+        ms.mission.expired = true
+        check('an expired fetch has no pickup to park at', ms.pickupPoiId() === null && ms.acquire() === false && ms.leg === 0)
+        ms.mission.expired = false
         check('parking there acquires the item (acquire → the return leg)', ms.acquire() === true && ms.leg === 1)
         check('…once', ms.acquire() === false && ms.pickupPoiId() === null)
         check('the GPS is handed the RETURN leg alone, as a new route (no outbound pass to snap onto)',
