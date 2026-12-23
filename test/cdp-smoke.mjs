@@ -3024,6 +3024,8 @@ const STEPS = [
     // FEAT-288 P8 / FEAT-305: the manager's card (DEC-800: the firing's only one) turns on a press and leaves by the right.
     // (The press-mid-slide check rode Katie's card → the manager; with one card there is no change of speaker here.)
     for (let i = 0; i < 6 && await speaker(); i++) { await tap('Enter'); await sleep(200) }
+    // The end is recorded by the page's observer after the panel empties: wait for it (a slower machine read the list first).
+    await until(() => js('!!window.__dlgRec.at(-1)?.end'), 3000)
     { const R = await js('window.__dlgRec'), cards = R.filter(r => !r.end), want = new DialogueSystem(PHONE)._frame(FIRING)
       check(want.length === 1 && want[0].speaker === 'The manager' && cards.length === 0, `DEC-800: the firing is not the manager's one card: ${JSON.stringify(R)}`)
       check(R.at(-1)?.end && R.at(-1).out === 1, `FEAT-305: the manager's card did not leave by the right: ${JSON.stringify(R.at(-1))}`) }
