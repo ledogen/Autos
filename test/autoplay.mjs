@@ -698,13 +698,13 @@ const PAGE = (seed) => String.raw`(async () => {
   const takeJob = async () => {   // → { why, took, dark? }
     { const di = Math.floor((window.__day().clockH() - 5) / 24); if (A.skipDay !== di) { A.skipDay = di; skipGiver.clear() } }   // run 5d fix 3: a new daylight day forgets the givers skipped before it
     const gv = givers(), gs = gv.map(g => g.q), dTo = g => Math.hypot(g.x - vs.position.x, g.z - vs.position.z)
-    const road1 = PT && !A.roadDone ? JB.roadsideStop(gs.map(g => ({ id: g.id, d: dTo(g), roadside: isRoadside(g) })), passed, A.nTaken ?? 0) : null   // lane H6 fix 9: one stop a run at a roadside thing
+    const road1 = PT && !A.roadDone ? JB.roadsideStop(gs.map(g => ({ id: g.id, d: dTo(g), roadside: isRoadside(g) })), passed, A.nDone ?? 0) : null   // lane H6 fix 9: one stop a run at a roadside thing
     const pg = JB.pickGiver(gv.map(({ q: g, want }) => ({ id: g.id, want, first: g.id === road1, d: dTo(g) })), skipGiver, Date.now(), visitedGivers), q = pg && gs.find(g => g.id === pg.id)
     if (!q) { napFirst(); A.jb.push({ k: 'read', found: false }); return { why: null } }
     visitedGivers.add(q.id)   // 12-22 fix 8
-    await seatAt(q)
-    if (q.id === road1) { A.roadDone = true; A.tl.push('stopped at the roadside: ' + (q.type === 'strandedMotorist' ? 'a stranded driver' : 'a motorhome') + (passed.has(q.id) ? ', passed on an earlier drive' : '')); await frame('stopped at the roadside', 500) }
-    if (!await park(() => vis('svc-screen') || vis('mp-accept'))) return { why: 'parking at ' + q.type + ' opened no card' }
+    await seatAt({ ...q, pumpZones: null })   // the storefront's bay: on a gas station's pump lane the brake opens the pump, never the offers (lane H6 run 1: two minutes lost there)
+    if (PT && !A.roadDone && isRoadside(q)) { A.roadDone = true; A.tl.push('stopped at the roadside: ' + (q.type === 'strandedMotorist' ? 'a stranded driver' : 'a motorhome') + (passed.has(q.id) ? ', passed on an earlier drive' : '')); await frame('stopped at the roadside', 500) }
+    if (!await park(() => vis('svc-screen') || vis('mp-accept'))) return { why: 'parking at ' + q.type + ' opened no card', more: (skipGiver.set(q.id, Date.now() + JB.JOB.skipGiverS * 1000), true) }   // the next giver at once, not two minutes parked here
     if (vis('svc-screen')) { document.querySelector('#svc-screen [data-act=jobs]')?.click(); await cu(() => vis('mp-accept'), 3000) }
     const m = MS()
     if (!vis('mp-accept') || m.state !== 'offer') { await closeCards(); return { why: 'no offers card at ' + q.type } }
@@ -873,7 +873,7 @@ const PAGE = (seed) => String.raw`(async () => {
   // Lane H6 fix 9: Larry's paper round, once a run: his card and map, the drive leg by leg to each porch on the game's own line, a stop beside it, F held, the mouse until the reticle carries the paper there, F let go.
   const PR = window.__paper?.system
   const paperGiver = () => window.__map2d()._getPois().find(q => q.type === 'larrysHouse' && q.park && !q.hidden && window.__cargo().board.offers(q.id, window.__day().clockH()).length)
-  const paperDue = () => PT && PR && !A.paperDone && (A.nTaken ?? 0) >= 2 && !JB.lastDeed(deeds()) && NP.jobFits(NP.NEED.typicalParS, window.__day().energyH(), window.__day().clockH()) && !!paperGiver()
+  const paperDue = () => PT && PR && !A.paperDone && (A.nDone ?? 0) >= 2 && !JB.lastDeed(deeds()) && NP.jobFits(NP.NEED.typicalParS, window.__day().energyH(), window.__day().clockH()) && !!paperGiver()
   const mouse = (dx, dy) => { A.mx = (A.mx ?? 700) + dx; A.my = (A.my ?? 450) + dy; document.dispatchEvent(new MouseEvent('mousemove', { clientX: A.mx, clientY: A.my, movementX: dx, movementY: dy, bubbles: true })) }
   const throwAt = async c => {   // → delivered?
     const p = vs.position, y = window.__terrain().analyticHeight(c.x, c.z) + 0.3, a = JB.paperPitch(Math.hypot(c.x - p.x, c.z - p.z), p.y + 1.5 - y, THROW_PARAMS)
