@@ -10499,7 +10499,8 @@ const storySystem = new StorySystem({
     roadSystem.update(roadStreamCenter())
   },
 })
-initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
+initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp,
+  _cargoHealth: (j) => _freight?.mission === j && _freight.health ? _freight.health.health : 1 })   // 1: a load not aboard yet. QUAL-38 step 5: after everything it receives exists
 
 // ── Story-mode seed prompt (FEAT-43) ──────────────────────────────────────────────────────
 /**
