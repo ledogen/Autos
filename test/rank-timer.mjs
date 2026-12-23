@@ -17,8 +17,10 @@
 //
 // Pure node: no THREE, no worldgen, no DOM.
 import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, deedPips, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
-import { gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
-import { bonusEarned } from '../src/economy.js'
+import { computePar, gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
+import { bonusEarned, EconomySystem, splitPayout } from '../src/economy.js'
+import { MissionSystem } from '../src/mission.js'
+import { sitePar } from '../src/demolition.js'
 import { readFileSync } from 'node:fs'
 
 let fails = 0
@@ -198,6 +200,38 @@ const PAR = 180   // the measured day-1 average (economy.js)
   const hud = readFileSync(new URL('../src/run-hud.js', import.meta.url), 'utf8')
   check('run-hud plays the heartbeat on a beat; no glow or tile returned',
     /if \(hb\.beat\) playHeartbeat\(hb\.level\)/.test(hud) && !/boxShadow|rt-shard|letterBox/.test(hud))
+}
+
+// ── 8. DEC-827: a demolition job's rank clock starts at the first target down ─────────────────
+{
+  // 3 km of flat straight road in four pieces, one driven against its own arc; targets 1200 m to 100 m before the end.
+  const g = (s0, s1) => ({ s0, s1, gradeAt: () => 0, centerline: { length: 2000, curvatureAt: () => 0,
+    tangentAt: () => ({ x: Math.sign(s1 - s0), z: 0 }), pointAt: s => ({ x: s, z: 0 }) } })
+  const segments = [g(0, 1000), g(1000, 500), g(0, 500), g(0, 1000)]
+  const targets = [{ u: 700 }, { u: 1200 }, { u: 100 }], par = computePar(segments).time, rankPar = sitePar({ segments, targets })
+  check('DEC-827: the rank par is the oracle over the first target to the last alone, never the drive in',
+    near(rankPar, computePar([g(0, 1100)]).time, 0.1) && rankPar < par / 2, `${rankPar} of ${par}`)
+  const job = () => {
+    const eco = new EconomySystem(); eco.start()
+    const ms = new MissionSystem({ getRoad: () => null, getCar: () => ({ x: 0, z: 0, heading: 0, speed: 0 }), teleport () {}, setMapOpen () {}, onChange () {},
+      onSettle: (r, m) => eco.settle(r, m) })
+    ms.mission = { fromPoi: 'p', offerId: 'o', par, rankPar, terms: { payTier: 1, thresholds: { ...T } }, payMult: 1, targets, siteDown: 0, end: { x: 0, z: 0 } }
+    ms.state = 'running'
+    return ms
+  }
+  const resumed = (from) => { const ms = job(); ms.resume({ id: 'o' }, ms.mission, JSON.parse(JSON.stringify(from.snapshot()))); ms.mission.siteDown = from.mission.siteDown; return ms }
+  const ms = job()
+  ms.update(500)   // a drive in slower than the whole job's par
+  const early = resumed(ms); early.update(5)
+  check('DEC-827: the clock stands at 0 until the first target falls, a resume before it included',
+    ms.rankElapsed() === 0 && ms.elapsed === 500 && early.rankElapsed() === 0 && early.elapsed === 505)
+  ms.mission.siteDown = 1; ms.update(0); ms.update(10)
+  const late = resumed(ms); late.update(0)
+  check('DEC-827: from there it runs, and a resume keeps it', ms.rankElapsed() === 10 && late.rankElapsed() === 10)
+  late.mission.cleared = true; late.update(0.7 * rankPar - 10)
+  const r = late.result, want = splitPayout(par, 0.7, 1, 1, 1, T)
+  check('DEC-827: the card grades on the bar\'s own two numbers; base and tip pool stay the whole route\'s',
+    r.letter === 'A' && near(r.elapsed, 0.7 * rankPar, 1e-6) && r.par === rankPar && r.base === want.base && r.tip === want.tip, JSON.stringify(r))
 }
 
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)

@@ -719,6 +719,8 @@ const STEPS = [
         const hud0 = 'document.getElementById("mission-hud").textContent'
         check(await until(() => js(`/^[\\d.,]+ (mi|ft) to the /.test(${hud0})`), 6000), `FEAT-320: short of the site the job line reads "${await js(hud0)}"`)
         check(!await js('window.__site().arrived'), 'FEAT-320: the site latched arrived 400 m short of it')
+        const clk = 'document.getElementById("job-promise").textContent'
+        check(await until(() => js(`/starts at first hit/.test(${clk})`), 3000) && !await vis('rank-timer'), `DEC-827: on the drive in the clock row reads "${await js(clk)}"`)
       } else console.log('  demolition: no route point 400 m short of the site — FEAT-320\'s distance line not exercised')
       // Seat on the route's centerline beside the first target: within onM its targets become bodies.
       const at = await js(`(() => { const m = window.__mission().mission, t = window.__cargo().site[0]
