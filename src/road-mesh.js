@@ -43,8 +43,9 @@ import { gateSunInBore } from './shadow-fade.js'      // BUG-259: no sun deep in
 // CROSS_SEGS: number of lateral segments across the road width.
 // 8 gives 1.25 m lateral resolution on a 10 m road — sufficient for crown/camber.
 const CROSS_SEGS = 8
-// HOLE_SEGS: DEC-846: vertices round a pothole; three rings of them (rim, half way down the side, floor's edge) and one in the middle.
-const HOLE_SEGS = 12
+// HOLE_SEGS: DEC-846: vertices round a pothole; in rings at the rim, half way down the side and the floor's edge, and one in the middle.
+// WALL_SHADE: the side is this much darker again than the floor.
+const HOLE_SEGS = 12, WALL_SHADE = 0.75
 
 // Build cap: one road tile per frame alongside terrain's MAX_BUILDS_PER_FRAME.
 const MAX_ROAD_BUILDS_PER_FRAME = 1
@@ -622,7 +623,9 @@ export class RoadMeshSystem {
             }
             const N = HOLE_SEGS, side = (1 + h.flat) / 2, q = roadQuality(h.s, runKey, this._worldSeed)
             road.runFrameAt(h.s, runKey, f); road.surfacePatch(h.x, h.z, undefined, patch)
-            for (const [rho, shade] of [[1, 1], [side, h.shade], [h.flat, h.shade]]) for (let k = 0; k < N; k++) put(rho, a0 - 2 * Math.PI * k / N, shade)
+            // The rim and the floor's edge are each laid twice, once in either colour: a hard edge, in tone and in light, not a smudge.
+            const wall = h.shade * WALL_SHADE
+            for (const [rho, shade] of [[1, 1], [1, wall], [side, wall], [h.flat, wall], [h.flat, h.shade]]) for (let k = 0; k < N; k++) put(rho, a0 - 2 * Math.PI * k / N, shade)
             put(0, 0, h.shade)
             const at = (v, c) => v < base ? positions[v * 3 + c] : out.pos[(v - base) * 3 + c]
             const up = (a, b, c) => (at(b, 2) - at(a, 2)) * (at(c, 0) - at(a, 0)) > (at(b, 0) - at(a, 0)) * (at(c, 2) - at(a, 2))
@@ -635,8 +638,8 @@ export class RoadMeshSystem {
             }
             for (let k = 0; k < N; k++) {
                 const n = (k + 1) % N
-                for (const o of [first, first + N]) out.idx.push(o + k, o + n, o + N + k, o + n, o + N + n, o + N + k)
-                out.idx.push(first + 2 * N + k, first + 2 * N + n, first + 3 * N)
+                for (const o of [first + N, first + 2 * N]) out.idx.push(o + k, o + n, o + N + k, o + n, o + N + n, o + N + k)
+                out.idx.push(first + 4 * N + k, first + 4 * N + n, first + 5 * N)
             }
         }
         return out.pos.length ? out : null

@@ -95,9 +95,10 @@ function build (stamped) {
 }
 build(false)   // warm the caches both timings share
 const plain = build(false), cut = build(true)
-/** Edges used by one triangle, as position pairs (the strip's open border). */
+/** Edges not shared by two triangles, by position (the strip's open border); a hole's rim is two rings in one place. */
 function openEdges (g) {
-  const n = new Map(), ix = g.index.array
+  const n = new Map(), p = g.attributes.position.array, at = new Map()
+  const ix = Array.from(g.index.array, i => { const k = `${p[3 * i]},${p[3 * i + 1]},${p[3 * i + 2]}`; if (!at.has(k)) at.set(k, i); return at.get(k) })
   for (let t = 0; t < ix.length; t += 3) for (let e = 0; e < 3; e++) { const a = ix[t + e], b = ix[t + (e + 1) % 3], k = a < b ? a * 1e6 + b : b * 1e6 + a; n.set(k, (n.get(k) ?? 0) + 1) }
   return [...n].filter(([, c]) => c !== 2).map(([k, c]) => `${k}:${c}`).sort().join()
 }
@@ -136,7 +137,7 @@ for (const [key, list] of cut.geos) {
   })
   added.push(extra)
 }
-const drawn = verts / 37   // 3 rings of 12 and the middle
+const drawn = verts / 61   // 5 rings of 12 and the middle
 check(`every hole is drawn (${drawn} of ${field.length})`, drawn === field.length)
 check(`the ${verts} vertices put in holes stand where the tires do (worst ${(worst * 1000).toFixed(1)} mm)`, worst < 0.005, worstAt)
 check("the strip's own vertices, and every slice without a hole, are bit-identical", moved === 0, `${moved}`)
