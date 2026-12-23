@@ -9,6 +9,7 @@ globalThis.document = { getElementById: () => null, querySelector: () => ({ getB
 globalThis.innerWidth = 1000; globalThis.innerHeight = 700
 let fails = 0
 const check = (ok, msg) => { if (!ok) { fails++; console.error('FAIL', msg) } }
+check(hintLoadingHtml(false).includes('to change the camera view'), "a new player's first loading screen is not the camera line")
 let on = true
 initHints(el, () => on)
 { const a = { cls: new Set(), innerHTML: '', offsetWidth: 200, offsetHeight: 40, getBoundingClientRect: () => ({ width: 200, height: 40 }), style: {}, classList: { add () {}, remove () {} } }
@@ -37,6 +38,6 @@ on = false; hintFire('quick'); check(!JSON.parse(mem['autos-hints/1']).h.quick, 
 // FEAT-403 slice 1 (DEC-746): the loading screen shows a hint line; the developer note is gone
 { const { readFileSync } = await import('node:fs')
   check(!readFileSync(new URL('../src/main.js', import.meta.url), 'utf8').includes('LOAD_HINT_STORY'), 'the developer loading note is back in main.js')
-  for (const pad of [false, true]) { let prev = ''; for (let i = 0; i < 20; i++) { const h = hintLoadingHtml(pad); check(h && !h.includes('this meter') && h !== prev, `loading hint (pad=${pad}) empty, anchored or repeated: ${h}`); prev = h } } }
+  for (const pad of [false, true]) { let prev = ''; for (let i = 0; i < 20; i++) { const h = hintLoadingHtml(pad); check(h && !h.includes('this meter') && !/to aim/.test(h) && h !== prev, `loading hint (pad=${pad}) empty, anchored, the paper throw or repeated: ${h}`); prev = h } } }
 if (fails) process.exit(1)
 console.log('hints: ok')

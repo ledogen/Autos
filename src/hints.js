@@ -71,13 +71,14 @@ function _next () {
 }
 
 /** FEAT-403 slice 1 (DEC-746): one hint line for the loading screen, never the same one twice running. Anchored hints ("this meter")
- *  point at HUD that is not up yet, and a pad-only / kb-only row is skipped for the other device. Returns HTML, or '' when none fit. */
+ *  point at HUD that is not up yet, a noLoad row needs its moment, and a pad-only / kb-only row is skipped for the other device. Returns HTML, or '' when none fit. */
 let _lastLoad = -1
 export function hintLoadingHtml (pad) {
-  const ok = HINTS.map((h, i) => [h, i]).filter(([h]) => !h.anchor && (h.text || (pad ? h.pad : h.kb)))
+  const ok = HINTS.map((h, i) => [h, i]).filter(([h]) => !h.anchor && !h.noLoad && (h.text || (pad ? h.pad : h.kb)))
   if (!ok.length) return ''
   const pool = ok.length > 1 ? ok.filter(([, i]) => i !== _lastLoad) : ok
-  const [h, i] = pool[Math.floor(Math.random() * pool.length)]
+  const cam = _lastLoad < 0 && _st.runs <= 1 && pool.find(([h]) => h.id === 'camera')   // a new player's first load: the one line that needs nothing learned yet
+  const [h, i] = cam || pool[Math.floor(Math.random() * pool.length)]
   _lastLoad = i
   return _html(h)
 }
