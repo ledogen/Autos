@@ -10391,7 +10391,7 @@ export class RoadSystem {
                         const sb = this._network.get(b.runKey)
                         if (!sb || !sb.points || !sb.polyCum) continue
                         const L = sb.polyCum[sb.polyCum.length - 1], bAtStart = b.arc < 1e-6
-                        sibs.push({ pts: sb.points, cum: sb.polyCum, lo: bAtStart ? 0 : Math.max(0, L - reach), hi: bAtStart ? Math.min(L, reach) : L })
+                        sibs.push({ pts: sb.points, cum: sb.polyCum, lo: bAtStart ? 0 : Math.max(0, L - reach), hi: bAtStart ? Math.min(L, reach) : L, twin: this._sameEnds(e, sb) })
                     }
                     a.cutback = Math.max(cut0, this._legPartingReach(e, a.arc < 1e-6, sibs, JN_HOLD_MAX_PLANE))
                     // BUG-146: the walk reads polyline VERTICES (4 m apart) and stops at the plane hold's 30 m, so on two
@@ -13260,7 +13260,7 @@ export class RoadSystem {
             if (!s || !s.points || s.points.length < 2 || !s.polyCum) continue
             const L = s.polyCum[s.polyCum.length - 1]
             const sAtStart = g.key(s.cellA) === nk
-            sibs.push({ pts: s.points, cum: s.polyCum, lo: sAtStart ? 0 : Math.max(0, L - reach), hi: sAtStart ? Math.min(L, reach) : L })
+            sibs.push({ pts: s.points, cum: s.polyCum, lo: sAtStart ? 0 : Math.max(0, L - reach), hi: sAtStart ? Math.min(L, reach) : L, twin: this._sameEnds(e, s) })
         }
         return this._legPartingReach(e, atStart, sibs, maxReach)
     }
@@ -13288,11 +13288,22 @@ export class RoadSystem {
             }
             const p = pts[idx]
             for (const sb of sibs) {
+                if (sb.parted) continue
                 const h = _nearestOnPolyXZ(p.x, p.z, sb.pts, sb.cum, sb.lo, sb.hi)
                 if (h && h.d < CLEAR) { hold = arc; break }
+                // BUG-341: a twin (a second road between the same two nodes) meets this one again at its FAR node. That
+                // overlap is the far junction's: counted here, a 64 m twin held one T's deck over its whole length and
+                // stepped 8 m in the middle (seed 4242626296 (1699, −1729)). So a twin is done with at its first parting.
+                if (sb.twin) sb.parted = true
             }
         }
         return hold
+    }
+
+    // BUG-341: do two registered runs join the same two graph nodes?
+    _sameEnds(a, b) {
+        const k = (id) => this._proto.graph.key(id), a0 = k(a.cellA), a1 = k(a.cellB), b0 = k(b.cellA), b1 = k(b.cellB)
+        return (a0 === b0 && a1 === b1) || (a0 === b1 && a1 === b0)
     }
 
     // FEAT-19: one run END at a node → unit XZ tangent pointing AWAY from the node + the longitudinal grade
