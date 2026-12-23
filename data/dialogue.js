@@ -42,8 +42,8 @@ const KATIE = 'Katie'
 const KATIE_CALL = [
     { speaker: KATIE, phone: true, text: `Billy! I heard what happened. Say, I hear there's an expedition camp up at the old {dir} road. `
         + `They're looking to make a new supply route, and they'd take anyone with {deeds} good deeds to their name.` },
-    { speaker: KATIE, phone: true, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Or sometimes getting `
-        + `the cargo there in one piece is all that matters.` },
+    { speaker: KATIE, phone: true, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Break fragile cargo and it comes `
+        + `out of your pay.` },
 ]
 
 /** DEC-326 → DEC-805: Larry's call, the money's purpose — once the played tutorial's last paycheck is in hand, and after
@@ -308,8 +308,8 @@ export const TUT = {
         { speaker: KATIE, text: `say, i hear there's an expedition camp up at the old {dir} road. I think they're looking to make a new supply route. `
             + `I heard them say they'd take anyone with {deeds} good deeds to their name.` },
         { speaker: KATIE, text: `Don't expect it to be easy if you join up with them, but it might be the best way to get connected back up with the outside world.` },
-        { speaker: KATIE, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Or sometimes getting the cargo there in one piece `
-            + `is all that matters. Listen closely to the customer, because they'll tell you exactly what they need.` },
+        { speaker: KATIE, text: `Getting a good deed is as simple as taking delivery jobs and keeping the pace. Break fragile cargo and it comes out of your pay. `
+            + `Listen closely to the customer, because they'll tell you exactly what they need.` },
         { speaker: KATIE, text: `The customer will also tell you the base pay ahead of time. Usually they tip better if you drive better. Some folks might even `
             + `throw in an item.` },
         { speaker: KATIE, text: `Well, I better get going. Break camp whenever you're ready, and head on home.` },   // DEC-422: the paycheck is mom's
