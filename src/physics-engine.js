@@ -236,6 +236,7 @@ export class PhysicsEngine {
    * Nothing near: one pass, bit for bit the engine's step.
    */
   step (dt, substeps = 4) {
+    this.dt = dt   // the last step's length: a contact impulse read after it over dt is a force
     const n = this._sweepers.size && this._looseNearSweeper(dt) ? SPLIT_PASSES : 1
     this._split = n > 1
     this._passPts.clear()

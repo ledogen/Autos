@@ -46,7 +46,7 @@ const BOARD = { massKg: 6, friction: 0.6, restitution: 0.1 }
 export const TARGET_TYPES = {
     barrel:        { model: 'drumClosed' },
     roadBarrier:   { model: 'roadBarrier' },
-    drumOpen:      { model: 'drumOpen', massKg: 18, friction: 0.5, restitution: 0.3 },
+    drumOpen:      { model: 'drumOpen', massKg: 18, friction: 0.5, restitution: 0.3, flattenN: 4000 },   // debris.js DRUM_FLATTEN_N (no engine import here)
     smallCrate:    { model: 'smallCrate', massKg: 18, friction: 0.6, restitution: 0.1 },
     // DEC-430: the work site's line wears work-zone signs, never a road sign (ASSET-31) — a target reads as a target.
     workSignWorker:   { model: 'workSignWorker', ...SIGN },
