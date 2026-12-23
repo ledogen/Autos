@@ -99,7 +99,7 @@ import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gr
 import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench color for the gravel driveway
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
 import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
-import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
+import { PROP_MODELS, knockSpec, satPieces } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
 import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, missionDockLines, dockAt, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
 import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD color tables
@@ -168,6 +168,7 @@ import { StreamBudget } from './stream-budget.js'           // PERF-33: one shar
 import { createGenHold } from './gen-hold.js'              // PERF-33: the freeze guard's hold/warn timing (pure)
 import { ClutterQueue } from './clutter.js'                // FEAT-278: world clutter streams in after the loading screen
 import { placeRoadSigns } from './road-signs.js'          // FEAT-72 (DEC-501): warning signs derived from the road
+import { placeRoadside } from './roadside.js'             // DEC-837: a few cones, barriers and farm things on the shoulder
 import { scatterTreePositions } from './props/prop-scatter.js'  // FEAT-45: read-only tree re-roll (camp shade score)
 import { ShadowBakeSystem, ATLAS_N, TILE_PX, shearFromSun } from './props/prop-shadow-bake.js'  // PERF-07: baked prop-shadow atlas
 import { TerrainBake } from './terrain-bake.js'   // PERF-48 lever 6: far terrain baked into an atlas (DEC-234)
@@ -3934,6 +3935,7 @@ const _clutter = new ClutterQueue()
 const CLUTTER_MS = 1
 // FEAT-72 (DEC-501): the region's road signs, placed once at go-live (src/road-signs.js) and streamed in with the yards.
 // Knocked like the lawn furniture (_ornaments): "it stands again when its patch re-streams" (DEC-473's path).
+// DEC-837: and the roadside clusters (src/roadside.js; their rows carry `roadside`).
 let _roadSigns = []
 // FEAT-72 (DEC-512, owner: "dont glow at night unless illuminated by the headlights … real signs have retroreflectors").
 // A sign face is RETROREFLECTIVE sheeting, which sends light back toward its source. Two terms, both honest:
@@ -4144,9 +4146,16 @@ function _rebuildPoiMarkers () {
     _poiYards.push(g)
     _clutter.add(sat.x, sat.z, () => _spawnSatellite(sat, g)); clutterKeys.add(sat.key)
   }
-  void _clutter.openWhen(Promise.all([...clutterKeys].map(getModel)))   // FEAT-278: no clone waits on a fetch
+  void _clutter.openWhen(Promise.all([...clutterKeys].flatMap(key => satPieces({ key })).map(p => getModel(p.key))))   // FEAT-278: no clone waits on a fetch
 }
 
+
+/** A satellite's model at its solved pose (a knocked one stands here again). */
+function _standSat (m, sat) {
+  m.position.set(sat.x, sat.y, sat.z)
+  m.rotation.set(0, sat.yaw, 0)
+  if (sat.up) m.quaternion.premultiply(_ornQ.setFromUnitVectors(_ornUp.set(0, 1, 0), sat.up))   // DEC-837: square to a banked shoulder
+}
 
 /**
  * FEAT-71: one satellite — lawn furniture at a residence, clutter at a farm, a route house's mailbox (FEAT-275). Its
@@ -4159,18 +4168,15 @@ function _spawnSatellite (sat, parent) {
   const onReady = sat.key.startsWith('sign') ? (inst) => inst.traverse(o => {   // FEAT-72: shared, so patched once
     if (o.isMesh && /SignFace/.test(o.material?.name)) _retroSignFace(o.material)
   }) : null
-  const m = spawnModel(sat.key, { castShadow: true, variant: sat.variant, onReady })
-  m.position.set(sat.x, sat.y, sat.z)
-  m.rotation.y = sat.yaw
-  if (sat.mirror) m.scale.x = -1   // FEAT-72: a winding-road / hairpin sign turns the way its bend does
-  parent.add(m)
-  const knock = PROP_MODELS[sat.key]?.knockable
-  if (knock) {
-    const kind = `ornament:${sat.key}`
-    // FEAT-268: a drum or crate loads at its empty mass; each one's own load is set at spawn (poi.js knockMass).
-    void debrisSystem.load(kind, { model: sat.key, massKg: knock.massKg ?? knock.emptyKg, friction: 0.6,
-      restitution: knock.restitution ?? 0.3, crushN: knock.crushN })
-    _ornaments.push({ kind, mesh: m, lift: sat.lift ?? 0, body: null, sat })
+  for (const part of satPieces(sat)) {   // DEC-837: a stack (three tires, a can and its lid) is one body a piece
+    const m = spawnModel(part.key, { castShadow: true, variant: part.variant, onReady })
+    _standSat(m, part)
+    if (part.mirror) m.scale.x = -1   // FEAT-72: a winding-road / hairpin sign turns the way its bend does
+    parent.add(m)
+    if (!PROP_MODELS[part.key]?.knockable) continue
+    const kind = `ornament:${part.key}`
+    void debrisSystem.load(kind, knockSpec(part.key))
+    _ornaments.push({ kind, mesh: m, lift: part.lift ?? 0, body: null, sat: part })
   }
 }
 
@@ -7771,19 +7777,28 @@ function _updateBarricades () {
 // model stands again at its solved pose (o.sat), so no knocked state outlives the area, and none is saved.
 // Demolition targets are not ornaments: their smashed latch is the job's (_site), and they never stand again mid-job.
 const ORNAMENT_ON_M = 60, ORNAMENT_OFF_M = 120
+const SITE_SIGHT_M = 250   // [DEFAULT] m from a demolition target a roadside piece may not stand
 const _ornQ = new THREE.Quaternion(), _ornP = new THREE.Vector3(), _ornUp = new THREE.Vector3()
 
 /** The 10 Hz poll, beside the barricades'. */
 function _updateOrnaments () {
   const p = vehicleState.position, still = { x: 0, y: 0, z: 0 }
   for (const o of _ornaments) {
+    // DEC-430: nothing orange stands within sight of a demolition line. Its job takes the roadside pieces near it away; they
+    // are back once their area has streamed out (below), never popping up in view.
+    if (o.sat.roadside && _site?.targets.some(t => Math.hypot(t.pos.x - o.sat.x, t.pos.z - o.sat.z) < SITE_SIGHT_M)) {
+      if (o.body != null) debrisSystem.remove([o.body])
+      o.body = null; o.mesh.visible = false; o.away = true
+      continue
+    }
     const half = debrisSystem.halfExtents(o.kind)
     if (!half) continue   // its collider is still loading
     if (o.body == null && terrainSystem && !terrainSystem.hasChunkAt(o.sat.x, o.sat.z)) {   // FEAT-317: its area streamed out
-      o.mesh.position.set(o.sat.x, o.sat.y, o.sat.z)
-      o.mesh.rotation.set(0, o.sat.yaw, 0)
+      _standSat(o.mesh, o.sat)
+      o.mesh.visible = true; o.away = false
       continue
     }
+    if (o.away) continue
     const d = Math.hypot(p.x - o.mesh.position.x, p.z - o.mesh.position.z)
     // The body sits at the model's bbox centre: half its height above a base-origin model, at the
     // origin of a centered one (the beach ball, lifted by its radius).
@@ -10329,6 +10344,10 @@ const storySystem = new StorySystem({
     // FEAT-72 (DEC-501): AFTER the POIs and houses (a sign keeps out of their lots). Behind the loading screen: ~1.5–3 s a region.
     _roadSigns = placeRoadSigns(roadSystem, { height: _demoWorld.height, isWater: _demoWorld.isWater,
       region: { x: center.x, z: center.z, r: radius } }).signs
+    // DEC-837: then the knockable clusters, clear of all of it; they stream in, hide and stand again as the signs do.
+    _roadSigns.push(...placeRoadside(roadSystem, { seed: worldSeed, height: _demoWorld.height, isWater: _demoWorld.isWater,
+      region: { x: center.x, z: center.z, r: radius }, farms: poiSystem.list().filter(q => q.type === 'farm'),
+      avoid: [..._roadSigns, ...poiSystem.mailboxes(), ...poiSystem.barricades(), ...poiSystem.list().flatMap(q => q.satellites ?? [])] }))
     _rebuildPoiMarkers()
     _placeBarricades()   // FEAT-154: the road closures
     // Only the chunks a pad reaches: pads are the one carve input that changed here. Pads never bump

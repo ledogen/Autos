@@ -397,8 +397,12 @@ const layByBay = q => q.type === 'autoShop' && !(q.setback > 0) && !!q.park
 const SOLID_SPOT_CLEAR = 0.3   // m — and the marker's own boxes (a building, Larry's van)
 const SPOT_CLEAR = 0.1   // m from the paved edge (the lane's edge line) to the strip: it never overlaps the travel lane
 
-/** FEAT-318: a yard piece's plan reach from its center, m: its collision's radius or half-diagonal. */
-const satReach = (key) => { const c = PROP_MODELS[key]?.collision; return c ? c.radius ?? Math.hypot(c.size[0], c.size[2]) / 2 : 0.5 }
+/** FEAT-318: a yard piece's plan reach from its center, m: its collision's radius or half-diagonal, or its `stack`'s if
+ *  that is wider (a bird bath's bowl). */
+const satReach = (key) => {
+    const c = PROP_MODELS[key]?.collision
+    return Math.max(c ? c.radius ?? Math.hypot(c.size[0], c.size[2]) / 2 : 0.5, ...(PROP_MODELS[key]?.stack ?? []).filter(p => p.key !== key).map(p => satReach(p.key)))
+}
 
 /** FEAT-318: is (x, z) on POI `q`'s ground — its pad, or its parking spot grown by `slack`? What "at a POI" means
  *  wherever no single spot is meant (the camp prompt and the tow stand down there; main.js _atPoi). Pure. */
@@ -601,7 +605,7 @@ export function dressYard (q, seed, yard) {
         const have = out.reduce((n, o) => n + (o.key === key), 0)
         if (spec.yardMax != null && have >= spec.yardMax) continue
         const col = spec.collision
-        const r = col.radius ?? Math.hypot(col.size[0], col.size[2]) * 0.5
+        const r = satReach(key)
         // A sphere's origin is its centre (the beach ball), so it stands on its radius.
         const lift = col.shape === 'sphere' ? col.radius : 0
         const [gMin, gMax] = spec.yardGroup ?? [1, 1]

@@ -1581,8 +1581,9 @@ export const PROP_MODELS = {
 
   // ---- DEC-837 — the knockable kit: "more lawn ornaments maybe some random cones and signs and barriers occasionally"
   // (owner). One generator, assets/models/src/knockables.py; sizes measured off the GLBs, no textures, every bounding box
-  // centered on its origin. NO TAGS: nothing places these yet, and a tag is what would. The orange ones are road
-  // furniture, never demolition targets (DEC-430 keeps the work-zone SIGNS for those lines).
+  // centered on its origin. The yard things are tagged into the two yard pools (FEAT-71's draw); the orange ones carry no
+  // tag: they are road furniture, placed from the road (src/roadside.js), never demolition targets (DEC-430 keeps the
+  // work-zone SIGNS for those lines).
   // Masses are the real article's; crushN is the force at which a thin shell folds, so a tire cannot fire it off;
   // flattenN is the same idea for the frame: rigid, the sawhorse, the boards and the barrier hung the truck up at 3 m/s.
 
@@ -1600,43 +1601,57 @@ export const PROP_MODELS = {
   // geometry. ~9 kg of 9 mm ply and pine frame.
   sandwichSignWork: { url: 'assets/models/sandwich-sign-work.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 1.00, 0.55] },
     knockable: { massKg: 9, friction: 0.6, restitution: 0.15, crushN: 2500, flattenN: 2500 } },
-  sandwichSignEggs: { url: 'assets/models/sandwich-sign-eggs.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 1.00, 0.55] },
+  sandwichSignEggs: { url: 'assets/models/sandwich-sign-eggs.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 1.00, 0.55] }, tags: ['yardClutter'], yardYaw: 0.3, yardMax: 1,
     knockable: { massKg: 9, friction: 0.6, restitution: 0.15, crushN: 2500, flattenN: 2500 } },
   // ASSET-101 — 1.2 m water-filled plastic barrier, 828 tris. 18 kg of polyethylene; full is 95 % of its 0.27 m³, 252 kg.
   waterBarrier: { url: 'assets/models/water-barrier.glb', collision: { shape: 'hull-from-mesh', size: [1.27, 0.83, 0.49] },
     knockable: { emptyKg: 18, fullKg: 270, shell: 'box', friction: 0.5, restitution: 0.1, flattenN: 2500 } },
   // ASSET-102 — one worn 235/75R15 lying flat, no wheel, 1344 tris; `stack` makes the pile of three. On its tread it rolls.
-  oldTire: { url: 'assets/models/old-tire.glb', collision: { shape: 'hull-from-mesh', size: [0.72, 0.23, 0.72] },
+  oldTire: { url: 'assets/models/old-tire.glb', collision: { shape: 'hull-from-mesh', size: [0.72, 0.23, 0.72] }, tags: ['yardClutter'], yardMax: 2,
     knockable: { massKg: 11, friction: 0.9, restitution: 0.45, crushN: 1500 }, stack: [{ key: 'oldTire', y: 0.2285 }, { key: 'oldTire', y: 0.457 }] },
   // ASSET-103 — small square bale with orange twine, 1272 tris; loose straws reach ~6 cm past the 0.95 x 0.36 x 0.45 m bale.
-  hayBale: { url: 'assets/models/hay-bale.glb', collision: { shape: 'hull-from-mesh', size: [1.07, 0.41, 0.57] },
+  hayBale: { url: 'assets/models/hay-bale.glb', collision: { shape: 'hull-from-mesh', size: [1.07, 0.41, 0.57] }, tags: ['yardClutter'], yardGroup: [1, 3],
     knockable: { massKg: 23, friction: 0.8, restitution: 0.05, crushN: 3000, flattenN: 3000 } },
 
   // In yards.
   // ASSET-104 — concrete bird bath, two bodies: the column (656 tris) and the bowl that sits on it by its own weight (636).
-  birdBath: { url: 'assets/models/bird-bath-pedestal.glb', collision: { shape: 'hull-from-mesh', size: [0.34, 0.64, 0.34] },
+  birdBath: { url: 'assets/models/bird-bath-pedestal.glb', collision: { shape: 'hull-from-mesh', size: [0.34, 0.64, 0.34] }, tags: ['lawnFurniture'], yardMax: 1,
     knockable: { massKg: 26, friction: 0.7, restitution: 0.1 }, stack: [{ key: 'birdBathBowl', y: 0.64 }] },
   birdBathBowl: { url: 'assets/models/bird-bath-bowl.glb', collision: { shape: 'hull-from-mesh', size: [0.60, 0.29, 0.70] },
     knockable: { massKg: 14, friction: 0.7, restitution: 0.1 } },
   // ASSET-105 — contractor's wheelbarrow, 1040 tris, wheel to -Z. The body is the hull, so the wheel does not turn.
-  wheelbarrow: { url: 'assets/models/wheelbarrow.glb', collision: { shape: 'hull-from-mesh', size: [0.70, 0.74, 1.61] },
+  wheelbarrow: { url: 'assets/models/wheelbarrow.glb', collision: { shape: 'hull-from-mesh', size: [0.70, 0.74, 1.61] }, tags: ['lawnFurniture', 'yardClutter'], yardMax: 1,
     knockable: { massKg: 17, friction: 0.5, restitution: 0.25, crushN: 3000, flattenN: 3000 },
     palette: { BarrowTray: [[0.020, 0.150, 0.055], [0.300, 0.022, 0.016], [0.025, 0.110, 0.300]] } },   // green — AUTHORED · barn red · blue
   // ASSET-106 — 31 gal galvanized can (1704 tris, a full black bag inside) and its loose lid (760). 5 kg empty, 20 kg of trash.
-  trashCan: { url: 'assets/models/trash-can.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 0.68, 0.53] },
+  trashCan: { url: 'assets/models/trash-can.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 0.68, 0.53] }, tags: ['lawnFurniture'], yardMax: 1,
     knockable: { emptyKg: 5, fullKg: 25, shell: 'cylinder', friction: 0.4, restitution: 0.3, crushN: 2000 }, stack: [{ key: 'trashCanLid', y: 0.68 }] },
   trashCanLid: { url: 'assets/models/trash-can-lid.glb', collision: { shape: 'hull-from-mesh', size: [0.57, 0.13, 0.57] },
     knockable: { massKg: 1.2, friction: 0.4, restitution: 0.4, crushN: 800 } },
   // ASSET-107 — one-piece plastic patio chair, 472 tris (the silhouette is all there is), sitter faces -Z.
-  plasticChair: { url: 'assets/models/plastic-chair.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 0.86, 0.65] },
+  plasticChair: { url: 'assets/models/plastic-chair.glb', collision: { shape: 'hull-from-mesh', size: [0.62, 0.86, 0.65] }, tags: ['lawnFurniture'], yardYaw: 0.6, yardGroup: [1, 2],
     knockable: { massKg: 2.6, friction: 0.4, restitution: 0.3, crushN: 800 },
     palette: { ChairPlastic: [[0.760, 0.760, 0.730], [0.020, 0.120, 0.050], [0.110, 0.230, 0.360]] } },   // white — AUTHORED · hunter green · faded blue
   // ASSET-108 — lawn windmill, 1384 tris: lapped tower, gallery, four lattice sails facing -Z (they do not turn).
-  gardenWindmill: { url: 'assets/models/garden-windmill.glb', collision: { shape: 'hull-from-mesh', size: [0.56, 0.93, 0.40] },
+  gardenWindmill: { url: 'assets/models/garden-windmill.glb', collision: { shape: 'hull-from-mesh', size: [0.56, 0.93, 0.40] }, tags: ['lawnFurniture'], yardYaw: 0.4, yardMax: 1,
     knockable: { massKg: 6, friction: 0.5, restitution: 0.2, crushN: 1500 } },
 }
 
 /** Every registry key carrying `tag`, in registry order — the pool a roster slot draws from. */
 export function modelsTagged (tag) {
   return Object.keys(PROP_MODELS).filter(k => PROP_MODELS[k].tags?.includes(tag))
+}
+
+/** The debris.js load() spec of a `knockable` row: what its body is made of (main.js _spawnSatellite). FEAT-268: a drum or
+ *  crate loads at its empty mass; each one's own load is set at spawn (poi.js knockMass). */
+export function knockSpec (key) {
+  const { massKg, emptyKg, friction = 0.6, restitution = 0.3, crushN, flattenN } = PROP_MODELS[key].knockable
+  return { model: key, massKg: massKg ?? emptyKg, friction, restitution, crushN, flattenN }
+}
+
+/** A placed model as the bodies it is made of: itself, then its row's `stack`, each a satellite of its own above it (along
+ *  `up`, the normal of the ground it stands on, when it has one: src/roadside.js). */
+export function satPieces (sat) {
+  const { x, y, z } = sat.up ?? { x: 0, y: 1, z: 0 }
+  return [sat, ...(PROP_MODELS[sat.key].stack ?? []).map(p => ({ ...sat, key: p.key, x: sat.x + x * p.y, y: sat.y + y * p.y, z: sat.z + z * p.y }))]
 }
