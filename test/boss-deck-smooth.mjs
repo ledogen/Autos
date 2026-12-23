@@ -25,7 +25,7 @@ const { w, heightAt } = await hitWorld(SEED, { center: { x: C.x, z: C.z }, radiu
 const rep = validateArea(w.road, C, discArea(REGION_RADIUS_M, REGION_MARGIN), w.P)
 w.pois.build(C, REGION_RADIUS_M, rep.mainNodes)
 const isWet = (x, z) => { const h = w.water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || w.water.isRoadNoGo(x, z) }
-const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, rawH: (x, z) => w.terr.rawHeightWorld(x, z), heightAt, isWet })
+const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, nodes: rep.mainNodes, rawH: (x, z) => w.terr.rawHeightWorld(x, z), heightAt, isWet })
 
 let fail = 0
 const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fail = 1 }

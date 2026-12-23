@@ -321,7 +321,7 @@ if (ROUTE) {
     R0.addStoryRun = (nodes, o) => { const t = performance.now(), r = asr(nodes, o); console.log(`  DIAG addStoryRun ${nodes.length} nodes (${nodes.filter(n => n.hold).length} stretches): ${r ? 'ok' : 'NULL'} ${(performance.now() - t).toFixed(0)} ms; nodes ${nodes.map(n => `${n.x.toFixed(0)},${n.z.toFixed(0)}${n.hold ? 'S' : ''}`).join(' ')}`); return r }
   }
   if (process.env.XROW) { const c0 = w.pois.list().find(q => q.type === 'expeditionCamp'); console.log(`    camp before: (${c0?.x.toFixed(0)}, ${c0?.z.toFixed(0)}) edge ${c0?.edge} rowS ${c0?.rowS?.toFixed(0)}; campWallRows ${w.pois._campWallRows?.length}`) }
-  const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, rawH, heightAt, isWet })
+  const bw = buildBossWorld({ road: w.road, pois: w.pois, center: C, R: REGION_RADIUS_M, nodes: rep.mainNodes, rawH, heightAt, isWet })
   w.pois.buildHouses(C, REGION_RADIUS_M, rep.mainNodes)
   if (process.env.XROW && bw?.leg) console.log(`    leg pieces m ${bw.leg.entries.map(e => e.polyCum.at(-1).toFixed(0)).join(' ')}; edgeParData last ${!!w.road.edgeParData(bw.leg.entries.at(-1).cellA, bw.leg.entries.at(-1).cellB)}`)
   console.log(`BOSS seed ${ROUTE}: spawn (${C.x.toFixed(0)}, ${C.z.toFixed(0)}), region built ${((Date.now() - t0) / 1000 - bw.ms / 1000).toFixed(0)} s, boss world ${bw.ms.toFixed(0)} ms`)

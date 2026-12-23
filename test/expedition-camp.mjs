@@ -174,7 +174,7 @@ for (const s of SEEDS) {
         !offDeck && worst <= 0.08, `${offDeck} off the deck, worst ${worst.toFixed(3)} m`)
     console.log(`       steepest deck under a barricade: ${steep.toFixed(1)}°, worst fit ${(worst * 100).toFixed(1)} cm`)
     // The edge fade's return: from 20 m outside each row, a road spot at the return radius or inside,
-    // within 40 m of the row, its heading pointing inward.
+    // near the row (below), its heading pointing inward.
     const rIn = wall - POI_PARAMS.poiEdgeReturnM
     // EXEMPT (BUG-128, 2026-11-07): a row whose road has NO END ON THE PLANNERS' GRAPH. It closes a stretch nothing
     // inside connects to (a road that dips into the circle with both ends outside it, or a road out of a stranded
@@ -187,25 +187,43 @@ for (const s of SEEDS) {
         return !!a && (adj.has(g.key(a)) || adj.has(g.key(b)))
     }
     const exempt = rows.slice(1).filter((row) => !linked(row)).length
+    // Does the row's own road have a point the fade may use: rIn or less from the center, 10 m or more behind its rows? Read
+    // off the road itself, not the game's spots, so a spot the game wrongly drops (BUG-222) still fails here.
+    const ownIn = (row) => {
+        const c = mid(row), k = road.queryNearest(c.x, c.z, 15)?.runKey, e = g.edges.find(([, , q]) => q === k)
+        const ed = e && road.edgeParData(e[0], e[1]), off = ed?.arcOffset ?? 0
+        const pts = ed?.centerline ? Array.from({ length: Math.floor((ed.arcLength ?? ed.centerline.length) / 10) + 1 }, (_, i) => ed.centerline.pointAt(off + 10 * i))
+            : road._network.get(k)?.points ?? []
+        const own = [...poi._rowsOf.values()].find((bs) => bs.includes(c)) ?? [c]
+        return pts.some((p) => r(p) <= rIn && !own.some((b) => Math.hypot(p.x - b.x, p.z - b.z) < 60 && (p.x - b.x) * face(b).x + (p.z - b.z) * face(b).z < POI_PARAMS.poiEdgeReturnM + 1))
+    }
+    let farBack = 0
     const badBack = rows.slice(1).filter(linked).filter((row) => {
         const c = mid(row), f = face(c), back = poi.returnPoint(c.x - 20 * f.x, c.z - 20 * f.z)
         const fx = -Math.sin(back?.heading), fz = -Math.cos(back?.heading)
-        // Within 40 m, or on the row's OWN road at its first spot 10 m inside the wall (poiEdgeReturnM): a road crossing
-        // the wall at a shallow angle runs further before it is that deep (10 m deep at 14° is 42 m along, at 3° about
-        // 190 m), and the same road just inside its row is exactly where the fade should put the truck (BUG-128,
-        // 2026-11-07). "First spot": the spots stand every 10 m of road, so the first one inside rIn lies less than 10 m
-        // deeper than rIn. Owner 2026-11-28 (card bug258-three-limits item 3, DEC-540): "10m inside the wall" replaces
-        // the old 100 m along-the-road cap (rounded ridges put three rows' returns 135-268 m along a 3° road).
-        const dRow = back && Math.hypot(back.x - c.x, back.z - c.z), qr = road.queryNearest(c.x, c.z, 15), qb = back && road.queryNearest(back.x, back.z, 15)
-        const near = back && (dRow <= 40 || (r(back) > rIn - 10 && !!qr?.runKey && qb?.runKey === qr.runKey))
+        // "The row" is the one nearest the truck, as in the game: where two roads part just inside the wall, 20 m past one row
+        // can be 17 m from the other's (3247374578), and the truck goes back on that road.
+        // Within 40 m; else on the row's OWN road, at its spot nearest the truck, however far (DEC-540: "10m inside the wall"
+        // replaces any cap along the road; 1482993040's road runs along the wall and is first 10 m inside it 530 m back, there
+        // already 27 m inside, so no depth is asked for beyond rIn); else, ONLY where the own road has no point 10 m inside the
+        // wall (`ownIn`: its inner junction is itself almost on the wall, 3531270038), the nearest spot of any road: nothing
+        // nearer exists, so no distance can be asked for (BUG-341: 37 of 300 seeds failed the 40 m asked there before).
+        const dRow = back && Math.hypot(back.x - c.x, back.z - c.z)
+        const dOut = (p) => Math.hypot(p.x - (c.x - 20 * f.x), p.z - (c.z - 20 * f.z))
+        const to = (rw) => Math.min(...rw.map(dOut)), nearRow = rows.reduce((a, b) => (to(b) < to(a) ? b : a))
+        const ek = [...poi._rowsOf].find(([, bs]) => bs.includes(mid(nearRow)))?.[0]
+        const onOwn = back && poi._returns.some((p) => p.ek === ek && p.x === back.x && p.z === back.z)   // a node's spot is on every road there
+        const near = back && (dRow <= 40 || (onOwn || !linked(nearRow) || !ownIn(nearRow)) && !poi._returns.some((p) => (!onOwn || p.ek === ek) && dOut(p) < dOut(back) - 1e-6))
+        if (near) farBack = Math.max(farBack, dRow)
         return !back || r(back) > rIn + 1e-6 || !near
             || road.sampleRoadTopY(back.x, back.z) == null || (C.x - back.x) * fx + (C.z - back.z) * fz < 0
     })
-    check(`from past every row the fade returns to a road inside ${rIn} m, near the row (40 m, or its own road's first spot 10 m inside the wall), facing in (${exempt} rows on unconnected roads exempt)`,
+    check(`from past every row the fade returns to a road inside ${rIn} m, near the row (40 m, its own road's nearest spot, or any road's where its own has none), facing in (${exempt} rows on unconnected roads exempt)`,
         !badBack.length, `${badBack.length} rows: ` + badBack.map((row) => {
             const c = mid(row), f = face(c), b = poi.returnPoint(c.x - 20 * f.x, c.z - 20 * f.z)
             return `row (${c.x.toFixed(0)}, ${c.z.toFixed(0)}) r ${r(c).toFixed(0)} on ${road.queryNearest(c.x, c.z, 15)?.runKey} → ${b ? `(${b.x.toFixed(0)}, ${b.z.toFixed(0)}) r ${r(b).toFixed(0)}, ${Math.hypot(b.x - c.x, b.z - c.z).toFixed(0)} m on ${road.queryNearest(b.x, b.z, 15)?.runKey}` : 'none'}`
         }).join('; '))
+    console.log(`       farthest return: ${farBack.toFixed(0)} m from its row`)
     const late = rows.slice(1).filter((row) => r(mid(row)) > wall + POI_PARAMS.poiEdgeFadeM).length
     console.log(`       rows past the fade line (a junction just inside the wall): ${late}`)
 

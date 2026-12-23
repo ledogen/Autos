@@ -70,23 +70,17 @@ async function child (asked) {
   for (const k of ['log', 'info', 'warn', 'error', 'debug']) console[k] = (...a) => { lines.push(a.map(String).join(' ')) }
   const fail = (check, detail = '') => { fails.push({ check, detail: String(detail).slice(0, 500) }) }
 
-  // The edge fade's return, looser than the gate: a row passes when it hands the truck back on its own road within 100 m
-  // (the gate's 40 m failed the tutorial seed at 42 m, which no player can tell).
-  const nearReturn = (l) => / rows: /.test(l) && l.split(' rows: ')[1].split('; ').every(row => {
-    const m = /^row \(.*?\) r \d+ on (\S+) → \(.*?\) r \d+, (\d+) m on (\S+)$/.exec(row.trim())
-    return !!m && m[1] === m[3] && +m[2] <= 100
-  })
   // [file, its seed argument, true for a FAIL line that is no fault of the world a player gets]. camp-reach first: it
   // reads the road half only. expedition-camp's requisition checks are dropped: a run with a boss road never opens the
   // requisition (main.js, FEAT-326 slice 5), and a seed without one is refused. Its striped-face check too: a row on a road
-  // running along the wall failed at 3° past square (2809057952), a look; where the fade puts the truck is its own check.
+  // running along the wall failed at 3° past square (2809057952), a look.
   const GATES = [
     ['camp-reach', s => `--seeds=${s}`],
     ['poi-headroom', s => `--seed=${s}`],
     ['poi-driveway', s => `--seed=${s}`],
     ['landing-clear', s => s, l => /^the ruler sees/.test(l)],
     ['story-start-clear', s => s],
-    ['expedition-camp', s => s, l => /\blines?\b|requisition|the band|striped face/.test(l.split('  ')[0]) || nearReturn(l)],
+    ['expedition-camp', s => s, l => /\blines?\b|requisition|the band|striped face/.test(l.split('  ')[0])],
   ]
   const runGate = async ([name, args, skip], s) => {
     lines.length = 0
@@ -152,6 +146,9 @@ async function worldChecks ({ seed, C, road, rep }, { fail, info }) {
   // The deck's hard ceiling is 38 % (DEC-409) and the owner left the known stretches near it (DEC-697), so only past it is
   // a fault; the 2 % is this chord's play. info.steepestPct has every seed's worst.
   const STEEP = 0.40
+  // Demolition comes at ~3.2 jobs a seed in five days, so chance alone leaves about 1 seed in 25 with none by then (6 of 300);
+  // in 15 days it is under 1 in 10,000, so a family still missing there is not on the board at all.
+  const FAMILY_DAYS = 15, NO_ROUTE_MAX = 0.05
 
   const at = (p) => `(${p.x.toFixed(0)}, ${p.z.toFixed(0)})`
   const inWall = (p) => Math.hypot(p.x - C.x, p.z - C.z) <= R - REGION_MARGIN
@@ -193,7 +190,7 @@ async function worldChecks ({ seed, C, road, rep }, { fail, info }) {
 
   // main.js _buildBossWorld: no camp leg or no boss road refuses the seed. A throw here ends the seed (generation throws).
   const isWet = (x, z) => { const h = water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!water.isRoadNoGo(x, z) }
-  const bw = buildBossWorld({ road, pois: poi, center: C, R, isWet, rawH: terrain.rawHeightWorld, heightAt: terrain.analyticHeight })
+  const bw = buildBossWorld({ road, pois: poi, center: C, R, nodes: rep.mainNodes, isWet, rawH: terrain.rawHeightWorld, heightAt: terrain.analyticHeight })
   if (!bw?.leg || !bw.boss) return 'no boss road'
   poi.buildHouses(C, R, rep.mainNodes)
 
@@ -245,8 +242,10 @@ async function worldChecks ({ seed, C, road, rep }, { fail, info }) {
     const plan = (o) => board.planDistinct(o, (x, exclude) => ms.planOffer(list.find(q => q.id === x.poiId),
       { rng: board.routeRng(x), dest: board.destWish(x, list, exclude), minM: board.spec(x).bonus ? BONUS_LEG_MIN_M : 0 }))
     const got = {}, noRoute = [], badPar = [], seen = new Set()
-    for (let t = 6; t < 6 + 24 * 5; t += 4) for (const id of board.sources()) for (const o of board.offers(id, t)) {
-      if (seen.has(o.id) || board.spec(o).family === 'papers') continue
+    const families = [...new Set(list.flatMap(q => SOURCES[q.type]?.families ?? []))].filter(f => f !== 'papers'), missing = () => families.filter(f => !got[f])
+    // Five days of every offer; past them, up to FAMILY_DAYS, only the offers of a family not yet seen.
+    for (let t = 6; t < 6 + 24 * 5 || (missing().length && t < 6 + 24 * FAMILY_DAYS); t += 4) for (const id of board.sources()) for (const o of board.offers(id, t)) {
+      if (seen.has(o.id) || board.spec(o).family === 'papers' || (t >= 6 + 24 * 5 && !missing().includes(board.spec(o).family))) continue
       seen.add(o.id)
       const m = plan(o), sp = board.spec(o), what = `${list.find(q => q.id === id).type} ${sp.thingId}`   // spec after plan: BUG-88 may cycle the thing
       if (!m) noRoute.push(what)
@@ -254,9 +253,10 @@ async function worldChecks ({ seed, C, road, rep }, { fail, info }) {
       else got[sp.family] = (got[sp.family] ?? 0) + 1
     }
     info.jobs = got; info.noRoute = `${noRoute.length}/${seen.size}`
-    const none = [...new Set(list.flatMap(q => SOURCES[q.type]?.families ?? []))].filter(f => f !== 'papers' && !got[f])
-    if (none.length) fail('world: every job family is on the board within five days', none.join(', '))
-    if (noRoute.length) fail('world: every job on the board has a route', `${noRoute.length} of ${seen.size}: ${[...new Set(noRoute)].join(', ')}`)
+    if (missing().length) fail(`world: every job family is on the board within ${FAMILY_DAYS} days`, missing().join(', '))
+    // An offer with no route is HIDDEN, never shown (main.js _takeableOffers, held by test/run-lifecycle.mjs), so one is no
+    // fault: 12 of 38,838 on 300 seeds, all a stranded motorist's or a doctor's short-range jobs. Many would empty the board.
+    if (noRoute.length > NO_ROUTE_MAX * seen.size) fail(`world: at most ${100 * NO_ROUTE_MAX} % of the board's jobs have no route`, `${noRoute.length} of ${seen.size}: ${[...new Set(noRoute)].join(', ')}`)
     if (badPar.length) fail('world: every job has a finite par', badPar.join(', '))
   })
 
