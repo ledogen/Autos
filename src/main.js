@@ -135,7 +135,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
 import { damageLine, intactLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
-import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
+import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
 import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
@@ -1497,9 +1497,9 @@ const _CORNER_NAME = ['front-left', 'front-right', 'rear-left', 'rear-right']
 const _MACHINE_WORD = [
   [null, 'the engine is knocking', 'the engine seized'],
   ...(_CORNER_NAME.map(c => [null, `the ${c} wheel is damaged`, `the ${c} wheel gave out`])),
-  // FEAT-216 damage alerts (words are the owner's to approve): a wheel bent 10 %, a tire flat / failed,
+  // FEAT-216 damage alerts (words are the owner's to approve): a wheel bent 10 % further (_bentWord, BUG-342), a tire flat / failed,
   // the air filter and the oil at their wear thresholds. Spring and body-panel damage stay sound-only.
-  ...(_CORNER_NAME.map(c => [null, `the ${c} wheel is bent`])),
+  ...(_CORNER_NAME.map(() => [null, ''])),
   ...(_CORNER_NAME.map(c => [null, `the ${c} tire is flat`, `the ${c} tire failed`])),
   [null, 'the air filter is dirty', 'the air filter is very dirty'],
   [null, 'the oil is dirty', 'the oil is very dirty'],
@@ -1513,6 +1513,7 @@ const _MACHINE_WORD = [
   // condition now and, under the puncture line, what it means: _tireWornWord, written per poll (_machineWords).
   ...(_CORNER_NAME.map(() => [null, ''])),
 ]
+const _bentWord = (i, c) => `the ${_CORNER_NAME[i]} wheel is bent: ${Math.round(c * 100)}%`   // the number the damage page and the shop show for it
 const _tireWornWord = (i, c) => `the ${_CORNER_NAME[i]} tire is worn: ${Math.round(c * 100)}%${c <= DAMAGE_PARAMS.punctureCond ? ', may puncture' : ''}`
 // FEAT-216 / DEC-327: critical failures stay up while true (a failed wheel, a flat or failed tire); the other words
 // re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks · 19-22 tire worn (not critical).
@@ -1522,7 +1523,7 @@ const _isCrit = (i, l) => (i === 0 && l > 0) || (i >= 1 && i <= 4 && l === 2) ||
 // Turn around" is open while the GPS says the truck points against the route.
 const _alerts = new AlertCycle()
 const ALERT_WORD_S = 4
-const _wordState = { levels: null, steps: null }
+const _wordState = { levels: null, said: null }
 const _wordExpiry = new Map()   // alert id -> performance.now() ms it closes
 function _machineWords () {
   if (!DAMAGE_PARAMS.enabled || menuStage.isActive() || storySystem.isEntering()) {
@@ -1535,13 +1536,13 @@ function _machineWords () {
     ...TIRE_IDS.map(id => damageModel.get(id)), damageModel.get('airFilter'), damageModel.get('oil'),
     damageModel.get('springFront'), damageModel.get('springRear'), damageModel.get('damperFront'), damageModel.get('damperRear'), ...TIRE_IDS.map(id => damageModel.get(id))]
   const now = [engineLevel(cond[0], KNOCK_FROM), ...WHEEL_IDS.map((id, i) => lv(cond[1 + i])),
-    ...WHEEL_IDS.map((id, i) => cond[5 + i] <= 0.9 ? 1 : 0),
+    ...WHEEL_IDS.map(() => 1),   // BUG-342: bent has no line to cross, only the re-report: 10 % lost since it was last said (or since the run began)
     ...TIRE_IDS.map((id, i) => cond[9 + i] <= 0 ? 2 : damageModel.flat[i] ? 1 : 0),
     wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18]),
     ...TIRE_IDS.map((id, i) => tireWornLevel(cond[19 + i]))]
+  WHEEL_IDS.forEach((id, i) => { _MACHINE_WORD[5 + i][1] = _bentWord(i, cond[5 + i]) })
   TIRE_IDS.forEach((id, i) => { _MACHINE_WORD[19 + i][1] = _tireWornWord(i, cond[19 + i]) })
-  const steps = cond.map(stepOf)
-  pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
+  pollWords(_alerts, _wordExpiry, _wordState, now, cond, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
 // FEAT-410 (DEC-767): plain System lines on the alert strip, each its own alert that closes after ALERT_WORD_S like a word.
 let _rotAt = 0
