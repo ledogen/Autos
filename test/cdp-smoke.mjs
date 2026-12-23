@@ -3671,6 +3671,8 @@ const STEPS = [
     // (her breakfast card clears itself the moment a lunch is gone: DEC-359). DEC-426 (Q4): she hands over four, you leave with three.
     check(await js('window.__inv.list().filter(e => e.id === "packedLunch").reduce((k, e) => k + e.n, 0)') === 4, `FEAT-288: mom did not hand over four lunches at breakfast: ${await js('JSON.stringify(window.__inv.list().filter(e => e.id === "packedLunch"))')}`)
     check(await js('window.__econ.money') === 10, `DEC-802, DEC-835: "a little extra spending money" did not bring the wallet to $10: $${await js('window.__econ.money')}`)
+    // read seconds after the wake: the clock may not run up to the meal's 07:00 under her card, before the meal
+    check(Math.abs(await clock() - 6.5) < 1e-6, `DEC-357: breakfast not eaten yet, the clock left the 06:30 alarm (clockH ${await clock()})`)
     // FEAT-288 P3a: mom's card's inventory button opens the bag; of it only a packed lunch is live and ringed
     await js('document.getElementById("cp-item").click()')
     check(await until(() => js('document.getElementById("inv-screen").classList.contains("open")'), 1000), "FEAT-288: the inventory button on mom's card opened nothing at breakfast")
@@ -3683,6 +3685,7 @@ const STEPS = [
     check(await js('window.__inv.list().filter(e => e.id === "packedLunch").reduce((k, e) => k + e.n, 0)') === 3, 'FEAT-288: breakfast did not leave three packed lunches')
     check(await until(async () => /Your last paycheck came/.test(await js('document.getElementById("dlg-text").textContent')) && await speaker() === 'Mom', 5000), `breakfast eaten, no paycheck from mom's hand (speaker "${await speaker()}", ${JSON.stringify(await tut())})`)
     check(await until(async () => !/hungry/.test(await stage()), 1000), `breakfast did not feed the driver ("${await stage()}")`)
+    check(await until(async () => Math.abs(await clock() - 7) < 1e-6, 3000), `breakfast eaten, the clock did not run up to 07:00 (clockH ${await clock()})`)
     // reading it ends the tutorial: seed 6 loaded back (DEC-158) at its mom's, 07:00 on day 0 (DEC-159, DEC-299).
     const cash0 = await js('window.__econ.money')
     await readCards()
