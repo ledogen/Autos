@@ -49,6 +49,6 @@ export const HOLE_CHIPPED = 0.7       // the share that is the wide shallow kind
  * chipped: the top coat came off. sunk: a soft spot under the asphalt went down.
  */
 export const HOLE_KINDS = {
-    chipped: { r: [0.42, 0.75], depth: [0.03, 0.05], flat: 0.7,  shade: 0.8 },
-    sunk:    { r: [0.22, 0.35], depth: [0.07, 0.11], flat: 0.25, shade: 0.7 },
+    chipped: { r: [0.42, 0.75], depth: [0.03, 0.05], flat: 0.7,  shade: 0.55 },
+    sunk:    { r: [0.22, 0.35], depth: [0.07, 0.11], flat: 0.4,  shade: 0.45 },
 }

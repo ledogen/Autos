@@ -18,7 +18,7 @@ import { potholeNoise } from './road-carve.js'
 import { CHUNK_SIZE } from './terrain-height.js'
 
 const LANE_MID = 2.2, TRACK = 0.8        // m: a lane's two wheel paths, as road-mesh.js draws them on a loose road
-const RAGGED = 0.12                      // the rim runs this much in and out of the round
+const RAGGED = 0.22                      // the rim runs this much in and out of the round
 const DIRT_COVER = 0.025                 // m a hole's floor stays above the carved dirt, which lies roadClearanceMargin under the deck
 const CLEAR_JUNCTION = 4, CLEAR_END = 8, CLEAR_BORE = 6   // m of whole road kept past a pad's mouth, at a run's end, round a bore
 const _f = { gradeY: 0, tx: 1, tz: 0 }

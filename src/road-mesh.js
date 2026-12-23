@@ -44,8 +44,8 @@ import { gateSunInBore } from './shadow-fade.js'      // BUG-259: no sun deep in
 // 8 gives 1.25 m lateral resolution on a 10 m road — sufficient for crown/camber.
 const CROSS_SEGS = 8
 // HOLE_SEGS: DEC-846: vertices round a pothole; in rings at the rim, half way down the side and the floor's edge, and one in the middle.
-// WALL_SHADE: the side is this much darker again than the floor.
-const HOLE_SEGS = 12, WALL_SHADE = 0.75
+// WALL_SHADE: x the asphalt's colour on the side: lighter than the floor, so the sun picks out the wall that faces it.
+const HOLE_SEGS = 12, WALL_SHADE = 0.85
 
 // Build cap: one road tile per frame alongside terrain's MAX_BUILDS_PER_FRAME.
 const MAX_ROAD_BUILDS_PER_FRAME = 1
@@ -624,8 +624,7 @@ export class RoadMeshSystem {
             const N = HOLE_SEGS, side = (1 + h.flat) / 2, q = roadQuality(h.s, runKey, this._worldSeed)
             road.runFrameAt(h.s, runKey, f); road.surfacePatch(h.x, h.z, undefined, patch)
             // The rim and the floor's edge are each laid twice, once in either colour: a hard edge, in tone and in light, not a smudge.
-            const wall = h.shade * WALL_SHADE
-            for (const [rho, shade] of [[1, 1], [1, wall], [side, wall], [h.flat, wall], [h.flat, h.shade]]) for (let k = 0; k < N; k++) put(rho, a0 - 2 * Math.PI * k / N, shade, shade === 1 ? marks[v0 * 4 + 3] : 0)
+            for (const [rho, shade] of [[1, 1], [1, WALL_SHADE], [side, WALL_SHADE], [h.flat, WALL_SHADE], [h.flat, h.shade]]) for (let k = 0; k < N; k++) put(rho, a0 - 2 * Math.PI * k / N, shade, shade === 1 ? marks[v0 * 4 + 3] : 0)
             put(0, 0, h.shade)
             const at = (v, c) => v < base ? positions[v * 3 + c] : out.pos[(v - base) * 3 + c]
             const up = (a, b, c) => (at(b, 2) - at(a, 2)) * (at(c, 0) - at(a, 0)) > (at(b, 0) - at(a, 0)) * (at(c, 2) - at(a, 2))
