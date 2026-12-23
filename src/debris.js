@@ -636,8 +636,10 @@ export class DebrisSystem {
     _squash.set(1 - k * d.x * d.x, -k * d.x * d.y, -k * d.x * d.z, 0, -k * d.x * d.y, 1 - k * d.y * d.y, -k * d.y * d.z, 0,
       -k * d.x * d.z, -k * d.y * d.z, 1 - k * d.z * d.z, 0, 0, 0, 0, 1)
     // The drums hull to 44 vertices, at most 6·44 − 12 = 252 half-edges however the squash splits a face: under the engine's 255.
-    const hull = new Float32Array(rec.hull.length)
+    // DEC-837: a sawhorse has 61, so a squashed hull the engine cannot build (NaN mass) falls back to its thinned points.
+    let hull = new Float32Array(rec.hull.length)
     for (let i = 0; i < hull.length; i += 3) _p.fromArray(rec.hull, i).applyMatrix4(_squash).toArray(hull, i)
+    if (!(this._hullVolume(hull) > 0)) hull = thinHull(hull)
     rec.hull = hull
     eng.replaceHullLocal(rec.body, 0, hull, { ...rec.mat, updateBodyMass: false })
     for (const c of rec.mesh.children) {
