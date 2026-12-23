@@ -132,7 +132,7 @@ function symptoms (m, id) {
     }
     case 'wheel': {
       const mm = m.wheelRunout(t.wheel) * 1000
-      if (mm >= 0.5) out.push(`${mm.toFixed(1)} mm out of round`)
+      if (mm >= 0.5) out.push(`Bent, ${mm.toFixed(1)} mm out of round`)   // BUG-342: the alert's word
       break
     }
     case 'alignment': {
@@ -831,6 +831,7 @@ export class DamageScreen {
 
   /** A track's label; a tire's says which tire is on ("Tire FL · Old tire"). */
   _label (id) {
+    if (TRACKS[id].cls === 'wheel') return `${CORNER_NAME[TRACKS[id].wheel]} wheel`   // BUG-342: as the alert ("the rear-right wheel is bent") and the shop name it
     const name = TRACKS[id].cls === 'tire' && this.partName?.(id)
     return name ? `${TRACKS[id].label} · ${name}` : TRACKS[id].label
   }
