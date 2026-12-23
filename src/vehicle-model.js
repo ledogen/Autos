@@ -718,6 +718,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const _swRest = new THREE.Quaternion(), _swQ = new THREE.Quaternion()
   let dash = null                 // the cockpit's cluster quad — syncDashCluster
   const cabinMats = []            // [material, its .glb color, its cockpit-view color], from the spec's `cabin`
+  const glassMats = []            // [material, its .glb opacity, its cockpit-view opacity], from the spec's `glass`
 
   // ── Mesh sync ──────────────────────────────────────────────────────────────
   // Called every render frame to update mesh transforms from vehicleState.
@@ -1050,6 +1051,7 @@ float rsBakedShade () {
         if (spec.tail && m.name.includes(spec.tail) && !modelTailMats.includes(m)) modelTailMats.push(m)
         if (spec.reverse && m.name.includes(spec.reverse.material)) lensMeshes.push(o)
         if (spec.cabin?.[m.name] && !cabinMats.some((c) => c[0] === m)) cabinMats.push([m, m.color.clone(), new THREE.Color(...spec.cabin[m.name])])
+        if (spec.glass?.[m.name] != null && !glassMats.some((c) => c[0] === m)) glassMats.push([m, m.opacity, spec.glass[m.name]])
         if (spec.antenna && !antennaMat && m.name.includes(spec.antenna.material)) antennaMat = m
       }
     })
@@ -1253,6 +1255,7 @@ float rsBakedShade () {
     }
     dash.mesh.visible = on
     for (const [m, dark, lit] of cabinMats) m.color.copy(on ? lit : dark)   // `cabin` (data/vehicle-models.js)
+    for (const [m, tinted, clear] of glassMats) m.opacity = on ? clear : tinted   // `glass`: the driver does not look through the tint
     cabinBiasU.value = on ? 0 : TRUCK_SHADOW_NORMAL_BIAS
     if (on && paints !== dash.paints) { dash.paints = paints; dash.map.needsUpdate = true }
   }

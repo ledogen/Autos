@@ -155,7 +155,7 @@ ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1
     ['old save: the peanuts bought', { keys: [H, 'tut-abandon', L, 'tut-snackcamp'], nuts: true, pack: true }, 'camp'], ['old save: on the drive to the joint', { keys: [H, L, 'tut-katie', 'tut-morning'], morning: true }, 'morning'],
   ]) { const got = stopOf(at); ok(got === want, `DEC-835: ${name}: the stop is '${want}' (${got})`) }
   ok(/morning: campSystem\.atMoms\([^\n]*\) \? null : _mom\(\) \}\[_dayStop\(\)\]/.test(mainSrc), 'DEC-835: the morning is at her table; a truck that left it is led back')
-  ok(/if \(vehicleState\.parked && campSystem\.atMoms\(vp\.x, vp\.z\)\) \{[\s\S]{0,400}_tut\('tut-breakfast'\)\n[^\n]*_tut\(DLG\.paycheck, PAYCHECK, null, true\)/.test(mainSrc) && DLG.PAYCHECK.every(c => c.speaker === 'Mom'), "DEC-835: the last paycheck comes from mom's hand, at breakfast") }
+  ok(/if \(vehicleState\.parked && campSystem\.atMoms\(vp\.x, vp\.z\)\) \{[\s\S]{0,400}_tut\('tut-breakfast'\)\n[^\n]*current\(\)\?\.until !== 'lunch'\) \{ _stampClock\('morning'\); _tut\(DLG\.paycheck, PAYCHECK, null, true\)/.test(mainSrc) && DLG.PAYCHECK.every(c => c.speaker === 'Mom'), "DEC-835: the last paycheck comes from mom's hand, and 07:00, once breakfast is eaten (DEC-357: 06:30 until then)") }
 { const paidOf = Function('dialogueSystem', 'DLG', 'MOM_CALL', `return ${mainSrc.match(/const _gasCallPaid = (.*)\n/)[1]}`)
   const d = new DialogueSystem(DLG.PHONE), paid = paidOf(d, DLG.DLG, DLG.MOM_CALL), at = []
   ok(!paid(), 'DEC-804: no $3 before her call')
