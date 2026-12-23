@@ -14,12 +14,13 @@ import { formatGameDuration } from './offer-board.js'
 import { RANK_THRESHOLDS_DEFAULT } from './par.js'
 import { RANK_TIMER_PARAMS, rankBarMode, deedPips, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
 import { hintFire } from './hints.js'
+import { endJobPrompt } from './park-badge.js'
 import { playGlassBreak } from './glass-audio.js'
 import { playHeartbeat } from './heartbeat-audio.js'   // BUG-303 / DEC-627
 
-let storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp
+let storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp
 export function initRunHud (deps) {
-  ({ storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp } = deps)
+  ({ storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp } = deps)
 }
 
 // ── FEAT-342 (DEC-555): the scrollers ──────────────────────────────────────────────────────
@@ -172,7 +173,7 @@ export function _updateJobPromise () {
     _jpRoot.innerHTML = rows ? rows.map(r => `<div class="jp-row"><span class="jp-l">${r.label}</span><span class="jp-text"></span></div>`).join('') : ''
     _jpRoot.style.display = key ? 'block' : 'none'
   }
-  rows?.forEach((r, i) => _hudText(_jpRoot.children[i].querySelector('.jp-text'), r.what))
+  rows?.forEach((r, i) => _hudHtml(_jpRoot.children[i].querySelector('.jp-text'), r.what))
 }
 // R-23 (owner, 2026-10-24): the top-center readout lands the bad news LIVE — the moment the job turns,
 // not on the result card. Persistent while the condition holds; a partial spill flashes for a beat.
@@ -181,7 +182,7 @@ let _spill = { key: null, aboard: -1, lost: 0, until: 0 }
 export function _jobBeat (m) {
   const j = m.mission
   if (!j) return null
-  if (j.failed) return j.fragile ? 'CARGO DESTROYED · park, press J to clean up (1 h, no pay)' : 'CARGO LOST · park, press J to abandon (no pay)'
+  if (j.failed) return j.fragile ? `CARGO DESTROYED · ${endJobPrompt('clean up', 'Cargo destroyed')} (1 h, no pay)` : `CARGO LOST · ${endJobPrompt('abandon', 'Abandon job')} (no pay)`   // HTML
   if (j.cargoOut) return 'TIRE OUT OF THE BED · go back for it'   // FEAT-144
   if (j.bundles && getHaul()?.mission === j) {
     const aboard = _haulAboard(), now = performance.now() / 1000

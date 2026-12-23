@@ -155,7 +155,7 @@ export const SCENARIOS = [
     kind: 'paper',
     id: 'paper-90',
     name: 'the paper route',
-    blurb: 'Larry\'s papers: 4, 9, 12 or 15 customers against story par',
+    blurb: 'Larry\'s papers: 4, 7, 9 or 11 customers against story par',
     seed: '90',
   },
 ]

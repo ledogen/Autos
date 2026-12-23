@@ -31,7 +31,7 @@ try {
   // DEC-792: the armed J button, as _syncJobCancel/the click handler would write it (strapped: names the 1 h cost)
   await shot('failure-j-armed', `(async () => { const k = await import('/src/park-badge.js'); const h = document.getElementById('mission-hud'); h.style.display = 'block'; document.getElementById('mission-panel').style.display = 'none'
     const b = document.getElementById('job-cancel'); h.appendChild(b); b.style.display = ''; b.classList.add('armed'); b.innerHTML = k.keycap('J', 'A') + 'abandon job · 1 h' })()`)
-  await shot('failure-hud', `(() => { const p = document.getElementById('mission-panel'); p.style.display = 'none'; const h = document.getElementById('mission-hud'); h.style.display = 'block'; h.classList.add('mh-bad'); document.querySelector('#mission-hud .hud-text').textContent = 'OUT OF TIME · park, press J to sign off (no pay)' })()`)
+  await shot('failure-hud', `(async () => { const k = await import('/src/park-badge.js'); const p = document.getElementById('mission-panel'); p.style.display = 'none'; const h = document.getElementById('mission-hud'); h.style.display = 'block'; h.classList.add('mh-bad'); document.querySelector('#mission-hud .hud-text').innerHTML = 'OUT OF TIME · ' + k.endJobPrompt('sign off', 'Mission expired') + ' (no pay)' })()`)
   await shot('job-modifier', panel("'<div class=\"jc-mods\">' + j._expand('<b class=\"jc-mod-name\">GENEROUS</b>', 'Generous: tips run higher on this job.', '?') + '</div>'"))
   // The real camp card's sleep face, opened the game's way (cdp-smoke's camp step): off the ribbon, Z for the card, the brake to park,
   // cp-truck -> cp-sleep. Only then is the warning line forced on (its condition is _syncSleepRow's).

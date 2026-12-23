@@ -162,7 +162,7 @@ export const PARTS = {
                      patch: {}, desc: 'Good grip on road. Worse off road.' },   // owner's words, 2026-11-05 (FEAT-167)
     // FEAT-330 (DEC-506): taller — §3g's 31×10.5R15, 0.394 m against the stock P235/75R15's 0.368 [DEFAULT].
     tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1, radius: 0.394,
-                     patch: {}, desc: 'Chunky tread. At home on dirt, no worse on pavement. Heavy.' },
+                     patch: {}, desc: 'Chunky tread. Hard to puncture, no worse on pavement. Heavy.' },
     tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 15, massKg: 15, grip: 1,
                      patch: {}, load: LT_LOAD,
                      desc: 'Stiff sidewalls built to carry a load. Outlasts every other tire.' },   // FEAT-401 (owner, 2026-12-14): same grip as stock, the all-terrain's price, a little heavier (15 kg, a load-range E 225/70R15), life 2 (the longest; AT 1.2, stock 0.9)

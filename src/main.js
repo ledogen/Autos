@@ -38,7 +38,7 @@ import { DamageModel, DAMAGE_PARAMS, WHEEL_IDS, TIRE_IDS, TRACK_IDS, fatalMph } 
 import { truckConfig, loadVerdict, tireCondCap, massLimits } from './load-verdict.js'   // FEAT-112: fits / warning / overload
 import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnostic condition readout (debug panel)
 import { DamageScreen, bandColor } from './damage-screen.js'   // FEAT-90: the player's damage pictogram (V, park-gated)
-import { parkPrompt, leavePrompt, keycap, hintPark } from './park-badge.js'        // FEAT-90 / FEAT-322: the "park [Space] …" prompt
+import { parkPrompt, leavePrompt, endJobPrompt, keycap, hintPark } from './park-badge.js'        // FEAT-90 / FEAT-322: the "park [Space] …" prompt
 import { updateVehicle, setLaunchHold, setParkLock, setThrottleCut, setControlAttenuation, setSteerRateScale } from './vehicle.js'
 import { PARK_SPEED } from './park-brake.js'
 import { makeIgnitionState, keyPosition, seized, catchTime, OFF as IGN_OFF, RUNNING as IGN_RUNNING, CRANKING as IGN_CRANKING } from './ignition.js'
@@ -4811,7 +4811,7 @@ function _bossRows () {
   // FEAT-342 (DEC-567): the box is plain text now (no tone, no struck-out row), so the charge's state rides the line itself.
   if (left != null && left > BOSS_COUNT_S) rows.unshift({ label: 'Due', what: formatDue(_boss.deadlineH) })   // FEAT-380: the cut-off hour on the card all attempt long (the owner never saw a limit before the 90 s countdown); the courier's own words
   const n = bossSlide.charges
-  const next = !bossSlide.active || n <= 0 ? null : bossSlide.cooldown > 0 ? `next in ${bossSlide.cooldown.toFixed(1)} s` : 'ready · F / RB'
+  const next = !bossSlide.active || n <= 0 ? null : bossSlide.cooldown > 0 ? `next in ${bossSlide.cooldown.toFixed(1)} s` : `ready · ${keycap('F', padRoleName('throw'))}`
   rows.push({ label: 'Charges', what: next ? `${n} · ${next}` : `${n}` })
   return rows
 }
@@ -7644,7 +7644,7 @@ function _checkMidnight () {
   const el = document.getElementById('midnight-card')
   if (!crossed || !el) return false
   document.getElementById('mn-main').textContent = MIDNIGHT.main
-  document.getElementById('mn-sub').textContent = MIDNIGHT.sub
+  document.getElementById('mn-sub').textContent = DIFFICULTY_ROWS.cost[_rulesNow().cost].growth > 1 ? MIDNIGHT.sub : ''   // cost row off: prices never move
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on')   // the reflow restarts the animation
   clearTimeout(_midnightTimer)
   _midnightTimer = setTimeout(() => el.classList.remove('on'), MIDNIGHT_MS)
@@ -8569,7 +8569,7 @@ function _renderMissionUI () {
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
   // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _hudHtml).
   if (m.state !== 'offer') { body._html = null; _hudHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
-  _hudHtml(document.getElementById('mp-decline'), m.state === 'offer' ? _BACK_HTML : 'decline (space)')   // the dinner invitation's decline
+  _hudHtml(document.getElementById('mp-decline'), m.state === 'offer' ? _BACK_HTML : `decline ${keycap('Space', 'B')}`)   // the dinner invitation's decline
 
   // FEAT-113: a job past its deadline reads the same in every on-job state — park and sign it off.
   const expired = m.isOnJob() && !!m.mission?.expired
@@ -8581,7 +8581,7 @@ function _renderMissionUI () {
     case 'expired':
       show(panel, false); show(hud, true)
       hud.classList.add('mh-bad')
-      hudText.textContent = 'OUT OF TIME · park, press J to sign off (no pay)'
+      _hudHtml(hudText, `OUT OF TIME · ${endJobPrompt('sign off', 'Mission expired')} (no pay)`)
       break
     case 'generating':
       show(panel, true); show(hud, false)
@@ -8668,10 +8668,10 @@ function _renderMissionUI () {
       const toLine = site && _site?.mission === m.mission ? _siteApproachM() : null
       // FEAT-406 (owner 2026-12-17): "drive to the old drums until you're near them, then the quantities" — two lines, like every objective.
       if (!beat && site) { _hudHtml(hudText, toLine != null ? _objectiveHtml(km(toLine), _siteNouns(_site.targets)) : `${site.smashed} / ${site.of} <span class="mh-task">smashed</span>`); break }
-      hudText.textContent = beat ?? toGo()
+      _hudHtml(hudText, (beat ?? toGo())
         + (!m.mission?.legs ? '' : m.mission.fetch ? (m.leg === 0 ? '   · to pickup' : `   · back to ${_fetchHomeLabel(m.mission)}`)
           : ` · stop ${m.leg + 1} of ${m.mission.legs.length}: ${_legLabel(m.mission, m.curLeg())}`)   // FEAT-89; FEAT-291: the stop the GPS leads to
-        + _dueSuffix()
+        + _dueSuffix())
       break
     }
     case 'done': {
@@ -8836,7 +8836,7 @@ function _renderPaperUI () {
     case 'expired':
       show(panel, false); show(hud, true); show(acts, false, 'flex')
       hud.classList.add('mh-bad')   // R-23: the same red beat as a job's bad news
-      hudText.textContent = 'OUT OF TIME · park, press J to sign off (no pay)'
+      _hudHtml(hudText, `OUT OF TIME · ${endJobPrompt('sign off', 'Mission expired')} (no pay)`)
       break
     case 'planning':
       // NOTHING (owner, 2026-08-15). This card was cover for a pause the player never experiences:
@@ -9086,7 +9086,7 @@ function _updateJobBlock () {
   const sheet = document.getElementById('jb-sheet')
   const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
   _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, rows })
-    + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)}</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job</span></div>`)
+    + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)} twice</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job, then A</span></div>`)
   _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText)
 }
 document.getElementById('jb-main')?.addEventListener('click', () => _toggleJobDetails(true))
@@ -9302,7 +9302,7 @@ function _syncItemChoice () {
     const aw = r?.award
     if (!b || !aw || aw.stowed) continue
     const room = inventorySystem.fits(aw.rewardId)
-    b.textContent = room ? `take ${aw.name} (\u2212$${formatMoney(aw.cost)})` : `no room for the ${aw.name} (Tab)`
+    b.innerHTML = room ? `take ${aw.name} (\u2212$${formatMoney(aw.cost)})` : `no room for the ${aw.name} ${keycap('Tab', false)}`
     b.disabled = !room
   }
 }
@@ -10379,7 +10379,7 @@ const storySystem = new StorySystem({
     roadSystem.update(roadStreamCenter())
   },
 })
-initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudText, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
+initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
 
 // ── Story-mode seed prompt (FEAT-43) ──────────────────────────────────────────────────────
 /**

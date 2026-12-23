@@ -15,7 +15,7 @@
  * goes through these, never player- or world-supplied strings.
  */
 
-import { BINDINGS, padOf } from './gamepad.js'
+import { BINDINGS, padOf, padRoleName } from './gamepad.js'
 
 // key (lower case) → the pad's short name for it, as a keycap reads: "◂ Back (tap)" → "◂ Back",
 // "B (hold, ↑/↓, release)" → "B". Space is the binding table's ' '. Looked up at each call, in the chosen pad
@@ -65,6 +65,10 @@ export function parkPrompt (text) {
   const rest = text.replace(/^park /, '')
   return `park ${keycap('Space')} ${rest === text ? '&middot; ' : ''}${rest}`
 }
+
+/** How to end a dead job, for the red readout: J on the keyboard, the hold-B menu's row (`row`, its label) on the pad. */
+export const endJobPrompt = (verb, row) => `park, <span class="kc-kb">press ${keycap('J', false)} to ${verb}</span>`
+  + `<span class="kc-pad">hold ${padRoleName('menu')} and pick ${row}</span>`
 
 /** The way off a pad (playtest finding: parked on a POI pad with its card shut, nothing said how to leave, and the brake
  *  only reopened the card): the key, then the gas. Engine running, the gas alone lets the latch go (park-brake.js). */
