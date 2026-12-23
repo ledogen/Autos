@@ -187,14 +187,15 @@ for (const s of SEEDS) {
         return !!a && (adj.has(g.key(a)) || adj.has(g.key(b)))
     }
     const exempt = rows.slice(1).filter((row) => !linked(row)).length
-    // Does the row's own road have a point the fade may use: rIn or less from the center, 10 m or more behind the row? Read
+    // Does the row's own road have a point the fade may use: rIn or less from the center, 10 m or more behind its rows? Read
     // off the road itself, not the game's spots, so a spot the game wrongly drops (BUG-222) still fails here.
     const ownIn = (row) => {
-        const c = mid(row), f = face(c), k = road.queryNearest(c.x, c.z, 15)?.runKey, e = g.edges.find(([, , q]) => q === k)
+        const c = mid(row), k = road.queryNearest(c.x, c.z, 15)?.runKey, e = g.edges.find(([, , q]) => q === k)
         const ed = e && road.edgeParData(e[0], e[1]), off = ed?.arcOffset ?? 0
         const pts = ed?.centerline ? Array.from({ length: Math.floor((ed.arcLength ?? ed.centerline.length) / 10) + 1 }, (_, i) => ed.centerline.pointAt(off + 10 * i))
             : road._network.get(k)?.points ?? []
-        return pts.some((p) => r(p) <= rIn && !(Math.hypot(p.x - c.x, p.z - c.z) < 60 && (p.x - c.x) * f.x + (p.z - c.z) * f.z < POI_PARAMS.poiEdgeReturnM + 1))
+        const own = [...poi._rowsOf.values()].find((bs) => bs.includes(c)) ?? [c]
+        return pts.some((p) => r(p) <= rIn && !own.some((b) => Math.hypot(p.x - b.x, p.z - b.z) < 60 && (p.x - b.x) * face(b).x + (p.z - b.z) * face(b).z < POI_PARAMS.poiEdgeReturnM + 1))
     }
     let farBack = 0
     const badBack = rows.slice(1).filter(linked).filter((row) => {
@@ -208,11 +209,11 @@ for (const s of SEEDS) {
         // wall (`ownIn`: its inner junction is itself almost on the wall, 3531270038), the nearest spot of any road: nothing
         // nearer exists, so no distance can be asked for (BUG-341: 37 of 300 seeds failed the 40 m asked there before).
         const dRow = back && Math.hypot(back.x - c.x, back.z - c.z)
-        const at = back && poi._returns.find((p) => p.x === back.x && p.z === back.z)
         const dOut = (p) => Math.hypot(p.x - (c.x - 20 * f.x), p.z - (c.z - 20 * f.z))
         const to = (rw) => Math.min(...rw.map(dOut)), nearRow = rows.reduce((a, b) => (to(b) < to(a) ? b : a))
         const ek = [...poi._rowsOf].find(([, bs]) => bs.includes(mid(nearRow)))?.[0]
-        const near = back && (dRow <= 40 || (at?.ek === ek || !linked(nearRow) || !ownIn(nearRow)) && !poi._returns.some((p) => (at.ek !== ek || p.ek === ek) && dOut(p) < dOut(back) - 1e-6))
+        const onOwn = back && poi._returns.some((p) => p.ek === ek && p.x === back.x && p.z === back.z)   // a node's spot is on every road there
+        const near = back && (dRow <= 40 || (onOwn || !linked(nearRow) || !ownIn(nearRow)) && !poi._returns.some((p) => (!onOwn || p.ek === ek) && dOut(p) < dOut(back) - 1e-6))
         if (near) farBack = Math.max(farBack, dRow)
         return !back || r(back) > rIn + 1e-6 || !near
             || road.sampleRoadTopY(back.x, back.z) == null || (C.x - back.x) * fx + (C.z - back.z) * fz < 0
