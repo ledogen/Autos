@@ -635,6 +635,7 @@ export class DebrisSystem {
     const k = 1 - Math.max(FLATTEN_STEP, FLATTEN_MIN_M / (2 * half))   // I − k·d·dᵀ: thinner along d, the rest as it was
     _squash.set(1 - k * d.x * d.x, -k * d.x * d.y, -k * d.x * d.z, 0, -k * d.x * d.y, 1 - k * d.y * d.y, -k * d.y * d.z, 0,
       -k * d.x * d.z, -k * d.y * d.z, 1 - k * d.z * d.z, 0, 0, 0, 0, 1)
+    // The drums hull to 44 vertices, at most 6·44 − 12 = 252 half-edges however the squash splits a face: under the engine's 255.
     const hull = new Float32Array(rec.hull.length)
     for (let i = 0; i < hull.length; i += 3) _p.fromArray(rec.hull, i).applyMatrix4(_squash).toArray(hull, i)
     rec.hull = hull
