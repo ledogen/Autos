@@ -402,6 +402,7 @@ export class MissionSystem {
         }
         this.mission.dueH = this.offer?.dueH ?? null   // FEAT-113: stamped by the board's take()
         this.mission.expired = false
+        this.mission.rankT0 = null   // DEC-827: no target down yet
         // FEAT-67: taking the offer OFF THE BOARD is main.js's job, done just before this call (it
         // owns the board and re-checks the offer is still live — a food offer lives ~2 real minutes).
         // FEAT-103: a requisition line taken at the CAMP (`approach`, set by main.js) waits, untimed,
@@ -498,7 +499,8 @@ export class MissionSystem {
                  dropped: this._anyOrder() ? [...this._dropped] : null,   // FEAT-291: which stops, in any order
                  terms: m.terms ?? null, dueH: m.dueH, expired: !!m.expired, failed: !!m.failed,
                  approach: !!m.approach, bundles: m.bundles, payMult: m.payMult, stockCost: m.stockCost ?? null,
-                 sitePaid: m.sitePaid ?? 0 }   // DEC-403: the demolition shares already in the wallet
+                 sitePaid: m.sitePaid ?? 0,   // DEC-403: the demolition shares already in the wallet
+                 rankT0: m.rankT0 ?? null }   // DEC-827: when the first target fell
     }
 
     /**
@@ -508,7 +510,7 @@ export class MissionSystem {
      */
     resume(offer, mission, s) {
         Object.assign(mission, { terms: s.terms, dueH: s.dueH, expired: s.expired, failed: s.failed,
-                                 approach: s.approach, bundles: s.bundles, payMult: s.payMult, stockCost: s.stockCost, sitePaid: s.sitePaid ?? 0 })
+                                 approach: s.approach, bundles: s.bundles, payMult: s.payMult, stockCost: s.stockCost, sitePaid: s.sitePaid ?? 0, rankT0: s.rankT0 ?? null })
         this.offers = []
         this.offer = offer
         this.mission = mission
@@ -574,6 +576,15 @@ export class MissionSystem {
             job: m ? { ...scalars(m), terms: m.terms ? { ...scalars(m.terms), thresholds: m.terms.thresholds } : null } : null,
             result: r ? { ...scalars(r), award: r.award?.name ?? null, cargo: r.cargo ? scalars(r.cargo) : null } : null,
         })
+    }
+
+    /**
+     * DEC-827: the clock the rank (and so the tip) reads. A demolition job (`rankPar`, demolition.js sitePar) counts from
+     * its first target down (`rankT0`, on the mission clock) and stands at 0 until then; every other job, from the start line.
+     */
+    rankElapsed() {
+        const m = this.mission
+        return !m?.rankPar ? this.elapsed : m.rankT0 == null ? 0 : this.elapsed - m.rankT0
     }
 
     /** True while a job is taken and not yet finished — the states the cancel button applies to. */
@@ -829,6 +840,7 @@ export class MissionSystem {
         if (this.state !== 'running') return
         if (this._anyOrder()) this._pollDrops()   // FEAT-291: cheap until due (TourGuide.poll); main.js pumps the plan
         this.elapsed = this._getClockH ? (this._getClockH() - this._t0H) * secPerGameH() : this.elapsed + dt
+        if (m.siteDown > 0) m.rankT0 ??= this.elapsed   // DEC-827: main.js counts the targets down (siteDown)
 
         // Driven trace — where you actually were and what you were doing, at TRACE_HZ. This is the
         // richest single signal for fitting anything later: it says WHERE time went, not just how
@@ -849,10 +861,10 @@ export class MissionSystem {
         // FEAT-65 slice 2: a demolition job is done when its site is CLEARED (main.js sets `cleared` as
         // the last target falls), wherever the truck is — not on arrival, so it can turn back for a miss.
         if (this.mission.targets ? this.mission.cleared : this.distanceToGo() <= ARRIVE_RADIUS) {
-            const par = this.mission.par
+            const par = this.mission.rankPar || this.mission.par, elapsed = this.rankElapsed()   // DEC-827: the bar's own two numbers
             // FEAT-53: grade on the thresholds FROZEN at accept (missing terms → day-1 default
             // inside gradeRun — headless gates and free-roam rolls are unchanged).
-            this.result = { elapsed: this.elapsed, par, ...gradeRun(this.elapsed, par, this.mission.terms?.thresholds) }
+            this.result = { elapsed, par, ...gradeRun(elapsed, par, this.mission.terms?.thresholds) }
             // Settle a paid job exactly once (_settled = the double-pay guard; it lives on the
             // mission object so ANY future re-entry path inherits it). Quick Job never settles —
             // it is the calibration rig and pays nothing. The settle callback runs inside the

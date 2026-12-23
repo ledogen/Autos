@@ -134,8 +134,10 @@ function _rankTimerSource () {
     // route (never under nearMinM) — and stays from there. Latched per job, so a GPS re-plan that
     // lengthens the route cannot take it away again.
     if (_rtNearKey !== m.mission) { _rtNearKey = m.mission; _rtNear = false }
-    if (!_rtNear && m.state === 'running') _rtNear = m.routeRemaining() <= Math.max(RT.nearMinM, RT.nearFrac * (m.mission.distance ?? 0))
-    return { key: m.mission, elapsed: m.elapsed, par: m.mission.par,
+    // DEC-827: a demolition job's clock starts at its first target down, and the bar shows from there (_promiseRows says so till then).
+    if (m.mission.rankPar) _rtNear = m.mission.rankT0 != null
+    else if (!_rtNear && m.state === 'running') _rtNear = m.routeRemaining() <= Math.max(RT.nearMinM, RT.nearFrac * (m.mission.distance ?? 0))
+    return { key: m.mission, elapsed: m.rankElapsed(), par: m.mission.rankPar || m.mission.par,
              thresholds: m.mission.terms?.thresholds ?? RANK_THRESHOLDS_DEFAULT,
              gate: mode === 'tip' ? null : m.mission.bonus?.gate ?? null, pips: deedPips(m.mission), near: _rtNear }
   }
@@ -157,10 +159,11 @@ function _promiseRows (m) {
   if (kind === 'haul') { const n = getHaul()?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }] }
   if (kind === 'freight') return [{ label: 'Cargo', what: formatMass(j.cargoKg) }]
   if (kind || _rtShown || !_rtLayout || _rtKey !== j) return null
-  const b = _rtLayout.bands.find(b => m.elapsed < b.t1)
+  if (j.rankPar && j.rankT0 == null) return [{ label: 'Clock', what: 'starts at first hit' }]   // DEC-827 [DEFAULT] wording
+  const e = m.rankElapsed(), b = _rtLayout.bands.find(b => e < b.t1)
   if (!b || !isFinite(b.t1)) return null
   // BUG-245: the minutes are padded too, so the line keeps one width and the box never shifts.
-  const s = Math.max(0, b.t1 - m.elapsed), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
+  const s = Math.max(0, b.t1 - e), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
   return [{ label: 'Clock', what: `${b.letter} rank - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` }]   // DEC-567: one line, "S rank - 02:56"
 }
 // BUG-245: the rows (labels) are built only when they change; the live text is then written into the SAME elements.

@@ -157,8 +157,8 @@ const fragileOf = (thing) => thing.family === 'fragile'
 
 /** DEC-821 (owner's sketch): what moves the pay, under the range. */
 export const PAY_UP = '+ + speed', PAY_DOWN = '− − damage'
-/** FEAT-400: a demolition's own lines (DEC-403): the base is a share a target; the tip's one clock runs from accept to the last target. PLACEHOLDER words. */
-export const PAY_SITE = ['+ base per target', '+ + speed: one clock, drive and targets']
+/** FEAT-400: a demolition's own lines (DEC-403): the base is a share a target; the tip's clock runs from the first target down to the last (DEC-827). PLACEHOLDER words. */
+export const PAY_SITE = ['+ base per target', '+ + speed: clock starts at first hit']
 
 /** "S only" / "A or better" — how a card states a rank gate. */
 export function gateText (gate) { return gate === 'S' ? 'S only' : `${gate} or better` }

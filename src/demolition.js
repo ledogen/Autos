@@ -4,8 +4,9 @@
  * A demolition job is an ordinary roadside job whose LAST siteM OF ROUTE is the site: its targets
  * stand on the shoulder there, off the deck. It does NOT settle on arrival (slice 2, owner 2026-11-03):
  * it settles when the last target falls, so the player can turn back for a missed one. DEC-399 (FEAT-267):
- * it is a HURRIED job like the paper round — one deadline, par × (1 + DEADLINE_SLACK.demolition), the
- * letter on time (a job settles only with every target down; at the deadline with any standing it
+ * it is a HURRIED job like the paper round — one deadline from accept, par × (1 + DEADLINE_SLACK.demolition), the
+ * letter on the smashing alone (DEC-827: the rank clock starts at the first target down, against sitePar below; a job
+ * settles only with every target down; at the deadline with any standing it
  * expires unpaid), and the GPS follows the shortest tour from the truck through the clusters still
  * standing (siteStops → paper-route.js planGuideJob, re-planned every RR_PARAMS.tourS). main.js stands each target as a
  * plain model far from the truck and, within onM, as a debris body put to SLEEP at once — a sleeping
@@ -19,6 +20,7 @@
 
 import { PROP_MODELS } from '../data/prop-models.js'
 import { djb2, mulberry32 } from './seed.js'
+import { computePar } from './par.js'
 
 export const DEMOLITION_PARAMS = {
     siteM: 1000,         // m of road before the job's end the targets stand along (owner: "approximately one kilometer")
@@ -166,6 +168,29 @@ export function siteTargets (route, dressing, key, { road, height, isWater, half
 }
 
 /**
+ * DEC-827: the RANK par — the par oracle over the targets' part of the route alone (the first cluster to the last, along
+ * the job's own road), so the drive in is not in it. DEC-399 (the papers' planning; slack for slowing down and leaving the
+ * road): the reference driver HALTS at every cluster, by the `stop` flag the paper round and the GPS tour price a stop with
+ * (par.js). The job's `par` (the whole route) still prices its base, its tip pool and its due time. 0 with one cluster.
+ */
+export function sitePar (route) {
+    const us = siteStops(route, route.targets.keys()).map(c => c.u).sort((a, b) => b - a), out = []
+    for (let i = 1; i < us.length; i++) {
+        const hop = []
+        let u = 0   // m of route before its end, at the end of the segment in hand
+        for (const g of [...route.segments].reverse()) {
+            const len = Math.abs(g.s1 - g.s0), dir = g.s1 >= g.s0 ? 1 : -1
+            const a = Math.min(us[i - 1], u + len), b = Math.max(us[i], u)
+            if (a > b) hop.unshift({ ...g, s0: g.s1 - dir * (a - u), s1: g.s1 - dir * (b - u) })
+            u += len
+        }
+        if (hop.length) hop.at(-1).stop = true
+        out.push(...hop)
+    }
+    return computePar(out).time
+}
+
+/**
  * FEAT-267 (DEC-399): the planner's STOPS — one a CLUSTER (FEAT-187's halo: its members stand a footprint and a
  * meter apart, so the cluster is one place to drive to and one turn arrow) while any member of it stands.
  * `standing` lists the target indices not yet smashed. Each stop is splitRoadGraph's point shape: the route's
@@ -180,8 +205,8 @@ export function siteStops (route, standing) {
     for (const [g, members] of groups) {
         if (!members.some(i => left.has(i))) continue
         const ts = members.map(i => route.targets[i]), mean = (f) => ts.reduce((a, t) => a + f(t), 0) / ts.length
-        const c = at(mean(t => t.u))
-        out.push({ id: `site:${g}`, aId: c.g.cellA, bId: c.g.cellB, s: c.s, x: mean(t => t.x), z: mean(t => t.z), members })
+        const u = mean(t => t.u), c = at(u)
+        out.push({ id: `site:${g}`, u, aId: c.g.cellA, bId: c.g.cellB, s: c.s, x: mean(t => t.x), z: mean(t => t.z), members })
     }
     return out
 }

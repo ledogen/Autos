@@ -482,7 +482,10 @@ export class EconomySystem {
         // payout only if the player picks it (offer-board.js itemCost).
         const tipMult = isFinite(mission?.tipMult) ? mission.tipMult : 1
         // DEC-823: a fragile job (mission.fragile, its condition in result.health, set by main.js) is docked for damage.
-        const { base, tip, dock, dockPct, total: payout } = splitPayout(result.par, result.ratio, tier, mult, tipMult,
+        // DEC-572 (D earns 25 %): `tipZero` was a whole-route D band's end. A demolition job's rank clock (DEC-827) runs over a
+        // short site, so a D done before the deadline lies past it: its D keeps the D tip however late.
+        const ratio = mission?.rankPar ? Math.min(result.ratio, ECONOMY_PARAMS.tipZero) : result.ratio
+        const { base, tip, dock, dockPct, total: payout } = splitPayout(mission?.par ?? result.par, ratio, tier, mult, tipMult,
             mission?.terms?.thresholds, result.health ?? undefined, missionDockLines(mission))
         // FEAT-138: good deeds read the letter on EVERY type — and the letter is already the type's
         // own axis (haul's count, freight's kg, else the clock; DEC-822 put fragile there). The share and health bands retired.

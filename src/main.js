@@ -177,7 +177,7 @@ import { lampsOn, homeLamps, shopLamps, setGlow } from './poi-night.js'   // FEA
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
 import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
 import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf } from './landing.js'   // BUG-286: put-downs land clear
-import { siteTargets, siteStops, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
+import { siteTargets, siteStops, sitePar, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
 import { WaterSystem } from './water.js'                   // FEAT-22/17/18: ponds + streams detection (leaf, injected heightFn)
 import { WaterRenderer } from './water-render.js'          // FEAT-17/18: pond discs + stream ribbons
@@ -6542,6 +6542,7 @@ function _planOne (o, exclude) {
     // FEAT-65: a demolition job's site — its targets on the shoulder of the route's last km. Placed here,
     // with the plan, so the card can count them; seeded, so a resumed job re-places the same ones.
     m.targets = s.targets ? siteTargets(m, s.targets, `demo:${worldSeed}:${o.id}`, _demoWorld) : null
+    m.rankPar = m.targets?.length ? sitePar(m) : null   // DEC-827: the rank is timed over the targets alone
     m.noRing = !!m.targets   // FEAT-187: a demolition job has no destination circle — its clusters wear halos
     if (s.load) {
       m.par *= 1 + FREIGHT_PAR_SLACK_PER_KG * s.massKg
