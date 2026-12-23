@@ -19,8 +19,9 @@
 //      straight mouth's span; that mouth reaches the pad, and a PAVED lot's road-side edge (the pad itself is flat ground).
 //   5. NO WATER UNDER IT: no point of the driveway (0.5 m lattice) in a stream channel or a pond's no-go disc.
 //   6. IT REACHES THE ROAD AND HAS NO HOLE (BUG-320): the builder's road-end samples lie on the asphalt edge (road.queryNearest,
-//      within 3 cm); across every mouth (flare included), from that edge along the pad normal, the first point the ribbon
-//      covers (its triangles, plan view) lies within GAP_MAX; and every point of the footprint driveAt carves (0.25 m lattice,
+//      within 3 cm); across every mouth (flare included), from that edge along the mouth's own direction, the first point the
+//      ribbon covers (its triangles, plan view) lies within GAP_MAX (BUG-341: along the pad normal a slanted ramp's outer corner
+//      missed the ribbon and read the probe's 6 m limit as "6.02 m short" on 24 of 300 seeds, with no gap on the ground); and every point of the footprint driveAt carves (0.25 m lattice,
 //      0.1 m inside) lies under a ribbon triangle. The max gap and the max uncovered area are printed.
 // Reports the grade / tilt distribution by shape and road grade at the mouth. Exit 1 on any failure.
 import { writeFileSync } from 'node:fs'
@@ -145,9 +146,9 @@ for (const s of seeds) {
             if (nr?.point) edgeOff = Math.max(edgeOff, Math.abs(Math.hypot(nr.point.x - x, nr.point.z - z) - halfW))
         }
         for (const p of mouths) for (let k = -0.95; k <= 0.951; k += 0.1) {
-            const u = p.u + k * (p.hw + p.flare), v = edgeV(u)
+            const u = p.u + k * (p.hw + p.flare), v = edgeV(u), L = Math.hypot(v1 - edgeV(p.u), p.shear), du = p.shear / L, dv = (v1 - edgeV(p.u)) / L
             let g = 0
-            while (g < 6 && !covered(...at(u, v + g))) g += 0.02
+            while (g < 6 && !covered(...at(u + g * du, v + g * dv))) g += 0.02
             gap = Math.max(gap, g)
         }
         // And NO HOLE: every point of the driveway's footprint (driveAt, the carve's own shape: mouths, flares, a
