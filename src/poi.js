@@ -233,7 +233,7 @@ export const POI_ROSTER = [
     // main.js branches on the type, because he is the only POI whose offer is a different mission.
     //
     // ASSET-32: his van stands outside (owner, 2026-10-29). `parked` is a vehicle on the pad, in the
-    // MODEL's frame (_withParked). It fits the plain 14 x 8 lay-by, no bigger pad: the trailer is
+    // MODEL's frame (withStanding). It fits the plain 14 x 8 lay-by, no bigger pad: the trailer is
     // seated 1.7 m back, which leaves a 3.65 m road-side strip, split by the door path (x 0.25..1.85)
     // into 7.15 m and 5.05 m. The van, parallel to the road, takes the long strip — nose to the pad's
     // -X end, open doors toward Larry's door (x -6.01..-0.31 bumper to doors), body 0.98 m off the
@@ -398,7 +398,7 @@ const SOLID_SPOT_CLEAR = 0.3   // m — and the marker's own boxes (a building, 
 const SPOT_CLEAR = 0.1   // m from the paved edge (the lane's edge line) to the strip: it never overlaps the travel lane
 
 /** FEAT-318: a yard piece's plan reach from its center, m: its collision's radius or half-diagonal. */
-const satReach = (key) => { const c = PROP_MODELS[key]?.collision; return c ? c.radius ?? Math.hypot(c.size[0], c.size[2]) / 2 : 0.5 }
+export const satReach = (key) => { const c = PROP_MODELS[key]?.collision; return c ? c.radius ?? Math.hypot(c.size[0], c.size[2]) / 2 : 0.5 }
 
 /** FEAT-318: is (x, z) on POI `q`'s ground — its pad, or its parking spot grown by `slack`? What "at a POI" means
  *  wherever no single spot is meant (the camp prompt and the tow stand down there; main.js _atPoi). Pure. */
@@ -648,16 +648,18 @@ export function poiTopY (q) {
 }
 
 /**
- * ASSET-32: a model's collision plus the vehicles its roster slot parks on the pad (`parked`, each
- * { key, x, z, yaw } in the model's frame). A collider box carries no yaw of its own, so a parked
- * vehicle stands at a quarter turn to the model: its boxes then stay axis-aligned, x and z swapped.
+ * ASSET-32: a model's collision plus what stands on its pad (`placed`, each { key, x, z, yaw } in the model's frame, its
+ * boxes in `table`): the vehicles its roster slot parks, and its people (DEC-836, src/people.js). A collider box carries no
+ * yaw of its own, so each is boxed at the nearest quarter turn to the model: its boxes then stay axis-aligned, x and z
+ * swapped. `col` null = the placeholder cube.
  */
-function _withParked (col, parked) {
-    const boxesOf = c => c.boxes ?? [{ c: [0, c.size[1] * 0.5, 0], s: c.size }]
+export function withStanding (col, placed, table = PROP_MODELS) {
+    const boxesOf = c => c.boxes ?? [{ c: [0, c.size[1] * 0.5, 0], s: c.size }], cube = POI_PARAMS.poiCubeSize
+    col ??= { shape: 'box', size: [cube, cube, cube] }
     const boxes = [...boxesOf(col)]
-    for (const v of parked) {
-        const cs = Math.round(Math.cos(v.yaw)), sn = Math.round(Math.sin(v.yaw))
-        for (const b of boxesOf(PROP_MODELS[v.key].collision)) {
+    for (const v of placed) {
+        const q = Math.round(v.yaw / (Math.PI / 2)) * Math.PI / 2, cs = Math.round(Math.cos(q)), sn = Math.round(Math.sin(q))
+        for (const b of boxesOf(table[v.key].collision)) {
             boxes.push({ c: [v.x + cs * b.c[0] + sn * b.c[2], b.c[1], v.z - sn * b.c[0] + cs * b.c[2]],
                          s: sn ? [b.s[2], b.s[1], b.s[0]] : b.s })
         }
@@ -1811,7 +1813,7 @@ export class PoiSystem {
         // ASSET-32: a vehicle the slot parks on the pad (Larry's van). Its boxes join the model's,
         // so the wheels (queryContact), the chassis (PoiPhysics) and the yard solver all see it.
         q.parked = spec ? slot.parked ?? null : null
-        if (q.parked) q.collision = _withParked(q.collision, q.parked)
+        if (q.parked) q.collision = withStanding(q.collision, q.parked)
         // The yaw the MODEL stands at, as opposed to q.yaw's "this pad faces the road".
         // Assets whose length runs down their own -Z (vehicles) are quarter-turned so the
         // long axis lies along the pad's 14 m rather than across its 8 m — see yawOffset

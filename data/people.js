@@ -27,3 +27,23 @@ export const FIGURES = {
 
 export const PEOPLE = Object.fromEntries(Object.entries(FIGURES).flatMap(([face, poses]) => poses.map(pose =>
   [`person-${face}-${pose}`, { url: `assets/models/person-${face}-${pose}.glb`, ...POSES[pose] }])))
+
+/** Who is always at a place, by POI type: the people who speak there in person (data/dialogue.js) and whom the offer board
+ *  does not name. A phone call (`phone: true`) puts nobody anywhere; Katie's one scene is the picnic (camp-gear.js `guest`). */
+export const AT_POI = {
+  momsHouse:      [{ name: 'Mom', pose: 'wave' }],
+  foodVendor:     [{ name: 'The manager' }],
+  expeditionCamp: [{ name: 'The camp foreman' }],
+}
+
+/** Where the first person stands at a model whose own front says so: [x, z] in the model's frame, or the nearest free spot to
+ *  it (src/people.js). Any other model's people stand at the front of the pad, ahead of the parked truck. */
+export const STAND_AT = {
+  trailerHomeA:     [2.1, -2.6],    // beside the stoop (the door is at x 1.05)
+  gasStation:       [10.9, 3.5],    // past the storefront's stall, off the lot
+  serviceStation:   [-1.7, -1.0],   // between the two lifts, behind the door pillar: in the service screen's fixed view
+  generalStore:     [0.9, -3.6],    // in front of the store, between the stalls and the wall
+  constructionSite: [4.4, -3.2],    // off the end of the parking box
+  splittingYard:    [0.3, 0.75],    // off the end of the lane the drop zone lies in
+  expeditionCamp:   [2.3, -1.4],    // road side of the map table
+}
