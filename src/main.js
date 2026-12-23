@@ -9106,7 +9106,7 @@ function _updateJobBlock () {
   // rewrite of the whole sheet would drop the hover on its expand boxes).
   const sheet = document.getElementById('jb-sheet')
   const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
-  _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, rows })
+  _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, portrait: null, rows })
     + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)} twice</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job, then A</span></div>`)
   _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText)
 }
