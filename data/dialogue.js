@@ -116,7 +116,7 @@ export const LARRY_PACK = [
         text: `That list on the side is everybody with work. The other page is the shops: `
         + `<span class="kc-kb"><span class="dlg-key">Q</span></span><span class="kc-pad"><span class="dlg-key">X</span></span>.` },
     { speaker: 'Uncle Larry', until: 'mapshut', allow: ['map: drop / clear the waypoint'], hi: ['#map-list .ml-shop:first-child'],
-        text: `Walk down to one with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
+        text: `Walk down the list to one with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
         + `<span class="kc-pad">the <span class="dlg-key">D-pad</span></span> and drop a waypoint on it: `
         + `<span class="kc-kb"><span class="dlg-key">N</span></span><span class="kc-pad"><span class="dlg-key">Y</span></span>. `
         + `Then close the map: <span class="dlg-key">M</span>.` },
