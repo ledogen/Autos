@@ -40,11 +40,11 @@ import { PartsSystem } from '../src/parts.js'
 import { DamageModel } from '../src/damage.js'
 import { InventorySystem, runInventory } from '../src/inventory.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
-import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
+import { PARTS, SLOTS, socketsFor, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
 import { repairTargets, goalOf, nextPart } from '../src/service.js'
 import { runShelves } from '../src/shop-stock.js'
 import { readFileSync } from 'node:fs'
-import { worstUnder, ServiceScreen } from '../src/service-screen.js'
+import { worstUnder, ServiceScreen, where } from '../src/service-screen.js'
 import { DamageScreen } from '../src/damage-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
@@ -520,6 +520,13 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('dinner meal: a discard eats nothing', (meal.discard(), fed === 0 && w === 100))
     meal.queue('buyAndEat', [0], 'eat')
     check('dinner meal: checkout pays $3.20 (DEC-656), runs 30 min, holds hunger 8 h, stows nothing', meal.checkout() && near(w, 96.8) && fed === 8 && hours - h0 === 0.5 && inventory.slotsUsed() === slots)
+}
+
+// FEAT-400: every "Fit on the truck" button has a name: the springs' and the shocks' two read "undefined"
+{
+    const names = Object.keys(PARTS).map(id => socketsFor(id)).filter(k => k.length > 1).map(k => k.map(where))
+    check('fit buttons: every many-socket part names each socket, no two alike', names.length > 0 && names.every(n => n.every(x => /^(FL|FR|RL|RR|front|rear|left|right)$/.test(x)) && new Set(n).size === n.length), JSON.stringify(names))
+    check('fit buttons: the springs go front or rear, a headlight left or right', socketsFor('springsSport').map(where).join() === 'front,rear' && socketsFor('headlightStock').map(where).join() === 'left,right')
 }
 
 // FEAT-403 slice 12 (DEC-805): the optional goals' classifier, and the ticks land at checkout only (never on queue or discard)

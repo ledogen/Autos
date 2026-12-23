@@ -228,8 +228,9 @@ export function outlookLine (o, spoil = []) {
   return parts.length ? parts.join(' · ') : null
 }
 const cost = (price, hours) => `${price < 0 ? '−' : ''}$${formatMoney(Math.abs(price))} · ${formatGameDuration(hours)}`   // a sale reads −$
-/** A many-socket part's button names where it goes: a corner (FL…RR) or a side (left / right). */
-const where = (sk) => /[FR][LR]$/.test(sk) ? sk.slice(-2) : { L: 'left', R: 'right' }[sk.slice(-1)]
+/** A many-socket part's button names where it goes: a corner (FL…RR), else the side its socket's own name starts with
+ *  (data/parts.js SLOTS: "Front springs", "Left headlight"), so a new socket is named too. */
+export const where = (sk) => /^(tire|wheel)/.test(sk) ? sk.slice(-2) : SLOTS[sk].name.split(' ')[0].toLowerCase()
 const dim = (t) => `<div class="sv-empty">${t}</div>`
 /** Maintenance node id → COMPONENT_INFO key (depth ≥ 1; the 'engine' section at depth 0 is not the part). */
 const NODE_INFO = { tire: 'tires', wheel: 'wheels', brakes: 'brakes', springs: 'springs', dampers: 'dampers', filter: 'filter',
