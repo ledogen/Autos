@@ -81,8 +81,8 @@ The worst of each under the left wheels, 8 passes each, sound truck (`node test/
 
 | | peak wheel load at 30 / 60 / 90 km/h | strut travel | tire unloaded | bump stop, rim |
 |---|---|---|---|---|
-| chipped | 11.8 / 17.5 / 24.1 kN | 3.0 / 2.8 / 4.0 cm | 33 / 33 / 67 ms | never |
-| sunk | 10.3 / 18.4 / 35.9 kN | 3.2 / 2.6 / 8.4 cm | 33 / 17 / 100 ms | never |
+| chipped | 12.4 / 17.7 / 28.2 kN | 3.1 / 2.9 / 5.5 cm | 33 / 33 / 83 ms | never |
+| sunk | 10.5 / 19.3 / 35.4 kN | 2.7 / 2.7 / 8.3 cm | 33 / 17 / 100 ms | never |
 
 A hole costs damper wear (0.006 % at 60 km/h, 0.018 % at 90) and pops nothing, at 120 km/h or on a truck at 60 % either.
 
@@ -135,3 +135,4 @@ DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 ans
 - 2026-12-23: DEC-845 built (lane WM), gate `unsprung-mass`. Nobody has driven it.
 - 2026-12-23: potholes built (lane PH), gate `potholes`. No hole on the tutorial's drives, story roads, pads, bores, stream
   crossings, gravel or dirt. Nobody has driven them.
+- 2026-12-23: a hole's floor is its darkest part, its wall lighter, its rim more ragged; paint, tar lines and patches stop at the rim.
