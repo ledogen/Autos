@@ -17,7 +17,8 @@ import { PROP_MODELS } from '../data/prop-models.js'
 import { VEHICLE_MODELS } from '../data/vehicle-models.js'
 import { ITEMS } from '../data/items.js'
 import * as DIALOGUE from '../data/dialogue.js'
-import { PEOPLE, FIGURES } from '../data/people.js'
+import { PEOPLE, FIGURES, AT_POI } from '../data/people.js'
+import { whoAt, figureKey } from '../src/people.js'
 import { CAST, POOL_N, portraitUrl, figureFor } from '../src/portraits.js'
 import { POI_ROSTER, YARD_POOLS, MAILBOX_POOL, ROUTE_HOUSE_POOL } from '../src/poi.js'
 
@@ -104,6 +105,15 @@ const same = (name, sex, pose) => {
   if (!PEOPLE[key]) fail(`${name} (${pose}) → '${key}', which is no figure in data/people.js`)
   else if (key.match(FIG)[1] !== face(portraitUrl(name, sex))) fail(`${name} is ${portraitUrl(name, sex)} on the card and ${key} in the world`)
 }
+// Whoever speaks in person (a card without `phone`) stands somewhere: data/people.js AT_POI, or a name the offer board gives, or
+// Katie, who has the picnic (test/camp-gear.mjs). Whoever only ever calls stands nowhere.
+const inPerson = new Set(), there = new Set(Object.values(AT_POI).flat().map((p) => p.name))
+JSON.stringify(DIALOGUE, (k, v) => { if (v?.speaker && !v.phone) inPerson.add(v.speaker); return v })
+for (const s of inPerson) if (!['Phone', 'Uncle Larry', 'Katie'].includes(s) && !there.has(s)) fail(`${s} speaks in person and stands nowhere (data/people.js AT_POI)`)
+for (const s of there) if (!inPerson.has(s)) fail(`${s} stands in the world and is only ever on the phone`)
+{ const larry = whoAt({ type: 'larrysHouse', jobs: true }, [{ sex: 'male', first: 'Larry', nick: null, last: null }])   // the offer board's row for him
+  if (larry.length !== 1 || figureKey(larry[0]) !== figureFor('Uncle Larry')) fail(`Larry's place has ${larry.map(figureKey)}, not the man on the card`)
+  if (whoAt({ type: 'gasPump', jobs: false }, [{ sex: 'male', first: 'Earl' }]).length) fail('a place that posts no work has a giver standing at it') }
 for (const n of [...speakers, ...Object.keys(CAST)]) if (n !== 'Phone') for (const pose of ['stand', 'wave', 'sit']) same(n, null, pose)
 for (let i = 0; i < 400; i++) for (const sex of ['male', 'female', null]) same(`Name ${i}`, sex, 'wave')
 if (figureFor('Phone') !== null) fail('the ring card\'s phone has a figure')

@@ -12,6 +12,8 @@
 //      surface it was draped onto (drapeField) — interior cells only; HOVER_M is a sheet's chord between its
 //      vertices, sagging below or bridging above the drape's bilinear surface. Where that surface tents over a step (the reach, the fall) is
 //      reported, not failed: it is the drape's shape, and the screenshot sheet is where it gets judged.
+//      DEC-836: the guest (Katie, sitting) is on the pad beside the fire, facing it, clear of every slot's model; and a
+//      figure merges to ONE mesh with every triangle and its colors kept (model-service.js mergeFigure).
 //   3. Which models a packed list shows: the bed slot stacks ground → bedding → blanket whatever the
 //      packing order; any other slot shows the first packed; an item without a model shows nothing.
 //   4. The shade fill (owner, 2026-11-02): a treeless site gets the whole shade segment back, a fully
@@ -27,6 +29,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ITEMS } from '../data/items.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { CAMP_SLOTS, slotModels, stackBed, supportField, fieldAt, drapeField } from '../src/camp-gear.js'
+import { mergeFigure } from '../src/model-service.js'
+import { PEOPLE } from '../data/people.js'
 import { DaySystem } from '../src/day.js'
 import { CAMP_PARAMS, VIBE_W, VIBE_ASSIST_CAP, vibeAssist } from '../src/camp.js'
 import { InventorySystem } from '../src/inventory.js'
@@ -50,7 +54,7 @@ check('every camp item model is a PROP_MODELS key', noModel.length === 0, noMode
 
 // ── 2. Layout on the real models ─────────────────────────────────────────────────────────────────
 async function scene (key) {
-  const buf = readFileSync(join(ROOT, PROP_MODELS[key].url))
+  const buf = readFileSync(join(ROOT, (PROP_MODELS[key] ?? PEOPLE[key]).url))
   const gltf = await new Promise((res, rej) =>
     new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), '', res, rej))
   gltf.scene.updateMatrixWorld(true)
@@ -91,6 +95,18 @@ for (const a of prints.filter(p => FIRE.has(p.slot))) {
   }
 }
 check('the fire and its kit clear the bed, the tent and the shade', hits.length === 0, hits.join(', '))
+{ // The guest faces −u: the model's x runs along v, its −z along −u.
+  const katie = await scene('person-katie-sit'), b = new THREE.Box3().setFromObject(katie), s = CAMP_SLOTS.guest, hx = Math.max(-b.min.x, b.max.x)
+  const g = { u0: s.u + b.min.z, u1: s.u + b.max.z, v0: s.v - hx, v1: s.v + hx }
+  const on = prints.filter(p => p.slot !== 'shade' && g.u0 < p.u1 && p.u0 < g.u1 && g.v0 < p.v1 && p.v0 < g.v1).map(p => p.key)
+  check('the guest sits on the pad beside the fire, clear of the gear', g.u1 < H && g.u0 > 0 && !on.length, `u ${g.u0.toFixed(2)}..${g.u1.toFixed(2)} v ${g.v0.toFixed(2)}..${g.v1.toFixed(2)} in ${on.join(', ')}`)
+  let tris = 0; const paints = new Set()
+  katie.traverse(o => { if (o.isMesh) { tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; paints.add(o.material.color.toArray().map(v => v.toFixed(3)).join()) } })
+  const m = mergeFigure(katie), geo = m.children[0].geometry, c = geo.attributes.color, got = new Set()
+  for (let i = 0; i < c.count; i++) got.add([c.getX(i), c.getY(i), c.getZ(i)].map(v => v.toFixed(3)).join())
+  check('a figure is one mesh, every triangle and color kept', m.children.length === 1 && geo.attributes.position.count / 3 === tris && got.size === paints.size,
+    `${m.children.length} meshes, ${geo.attributes.position.count / 3} of ${tris} triangles, ${got.size} of ${paints.size} colors`)
+}
 // The bed lies inside the tent (the tent's own box, not its guy lines).
 const tentB = await bounds('tent'), beds = camp.filter(([, it]) => it.model && it.campSlot === 'bed')
 const wide = []
