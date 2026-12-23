@@ -260,11 +260,12 @@ async function wrongWayEitherWay () {
   return shown
 }
 // A fake pad: navigator.getGamepads stubbed to one standard-mapping pad whose buttons and sticks are
-// window.__fp.b / .axes (gamepad.js polls it every frame). padOff hands back the real one.
-const padOn = () => js(`window.__realPads ??= navigator.getGamepads.bind(navigator)
+// window.__fp.b / .axes (gamepad.js polls it every frame). padOff hands back the real one. It is polled at rest before anything is
+// pressed: a trigger drives only once seen at rest on this page (BUG-189), and a step's reload forgets an earlier step's.
+const padOn = async () => { await js(`window.__realPads ??= navigator.getGamepads.bind(navigator)
   window.__fp = { axes: [0, 0, 0, 0], b: new Array(17).fill(0) }
   navigator.getGamepads = () => [{ index: 0, id: 'fake', mapping: 'standard', axes: __fp.axes,
-    buttons: __fp.b.map(v => ({ value: v, pressed: v > 0.5, touched: v > 0 })) }]`)
+    buttons: __fp.b.map(v => ({ value: v, pressed: v > 0.5, touched: v > 0 })) }]`); await frames(2, 60) }
 const padOff = () => js('navigator.getGamepads = window.__realPads')
 // A press of pad button i (standard mapping: 0 A · 2 X · 4 LB · 5 RB · 12–15 D-pad ↑ ↓ ← →), held 3 rendered frames.
 const btn = async (i) => { await js(`__fp.b[${i}] = 1`); await frames(3, 80); await js(`__fp.b[${i}] = 0`); await frames(2, 60) }
