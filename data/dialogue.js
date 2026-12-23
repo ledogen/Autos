@@ -191,8 +191,8 @@ export const TUT = {
             text: `The shop fixes what you broke, and every repair has a price. This one's on me, honey. Patch that {corner} tire: <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span> and <span class="dlg-key">Enter</span></span>`
             + `<span class="kc-pad">the <span class="dlg-key">D-pad</span> and <span class="dlg-key">A</span></span> down the list, then check out at the counter.` },
         { speaker: 'Mom', until: 'svcshop', allow: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="tab"]'], hi: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="tab"][data-tab="shop"]'],
-            text: `A patch won't last forever. The shop has tire plugs, and even new tires: `
-            + `<span class="kc-kb"><span class="dlg-key">E</span></span><span class="kc-pad"><span class="dlg-key">RB</span></span>. Then come home, it's late.` },
+            text: `A patch won't last forever. The shop has tire plugs, and even new tires. `
+            + `<span class="kc-kb"><span class="dlg-key">E</span></span><span class="kc-pad"><span class="dlg-key">RB</span></span> shows you what's on the shelf. Then come home, it's late.` },
     ],
     // Stage 5: the night drive home after the shop. It speaks over the open shop, whose free tire it must not gray out.
     'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: ['#svc-screen'], text: `It's pitch dark out there. `

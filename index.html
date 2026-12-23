@@ -361,6 +361,8 @@
     #pause-menu.settings { top: 12%; transform: translateX(-50%); max-height: 86%; overflow-y: auto; }
     #main-menu.settings::before, #main-menu.setup::before { content: ''; flex: 0 0 10%; }
     #main-menu.settings, #main-menu.setup { justify-content: flex-start; }
+    /* A short window: the first focused row scrolled "new game" off the top. The same in every mode, so the mode row still never moves (BUG-296). */
+    @media (max-height: 700px) { #main-menu.setup::before { flex-basis: 0; } #main-menu.setup #mm-setup-panel .mm-title { margin-bottom: 6px; } }
     #pause-menu.settings > :not(#mm-settings-panel) { display: none; }
     #pause-menu.settings #mm-settings-panel { display: flex; align-items: stretch; gap: 8px; }
     #mm-bindings-panel { display: none; flex-direction: column; gap: 2px; align-items: flex-start; }
