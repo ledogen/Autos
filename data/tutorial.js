@@ -28,7 +28,8 @@ export const PACK_TOSS = { x: 2.2, z: -5.6, y: 1.2 }
 // `pay` [DEFAULT] is $ by letter: D is the base, the rest the tip. It is also mom's top-up line: the morning after, she brings
 // the wallet up to pay.S (main.js), and a skip starts there (withholdPaycheck), so every run opens on the same money: the
 // last paycheck (economy.js startCash) + pay.S. `spec` is the board offer's fixed content (offer-board.js postTutorial);
-// postTutorial adds destId (Larry's POI). Off the books: no deed, no mission count.
+// postTutorial adds destId (Larry's POI). Off the books: no deed, no mission count. `thresholdScale` (DEC-835): this job's own rank
+// lines, a quarter looser than the table's, so a calm drive (about 1.10 of par in every recorded run) is a C.
 /** FEAT-403 (DEC-802): mom tops a played run up to this at breakfast; the manager's fixed $10 paycheck (economy.js
  *  startCash) then brings every run to $20, and a skip starts on the same pocket + paycheck. */
 export const TUT_TOPUP = 10
@@ -40,7 +41,7 @@ export const TUT_JOB = {
     pay: { D: 2, C: 3, B: 4, A: 5, S: 6 },
     spec: { family: 'delivery', thingId: 'larrysPack', phrase: "Uncle Larry's old pack", person: { first: 'Mom' }, tut: true,
         bonus: null, bonusPick: null, massKg: 1.5, stock: null, payMult: 1, deadlineSlack: 1, traits: [], tipMult: 1,
-        thresholdScale: 1, deeds: 'none', shape: 'courier', from: null, stops: null, multiPhrase: null, destKind: 'poi',
+        thresholdScale: 1.25, deeds: 'none', shape: 'courier', from: null, stops: null, multiPhrase: null, destKind: 'poi',
         placeName: "Larry's", to: null, passenger: false, own: false, load: null, loose: null, atPickup: null, targets: null,
         fragile: null },
 }
@@ -76,11 +77,16 @@ export function flatRadius (poly, home, alongM = FLAT.alongM) {
 // up again from where the player left it, its rate eased in linearly from 0 over easeS s, so it never jerks.
 export const FIRING_CAM = { radius: 16, lift: 2, swing: 0.35, rate: 0.05, resumeS: 3, easeS: 1.5 }
 
-// DEC-821 (owner, 2026-12-22: "I'm all about phone calls to break up long tutorial drives"): the live call on each long
-// drive, by the tutorial's stop (main.js _dayStop) → its cards (data/dialogue.js TUT). It starts startM m out from the
-// leg's start, and only while the road left holds the whole call at kmh plus spareM, so it is over before the stop whatever
-// the pace (DEC-804); a resume further along than that goes without it. All [DEFAULT].
-export const DRIVE_CALLS = { larry: 'tut-callrank', snack: 'tut-calldeeds', joint: 'tut-calltires' }
-export const CALL = { startM: 150, kmh: 90, spareM: 200 }
-/** Is a drive's call due: `goneM` from the leg's start, `leftM` of road to the stop, `callS` the call's length in seconds. */
-export const callDue = (goneM, leftM, callS) => goneM >= CALL.startM && leftM >= callS * CALL.kmh / 3.6 + CALL.spareM
+// DEC-821 (owner, 2026-12-22: "I'm all about phone calls to break up long tutorial drives"), DEC-835: what is said on the long
+// drives, by the tutorial's stop (main.js _dayStop): [card key (data/dialogue.js TUT), atM] each, due once atM m of the leg are
+// behind, and only while the road left holds the whole of it at kmh plus spareM, so it is over before the stop whatever the
+// pace (DEC-804); a resume further along than that goes without it. Spaced so no drive goes 90 s in silence at the test bot's
+// pace (test/tut-gate.mjs section 7). All [DEFAULT].
+export const DRIVE_CALLS = {
+    mom: [['tut-callrank', 40], ['tut-calldeeds', 1700]],
+    larry: [['tut-abandon', 950], ['tut-details', 1900]],
+    camp: [['tut-picnic', 40]],
+}
+export const CALL = { kmh: 90, spareM: 200 }
+/** Is a drive's call due: `goneM` of the leg behind, `leftM` of road to the stop, `callS` the call's length in seconds, its `atM`. */
+export const callDue = (goneM, leftM, callS, atM) => goneM >= atM && leftM >= callS * CALL.kmh / 3.6 + CALL.spareM

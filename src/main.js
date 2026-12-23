@@ -2581,7 +2581,7 @@ const map2d = new Map2D({
   // guide: the waypoint is then only a pin), or null; and the drop / clear (null) from the map's input, true if it acted.
   getWaypoint: () => _waypoint ? { x: _waypoint.x, z: _waypoint.z, poly: _waypointOn() ? _tutLine(_waypoint.route)?.poly ?? null : null }
     : scenarioSystem.isActive() ? _scnMapLeg() : _tutMapLeg(),   // FEAT-363: a scenario's next gate; DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
-  onWaypoint: (p) => !dialogueSystem.holding && _tutWaypointOk(p) && _setWaypoint(p),   // a dialogue over the map keeps its Enter
+  onWaypoint: (p) => !dialogueSystem.holding && allows('map: drop / clear the waypoint') && _setWaypoint(p),   // a dialogue over the map keeps its Enter
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
   // Parked at a giver = "I want one of the jobs HERE": the map shows no other POI's card meanwhile.
@@ -4333,7 +4333,7 @@ function _updateMissionRings () {
   }
   // FEAT-50: pump zones show on a job too — running low mid-route is exactly when you need them —
   // and drop away while the pump is open (you are already in one).
-  const pumpsShut = _pumpsShut()   // DEC-323: the tutorial's snack stop
+  const pumpsShut = _pumpsShut()   // the tutorial's other stops
   for (const m of _pumpZoneMarks)
     m.visible = !fuelStop.isOpen && !pumpsShut && Math.hypot(m.position.x - vp.x, m.position.z - vp.z) <= showR
   // BUG-164: a building draws exactly when the terrain chunk under it is built (owner, 2026-11-13: "push the poi
@@ -4744,7 +4744,7 @@ function _serviceInReach () {
   const q = poiSystem.list().find(q => SHOP_TYPES.has(q.type) && q.type !== 'expeditionCamp' && !q.hidden && _inPoiSpot(q))
   // FEAT-104: a storefront's shop too, except on the tutorial's firing day (the givers' rule, _poiInReach) — but for
   // the snack's station at its stop (DEC-304).
-  if (!SHOP_TYPES.has(q?.type) || (q.type !== 'autoShop' && _firingDay() && !(_dayStop() === 'snack' && q === _snackShop()))) return null
+  if (!SHOP_TYPES.has(q?.type) || (q.type !== 'autoShop' && _firingDay() && !(_dayStop() === 'snack' && q === _gasShop()))) return null
   return q   // FEAT-178: on the lift (its park box), not just near
 }
 
@@ -5304,15 +5304,15 @@ const _runIntro = () => _fillCamp(RUN_INTRO)
 // burger joint (the foodVendor POI) with the Story cards over it — no scene art (owner, 2026-11-05) —
 // so the run starts with the truck parked on the joint's lay-by, at 07:00 on DAY −1 (DEC-299; DEC-159: the
 // tutorial's 24 h are the day before free will's day 0). FEAT-184 (DEC-147): the intro ends on a card, play the
-// tutorial or skip it (#tut-card). FEAT-229 (DEC-304, errands first): played, mom's call sends you to her house — the
-// FIRING DAY: no job, the GPS and the HUD line to each stop in turn (_dayStop), every other giver quiet: her hand-over
-// and Larry's old pack (DEC-305), Larry's (DEC-322) and Katie's call there (the picnic at the old McGill ranch, DEC-345),
-// the station nearest his (the peanuts from a shopping spot, then mom's call and the pump, DEC-323), the camping area
-// nearest it on a waypoint (Katie walks you through the camp, DEC-346; make camp, eat), Katie's talk there in person
+// tutorial or skip it (#tut-card). FEAT-229 (DEC-304), DEC-835: played, mom's call sends you off — the FIRING DAY: the GPS
+// and the HUD line to each stop in turn (_dayStop), every giver quiet: the station nearest the joint (the pump on her $3, then
+// the peanuts from its store), her hand-over and Larry's old pack (DEC-305), Larry's (jobs and the map), and Katie's call
+// leaving there (the picnic at the old McGill ranch, DEC-345), the camping area nearest the station on a waypoint (Katie walks
+// you through the camp, DEC-346; make camp, eat), Katie's talk there in person
 // (the clock to 17:00, DEC-347), the flat halfway home, the
 // tow, the shop, home in the dark, her welcome home (DEC-325) and her bed. Any sleep ends it (only hers is offered, DEC-308), as does
-// 07:00 reached awake; then the MORNING LEG: breakfast, her reminder, back to the joint, and parked there the last
-// paycheck (DEC-153) at 07:00 on day 0, 24 h after the firing; then Larry's two cards (LARRY_CALL, DEC-326). The clock is held while driving (clockHeld); each stop
+// 07:00 reached awake; then the MORNING: breakfast at her table and the last paycheck from her hand (DEC-835) at 07:00, 24 h
+// after the firing; then Larry's two cards (LARRY_CALL, DEC-326). The clock is held while driving (clockHeld); each stop
 // stamps its time (TUT_STAMPS). Holding M (the pad's View) skips it all at any point before then; a skip lands outside
 // the joint at 07:00 on day 0 (or later) with the manager's check. Either way, Larry's call and RUN_INTRO (DEC-155),
 // and the opening is done.
@@ -5340,7 +5340,7 @@ const TUT_SEED_RETURNS = false
 let _firingCam = null     // { p, theta, phi, idle } while the firing's cards are up (FIRING_CAM, data/tutorial.js)
 let _eveningGuide         // undefined = not planned yet: the line to the tutorial's current stop, planned once per stop (not saved)
 const EVENING_PARK_M = 150   // m from her house: the parking lesson [DEFAULT]
-// FEAT-184 stage 3 (the worst day): a played opening starts on a nearly empty tank, filled at the snack's station (DEC-306).
+// FEAT-184 stage 3 (the worst day): a played opening starts on a nearly empty tank, filled at the station by work (DEC-776).
 // FEAT-229 (DEC-306, [DEFAULT]): mom's gas money, on top of the peanuts' price — the old pocket change ($ — at the
 // day-1 $0.50/gal it buys ~6 gal, so a fill from an eighth stops near half: "will run out of cash half tank"), and the
 // seconds off the road before the tutorial puts the truck back on it ("you drive off the road > reset"). Both [DEFAULT].
@@ -5355,7 +5355,7 @@ const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
 // FEAT-229 (DEC-304, the dive's "held, with stamps" [DEFAULT]): the clock holds while the tutorial drives; each stop, once
 // reached, lifts it to at least its hour on the firing day. home: Katie's talk at the camping area (the one long jump);
 // bed: at her door that night. The tow's own hours (towHours) land between them.
-const TUT_STAMPS = { pack: 8, larry: 8, snack: 9, camp: 10, home: 17, bed: 21.5, joint: 31 }   // joint: 07:00 next morning (FREE_WILL), DEC-357
+const TUT_STAMPS = { pack: 8, larry: 8, camp: 10, home: 17, bed: 21.5, morning: 31 }   // morning: 07:00 (FREE_WILL), DEC-357
 let _waypoint = null  // FEAT-211: { x, z, door, route } while one is set: the road point, its planner stop, the line to it (see _setWaypoint)
 let _evePump = null   // { q, done }: the early fill-up's pump (FEAT-403, DEC-776) while it is due, or null (saved: `eve` in _runSnapshot)
 // FEAT-184 stage 4: the flat on the drive home. _eveFlatR is the crow radius round mom's inside which it goes off, once
@@ -5368,7 +5368,7 @@ const _momOwes = { part: true, labour: true, patch: true }   // patch: FEAT-217,
 let _eveOffAt = null   // _playedS when the truck left the road on the evening, or null on it (the off-road reset)
 // dev handle — test/cdp-smoke.mjs and run-soak read where the tutorial stands (FEAT-184): 'intro' (the firing) · 'card' ·
 // 'day' (the firing day) · 'morning' · 'free' (the paycheck heard, or skipped), the run's own world while it plays on the
-// tutorial seed, the stop (_dayStop; 'joint' in the morning) and where the errand's pack lies (DEC-305)
+// tutorial seed, the stop (_dayStop; 'morning' the next day) and where the errand's pack lies (DEC-305)
 window.__tutorial = () => ({ phase: _tutCardOpen ? 'card' : _firingDay() ? (dialogueSystem.has(DLG.played) ? 'day' : 'intro')
   : _morningLeg() ? 'morning' : 'free', returnSeed: _returnSeed, seed: _seedString,
   stop: _tutDrive() && dialogueSystem.has(DLG.played) ? _dayStop() : null, pack: (({ x, z } = {}) => x == null ? null : { x, z })(_packOnGround() ?? undefined),
@@ -5408,23 +5408,24 @@ const _inTutorial = () => storySystem.isActive() && dialogueSystem.has(DLG.firin
 /** FEAT-229 (DEC-304): the firing day is on — the firing played, the night not over yet (nor skipped). Includes the
  *  intro's card. */
 const _firingDay = () => !!offerBoard && dialogueSystem.has(DLG.firing) && !dialogueSystem.has(DLG.morning) && !dialogueSystem.has(DLG.skipped)
-/** FEAT-184 (DEC-153): the morning leg — woken, on the way back to the joint, the paycheck not heard yet. */
+/** DEC-835: the morning — woken, the last paycheck not handed over yet. */
 const _morningLeg = () => !!offerBoard && dialogueSystem.has(DLG.morning) && !dialogueSystem.has(DLG.paycheck) && !dialogueSystem.has(DLG.skipped)
-/** Either leg: the tutorial's traps (no fuel burn, off the road puts you back, the tow on mom, no givers) and its line. */
+/** Either day: the tutorial's traps (no fuel burn, off the road puts you back, the tow on mom, no givers) and its line. */
 const _tutDrive = () => _firingDay() || _morningLeg()
 
-/** FEAT-229 (DEC-304): the tutorial's stop — on the firing day 'mom' (park at her door: her hand-over, DEC-305), 'pack'
- *  (load it by her steps), 'offer' (FEAT-395, DEC-713: take her job to run it over; past once its accept card,
- *  tut-abandon, is heard), 'larry' (take it to his), 'snack' (buy the peanuts at the station nearest his), 'pump' (fill
- *  until broke there, DEC-306), 'camp' (make camp in the camping area nearest it and eat; Katie's call ends it),
- *  'home' (the flat, the tow, the shop, her bed); in the morning, 'joint' (the last paycheck). Read off the seen keys,
- *  the truck and the ground (the save carries all three, and the pump: `eve`), so a resume lands on the same stop. */
-const _dayStop = () => _morningLeg() ? 'joint'
+/** FEAT-229 (DEC-304, DEC-835): the tutorial's stop — on the firing day 'pump' (fill it at the station by work, DEC-776), 'snack'
+ *  (buy the peanuts in its store), 'mom' (park at her door: her hand-over, DEC-305), 'pack' (load it by her steps), 'offer'
+ *  (FEAT-395, DEC-713: take her job to run it over; past once it was taken, DLG.tutJob), 'larry' (take it to his), 'camp' (make
+ *  camp in the camping area nearest the station and eat; Katie's talk ends it), 'home' (the flat, the tow, the shop, her bed);
+ *  then 'morning' (breakfast and the last paycheck at her table). Read off the seen keys, the truck and the ground (the save
+ *  carries all three, and the pump: `eve`), so a resume lands on the same stop. A save from before DEC-835: with 'tut-abandon'
+ *  heard the job was taken; past her door the peanuts are never asked for again (a camp without them goes straight to Katie's
+ *  talk); one on the way to the joint is sent back to her. */
+const _dayStop = () => _morningLeg() ? 'morning'
   : _evePump && !_evePump.done ? 'pump'   // DEC-776: the first stop, DEC-835: from the start (the pump itself waits for her $3, _pumpsShut)
-  : !dialogueSystem.has('tut-handover') ? 'mom'
-  : !dialogueSystem.has(DLG.larryPack) ? (!_packOnBoard() ? 'pack' : dialogueSystem.has('tut-abandon') || !_tutJobOk() ? 'larry' : 'offer')
-  : dialogueSystem.has('tut-katie') ? 'home'
-  : _snackShop() && !_snackBought() ? 'snack' : 'camp'
+  : !dialogueSystem.has('tut-handover') ? (_snackBought() ? 'mom' : 'snack')
+  : !dialogueSystem.has(DLG.larryPack) ? (!_packOnBoard() ? 'pack' : dialogueSystem.has(DLG.tutJob) || dialogueSystem.has('tut-abandon') || !_tutJobOk() ? 'larry' : 'offer')
+  : dialogueSystem.has('tut-katie') ? 'home' : 'camp'
 
 /** The tutorial's GPS: from the last stop to this one (_dayStop). Planned once per stop. */
 let _eveGuideTo = null   // the stop _eveningGuide was planned to
@@ -5432,10 +5433,8 @@ function _homeGuide () {
   const to = _eveTarget()
   if (_eveningGuide === undefined || _eveGuideTo !== to) {
     _eveGuideTo = to
-    const mom = _mom(), shop = _snackShop()
-    const fromMom = _evePump?.done ? _evePump.q : _joint()   // FEAT-403: from the early fill-up when there was one
-    const from = { joint: mom, mom: fromMom, pack: fromMom, offer: fromMom, larry: mom, snack: _larry(), pump: _joint(), camp: shop,
-      home: _campDoor() ?? shop ?? _larry() }[_dayStop()]
+    const mom = _mom(), joint = _joint(), fromMom = _evePump?.done ? _evePump.q : joint   // FEAT-403: from the fill-up when there was one
+    const from = { pump: joint, snack: joint, mom: fromMom, pack: fromMom, offer: fromMom, larry: mom, camp: _larry(), home: _campDoor() ?? _larry(), morning: joint }[_dayStop()]
     _eveningGuide = from && to ? missionSystem.planOffer(from, { rng: offerBoard.routeRng({ poiId: mom.id, slot: 'eve', k: 0 }),
       dest: { kind: 'poi', pois: [to], strict: true, anyLeg: true, nearest: true } }) : null
     if (_eveningGuide) gpsSystem?.markStart()   // DEC-297: every tutorial leg opens with the start board
@@ -5443,9 +5442,10 @@ function _homeGuide () {
   return _eveningGuide
 }
 /** FEAT-229: where the tutorial's line goes now — the stop's place (_dayStop). The camping area falls back to mom's when
- *  there is none (its stop then ends at once, _eveningBeats). */
-const _eveTarget = () => ({ joint: _joint(), mom: _mom(), pack: _mom(), offer: _mom(), larry: _larry(), snack: _snackShop(), pump: _evePump?.q,
-  camp: _campUi?.mode === 'camp' ? null : _campDoor() ?? _mom(), home: _mom() }[_dayStop()] ?? null)   // DEC-356: camped, no line
+ *  there is none (its stop then ends at once, _eveningBeats). The morning is at her table: a line only if the truck left it. */
+const _eveTarget = () => ({ mom: _mom(), pack: _mom(), offer: _mom(), larry: _larry(), snack: _gasShop(), pump: _evePump?.q,
+  camp: _campUi?.mode === 'camp' ? null : _campDoor() ?? _mom(), home: _mom(),
+  morning: campSystem.atMoms(vehicleState.position.x, vehicleState.position.z) ? null : _mom() }[_dayStop()] ?? null)   // DEC-356: camped, no line
 
 // ── FEAT-184 (DEC-238 → DEC-305, owner 2026-11-16): mom's errand on the firing day — Larry's old pack ──
 // Mom tosses his old pack out her front door; it lands by her steps (a world item, FEAT-143), and the pick-up lesson
@@ -5473,49 +5473,30 @@ function _openTutJob () {
   missionSystem.enterFromPoi(q, [o], (x) => x.route === undefined ? (x.route = _planOne(x, new Set())) : x.route)
 }
 
-// ── FEAT-229 (DEC-304, DEC-306): after Larry's, the snack — a bag of peanuts bought with mom's money at the gas station
-// nearest Larry's, the rest of her money in its tank, then eaten in a camp made in the camping area (a camp zone, camp.js)
-// nearest that station. Stateless across a resume like the errand: her hand-over, the bag on board, the camp's card
-// (tut-snackcamp), Katie's call (tut-katie).
+// ── FEAT-229 (DEC-304), DEC-835: the snack — a bag of peanuts bought with mom's money in the store of the station the tank
+// was filled at, eaten later in a camp made in the camping area (a camp zone, camp.js) nearest that station. Stateless across
+// a resume like the errand: the bag on board, her hand-over, Katie's talk (tut-katie).
 const TUT_SNACK = 'bagOfPeanuts'
 const _snackOnBoard = () => inventorySystem.list().some(r => r.id === TUT_SNACK)
 // FEAT-288 P3b: bought means checked out. The cart previews its lines on the truck and the inventory (discard restores
-// them), so a bag only added to the cart is already "on board": read as bought, it skipped Katie's check out card and
-// sent the day to the pump with the purchase still undoable. (_snackOnBoard alone stays right for "one bag will do".)
-const _snackBought = () => dialogueSystem.has('tut-snackcamp') || (_snackOnBoard() && !serviceCenter.cart.length)
-const _snackShop = () => {
-  const L = _larry(), d = q => Math.hypot(q.x - L.x, q.z - L.z)
-  return L ? poiSystem.list().filter(q => q.type === 'gasStation').sort((a, b) => d(a) - d(b))[0] ?? null : null
-}
-/** DEC-356 (owner, 2026-11-16: "we need to control the menu so the player doesn't spend all their money"): at a gas station
- *  while the snack or the pump is due, the shelf sells one bag of peanuts and nothing else, so mom's gas money is left for
- *  the tank. Null (for sale) everywhere else. */
-// FEAT-403 (DEC-801): the snack is now followed by the camp (no pump after it), so the one-bag rule holds through 'camp' too.
-const _snackLock = (e) => !_tutDrive() || _servicePoi?.type !== 'gasStation' || !['snack', 'pump', 'camp'].includes(_dayStop()) ? null
-  : _dayStop() === 'pump' ? 'the $3 is for gas'   // FEAT-403 (DEC-776): the early stop sells only the tank [DEFAULT] words
-  : e.id !== TUT_SNACK ? 'Katie asked for the peanuts' : _snackOnBoard() ? 'one bag will do' : null
-/** FEAT-288 P3b: within reach of the snack's station — Katie's waypoint card takes a drop there and nowhere else. */
-const TUT_SNACK_WAYPOINT_M = 150   // m — the station's own road point is well inside; a pad's row-centered drop lands on it
-const _nearSnack = (p) => { const q = _snackShop(); return !!q && Math.hypot(p.x - q.x, p.z - q.z) < TUT_SNACK_WAYPOINT_M }
-/** Katie's map beat's ring on the station's list row: its POI id into the card's {snack}. */
-const _fillSnack = (cards) => cards.map(c => c.hi ? { ...c, hi: c.hi.map(q => q.replace('{snack}', _snackShop()?.id ?? '')) } : c)
-/** FEAT-288 P3b: the tutorial gate's say on a waypoint — every input that drops one (N, the pad's Y, a click on the sheet)
- *  lands here: refused unless the step allows it, and under Katie's waypoint card anywhere but her station. */
-function _tutWaypointOk (p) {
-  return allows('map: drop / clear the waypoint') && (!p || dialogueSystem.current()?.until !== 'waypoint' || _nearSnack(p))
-}
-/** Mom's money at her door (DEC-305, DEC-777): the bag's shelf price today in whole dollars — the wallet is topped up to it
- *  from her hand-over until the bag is bought, so spending it on something else first cannot strand the errand. Her gas
- *  money (TUT_PARAMS.gasCash) comes with her call instead (_gasCallPaid). */
+// them), so a bag only added to the cart is already "on board": read as bought, it skipped the check out card and
+// sent the day on with the purchase still undoable. (_snackOnBoard alone stays right for "one bag will do".)
+const _snackBought = () => _snackOnBoard() && !serviceCenter.cart.length
+/** DEC-356 (owner, 2026-11-16: "we need to control the menu so the player doesn't spend all their money"): the firing day's
+ *  gas station shelf sells one bag of peanuts and nothing else. Null (for sale) everywhere else. [DEFAULT] words. */
+const _snackLock = (e) => !_firingDay() || _servicePoi?.type !== 'gasStation' ? null
+  : e.id !== TUT_SNACK ? "mom's money is for the peanuts" : _snackOnBoard() ? 'one bag will do' : null
+/** The peanuts' share of mom's money (DEC-305, DEC-835: it comes with her call, beside the $3 of gas): the bag's shelf price
+ *  today in whole dollars. The wallet is topped up to it until the bag is bought, so no other spend can strand the errand. */
 const _momCash = () => Math.ceil(shelfPrice({ id: TUT_SNACK }) * economySystem.tierNow())
-/** FEAT-403 (DEC-777: "your wallet can move while shes on the phone"): her gas money is in hand from the card of her call
- *  that names it (`pays: 'gas'`) until the fill-up is done — not before it. */
+/** FEAT-403 (DEC-777: "your wallet can move while shes on the phone"): her money is in hand from the card of her call that
+ *  names it (`pays: 'gas'`) — not before it. */
 const _gasCallPaid = () => dialogueSystem.has(DLG.momCall) && !MOM_CALL.slice(0, MOM_CALL.findIndex(c => c.pays === 'gas')).includes(dialogueSystem.current())
 /** The camping area's door: the road point the camp zone nearest the station was grown from (its middle, FEAT-299), as
  *  the waypoint's door is (`_setWaypoint`). Looked for until found, then kept for the region (onRegionLive clears it). */
 let _snackCampDoor = null
 function _campDoor () {
-  const shop = _snackShop()
+  const shop = _gasShop()
   if (_snackCampDoor || !shop || !roadSystem) return _snackCampDoor
   let best = null, bz = null, bd = Infinity
   for (const zn of campSystem.zones()) {
@@ -5537,7 +5518,7 @@ const _tutRanchPin = () => _tutDrive() && dialogueSystem.has(DLG.played) && _day
 const _tutMapLeg = () => {
   if (!_tutDrive() || !dialogueSystem.has(DLG.played) || (_dayStop() === 'camp' && !_tutRanchPin())) return null
   const leg = _tutLeg()
-  // fixed (FEAT-288 P3b): not the player's pin, so Y / a click on it drops one (the map lesson's waypoint on her station)
+  // fixed (FEAT-288 P3b): not the player's pin, so Y / a click on it drops one (the map lesson's waypoint)
   // instead of a clear that clears nothing
   return leg && { x: leg.door.x, z: leg.door.z, poly: _tutLine(leg.base)?.poly ?? null, fixed: true }
 }
@@ -5571,11 +5552,11 @@ function _undoWorstDay () {
     if (!_evePump.done && fuelStop.isOpen && fuelStop.poiId === _evePump.q.id) { fuelStop.reset(); setPumpFlow(false) }
     vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * RANGER_PARAMS.fuelStartFrac
   }
-  if (_eveFlat) damageModel.flat[0] = false
+  if (_eveFlat) damageModel.flat.fill(false)
   const i = inventorySystem.list().findIndex(r => r.id === 'spareTire' && r.flat)
   if (i >= 0) { if (_eveSpare?.granted) inventorySystem.take(i); else inventorySystem.amend(i, { flat: false }) }
   _evePump = null; _eveFlat = false; _eveTowed = false; _eveSpare = null
-  if (_dayStop() === 'snack') _setWaypoint(null)   // FEAT-288 P3b: the pin Katie's map beat had you drop on the station
+  if (_waypoint) _setWaypoint(null)   // the map lesson's practice pin
   if (missionSystem.mission?.noFail) missionSystem.exit()   // FEAT-395: her job in hand goes with the tutorial
   // DEC-150/306: mom's money goes too. DEC-802: a skip starts where her top-up brings a played run, the paycheck + TUT_TOPUP.
   economySystem.withholdPaycheck(TUT_TOPUP)
@@ -5710,44 +5691,47 @@ function _resetToRoad () {
 }
 
 /** On the run-HUD poll, the tutorial's beats (DEC-304) — the firing day's stops in turn (_dayStop) and their lessons
- *  (_eveningLessons); the morning's: her reminder, and parked at the joint the last paycheck. */
+ *  (_eveningLessons); the morning's: breakfast at mom's, then the last paycheck. */
 function _eveningBeats () {
-  const q = _mom(), j = _joint()
+  const q = _mom()
   if (!_tutDrive()) { _showResetCountdown(0); return }
   const stop = _dayStop(), vp = vehicleState.position
   if (_morningLeg()) {
-    // DEC-326: after breakfast (which the sleep queued), Katie's reminder; parked at the joint, the paycheck.
-    _tut('tut-morning')
-    // DEC-357: woken at 06:30 on mom's alarm, the joint stamps 07:00 — the paycheck 24 h after the firing (DEC-153, DEC-299).
-    if (j && vehicleState.parked && _inPoiSpot(j)) { _stampClock('joint'); _tut(DLG.paycheck, PAYCHECK, null, true) }   // the end: _checkOpeningEnd
+    // DEC-835: at her table (a truck that left it is guided back, _eveTarget): four packed lunches in hand (DEC-426 Q4), eat one,
+    // then the last paycheck — the end (_checkOpeningEnd). DEC-357: woken at 06:30 on her alarm, the meal stamps 07:00, 24 h
+    // after the firing (DEC-159, DEC-299).
+    if (vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) {
+      if (!dialogueSystem.has('tut-breakfast') && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')
+      _tut('tut-breakfast')
+      if (dialogueSystem.has('tut-breakfast')) { _stampClock('morning'); _tut(DLG.paycheck, PAYCHECK, null, true) }
+    }
   } else if (q && dialogueSystem.has(DLG.played)) {
     _stampClock(stop)
-    // DEC-305: parked at her door, her hand-over — Larry's old pack tossed by her steps, the pick-up lesson — and her
-    // money (DEC-306); parked at Larry's with the pack, his gift.
+    // DEC-835: the tank paid for, mom (still on the line) sends you over to the store; its shop open, she walks you through the cart.
+    if (stop === 'snack') {
+      if (serviceScreen.isOpen) _tut('tut-shop')
+      else if (_evePump?.done) _tut('tut-store')
+    }
+    // DEC-777: her money lands in the wallet on the card of her call that names it, and stays topped up until each is bought.
+    { const owed = (stop === 'pump' ? TUT_PARAMS.gasCash : 0) + (['pump', 'snack'].includes(stop) ? _momCash() : 0)
+      if (_gasCallPaid() && !serviceCenter.cart.length && economySystem.money() < owed) economySystem.addSpot(owed - economySystem.money()) }
+    // DEC-305: parked at her door, her hand-over — Larry's old pack tossed by her steps, the pick-up lesson; parked at Larry's
+    // with the pack, his gift.
     if (stop === 'mom' && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
     if (stop === 'pack') { _tossPack(); if (_packOnGround()) _tut('tut-pickup') }
-    // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; its cards
-    // on accept, the details lesson once the run is under way.
+    // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; what else there
+    // is to say about it comes on the road (DRIVE_CALLS).
     if (stop === 'offer' && vehicleState.parked && missionSystem.state === 'idle' && !dialogueSystem.active && Math.hypot(vp.x - q.x, vp.z - q.z) < TUT_JOB_M) _openTutJob()   // not atMoms: the pack is loaded out in her yard, off her spot
     if (stop === 'offer' && missionSystem.state === 'offer' && missionSystem.offer?.fixed) _tut('tut-joboffer')
-    if (_tutJobOn()) _tut('tut-abandon')
-    if (_tutJobOn() && missionSystem.state === 'running') _tut('tut-details')
+    if (_tutJobOn()) dialogueSystem.restoreSeen([DLG.tutJob])
     const L = _larry()
     if (stop === 'larry' && L && vehicleState.parked && _inPoiSpot(L) && missionSystem.state === 'idle') _tut(DLG.larryPack, LARRY_PACK, null, true)   // FEAT-395: after the job's result card
-    if (stop === 'snack') _tut('tut-picnic', _fillSnack(TUT['tut-picnic']))   // DEC-345: his cards over, Katie calls — the picnic, and a snack on the way
-    // FEAT-288 P3b: parked at the store, its shop open, Katie (still on the line) walks you through the cart; the waypoint
-    // her map beat had you drop on it is spent here (it was the lesson's: no pin may outlive the tutorial).
-    if (stop === 'snack' && serviceScreen.isOpen && _servicePoi?.id === _snackShop()?.id && !dialogueSystem.has('tut-shop')) { _setWaypoint(null); _tut('tut-shop') }
-    if (dialogueSystem.has('tut-handover') && !_snackBought() && economySystem.money() < _momCash()) economySystem.addSpot(_momCash() - economySystem.money())
-    // FEAT-403 (DEC-777): her $3 lands in the wallet on the card of her call that names it, and stays topped up until the
-    // fill-up, so no other spend can strand the pump.
-    if (stop === 'pump' && _gasCallPaid() && economySystem.money() < TUT_PARAMS.gasCash) economySystem.addSpot(TUT_PARAMS.gasCash - economySystem.money())
-    // DEC-346: the camping area, the old McGill ranch — mom's send-off, the line and the map's pin already on it
+    if (_waypoint && !map2d.isOpen()) _setWaypoint(null)   // FEAT-288 P3b: the map lesson's practice pin goes with the map: no pin may outlive the tutorial
+    // DEC-346: the camping area, the old McGill ranch — the line and the map's pin already on it
     // (_tutRanchPin); arrived (its zone, or the waypoint's radius at its door) Katie calls and walks you through the camp:
     // the hunt, the vibe bar once you look, the snack once camp is made. A camp made there with the peanuts eaten (before
     // or in it), Katie's talk in person (DEC-347), which stamps 17:00. No camping area on this world: it comes at once.
     if (stop === 'camp') {
-      dialogueSystem.restoreSeen(['tut-snackcamp'])   // FEAT-403: no card now (the tank was filled first); the key marks the bag bought for a resume
       const door = _campDoor()
       // DEC-356: camp made anywhere short of the ranch skips her arrival call (the pin and the line go with the camp); the
       // snack's card does not wait on it, so no order of arrival and camp can strand the day.
@@ -5769,6 +5753,10 @@ function _eveningBeats () {
   _showResetCountdown(left > 0 ? Math.ceil(left) : 0)   // FEAT-217: styled like the start-the-truck hint, same size and place
   if (off && left <= 0) { _eveOffAt = null; _resetToRoad() }
 }
+/** The flat corner into a card's {tire} (FL, FR, RL, RR: its rings and what it unlocks) and {corner} (its words). Read off the truck,
+ *  so a save made on a flat keeps its own corner. */
+const _fillTire = (cards) => { const c = Math.max(0, damageModel.flat.findIndex(Boolean))
+  return JSON.parse(JSON.stringify(cards).replaceAll('{tire}', _CORNER[c]).replaceAll('{corner}', _CORNER_WORD[c])) }
 function _showResetCountdown (n) {
   const el = document.getElementById('reset-countdown')
   if (!el) return
@@ -5778,17 +5766,22 @@ function _showResetCountdown (n) {
 function _eveningLessons (q, v, stop) {
   _firstDrive(v)
   // Stage 4: on the drive home from the camping area (DEC-304), FLAT.alongM along its line (FEAT-288 P4: before the
-  // tunnel), the front left goes flat — once. Then V shows it.
+  // tunnel), the most worn tire goes flat — once. Then V shows it. DEC-835: under half its life, as the condition screen says
+  // of a tire that pops (the jalopy rolls 40 to 60 %, so one truck in sixteen has none that worn: that one is worn down to it).
   if (stop === 'home') {
     _eveFlatR ??= flatRadius(_homeGuide()?.poly, q)
     if (!_eveFlat && _eveFlatR != null && Math.hypot(q.x - v.x, q.z - v.z) < _eveFlatR) {
       _eveFlat = true
-      if (!damageModel.flat[0]) { damageModel.flat[0] = true; damageModel.popped.push(0) }   // the bang (drained by the game layer)
+      if (!damageModel.flat.some(Boolean)) {
+        const cond = _CORNER.map(k => damageModel.get(`tire${k}`)), c = cond.indexOf(Math.min(...cond))
+        damageModel.set(`tire${_CORNER[c]}`, Math.min(cond[c], 0.45))
+        damageModel.flat[c] = true; damageModel.popped.push(c)   // the bang (drained by the game layer)
+      }
       _flatSpare()   // …and the spare is flat too
     }
   }
   if (_flatOwed()) _tut('tut-flat')   // outside the bang: a resume with the lesson cut short hears it again
-  if (damageScreen.isOpen && damageModel.flat.some(Boolean)) _tut('tut-damage')
+  if (damageScreen.isOpen && damageModel.flat.some(Boolean)) _tut('tut-damage', _fillTire(TUT['tut-damage']))
   // Stage 5: towed and the tire bought, it's night — the headlights.
   // FEAT-288 P4 (DEC-422): as the tire's check-out lands, not on the shift. The cart fits the tire at once and a highlighted
   // shelf row is fitted for a look, so the flat alone cannot tell; mom's tire (or patch) is spent only at the check-out.
@@ -5815,10 +5808,10 @@ function _stampRun (dt) {
   if (left > 0) daySystem.update(Math.min(left, TUT_PARAMS.skipHPerS * dt) * secPerGameH())
 }
 
-/** The evening is over (a sleep, or 07:00 awake): the morning leg, back to the joint for the paycheck (DEC-153). */
+/** The evening is over (a sleep, or 07:00 awake): the morning, breakfast and the paycheck at mom's (DEC-835). */
 function _endEvening () {
   if (!_firingDay() || !dialogueSystem.has(DLG.played)) return
-  dialogueSystem.restoreSeen([DLG.morning])   // the key IS the leg (resume-safe); mom's card says so on the poll
+  dialogueSystem.restoreSeen([DLG.morning])   // the key IS the leg (resume-safe); mom's cards say so on the poll
   _eveningGuide = undefined
   _renderMissionUI()   // the HUD line goes
 }
@@ -6003,7 +5996,7 @@ document.getElementById('tc-skip')?.addEventListener('click', () => {
 
 /** DEC-158: the tutorial (played or skipped) is over on the tutorial seed — load the run's own world, the run carried over
  *  as a resume is (_restoreRun) with nothing of the tutorial's world in it: no board, no job, no camps, no drops, and the
- *  truck seated outside that world's joint. */
+ *  truck seated at that world's mom's, or outside its joint on a skip. */
 function _returnToRunWorld () {
   const seed = _returnSeed
   _returnSeed = null
@@ -6046,17 +6039,16 @@ const _UNTIL = {
   details: () => _jbDetails || !missionSystem.isOnJob(),   // FEAT-395: the job details reopened (or the job is over)
   damage: () => damageScreen.isOpen,
   spare: () => dialogueSystem.has('tut-spareflat') || _tutQueue.some(t => t.key === 'tut-spareflat'),   // the swap was tried (the spare is flat, DEC-151)
-  recovery: () => _recoveryOpen || dialogueSystem.has('tut-tow') || _tutQueue.some(t => t.key === 'tut-tow'),   // X queues the tow's card behind this one
+  recovery: () => _recoveryOpen,
   lights: () => getHeadlightMode() > 0,
   park: () => vehicleState.parked,
   campmenu: () => _campSeek || _campUi?.mode === 'camp',
   snack: () => !_snackOnBoard(),
   lunch: () => _lunches() < TUT_PARAMS.breakfastLunches,
   slept: () => dialogueSystem.has(DLG.morning),   // DEC-426 (Q1): the night on mom's alarm ends the firing day
-  // FEAT-288 P3b: Katie's map beat (tut-picnic) and shop beat (tut-shop)
+  // FEAT-288 P3b: Larry's map beat (LARRY_PACK) and mom's shop beat (tut-shop)
   map: () => map2d.isOpen(),
-  shoptab: () => map2d.tab === 'shopping',
-  waypoint: () => !!_waypoint && _nearSnack(_waypoint),
+  shoptab: () => map2d.tab === 'shopping' || !map2d.isOpen(),
   mapshut: () => !map2d.isOpen(),
   cart: () => serviceCenter.cart.length > 0 || _snackBought(),   // her card unlocks the peanuts' add to cart alone
   bought: () => _snackBought(),
@@ -6083,16 +6075,20 @@ function _firstDrive (vp) {
   if (vehicleState.ignition?.state !== 'running') showIgnitionHint()
   else _flash(document.getElementById('drive-hint'), 1500)
 }
-/** DEC-821: the live call on a long drive (data/tutorial.js DRIVE_CALLS), once under way. Never behind another card: it waits
- *  for a clear line and callDue then says whether the road left still holds it. The seen key is the once, saved with the run. */
+/** DEC-821: what is said on a long drive (data/tutorial.js DRIVE_CALLS), each once its place along the leg is reached. Never behind
+ *  another card: it waits for a clear line and callDue then says whether the road left still holds it. The seen key is the once,
+ *  saved with the run. */
 function _driveCall (stop, v) {
-  const key = DRIVE_CALLS[stop]
-  if (!key || dialogueSystem.has(key) || dialogueSystem.active || _tutQueue.length || vehicleState.parked) return
-  if (stop === 'larry' && !_tutJobOn()) return   // mom's is about the job's clock
-  const from = stop === 'snack' ? _larry() : _mom(), line = _tutLine(_tutLeg()?.base)
-  if (!from || !line?.poly?.length) return
-  const cards = _fillCamp(TUT[key])
-  if (callDue(Math.hypot(v.x - from.x, v.z - from.z), routeLeftM(line, v.x, v.z), dialogueSystem.runS(cards))) _tut(key, cards)
+  const calls = DRIVE_CALLS[stop]
+  if (!calls || dialogueSystem.active || _tutQueue.length || vehicleState.parked) return
+  if (stop === 'larry' && !_tutJobOn()) return   // mom's are about the job
+  const base = _tutLeg()?.base, line = _tutLine(base)
+  if (!line?.poly?.length) return
+  const leftM = routeLeftM(line, v.x, v.z)
+  for (const [key, atM] of calls) {
+    const cards = _fillCamp(TUT[key])
+    if (!dialogueSystem.has(key) && callDue(base.distance - leftM, leftM, dialogueSystem.runS(cards), atM)) { _tut(key, cards); return }
+  }
 }
 /** FEAT-396 (DEC-826): the free-play beats, once the tutorial and its last call are over (never in the paper scenario). */
 const _beatsOn = () => storySystem.isActive() && !storySystem.isEntering() && !_paperScenario && dialogueSystem.has(DLG.runIntro)
@@ -6117,6 +6113,7 @@ function _pumpTut () {
   const { key, cards, done } = _tutQueue.shift()
   _cardHold = true
   dialogueSystem.play(key, cards, done)
+  if (cards[0].pays === 'topup') economySystem.topUp(TUT_TOPUP)   // DEC-802: mom's spending money, as the card that names it comes up
   _renderDialogue()
 }
 
@@ -6582,7 +6579,7 @@ function _poiInReach () {
   // BUG-291 (DEC-051): a job in hand answers only the expedition camp (its card is a bed, a shelf and a fire, not just a giver);
   // a card still up (generating / offer / done) answers nothing.
   if (missionSystem && missionSystem.state !== 'idle' && !_jobHeld()) return null
-  if (_tutDrive()) return null   // FEAT-170: the tutorial is for getting home, then for the paycheck — no job before free will
+  if (_tutDrive()) return null   // FEAT-170: no job before free will
   // FEAT-61: a route is a job in flight, same as any other — you cannot take work while doing work,
   // and Larry's own marker must not re-offer the route you are three houses into.
   if (paperRouteSystem.isActive() && !_jobHeld()) return null
@@ -6888,7 +6885,7 @@ function _pumpInReach () {
   return null
 }
 
-/** The tutorial's pump: the snack's station while its fill-up is due (DEC-306). */
+/** The tutorial's pump: the station by work while its fill-up is due (DEC-776). */
 const _tutPump = () => _firingDay() && !!_evePump && !_evePump.done && fuelStop.poiId === _evePump.q.id
 /** What the open pump may sell up to. DEC-719 (owner 2026-12-14: "you only buy $3 of fuel so every player can afford the
  *  same amt of gas"): at the tutorial's pump exactly mom's gas money (TUT_PARAMS.gasCash), whatever her job paid. */
@@ -7369,12 +7366,6 @@ function _updateRecovery () {
 function _toggleRecovery () {
   if (document.getElementById('recovery-row')?.style.display !== 'flex') return
   if (!vehicleState.parked || damageScreen.blocked) { hintPark(); return }
-  // FEAT-184 stage 4 / BUG-181: the tow's card is read BEFORE its menu opens, and the menu opens when it ends. Queued from
-  // the first X it sits behind any card still up (the spare's), so opening the menu at once let the tow be taken first.
-  if (!_recoveryOpen && _firingDay() && !dialogueSystem.has('tut-tow')) {
-    _tut('tut-tow', TUT['tut-tow'], () => { if (!_recoveryOpen) _toggleRecovery() })
-    if (_tutQueue.some(t => t.key === 'tut-tow')) return
-  }
   _recoveryOpen = !_recoveryOpen
   _updateRecovery()
 }
@@ -7493,8 +7484,7 @@ function _updateParkTriggers (zParked = false) {
       _towOwed = _shopAfterCard = _shopAfterHand = false
       const store = _openShop(shop)
       if (towed && !store) _shopBeat('beat-tow')   // FEAT-396 (DEC-715)
-      if (!store) _tut('tut-service')   // FEAT-147
-      if (!store && _firingDay() && damageModel.flat.some(Boolean)) _tut('tut-shopfix')   // FEAT-184 stage 4: towed here
+      if (!store && _firingDay() && damageModel.flat.some(Boolean)) _tut('tut-shopfix', _fillTire(TUT['tut-shopfix']))   // FEAT-184 stage 4: towed here
     }
     if (poiEl) {
       poiEl.style.display = serviceScreen.isOpen ? 'none' : 'block'
@@ -7540,7 +7530,7 @@ function _updateParkTriggers (zParked = false) {
     } else if (moms) {
       _campUi = { mode: 'moms', site: null, moms: true }
       _renderCampUI()
-      if (_firingDay()) { _tut('tut-home'); _tut('tut-hungry'); _tut('tut-moms', TUT['tut-moms'].map(c => ({ ...c, text: c.text.replaceAll('{alarm}', _alarmText()) }))) }   // DEC-325 home safe; DEC-315 hunger and energy; FEAT-170 stage 4
+      if (_firingDay()) { _tut('tut-home'); _tut('tut-moms', TUT['tut-moms'].map(c => ({ ...c, text: c.text.replaceAll('{alarm}', _alarmText()) }))) }   // DEC-325 home safe; DEC-315 hunger and energy; FEAT-170 stage 4
     } else if (seeking && !camp.fast && !onRoad && !_firingDay()) {   // DEC-308: the truck is no bed on the firing day
       _campUi = { mode: 'truck', site: null, moms: false, truck: true }
       _renderCampUI()
@@ -8205,10 +8195,6 @@ function _sleepAtCamp () {
   _campFade(() => {
     daySystem.sleep(hours, vibe, _campRest(_campUi))
     _endEvening()   // FEAT-170: any night ends the opening's evening
-    // Stage 4, the morning: breakfast if you slept at hers (the evening's end above has fed you), then her card.
-    if (evening && atMoms && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')   // DEC-426 (Q4)
-    if (evening && atMoms) _tut('tut-breakfast')
-    if (evening && atMoms && economySystem.topUp(TUT_TOPUP) > 0) _tut('tut-topup')   // DEC-802: mom tops up to $10, the $10 paycheck to come
     // FEAT-33: you turned the key off to make camp, so you wake to a dead truck and start the
     // morning by starting it. This is the diegetic bookend the ignition exists for (SM-INV-6) —
     // and on a worn engine it is also the morning's first piece of news about what you're driving.
@@ -8831,19 +8817,19 @@ function _renderMissionUI () {
       show(panel, false); show(hud, (_tutDrive() && !!_eveTarget()) || _waypointOn() || !!_bossHudText)   // DEC-356: camped at the ranch, no line; FEAT-326: the boss road's line
       unmountExportRow('mission-panel')
       if (m.error) console.info('[mission]', m.error)
-      if (_tutDrive()) {   // FEAT-170: no job, only the way home (FEAT-184: the morning's, to the paycheck)
+      if (_tutDrive()) {   // FEAT-170: no job, only the way to the next stop
         const q = _eveTarget(), vp = vehicleState.position
         // FEAT-217 (DEC-270): the distance is along the line the GPS shows (its re-plan, when the truck strayed), as a job's
         // "to go" is; crow-flies only when there is no line. DEC-271: from the flat until the tire is fixed, the one order.
         const line = q && _tutLine(_homeGuide())
         // DEC-290 (owner, 2026-11-15): "…check your tire with (mapped control)": the damage screen's key, V or the pad's B.
-        if (_flatOwed()) hudText.innerHTML = `pull over and check your tire with ${keycap('V')}`
+        if (_flatOwed()) hudText.innerHTML = _eveTowed ? 'patch the tire' : dialogueSystem.has('tut-spareflat') ? `call a tow with ${keycap('X')}` : `pull over and check your tire with ${keycap('V')}`
         else if (q) {
           const leftM = line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(q.x - vp.x, q.z - vp.z), left = km(leftM)
           const place = q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)
           // FEAT-406 / DEC-785: "[distance] - [place]" while driving there; within ARRIVED_M of a stop that has an action, that
           // action alone is the line. Mom's, home and the ranch have no action. The task words are an agent's.
-          const task = { joint: 'collect your last paycheck', pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
+          const task = { pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
             snack: 'buy peanuts', pump: 'pump gas', camp: 'make camp' }[_dayStop()]
           _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch')   // DEC-345's guiding place
             : task && leftM < 30 ? _objectiveHtml(null, task) : _objectiveHtml(left, place))
@@ -9243,7 +9229,8 @@ function _renderRunHud () {
   _tutDetourTick()     // BUG-118: the tutorial's GPS follows the truck (and FEAT-211's waypoint line)
   _waypointTick()      // FEAT-211: arrival clears the waypoint
   const skip = document.getElementById('skip-hint')
-  if (skip) skip.style.display = _tutDrive() ? '' : 'none'
+  // DEC-835: not beside Larry's "open up your map: M" — two asks for one key — unless a held M is waiting for its second hold.
+  if (skip) skip.style.display = _tutDrive() && (performance.now() < _skipArmedUntil || !['map', 'shoptab', 'mapshut'].includes(dialogueSystem.current()?.until)) ? '' : 'none'
   _syncSkipHint()      // FEAT-184: the confirmation reverts to the hold once it times out
   _checkOpeningEnd()   // FEAT-147: Larry's call once the tutorial is over
   if (!storySystem.isActive() || storySystem.isEntering()) return   // FEAT-184: …which may have left for the run's own world
@@ -11264,7 +11251,7 @@ function _restoreRun (s) {
   const job = s.job ? _resumeJob(s.job) : null   // the board replay left its offer taken; re-plan it
   if (s.paper) _resumePaper(s.paper)
   _bossLost = !!s.boss
-  if (!s.pose) { _seatAt(_joint()); _restoring = false; return }   // DEC-158: outside the run's own joint
+  if (!s.pose) { _seatAt(dialogueSystem.has(DLG.skipped) ? _joint() : _mom()); _restoring = false; return }   // DEC-158: where its tutorial ended (DEC-835: played, mom's)
   // The seat: the exact saved pose, put back the way a tow does it, so R still respawns where it did.
   // A seat is a fresh parked truck, so the motion goes back on top of it once it lands.
   const prev = _spawnOverride

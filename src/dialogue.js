@@ -129,16 +129,19 @@ export class DialogueSystem {
      * carries `phone: true`; each run of them gets the ring card before it, unless its first card is `answered: true`
      * (the call was already going), and a click card in the caller's name after it, unless its last card is
      * `holds: true` (the caller stays on the line into a later script). Built here once, never typed per script.
+     * DEC-835: round a card that waits for a press the two are sounds alone (`rings` / `hangs` on her own cards,
+     * dialogue-view.js plays them): a card of its own cost a press and said nothing.
      */
     _frame (cards) {
         if (!this._phone || !cards.some(c => c.phone)) return cards
         const out = []
         const same = (a, b) => a?.phone && b?.phone && a.speaker === b.speaker   // FEAT-403 (DEC-805): a new caller is a new call
         cards.forEach((c, i) => {
-            const live = c.live ? { live: true } : {}   // FEAT-403: a live call's ring and click are live too
-            if (c.phone && !same(cards[i - 1], c) && !c.answered) out.push({ ...this._phone.ring, call: 'ring', ...live })
+            const rings = c.phone && !same(cards[i - 1], c) && !c.answered, hangs = c.phone && !same(c, cards[i + 1]) && !c.holds
+            if (!c.live) { out.push(rings || hangs ? { ...c, rings, hangs } : c); return }
+            if (rings) out.push({ ...this._phone.ring, call: 'ring', live: true })   // FEAT-403: a live call's ring and click are live too
             out.push(c)
-            if (c.phone && !same(c, cards[i + 1]) && !c.holds) out.push({ speaker: c.speaker, text: this._phone.click, call: 'click', ...live })
+            if (hangs) out.push({ speaker: c.speaker, text: this._phone.click, call: 'click', live: true })
         })
         return out
     }
