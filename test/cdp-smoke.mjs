@@ -2968,6 +2968,8 @@ const STEPS = [
     // FEAT-288 P8 (DEC-426 Q2): every card shown from here, with the slide it came with — the copy leaving (.dlg-ghost's
     // 'dlg-out') and the live panel's 'dlg-in', each as the side it moves by (-1 left, +1 right, 0 none) — and a sequence's
     // end as { end, out }. Read off the page's own animations; nothing in src/ records it.
+    // The slides are pinned ON: a machine whose OS asks for reduced motion (the Windows PC) shows no slide, and none is recorded.
+    await client.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
     await js(`(() => { const R = window.__dlgRec = [], p = document.getElementById('dialogue-panel')
       const sgn = (a) => !a ? 0 : a.effect.getKeyframes().some(k => /^(calc\\()?-/.test(k.translate ?? '')) ? -1 : 1
       // the live panel's slide is read as it is STARTED: a press in the same task lands it (finish) before this observer runs
@@ -3024,8 +3026,6 @@ const STEPS = [
     // FEAT-288 P8 / FEAT-305: the manager's card (DEC-800: the firing's only one) turns on a press and leaves by the right.
     // (The press-mid-slide check rode Katie's card → the manager; with one card there is no change of speaker here.)
     for (let i = 0; i < 6 && await speaker(); i++) { await tap('Enter'); await sleep(200) }
-    // The end is recorded by the page's observer after the panel empties: wait for it (a slower machine read the list first).
-    await until(() => js('!!window.__dlgRec.at(-1)?.end'), 3000)
     { const R = await js('window.__dlgRec'), cards = R.filter(r => !r.end), want = new DialogueSystem(PHONE)._frame(FIRING)
       check(want.length === 1 && want[0].speaker === 'The manager' && cards.length === 0, `DEC-800: the firing is not the manager's one card: ${JSON.stringify(R)}`)
       check(R.at(-1)?.end && R.at(-1).out === 1, `FEAT-305: the manager's card did not leave by the right: ${JSON.stringify(R.at(-1))}`) }
@@ -3091,7 +3091,7 @@ const STEPS = [
       if (line !== call.at(-1)) call.push(line)
       if (paidAt < 0 && await js('window.__econ.money') > 0) paidAt = call.length - 1
       await sleep(250) }
-    await client.cmd('Emulation.setEmulatedMedia', { features: [] })
+    await client.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
     check(!await speaker(), `DEC-775: mom's call did not play out on their own: ${JSON.stringify(call)}`)
     check(/^Mom: He what/.test(call[0] ?? '') && /plumb outta gas/.test(call[2] ?? '') && /three dollars.*bag of peanuts/.test(call[3] ?? '') && call.length === 4,
       `DEC-835: mom's one call is not "he what", come by, "plumb outta gas", the money for both (no ring, no click): ${JSON.stringify(call)}`)
