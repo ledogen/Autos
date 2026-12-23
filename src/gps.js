@@ -46,6 +46,11 @@ const RING_HOVER   = 1.4
 const UT_MIN_SPEED = 1.0   // BUG-332: m/s; below this the truck is parked and "wrong way" stays closed
 const UT_ON        = -0.5
 const UT_OFF       = -0.2
+// FEAT-400: a hairpin's two legs lie ~17 m apart, and a truck turning wide in it is as near the leg it has not reached as the one it is on:
+// the nearest point alone read "wrong way" mid-bend. So the truck is only wrong against EVERY stretch of the line it stands beside.
+const UT_BEND_M    = 20    // m from the truck to a stretch it stands beside
+const UT_BEND_ARC  = 60    // m of line looked along, either way of the truck's place on it
+const UT_ROAD_M    = 12    // m off the line: past this the truck is on a pad or in a field, going no way along the road yet
 // DEC-287: the wrong-way flag feeds the HUD alert (main.js); the 3D U-turn arrow is gone.
 // Mission start (DEC-287, DEC-297): ONE fixed arrow (DEC-303: laid flat on the road like a painted one, so it reads from any side) STAND_BEHIND m BEHIND the truck's route progress, along the road
 // the other way from the route, pointing down the route: a player facing the wrong way sees it ahead. Gone START_GONE_M away.
@@ -530,7 +535,7 @@ export class GpsSystem {
 
     this._placeChevrons(route, prog.s)
     this._placeArrow(route, prog.s)
-    this._updateWrongWay(route, prog.s)
+    this._updateWrongWay(route, prog, car)
     this._placeStart(route, prog.s, car)
     // FEAT-187: a route flagged noRing (a demolition job's) has no destination circle — its targets wear halos.
     this._placeRing(route, prog.s)
@@ -627,13 +632,20 @@ export class GpsSystem {
     this._arrow.visible = this._arrowMat.opacity > 0.02
   }
 
-  _updateWrongWay (route, s) {
+  _updateWrongWay (route, { s, idx, lat }, car) {
     const f = this._getFwd?.()
-    if (!f || route.length - s < 30 || this._getSpeed?.() < UT_MIN_SPEED) { this._uturn = false; return }   // BUG-332: a parked truck points nowhere in particular
+    if (!f || route.length - s < 30 || lat > UT_ROAD_M || this._getSpeed?.() < UT_MIN_SPEED) { this._uturn = false; return }   // BUG-332: a parked truck points nowhere in particular
     // FEAT-406: the route's direction UNDER the truck, not 8 m on: a route's own 130-160° junction turn read 8 m ahead points
     // against a truck that is driving it correctly.
-    const t = sampleRoute(route, s)
-    const c = f.x * t.dx + f.z * t.dz
+    const { px, pz, cum, n } = route, t = sampleRoute(route, s)
+    let c = f.x * t.dx + f.z * t.dz
+    let i = idx
+    while (i > 0 && s - cum[i] < UT_BEND_ARC) i--
+    for (; i < n - 1 && cum[i] - s < UT_BEND_ARC; i++) {
+      if (Math.hypot(px[i] - car.x, pz[i] - car.z) > UT_BEND_M) continue
+      const d = _unit(px[i + 1] - px[i], pz[i + 1] - pz[i])
+      if (d) c = Math.max(c, f.x * d.x + f.z * d.z)
+    }
     this._uturn = c < UT_ON || (this._uturn && c < UT_OFF)
   }
 
