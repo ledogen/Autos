@@ -38,7 +38,7 @@
 //   node test/autoplay.mjs --hours=8                          a night: a new world every 2 h
 //   node test/autoplay.mjs --hours=8 --world-h=1 --seed=123   the first world pinned, then random ones
 //   node test/autoplay.mjs --playtest --minutes=60 --jobs --needs --fake-audio   FEAT-400: a new player's first hour, captured (below)
-// Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --fastjob=<preset>|none [--fastjob-n=3] (ONE courier job driven by that preset; under --playtest touge and the 2nd by default) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33) --needs (FEAT-393 stage 2: fuel, food and sleep are real; off until proven) --jobs (stage 3: take and deliver board jobs; wants --needs, else the wallet is granted)
+// Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --fastjob=<preset>|none [--fastjob-n=2] (the first plain job, courier or fragile, and every N-th after it is driven by that preset; touge by default under --playtest) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33) --needs (FEAT-393 stage 2: fuel, food and sleep are real; off until proven) --jobs (stage 3: take and deliver board jobs; wants --needs, else the wallet is granted)
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -50,7 +50,7 @@ import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, c
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
-import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, preSkipStep, closeStall, frameWaits, keyToPress, cardStopsDrive, cardTurns, flatFrame, choreWords, withBtnSig, tutorialOnlyFill, stallWatch, clock, STALL_M, towAllowed, clickAgain, driveStep, loopGuard, LOOP_MAX, LOOP_ROUNDS, onPad, lineReversed, lineBehind, stillReading, PUMP_REACH_M, keyNamed, noteSeen, seatHolds } from './lib/playtest.mjs'
+import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, preSkipStep, closeStall, frameWaits, keyToPress, cardStopsDrive, cardTurns, flatFrame, choreWords, withBtnSig, tutorialOnlyFill, stallWatch, clock, STALL_M, towAllowed, clickAgain, driveStep, loopGuard, LOOP_MAX, LOOP_ROUNDS, onPad, lineReversed, lineBehind, stillReading, PUMP_REACH_M, keyNamed, noteSeen, seatHolds, sayKey } from './lib/playtest.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -65,8 +65,9 @@ const DRIVER_ARG = arg('driver', null)
 const DRIVER = DRIVER_ARG === null ? null : DRIVER_ARG === 'default' ? { ...DEFAULT_DRIVER } : PRESETS[DRIVER_ARG] ? { ...PRESETS[DRIVER_ARG] }
   : /^[\d.]+,[\d.]+$/.test(DRIVER_ARG) ? { skill: +DRIVER_ARG.split(',')[0], pace: +DRIVER_ARG.split(',')[1] } : (console.error(`--driver=${DRIVER_ARG}: default | ${Object.keys(PRESETS).join(' | ')} | <skill>,<pace>`), process.exit(2))
 const DRV = DRIVER ? driverOf(DRIVER) : null
-// --fastjob=<preset> (run 2 fix 15): ONE job (the --fastjob-n=3rd taken, default 3) is driven by that preset (touge: a full deed and a B card on film); every other job keeps --driver / --pace.
-const FASTJOB = arg('fastjob', PLAYTEST ? 'touge' : null), FAST = FASTJOB && FASTJOB !== 'none' ? (PRESETS[FASTJOB] ? { ...PRESETS[FASTJOB] } : (console.error(`--fastjob=${FASTJOB}: ${Object.keys(PRESETS).join(' | ')}`), process.exit(2))) : null, FASTN = +arg('fastjob-n', PLAYTEST ? 2 : 3)   // 12-22 fix 10: a playtest drives its 2nd courier so by default (three of three couriers came in at 0.92 to 1.03 of par); --fastjob=none switches it off
+// --fastjob=<preset> (run 2 fix 15, lane H5): the first plain job (courier or fragile) and every --fastjob-n-th after it (2 = alternate) are driven by that preset (touge: a full deed and a B card on film); every other job keeps --driver / --pace.
+// The preset and not a higher --pace: the standard driver corners at 0.71 of the grip already and touge at 0.78; it gains by using the whole road, the throttle and the brakes.
+const FASTJOB = arg('fastjob', PLAYTEST ? 'touge' : null), FAST = FASTJOB && FASTJOB !== 'none' ? (PRESETS[FASTJOB] ? { ...PRESETS[FASTJOB] } : (console.error(`--fastjob=${FASTJOB}: ${Object.keys(PRESETS).join(' | ')}`), process.exit(2))) : null, FASTN = +arg('fastjob-n', 2)   // 12-22 fix 10; --fastjob=none switches it off
 /** FEAT-416: playtest frames are 960 px wide whatever the viewport (the readers' image budget); the layout sees the real viewport. */
 const FRAME_CLIP = () => { if (!PLAYTEST) return {}; const [w, h] = WINDOW.split(',').map(Number); return { clip: { x: 0, y: 0, width: w, height: h, scale: 960 / w } } }
 const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window', PLAYTEST ? '1440,900' : '1045,700')   // playtest: a 1440 x 900 laptop viewport, frames shrunk to 960 px (FEAT-416: a 960 px viewport at UI 100 % made the HUD look enormous)   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
@@ -174,7 +175,7 @@ const PAGE = (seed) => String.raw`(async () => {
       push = A.limp && !A.slow && c.throttle > 0.2 && Math.hypot(v.velocity.x, v.velocity.z) < 2 ? push + dt : Math.max(0, push - dt)
       if (push > 0 && c.throttle > 0) c.throttle = c.throttleDemand = Math.max(c.throttle, Math.min(1, push / 2))
       if (push > 10 && !c.trouble) c.trouble = 'stuck limping'
-      if (A.slow) { c.throttle = 0; c.brake = 1; c.hand = false } else if (A.job?.pass && A.off && Math.hypot(v.velocity.x, v.velocity.z) > JB.RAM_OFF_MS) { c.throttle = 0; c.brake = 0.3 } return c }
+      if (A.slow) { c.throttle = 0; c.brake = 1; c.hand = false } else if (A.job?.pass && Math.hypot(v.velocity.x, v.velocity.z) > A.ramV) { c.throttle = 0; c.brake = 0.3 } return c }
   }
   AD._off = function (why) { A.lastAp = this._ap; A.lastRoute = this._route; off0.call(this, why) }   // keep the driver that gave up (its resume() is the reseat pose) and its route
 
@@ -394,13 +395,13 @@ const PAGE = (seed) => String.raw`(async () => {
       const h0 = d.fedLeftH(); b.click(); await wait(300)
       if (d.fedLeftH() <= h0) { key('Tab', 'Tab'); return 'eating ' + f.id + ' did not feed' }
       ate++
-      if (d.fedLeftH() >= (JOBS && !A.job ? NP.NEED.preJobFillH : NP.NEED.fedLeftH)) break   // run 3 fix 11: one meal at a time (a second back to back overfilled the hold and spoiled); run 5c fix 3: between jobs, fill to the job's length
+      if (d.fedLeftH() >= NP.NEED.fedLeftH) break   // run 3 fix 11, lane H5: one item, then the need is read again (two loaves went down under "You are nearly full")
     }
     if (document.getElementById('inv-screen').classList.contains('open')) key('Tab', 'Tab')
     await cu(() => !document.getElementById('inv-screen').classList.contains('open'), 2000)
     return ate ? null : 'nothing eaten'
   }
-  const buyFood = async (want = 8) => {   // want: the hours of food to stack (run 2 fix 6: a day's worth in one stop, between jobs)   // the general store: park, the cheapest-per-satiety edible rows, stow, checkout
+  const buyFood = async () => { const want = NP.NEED.stockH - NP.foodAboardH(foods())   // the hours of food to add (run 2 fix 6: one stop, between jobs)   // the general store: park, the cheapest-per-satiety edible rows, stow, checkout
     const c = nearest(window.__poi().list().filter(q => q.type === 'generalStore' && !q.hidden))
     if (!c) return 'no general store in the region'
     await seatAt(c)
@@ -413,7 +414,7 @@ const PAGE = (seed) => String.raw`(async () => {
     let sat = 0, spent = 0, openSlot = null   // run 5d fix 1: the row stays open after a stow; clicking it again shut it (one loaf a stop, 14 in the hour)
     for (let k = 0; k < 12 && sat < want; k++) {
       // a day's stock never spends more than half the wallet
-      const b = NP.pickFoodRow(rows(), (want > 8 ? 0.5 : 1) * econ.money - spent, NP.NEED.minFreshH)   // run 3 fix 1: pure and self-checked (test/lib/autoplay-needs.mjs)
+      const b = NP.pickFoodRow(rows(), (econ.money > 8 ? 0.5 : 1) * econ.money - spent, NP.NEED.minFreshH)   // run 3 fix 1: pure and self-checked (test/lib/autoplay-needs.mjs)
       if (!b) break
       if (NP.rowNeedsOpen(openSlot, b.r.dataset.slot)) { b.r.click(); await wait(NP.NEED.shelfMs) }   // the row open on the shelf a moment, then the buy
       const st = document.querySelector('#svc-screen .sv-kids [data-act=stow]')
@@ -426,7 +427,7 @@ const PAGE = (seed) => String.raw`(async () => {
     return foods().length ? null : 'checkout left no food in the bag'
   }
   const chEat = async () => {
-    if (!foods().length) { if (A.job) return 'no food in the bag and a job in hand (the shop waits for the next gap between jobs)'; const w = await buyFood(NP.NEED.stockH); if (w) return w }   // run 2 fixes 5, 6: no shop trip with a job in hand
+    if (!foods().length) { if (A.job) return 'no food in the bag and a job in hand (the shop waits for the next gap between jobs)'; const w = await buyFood(); if (w) return w }   // run 2 fixes 5, 6: no shop trip with a job in hand
     else { await halt(); if (!await park(() => vs.parked)) return 'could not park to eat' }
     return await eatBag()
   }
@@ -524,9 +525,11 @@ const PAGE = (seed) => String.raw`(async () => {
     const co = q('[data-act=checkout]:not([disabled])')
     if (!co) { key('Escape', 'Escape'); await cu(() => !open(), 2000); return 'nothing affordable in the cart for ' + ids.join(', ') }
     co.click(); await wait(800)
-    key('Escape', 'Escape'); await cu(() => !open(), 2000)
     const left = NP.wornParts(Object.fromEntries(Object.keys(NP.NEED.wearAt).map(id => [id, D.get(id)])), {}, 0)
-    A.did = 'mended ' + (ids.filter(id => !left.includes(id)).join(', ') || 'nothing') + ' (worn: ' + ids.join(', ') + ')'
+    const up = PT && !A.upgraded && econ.money >= NP.NEED.upgrade$ ? await buyUpgrade() : null   // lane H5: in the shop anyway
+    if (q('[data-act=discard]')) { q('[data-act=discard]').click(); await wait(300) }
+    key('Escape', 'Escape'); await cu(() => !open(), 2000)
+    A.did = 'mended ' + (ids.filter(id => !left.includes(id)).join(', ') || 'nothing') + ' (worn: ' + ids.join(', ') + ')' + (up ? '; ' + up : '')
     return NP.mended(ids, left) ? null : 'the shop mended none of ' + ids.join(', ')   // run 5d fix 2: by the part, not the count
   }
   const chFlat = async () => {
@@ -573,7 +576,7 @@ const PAGE = (seed) => String.raw`(async () => {
     const clear = () => !document.getElementById('midnight-card')?.classList.contains('on') && !document.getElementById('camp-fade')?.classList.contains('on')
     await cu(clear, 8000)
     document.getElementById('cp-sleep').click(); await wait(300)
-    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, A.job && (needState().dropM ?? 1e9) < NP.NEED.bedM ? 1 : NP.sleepHours(window.__day().clockH(), NP.NEED, e0, site ? 2 : 1))); sl.dispatchEvent(new Event('input')); await wait(300)   // run 5c fix 5: the drop is near: the least sleep that gets there
+    const sl = document.getElementById('cp-hours'); sl.value = String(Math.min(+sl.max || 8, A.job && (needState().dropM ?? 1e9) < NP.NEED.bedM ? 1 : (!A.job && NP.napHours(A.napPar, e0, window.__day().clockH(), site ? 2 : 1)) || NP.sleepHours(window.__day().clockH(), NP.NEED, e0, site ? 2 : 1))); sl.dispatchEvent(new Event('input')); await wait(300)   // run 5c fix 5: the drop is near: the least sleep that gets there
     const go = document.getElementById('cp-sleep-go')
     if (!go || go.disabled) return 'the sleep button is disabled'
     go.click()
@@ -598,7 +601,7 @@ const PAGE = (seed) => String.raw`(async () => {
     let why = null; A.did = null
     const pose = A.job && kind !== 'eat' ? { x: vs.position.x, z: vs.position.z, h: heading() } : null   // a chore is travel-free: a job in hand resumes from where it stood
     try { why = await { fuel: chFuel, eat: chEat, sleep: chSleep, service: chServiceOrWear }[kind]() } catch (e) { why = 'threw: ' + e.message }
-    if (kind === 'sleep') A.sleepFirst = false
+    if (kind === 'sleep') A.sleepFirst = false, A.napPar = null
     A.ch.push({ t, kind, ok: !why, did: A.did ?? undefined, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined })
     const fl = fails[kind] ??= { n: 0, until: 0 }; fl.n = why ? fl.n + 1 : 0; fl.until = Date.now() + NP.NEED.benchedMs
     choreAfter = Date.now() + (why ? 120000 : 20000)   // a failed chore waits two minutes before it is tried again
@@ -642,17 +645,23 @@ const PAGE = (seed) => String.raw`(async () => {
   const MS = () => window.__mission()
   const ruleSkipped = new Set()   // run 5j item 12: offer ids the rule read and does not take (a fetch, a long haul): a giver whose offers are all these is not seated at again
   const givers = () => { const b = window.__cargo().board, now = window.__day().clockH()
-    const live = q => b.offers(q.id, now).filter(o => !ruleSkipped.has(o.id)).map(o => b.spec(o)?.family), want = f => JB.JOB.must.includes(f) && !tookFam.has(f)
-    return window.__map2d()._getPois().filter(q => q.jobs && q.park && !q.hidden && !q.drop && q.type !== 'expeditionCamp' && live(q).some(f => JB.JOB.families.includes(f))).map(q => ({ q, want: live(q).some(want) })) }
+    const live = q => b.offers(q.id, now).filter(o => !ruleSkipped.has(o.id)).map(o => b.spec(o)).filter(Boolean).map(sp => ({ family: sp.family, kind: JB.jobKind({ ...sp, fetch: sp.shape === 'fetch' }) }))
+    return window.__map2d()._getPois().filter(q => q.jobs && q.park && !q.hidden && !q.drop && q.type !== 'expeditionCamp' && live(q).some(f => JB.JOB.families.includes(f.family))).map(q => ({ q, want: live(q).some(f => JB.wantKind(f.kind, tookFam)) })) }
   const card = () => { const m = MS(), mi = m.mission, sp = m.offer && window.__cargo().board.spec(m.offer), t = document.getElementById('mp-body').textContent
     const pay = /Pays\s*\$([\d,.]+)\s*[–-]\s*\$([\d,.]+)/.exec(t), num = x => +x.replace(/,/g, '')
     return { id: m.offer?.id, family: sp?.family, passenger: !!sp?.passenger, ts: sp?.thresholdScale ?? 1, noDeed: sp?.deeds === 'none', fetch: !!mi?.fetch, km: (mi?.distance ?? 0) / 1000, parS: mi?.par ?? null, payBase: pay ? num(pay[1]) : null, payMax: pay ? num(pay[2]) : null } }
   const closeCards = async () => { for (let i = 0; i < 4 && (vis('mp-accept') || vis('svc-screen')); i++) { key('Escape', 'Escape'); await wait(400) } }
-  const modSeen = new Set(), framedOffers = new Set(), tookFam = new Set(), seenGivers = new Set(), visitedGivers = new Set(), skipGiver = new Map(), said = new Set()   // FEAT-400: giver id → skipped until (wall ms); one finding per giver
+  const modSeen = new Set(), framedOffers = new Set(), tookFam = new Set(), seenGivers = new Set(), visitedGivers = new Set(), skipGiver = new Map(), said = new Set()
+  // The way of a running job, dense: the priced route itself (a pickup's or a multi-drop's current leg), each segment's centreline every 4 m, heights off the deck; the map line only if it has none.
+  const routeOf = m => { const mi = m.guideRoute?.() ?? m.mission, rs = road(), top = p => ({ x: p.x, y: rs.sampleRoadTopY(p.x, p.z) ?? 0, z: p.z })
+    const dense = (mi.segments ?? []).flatMap(g => { const n = Math.max(1, Math.ceil(Math.abs(g.s1 - g.s0) / 4)); return Array.from({ length: n + 1 }, (_, j) => top(g.centerline.pointAt(g.s0 + (g.s1 - g.s0) * j / n))) })
+    return dense.length >= 2 ? dense : (m.markers()?.poly ?? mi.poly ?? []).map(top) }
+  const napFirst = () => { if (A.napPar == null) return false; A.sleepFirst = true; A.missN = 0; skipGiver.clear(); return true }   // lane H5: the boards are read, and what is there needs more energy: sleep (a nap when it is early: chSleep)
+  // FEAT-400: giver id → skipped until (wall ms); one finding per giver
   const takeJob = async () => {   // → { why, took, dark? }
     { const di = Math.floor((window.__day().clockH() - 5) / 24); if (A.skipDay !== di) { A.skipDay = di; skipGiver.clear() } }   // run 5d fix 3: a new daylight day forgets the givers skipped before it
     const gv = givers(), gs = gv.map(g => g.q), pg = JB.pickGiver(gv.map(({ q: g, want }) => ({ id: g.id, want, d: Math.hypot(g.x - vs.position.x, g.z - vs.position.z) })), skipGiver, Date.now(), visitedGivers), q = pg && gs.find(g => g.id === pg.id)
-    if (!q) { A.jb.push({ k: 'read', found: false }); return { why: null } }
+    if (!q) { napFirst(); A.jb.push({ k: 'read', found: false }); return { why: null } }
     visitedGivers.add(q.id)   // 12-22 fix 8
     await seatAt(q)
     if (!await park(() => vis('svc-screen') || vis('mp-accept'))) return { why: 'parking at ' + q.type + ' opened no card' }
@@ -661,7 +670,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (!vis('mp-accept') || m.state !== 'offer') { await closeCards(); return { why: 'no offers card at ' + q.type } }
     const cands = [], n = m.offers.length
     for (let i = 0; i < n && m.state === 'offer'; i++) {
-      const cd = card(); cands.push(cd); if (!JB.ruleOk(cd)) ruleSkipped.add(cd.id)
+      const cd = card(); cands.push(cd); if (!JB.ruleOk(cd, JB.JOB, tookFam)) ruleSkipped.add(cd.id)
       if (PT && cd.id != null && !framedOffers.has(cd.id)) {   // run 5g fix 9: every offer card is framed once (the demolition and payroll offers went unseen), and one modifier's "+" is opened on film (what a hover does: .nav-rest)
         framedOffers.add(cd.id); await frame('an offer: ' + (cd.family ?? '?') + ' ' + cd.km.toFixed(1) + ' km', 500, 900)
         // run 5j item 8: the opened text must show: a style rule opens every NEW modifier's detail (a class on the node did not survive the card's redraw: a ring and no text), once per trait
@@ -675,21 +684,28 @@ const PAGE = (seed) => String.raw`(async () => {
       document.getElementById('mp-next').click(); await wait(250)
     }
     // Run 5a fix 6: a job whose par outruns the energy or the light left is not taken; short of energy, sleep first (the next poll), never skip the giver for it.
-    const dd = window.__day(), foodH = NP ? dd.fedLeftH() + NP.foodAboardH(foods()) : 0, fits = c => !NP || NP.jobFits(c.parS, dd.energyH(), dd.clockH(), NP.NEED, foodH)   // run 5c fix 3: nor a job longer than the food aboard
+    const dd = window.__day(), foodH = NP ? dd.fedLeftH() + NP.foodAboardH(foods()) : 0, miss = c => NP ? NP.jobMiss(c.parS, dd.energyH(), dd.clockH(), NP.NEED, foodH) : null, fits = c => !miss(c)   // run 5c fix 3: nor a job longer than the food aboard
     let pick = JB.pickJob(cands.filter(fits), JB.JOB, tookFam)
-    if (FAST) pick = JB.plainForFast(pick, cands.filter(fits), A.nTaken ?? 0, FASTN, JB.JOB, tookFam)   // run 5g fix 15: the fast drive goes to a courier at thresholdScale 1, never the IMPATIENT one
-    if (!pick && NP) { const w = JB.pickJob(cands, JB.JOB, tookFam); if (w && NP.jobMissIsEnergy(w.parS, dd.energyH()) && dd.energyH() < NP.NEED.fullEnergyH - 1) { A.sleepFirst = true; A.jb.push({ k: 'read', found: true, takeable: false, sleepFirst: true }); A.tl.push('left the ' + q.type + ' board: a job is there but its par outruns the energy (' + dd.energyH().toFixed(1) + ' h); sleep first'); await closeCards(); return { why: null } } }
+    if (FAST) pick = JB.plainForFast(pick, cands.filter(fits), A.nTaken ?? 0, FASTN, JB.JOB, tookFam)   // run 5g fix 15: the fast drive goes to a job at thresholdScale 1 or looser, never the IMPATIENT one
+    if (!pick && NP) { const w = JB.pickJob(cands, JB.JOB, tookFam); if (w && NP.jobMissIsEnergy(w.parS, dd.energyH()) && dd.energyH() < NP.NEED.fullEnergyH - 1) {
+      // lane H5: another giver may have a shorter one: two more are read before the sleep
+      A.napPar = Math.min(A.napPar ?? Infinity, w.parS); skipGiver.set(q.id, Date.now() + 300000)
+      const more = (A.missN = (A.missN ?? 0) + 1) < 3 && gs.some(g => !((skipGiver.get(g.id) ?? 0) > Date.now()))
+      if (!more) napFirst()
+      A.jb.push({ k: 'read', found: true, takeable: false, sleepFirst: !more }); A.tl.push('left the ' + q.type + ' board: a job is there but its par outruns the energy (' + dd.energyH().toFixed(1) + ' h); ' + (more ? 'another board is read for a shorter one' : 'sleep first')); await closeCards(); return { why: null, more } } }
     A.jb.push({ k: 'read', found: cands.length > 0, takeable: !!pick })
-    if (pick && JB.holdForDeed(pick, q.id, gs.filter(g => g.id !== q.id && !((skipGiver.get(g.id) ?? 0) > Date.now())).map(g => g.id), seenGivers)) {   // run 2 fix 10: a deed across givers
-      skipGiver.set(q.id, Date.now() + 300000); A.tl.push('left the ' + q.type + ' board: a deed here is held for another giver'); await closeCards(); return { why: null, more: true }
+    if (pick && JB.holdForDeed(pick, q.id, gs.filter(g => g.id !== q.id && !((skipGiver.get(g.id) ?? 0) > Date.now())).map(g => g.id), seenGivers, tookFam)) {   // run 2 fix 10: a deed across givers
+      skipGiver.set(q.id, Date.now() + 300000); A.tl.push('left the ' + q.type + ' board: a deed here is held for another giver' + (JB.jobKind(pick) === 'demolition' ? ' (one demolition job is done: the next board is read first)' : '')); await closeCards(); return { why: null, more: true }
     }
-    if (pick) { seenGivers.clear(); tookFam.add(JB.jobKind(pick)); A.sleepFirst = false }
+    if (pick) { seenGivers.clear(); tookFam.add(JB.jobKind(pick)); A.sleepFirst = false; A.napPar = null; A.missN = 0 }
     if (!pick && NP && NP.untilDawnH(dd.clockH()) > 0) { A.tl.push('left the ' + q.type + ' board: nothing takeable and it is dark for ' + NP.untilDawnH(dd.clockH()).toFixed(1) + ' h; the truck waits'); await closeCards(); return { why: null, dark: NP.untilDawnH(dd.clockH()) } }   // run 5d fix 3: dark: no skip, no roaming; the truck waits parked for daylight (startJob)
+    const left = c => JB.jobKind(c) + ' ' + c.km.toFixed(1) + ' km: ' + (JB.ruleMiss(c, JB.JOB, tookFam) ?? { energy: 'longer than the energy left', light: 'it would end in the dark', food: 'longer than the food aboard' }[miss(c)] ?? 'no reason found')   // lane H5: the real reason, per offer
     if (!pick) {   // nothing takeable here: this giver is left alone for a while and the next one is read (not this card every 120 s)
       skipGiver.set(q.id, Date.now() + JB.JOB.skipGiverS * 1000)
-      A.tl.push('left the ' + q.type + ' board: ' + (cands.length ? 'none of its ' + cands.length + ' offers is takeable (' + cands.map(c => (c.fetch ? 'pickup' : c.family) + ' ' + c.km.toFixed(1) + ' km').join(', ') + '; it takes ' + JB.JOB.families.join(', ') + ' of ' + JB.JOB.minKm + ' to ' + JB.JOB.maxKm + ' km, no pickups, that fit the energy, food and light)' : 'no offers'))   // run 5i fix 3
-      if (cands.length && !said.has(q.id)) { said.add(q.id); hk('a job here the harness can take', cands.map(c => (c.fetch ? 'a pickup' : c.family) + ' ' + c.km.toFixed(1) + ' km').join(', ') + ' (it takes ' + JB.JOB.families.join(', ') + ' of ' + JB.JOB.minKm + ' to ' + JB.JOB.maxKm + ' km, no pickups); the giver is skipped') }
-      await closeCards(); return { why: null, more: givers().some(g => !((skipGiver.get(g.q.id) ?? 0) > Date.now())) }
+      A.tl.push('left the ' + q.type + ' board: ' + (cands.length ? 'none of its ' + cands.length + ' offers is takeable (' + cands.map(left).join(', ') + ')' : 'no offers'))   // run 5i fix 3
+      if (cands.length && !said.has(q.id)) { said.add(q.id); hk('a job here the harness can take', cands.map(left).join(', ') + '; the giver is skipped') }
+      const more = givers().some(g => !((skipGiver.get(g.q.id) ?? 0) > Date.now())); if (!more) napFirst()
+      await closeCards(); return { why: null, more }
     }
     for (let i = 0; i <= m.offers.length && m.offer?.id !== pick.id; i++) { document.getElementById('mp-next').click(); await wait(250) }
     const acc = document.getElementById('mp-accept')
@@ -702,11 +718,9 @@ const PAGE = (seed) => String.raw`(async () => {
     // read flat to the driver (the climb rule never lifted the pace's 0.64 cap: first gear at the converter's stall, 13 km/h up
     // 24 %) and a 19.5 m hairpin was a polygon whose chords cut off the inside of the deck. So: the priced route itself, each
     // segment's centreline every 4 m, heights off the deck (the surface the truck drives); the map line only if it has none.
-    const mi = m.mission, rs = road(), top = p => ({ x: p.x, y: rs.sampleRoadTopY(p.x, p.z) ?? 0, z: p.z })
-    const dense = (mi.segments ?? []).flatMap(g => { const n = Math.max(1, Math.ceil(Math.abs(g.s1 - g.s0) / 4)); return Array.from({ length: n + 1 }, (_, j) => top(g.centerline.pointAt(g.s0 + (g.s1 - g.s0) * j / n))) })
-    const poly = dense.length >= 2 ? dense : (m.markers()?.poly ?? mi.poly ?? []).map(top)
+    const mi = m.mission, poly = routeOf(m)
     if (poly.length < 2) return { why: 'the job has no route line', took: pick }
-    { const fp = JB.fastPick(pick.family, A.nTaken ?? 0, FASTN); A.nTaken = fp.n; A.fast = !!FAST && fp.fast }   // run 2 fix 15: this one job is driven by the --fastjob preset
+    { const fp = JB.fastPick(pick, A.nTaken ?? 0, FASTN); A.nTaken = fp.n; A.fast = !!FAST && fp.fast }   // run 2 fix 15: this job is driven by the --fastjob preset
     A.job = { poi: q.type, family: pick.family, site: pick.family === 'demolition', pass: 0, base: poly, id: pick.id, dueH: mi.dueH ?? null, t0: Date.now(), km: pick.km, parS: pick.parS, money0 }
     A.jb.push({ k: 'take', fast: A.fast, t: Date.now(), id: pick.id, family: pick.family, poi: q.type, km: +pick.km.toFixed(2), parS: Math.round(pick.parS ?? 0), payBase: pick.payBase, payMax: pick.payMax,
       thresholds: mi.terms?.thresholds ?? null, tier: mi.terms?.payTier ?? null, dueH: mi.dueH ?? null, clockH: +window.__day().clockH().toFixed(2), money0 })
@@ -715,13 +729,37 @@ const PAGE = (seed) => String.raw`(async () => {
     { const sp = JB.seatOn(poly); await window.__teleport(sp.x, sp.z, sp.h); await wait(1500) }   // run 4 fix 11: on the route 10 m in, nose along it (the first point left the pavement at 8 km/h)
     return { why: null, took: pick }
   }
+  // Lane H5: one look at the expedition camp a run, after the first job (Katie names it, the map shows it, no reader ever saw it). Its card opens if it has one; it is framed and closed.
+  const campVisit = async () => {
+    const c = window.__poi().list().find(q => q.type === 'expeditionCamp' && q.park && !q.hidden)
+    if (!c) return
+    await seatAt(c); await park(() => vs.parked); await frame('the expedition camp', 1500, 2500)
+    for (let i = 0; i < 10 && (window.__openMenus?.() ?? []).length; i++) { tidy(); await wait(300) }
+    await closeCards()
+  }
+  // Lane H5: the end of a pickup's way out (or a multi-drop's stop): into its marked spot, the brake, and the next leg's way.
+  const legStop = async () => {
+    const m = MS(), id = m.pickupPoiId(), q = window.__poi().list().find(p => p.id === id)
+    A.mode = 'chore'; await stopAI()
+    if (!q?.park) return endJob('no marked spot at the pickup')
+    A.tl.push('pulled into the marked spot at the ' + q.type + ' (the pickup); the Driving AI cannot steer into a parking box')
+    const s = window.__towSeat({ ...q, pumpZones: null }); await window.__teleport(s.x, s.z, s.heading); await wait(1500)
+    await frame('at the pickup', 300)
+    if (!await park(() => m.pickupPoiId() !== id)) return endJob('parking at the pickup did not take')
+    await frame('picked up', 500)
+    A.jobPoly = routeOf(m)
+    const sp = JB.seatOn(A.jobPoly); await window.__teleport(sp.x, sp.z, sp.h); await wait(1500)
+    if (vs.parked) await tap(' ', 'Space')
+    await resume()
+  }
   const startJob = async () => {
     const t = Date.now(); A.mode = 'chore'; await stopAI()
     let r
     if (NEEDS && NP.foodAboardH(foods()) < NP.NEED.stockH / 2   /* run 5h: stacks count by n */ && econ.money >= NP.NEED.minMeal$ * 3) {   // run 2 fix 6: the day's food in one stop, between jobs
-      let why; try { why = await buyFood(NP.NEED.stockH) } catch (e) { why = 'threw: ' + e.message }
+      let why; try { why = await buyFood() } catch (e) { why = 'threw: ' + e.message }
       A.ch.push({ t, kind: 'stock', ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined }); if (vs.parked) await tap(' ', 'Space')
     }
+    if (PT && A.nDone && !A.campSeen) { A.campSeen = true; try { await campVisit() } catch (e) { A.tl.push('the visit to the expedition camp threw: ' + e.message) } }
     try { r = await takeJob() } catch (e) { r = { why: 'threw: ' + e.message } }
     if (r.why) A.jb.push({ k: 'fail', t, id: A.job?.id ?? null, why: r.why })
     if (r.why && A.job) A.job = null, A.jobPoly = null
@@ -739,7 +777,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const endJob = async why => {   // why null = delivered
     const t = Date.now(), j = A.job, m = MS(); A.mode = 'chore'; await stopAI()
     try {
-      if (!why) { const r = m.result ?? {}; A.jb.push({ k: 'done', fast: A.fast, family: j.family, t, id: j.id, grade: r.letter, elapsedS: Math.round(r.elapsed ?? 0), parS: Math.round(r.par ?? j.parS ?? 0), payout: r.payout ?? 0, tip: r.tip ?? 0, points: r.points ?? 0, money1: +econ.money.toFixed(2) }) }
+      if (!why) { A.nDone = (A.nDone ?? 0) + 1; const r = m.result ?? {}; A.jb.push({ k: 'done', fast: A.fast, family: j.family, t, id: j.id, grade: r.letter, elapsedS: Math.round(r.elapsed ?? 0), parS: Math.round(r.par ?? j.parS ?? 0), payout: r.payout ?? 0, tip: r.tip ?? 0, points: r.points ?? 0, money1: +econ.money.toFixed(2) }) }
       else {
         A.jb.push({ k: 'fail', t, id: j.id, why })
         if (m.state !== 'done') {
@@ -763,7 +801,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (A.job.pass >= JB.JOB.ramPasses) return endJob('abandoned: ' + left.length + ' of ' + of + ' targets still stand after ' + A.job.pass + ' passes')
     A.mode = 'chore'; await stopAI()
     const L = JB.ramLine(A.job.base, left, A.job.pass % 2 ? -1 : 1)
-    A.jobPoly = L.line; A.job.pass++
+    A.jobPoly = L.line; A.job.offs = L.off; A.job.pass++
     if (A.job.pass === 1) await heldFrame('the demolition site', 300)
     A.tl.push('demolition pass ' + A.job.pass + ' starts: ' + (of - left.length) + ' of ' + of + ' already down, this drive goes through ' + L.aimed + ' of the ' + left.length + ' standing' + (A.job.pass > 1 ? ' (a seat turned the truck round for it)' : ''))
     if (vs.parked) await tap(' ', 'Space')
@@ -778,6 +816,7 @@ const PAGE = (seed) => String.raw`(async () => {
       if (why !== undefined) { if (m.mission?.failed && m.state !== 'done') hk('that a destroyed load means park and abandon', 'the top line read "CARGO DESTROYED · park and clean up"; the job box does not say what cleaning up is'); endJob(why) }
       else if (!m.isOnJob()) { A.job = null; A.jobPoly = null; A.jb.push({ k: 'fail', t: Date.now(), id: null, why: 'job gone (state ' + m.state + ')' }) }
       else if (A.job.site && JB.ramDue(A.job, A.jobPoly, siteLeft(), { x: vs.position.x, z: vs.position.z, v: spd() })) ramPass().catch(e => { A.jb.push({ k: 'fail', t: Date.now(), id: null, why: 'ramPass threw: ' + e.message }); resume() })
+      else if (m.pickupPoiId() && Math.hypot(A.jobPoly.at(-1).x - vs.position.x, A.jobPoly.at(-1).z - vs.position.z) < 40) legStop().catch(e => { A.jb.push({ k: 'fail', t: Date.now(), id: A.job?.id ?? null, why: 'legStop threw: ' + e.message }); A.job = null; A.jobPoly = null; resume() })
       return
     }
     if (!AD.on || Date.now() < jobAfter || Date.now() < choreAfter) return
@@ -867,7 +906,7 @@ const PAGE = (seed) => String.raw`(async () => {
     if (NEEDS || JOBS || PT) needsTick(n)
     if (JOBS) jobTick(n)
     const p = vs.position, q = vs.quaternion, v = vs.velocity
-    A.off = A.q.length ? A.q.at(-1).w === 2 : A.off
+    A.ramV = A.job?.pass ? Math.min(A.q.at(-1)?.w === 2 ? JB.RAM_OFF_MS : Infinity, JB.ramCap(A.jobPoly ?? [], A.job.offs ?? [], p.x, p.z)) : Infinity   // lane H5: slow before the wheels leave the pavement
     if (A.mode === 'drive' && AD.on) A.droveM += Math.hypot(v.x, v.z) * 0.1
     const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y)), fl = Math.hypot(fx, fz) || 1
     const fy = 2 * (q.w * q.x - q.y * q.z)
@@ -1048,6 +1087,7 @@ const PT_PAGE = () => String.raw`(async () => {
     S.campSite = !!g && g.inZone && g.withinTether && g.flat && !!g.pad
     S.prompt = shown('poi-prompt') ? tx(byId('poi-prompt')) : S.campSite ? tx(byId('camp-prompt-text')) : null   // run 4 fix 5: the camp box is a prompt too
     S.toast = TOASTS.filter(shown).map(id => tx(byId(id))).filter(Boolean).join(' | ') || null
+    S.say = shown('say-toast') ? { text: tx(byId('say-toast')), keys: [...byId('say-toast').querySelectorAll('.keycap')].filter(vis).map(tx) } : null
     S.pump = !!byId('pump-display')?.classList.contains('on')
     S.offer = shown('mission-panel') && window.__mission?.()?.state === 'offer'
     S.seated = Date.now() - (window.__ptSeatAt ?? 0) < 2000 || !pt.ground()
@@ -1190,6 +1230,7 @@ function ptSession (out) {
   writeFileSync(join(out, 'store.md'), 'A game where you drive a truck around.\n')
   const tl = createTimeline({ write: l => appendFileSync(join(out, 'timeline.jsonl'), l + '\n') })
   const tally = { hiddenKnowledge: 0, assists: 0, stuckS: 0, tutorialS: null, tutorialHow: null, tutorialKm: 0, tutorialDriveS: 0, km: 0, driveS: 0 }   // km: driven while the harness reads (a teleport's jump is not)
+  const sayT = {}   // lane H5: the toast's key (sayKey)
   let client = null, js = null, prev = null, lastObs = 0, lastFrame = 0, loadAt = null, widthOk = null
   const hkSeen = new Set()
   const shot = async (why, S, extra = {}) => {
@@ -1217,6 +1258,12 @@ function ptSession (out) {
     // Each read: the sounds onto the timeline, the load span, and a frame when the screen changed or 15 s went by.
     async observe (S) {
       if (S.sounds?.length) tl.sound(S.sounds)
+      const say = sayKey(S, sayT)
+      if (say) {   // lane H5: "turn on your headlights with L": framed, then pressed (the tunnels were black on film)
+        await shot('toast', S); const k = keyOf(say)
+        for (const type of ['keyDown', 'keyUp']) { await client.cmd('Input.dispatchKeyEvent', { type, key: k.key, code: k.code, windowsVirtualKeyCode: k.vk }); await sleep(80) }
+        tl.input(inWords({ do: 'key', label: say })); tl.line({ ev: 'input', why: 'the toast names this key: ' + (S.say?.text ?? '') }, S)
+      }
       if (S.pos && prev?.pos) { const d = Math.hypot(S.pos[0] - prev.pos[0], S.pos[1] - prev.pos[1]); if (d < 60) tally.km += d / 1000; tally.driveS += driveStep(d, (Date.now() - lastObs) / 1000) }
       lastObs = Date.now()
       if (S.marks.dlg && S.marks.dlg !== prev?.marks.dlg && /Ring ring ring/.test(S.dlg.text)) tl.sound(['phone ring (synthesized)'])
@@ -1512,7 +1559,7 @@ async function ptTutorial (client, ctl, pt, end) {
 
 // Free roam under --playtest: the screen read twice a second (frames, sounds, spans) while the page's chores play.
 async function ptIdle (js, pt, ms) { const t = Date.now() + ms; while (Date.now() < t) { await sleep(500); try { await pt.observe(await js('window.__pt.read()')) } catch {} } }
-const jobWords = j => (j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card; one freight and one demolition job a run come first, then a deed-offering one, then the best pay per km)`
+const jobWords = j => (j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card; a plain job first, then one freight, one demolition and one pickup job a run, then a deed-offering one, then the best pay per km)`
   : j.k === 'done' ? `${j.family === 'demolition' ? 'knocked them all down' : 'delivered it'}, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`) + (j.fast ? ` [driven by the FAST preset (--fastjob=${FASTJOB}), not the standard driver: run 3 fix 19]` : '')
 
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────

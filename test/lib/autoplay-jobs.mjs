@@ -2,12 +2,12 @@
 // logs them. PURE: no browser, no files, no Node imports, so test/autoplay.mjs loads it in Node (the recorder) and in the page
 // (pickJob, via Vite) alike. `node test/lib/autoplay-jobs.mjs` runs the self-check.
 
-/** Knobs, not rulings. No pickup park (fetch), no haul stock, no paper tour. */
+/** Knobs, not rulings. No haul stock, no paper tour. */
 export const JOB = {
   // Freight and fragile loads are handed over strapped at accept (main.js _loadFreight), so they ride the delivery flow. Demolition (12-22 fix 7) is driven to its site like
   // a delivery, then rammed: ramLine below bends the line through the targets, pass after pass, until the last one falls and the game settles it.
   families: ['delivery', 'fragile', 'freight', 'demolition'],
-  must: ['freight', 'demolition'],     // 12-22 fix 7: one of each a run whenever a board offers it (three were skipped), before everything else, deed or no deed
+  must: ['freight', 'demolition', 'pickup'],     // 12-22 fix 7: one of each a run whenever a board offers it (three were skipped), before everything else, deed or no deed; lane H5: after the first plain job; a pickup (out, park, back) once a run only
   variety: ['fragile', 'passenger'],   // a KIND (jobKind) of these not yet taken is taken next, so the readers see each played once (run 5b fix 3). Only a kind on THIS board is preferred.
   ramPasses: 6,      // drives along a demolition site before the job is given up
   ramFromM: 150,     // m before the first target where the ram line takes over from the job's route
@@ -24,22 +24,32 @@ export const JOB = {
  * all of them when none does), then the best base pay per km; the shorter one when pay is unknown.
  */
 /** Run 5b fix 3: the kind of an offer the readers count: a passenger ride is its own kind inside the delivery family. */
-export const jobKind = c => c.passenger ? 'passenger' : c.family
-/** Run 5j item 12: does the rule take this offer at all (family, no fetch, inside the km band)? An offer it does not take is remembered, so its giver is not seated at again. */
-export const ruleOk = (c, th = JOB) => th.families.includes(c.family) && !c.fetch && c.km >= th.minKm && c.km <= th.maxKm
+export const jobKind = c => c.fetch ? 'pickup' : c.passenger ? 'passenger' : c.family
+/** Lane H5: a plain job: one load, one drive, a time grade. The fast driver is for these (PLAIN_KINDS), and a run's first job is one. */
+const PLAIN_KINDS = ['delivery', 'fragile']
+export const isPlain = c => PLAIN_KINDS.includes(jobKind(c))
+/** The kinds the next job should be, for the choice of the giver: a plain one first, then each `must` not yet played. */
+export const wantKind = (kind, taken) => PLAIN_KINDS.some(k => taken.has(k)) ? JOB.must.includes(kind) && !taken.has(kind) : PLAIN_KINDS.includes(kind)
+/** Run 5j item 12: why the rule never takes this offer (null: it does). An offer it does not take is remembered, so its giver is not seated at again. */
+export const ruleMiss = (c, th = JOB, taken = new Set()) => !th.families.includes(c.family) ? 'a kind it does not play' : c.fetch && taken.has('pickup') ? 'one pickup a run' : c.km < th.minKm ? 'too short' : c.km > th.maxKm ? 'too far' : null
+export const ruleOk = (c, th = JOB, taken = new Set()) => ruleMiss(c, th, taken) === null
 export function pickJob (cands, th = JOB, taken = new Set()) {
-  const all = cands.filter(c => ruleOk(c, th))
-  const must = all.filter(c => th.must.includes(jobKind(c)) && !taken.has(jobKind(c)))   // 12-22 fix 7
-  const deeds = must.length ? must : all.some(c => !c.noDeed) ? all.filter(c => !c.noDeed) : all
+  const ok0 = cands.filter(c => ruleOk(c, th, taken)), other = ok0.filter(c => !isRepeat(c, taken)), all = other.length ? other : ok0
+  const plain = PLAIN_KINDS.some(k => taken.has(k)) ? [] : all.filter(isPlain)   // lane H5: the first job is a plain one (driven fast, fastPick), so a B and a whole deed are on film early
+  const must = plain.length ? [] : all.filter(c => th.must.includes(jobKind(c)) && !taken.has(jobKind(c)))   // 12-22 fix 7
+  const pool = plain.length ? plain : all
+  const deeds = must.length ? must : pool.some(c => !c.noDeed) ? pool.filter(c => !c.noDeed) : pool
   const fresh = deeds.filter(c => th.variety.includes(jobKind(c)) && !taken.has(jobKind(c)))   // run 2 fix 9
   const ok = fresh.length ? fresh : deeds
   const score = c => c.payBase != null ? c.payBase / c.km : -c.km * 1e-3
   return ok.reduce((b, c) => !b || score(c) > score(b) ? c : b, null)
 }
 
-/** Run 2 fix 10: a pick that earns no deed waits while another giver is still unread this round (`seen`: giver ids read since the last take). */
-export function holdForDeed (pick, giverId, otherIds, seen) {
-  if (!pick || !pick.noDeed || JOB.must.includes(jobKind(pick))) return false
+/** Lane H5: a second demolition job (the same task, the same D: two readers would have quit on it). */
+const isRepeat = (c, taken) => jobKind(c) === 'demolition' && taken.has('demolition')
+/** Run 2 fix 10: a pick that earns no deed, or a second demolition job, waits while another giver is still unread this round (`seen`: giver ids read since the last take). */
+export function holdForDeed (pick, giverId, otherIds, seen, taken = new Set()) {
+  if (!pick || (!isRepeat(pick, taken) && (!pick.noDeed || JOB.must.includes(jobKind(pick))))) return false
   seen.add(giverId)
   return otherIds.some(id => !seen.has(id))
 }
@@ -52,10 +62,20 @@ export function pickGiver (list, skip, now, visited = new Set()) {
 }
 
 // ── 12-22 fix 7: the demolition drive ──
-/** The driver on the ram line: slow, on the line itself (no lane of its own). The drivers' other settings do not apply. */
-export const RAM_DRIVER = { vMax: 9, kLat: 0.35, kBrake: 0.3, keepRight: false }
+/** The driver on the ram line: on the line itself (no lane of its own). The drivers' other settings do not apply. Lane H5: 13 m/s (29 mph) on the pavement, was 9: 135 s for 11 drums. */
+export const RAM_DRIVER = { vMax: 13, kLat: 0.5, kBrake: 0.4, keepRight: false }
 /** Off the pavement it slows to this (10 mph): at a steady 20 mph a bank at the shoulder popped a half-worn tire (12-22). A drum falls to a nudge (src/demolition.js smashMoveM 0.3 m). */
 export const RAM_OFF_MS = 4.5
+/** Lane H5: ...and it is down to that BEFORE the wheels leave the pavement: the speed (m/s) allowed at (x, z) on a pass. off: ramLine's metres off the centreline, per point of the line. */
+const RAM_EDGE_M = 4, RAM_SLOW = 2   // m off the centreline where the outer wheels reach the deck's edge (5 m, half a track 0.75); m/s2 of the light brake that sheds the speed
+export function ramCap (line, off, x, z) {
+  let k = 0; for (let i = 1; i < line.length; i++) if (Math.hypot(line[i].x - x, line[i].z - z) < Math.hypot(line[k].x - x, line[k].z - z)) k = i
+  for (let i = k, d = 0; i < line.length && d < 60; i++) {
+    if (off[i] > RAM_EDGE_M) return Math.sqrt(RAM_OFF_MS ** 2 + 2 * RAM_SLOW * Math.max(0, d - 3))   // 3 m: the front axle is ahead of the middle
+    if (i + 1 < line.length) d += Math.hypot(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z)
+  }
+  return Infinity
+}
 const cum = poly => { const s = [0]; for (let i = 1; i < poly.length; i++) s.push(s[i - 1] + Math.hypot(poly[i].x - poly[i - 1].x, poly[i].z - poly[i - 1].z)); return s }
 /** Where (x, z) sits on a line: { s: arc of the nearest point, lat: m to its right, len: the line's length }. */
 export function onLine (poly, x, z) {
@@ -69,19 +89,19 @@ export function onLine (poly, x, z) {
 }
 const RAM = { rampM: 32, inM: 0.2, padM: 200, outM: 40 }   // m over which the line leaves the road and comes back; m short of a target's middle the truck's own middle passes (its wheels stay on the shoulder); m of line before and after
 /** One pass along the site: the road's centreline `base` ([{ x, y, z }]) bent through the standing targets ([{ x, z }]), backward for dir −1. A target on the other shoulder
- *  too close after the last one aimed at (the truck cannot cross in time) is left for the next pass. → { line, aimed } */
+ *  too close after the last one aimed at (the truck cannot cross in time) is left for the next pass. → { line, off: m off the centreline per point, aimed } */
 export function ramLine (base, targets, dir = 1) {
   const S = cum(base), T = targets.map(q => onLine(base, q.x, q.z)).sort((a, b) => dir * (a.s - b.s)), aim = []
   for (const q of T) { const p = aim.at(-1); if (!p || Math.sign(p.lat) === Math.sign(q.lat) || Math.abs(q.s - p.s) >= 2 * RAM.rampM) aim.push(q) }
-  if (!aim.length) return { line: [], aimed: 0 }
+  if (!aim.length) return { line: [], off: [], aimed: 0 }
   const lo = Math.min(...aim.map(q => q.s)) - (dir > 0 ? RAM.padM : RAM.outM), hi = Math.max(...aim.map(q => q.s)) + (dir > 0 ? RAM.outM : RAM.padM)
   const off = s => { let o = 0; for (const q of aim) { const u = Math.max(0, 1 - Math.abs(s - q.s) / RAM.rampM), v = Math.sign(q.lat) * Math.max(0, Math.abs(q.lat) - RAM.inM) * u * u * (3 - 2 * u); if (Math.abs(v) > Math.abs(o)) o = v } return o }
-  const line = base.flatMap((p, i) => {
+  const offs = [], line = base.flatMap((p, i) => {
     if (S[i] < lo || S[i] > hi) return []
     const a = base[Math.max(0, i - 1)], b = base[Math.min(base.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, o = off(S[i])
-    return [{ x: p.x - (b.z - a.z) / l * o, y: p.y, z: p.z + (b.x - a.x) / l * o }]
+    offs.push(Math.abs(o)); return [{ x: p.x - (b.z - a.z) / l * o, y: p.y, z: p.z + (b.x - a.x) / l * o }]
   })
-  return { line: dir > 0 ? line : line.reverse(), aimed: aim.length }
+  return { line: dir > 0 ? line : line.reverse(), off: dir > 0 ? offs : offs.reverse(), aimed: aim.length }
 }
 /** When the next pass starts: before the first one, ramFromM short of the nearest target along the job's route; after it, at the pass's own end, or stopped within 30 m of it (the Driving AI stops up to 25 m short of a line's end, then turns round). `pos` { x, z, v }. */
 export function ramDue (job, line, targets, pos, th = JOB) {
@@ -126,9 +146,9 @@ export function createJobsRec ({ emit = () => {} } = {}) {
   return { read, take, done, fail, summary }
 }
 
-/** Run 4 fix 8: the fast preset goes to the FASTN-th COURIER job (family delivery), not the FASTN-th job of any kind (a fragile one broke 27 s in).
- *  → { n: the courier count after this job, fast } */
-export const fastPick = (family, nCourier, fastN) => { const n = nCourier + (family === 'delivery' ? 1 : 0); return { n, fast: family === 'delivery' && n === fastN } }
+/** Lane H5: the fast preset drives the first PLAIN job (courier or fragile) and every fastN-th after it (2 = alternate), the standard driver the others. An IMPATIENT one (rank times
+ *  tighter: ts < 1) is never the fast one and does not use the turn up. → { n: the plain jobs counted so far, fast } */
+export const fastPick = (pick, nPlain, fastN) => { const due = nPlain % fastN === 0, fast = isPlain(pick) && due && (pick.ts ?? 1) >= 1; return { n: nPlain + (isPlain(pick) && (fast || !due) ? 1 : 0), fast } }
 /** Run 4 fix 9: why the job in hand ends now (null = delivered), or undefined while it runs. A destroyed/lost load ("CARGO DESTROYED · park and clean up")
  *  ends it at once: park and abandon, not four minutes of a dead job. `j`: { towed, state, result, mission, onJob, ageMs }. */
 export function jobEndWhy (j) {
@@ -139,16 +159,21 @@ export function jobEndWhy (j) {
   if (!j.onJob) return undefined
   if (j.ageMs > 25 * 60000) return 'abandoned: no arrival in 25 min'
 }
-/** Run 4 fix 11: the seat for a job's start: `aheadM` along the route (not on its first point, which can be the door's apron), facing `lookM` further on. → { x, z, h } */
+/** Run 4 fix 11: the seat for a job's start: `aheadM` along the route (not on its first point, which can be the door's apron), facing `lookM` further on. → { x, z, h }
+ *  Lane H5: never where the route passes within 8 m the other way (it leaves and comes back over itself: the game's line then takes the first pass, and says "Wrong way"). */
 export function seatOn (poly, aheadM = 10, lookM = 8) {
   const at = (from, m) => { let k = from, s = 0; while (k < poly.length - 1 && s < m) { s += Math.hypot(poly[k + 1].x - poly[k].x, poly[k + 1].z - poly[k].z); k++ } return k }
-  const a = at(0, aheadM), b = at(a, lookM), A = poly[a], B = poly[b === a ? Math.min(a + 1, poly.length - 1) : b]
+  const back = a => { const n = poly.length - 1, d = i => ({ x: poly[Math.min(i + 1, n)].x - poly[Math.min(i, n - 1)].x, z: poly[Math.min(i + 1, n)].z - poly[Math.min(i, n - 1)].z }), da = d(a)
+    return poly.slice(0, at(a, 40)).some((p, i) => { const di = d(i); return Math.hypot(p.x - poly[a].x, p.z - poly[a].z) < 8 && di.x * da.x + di.z * da.z < 0 }) }
+  const a0 = at(0, aheadM); let a = a0; while (a < poly.length - 2 && back(a)) a++
+  if (a >= poly.length - 2) a = a0
+  const b = at(a, lookM), A = poly[a], B = poly[b === a ? Math.min(a + 1, poly.length - 1) : b]
   return { x: A.x, z: A.z, h: Math.atan2(-(B.x - A.x), -(B.z - A.z)) }
 }
 
-/** Run 5g fix 15 (5h fix 7): the fast preset's job (the FASTN-th courier) must be a plain one (rank-time scale 1): an IMPATIENT job (lines 10 % tighter) got C twice and no B/A/S courier is on film.
- *  → the pick itself, or the best plain courier among `cands` ({ ts: thresholdScale }), or null (none: this board does not host the fast job). */
-export const plainForFast = (pick, cands, nTaken, fastN, th = JOB, took = new Set()) => !pick || !fastPick(pick.family, nTaken, fastN).fast || (pick.ts ?? 1) === 1 ? pick : pickJob(cands.filter(c => (c.ts ?? 1) === 1), th, took)
+/** Run 5g fix 15 (5h fix 7): with the fast driver's turn up, an IMPATIENT pick (rank times 10 % tighter: C twice) gives way to the best plain offer on the board that is not.
+ *  Lane H5: when there is none, the pick is taken all the same, by the standard driver (a $22 job was refused for it). */
+export const plainForFast = (pick, cands, nPlain, fastN, th = JOB, took = new Set()) => !pick || !isPlain(pick) || nPlain % fastN || (pick.ts ?? 1) >= 1 ? pick : pickJob(cands.filter(c => isPlain(c) && (c.ts ?? 1) >= 1), th, took) ?? pick
 
 // ── self-check ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.mjs') && import.meta.url.endsWith('autoplay-jobs.mjs')) {
@@ -167,7 +192,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   R.done({ t: 4, id: 'j1', grade: 'A', elapsedS: 100, parS: 120, payout: 11, tip: 1, points: 5 }); R.fail({ t: 5, id: 'j2', why: 'expired' }); R.fail({ t: 6, id: null, why: 'no card' })
   const s = R.summary()
   const fc = [c({ id: 'imp', ts: 0.9, payBase: 20 }), c({ id: 'plain', payBase: 5 })]
-  const okPlain = plainForFast(fc[0], fc, 2, 3)?.id === 'plain' && plainForFast(fc[0], fc, 0, 3)?.id === 'imp' && plainForFast(fc[0], [fc[0]], 2, 3) === null && plainForFast(fc[1], fc, 2, 3)?.id === 'plain'   // run 5g fix 15: only the fast slot swaps
+  const okPlain = plainForFast(fc[0], fc, 2, 2)?.id === 'plain' && plainForFast(fc[0], fc, 1, 2)?.id === 'imp' && plainForFast(fc[0], [fc[0]], 0, 2)?.id === 'imp' && !fastPick(fc[0], 0, 2).fast && plainForFast(fc[1], fc, 0, 2)?.id === 'plain'   // run 5g fix 15: only the fast slot swaps; lane H5: with nothing to swap to, the job is taken by the standard driver
   const R2 = createJobsRec(); R2.take({ t: 1, id: 'x', family: 'fragile', km: 1 }); R2.take({ t: 1, id: 'y', family: 'delivery', km: 1 }); R2.done({ t: 2, id: 'x', grade: 'S' }); R2.done({ t: 2, id: 'y', grade: 'C' })
   const s2 = R2.summary(), okGrades = s2.fragileGrades.S === 1 && s2.grades.C === 1 && s2.grades.S === undefined   // run 5g fix 22
   const tk = pickJob([c({ id: 'p', payBase: 50 }), c({ id: 'fr', family: 'fragile', payBase: 5 }), c({ id: 'dm', family: 'demolition', payBase: 6 })], JOB, new Set(['fragile']))
@@ -180,16 +205,25 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
     s.taken === 3 && s.delivered === 1 && s.failed === 2 && s.failWhy.expired === 1 && s.failWhy['no card'] === 1 && s.payout === 11 && s.km === 2 && s.payPerKm === 5.5 &&
     s.medianRatio === 0.83 && s.grades.A === 1 && s.board.reads === 3 && s.board.empty === 1 && s.board.nothingTakeable === 1 && ev.length === 6 && ev.filter(e => e.kind === 'fail').length === 2
   // run 4 fixes 8, 9, 11, each against its own failure mode
-  const f = [['fragile', 0], ['delivery', 0], ['fragile', 1], ['delivery', 1], ['delivery', 2]].map(([fam, n]) => fastPick(fam, n, 3))
-  const okFast = !f[0].fast && !f[1].fast && !f[2].fast && !f[3].fast && f[4].fast && f[4].n === 3 && !fastPick('fragile', 2, 3).fast   // the 3rd job of any kind (fragile) is not it
+  // lane H5: demolition, courier, IMPATIENT courier, fragile, freight, courier, fragile, passenger: the plain ones go fast, standard, fast; the first one is fast; an IMPATIENT one leaves the turn up
+  let nF = 0; const fSeq = [{ family: 'demolition' }, {}, { ts: 0.9 }, { family: 'fragile' }, { family: 'freight' }, { ts: 0.9 }, { ts: 1.1 }, { passenger: true }, { family: 'fragile' }].map(o => { const r = fastPick(c(o), nF, 2); nF = r.n; return r.fast ? 'F' : '.' }).join('')
+  const okFast = fSeq === '.F.F..F..' && nF === 6
+  // lane H5: a run's first job is a plain one, the musts come after it; a pickup once a run; a second demolition job only when nothing else is there, and only after the other givers are read
+  const h5 = [c({ id: 'dm', family: 'demolition', payBase: 60 }), c({ id: 'p', payBase: 5 }), c({ id: 'pu', fetch: true, payBase: 9 })], T = (...k) => new Set(k)
+  const okFirst = pickJob(h5)?.id === 'p' && pickJob(h5, JOB, T('delivery'))?.id === 'dm' && pickJob(h5, JOB, T('delivery', 'demolition'))?.id === 'pu' && pickJob(h5, JOB, T('delivery', 'demolition', 'pickup'))?.id === 'p' && pickJob([h5[0]], JOB, T('demolition'))?.id === 'dm' &&
+    holdForDeed(h5[0], 'g1', ['g2'], new Set(), T('demolition')) && !holdForDeed(h5[0], 'g1', [], new Set(), T('demolition')) && !holdForDeed(h5[0], 'g1', ['g2'], new Set()) && wantKind('delivery', T()) && !wantKind('demolition', T()) && wantKind('demolition', T('fragile')) && !wantKind('demolition', T('fragile', 'demolition')) &&
+    ruleMiss(h5[2], JOB, T('pickup')) === 'one pickup a run' && ruleMiss(c({ km: 12 })) === 'too far' && ruleMiss(c()) === null
   const run = { onJob: true, ageMs: 1, state: 'running', mission: {} }
   const okEnd = jobEndWhy(run) === undefined && /cargo destroyed/.test(jobEndWhy({ ...run, mission: { failed: true } })) && jobEndWhy({ ...run, state: 'done', result: {} }) === null && jobEndWhy({ ...run, state: 'done', result: { expired: true } }) === 'expired' && jobEndWhy({ ...run, towed: true }) === 'towed' && jobEndWhy({ ...run, ageMs: 26 * 60000 }) !== undefined
   const poly = [{ x: 0, z: 0 }, { x: 0, z: -3 }, { x: 0, z: -12 }, { x: 0, z: -30 }, { x: 20, z: -30 }], sp = seatOn(poly)
-  const okSeat = sp.z === -12 && Math.abs(sp.h) < 1e-9 && seatOn([{ x: 0, z: 0 }, { x: 5, z: 0 }]).x === 5   // 10 m on, nose along -Z (heading 0); a short line still seats
-  const okRule = ruleOk(c()) && !ruleOk(c({ fetch: true })) && !ruleOk(c({ km: 12 })) && ruleOk(c({ family: 'freight' })) && ruleOk(c({ family: 'demolition' })) && !ruleOk(c({ family: 'haul' })) && pickJob([c({ fetch: true })]) === null   // run 5j item 12
+  // lane H5: a start that runs 14 m out and comes back over itself: the seat is past the start, on the way out for good
+  const oab = [...[0, 4, 8, 12, 14].map(x => ({ x, z: 0 })), ...[12, 8, 4, 0, -4, -8, -12, -16, -20, -40, -60].map(x => ({ x, z: 0.1 }))], so = seatOn(oab)
+  const okBack = so.x <= -8 && so.x >= -16 && Math.abs(so.h - Math.PI / 2) < 0.1
+  const okSeat = okBack && sp.z === -12 && Math.abs(sp.h) < 1e-9 && seatOn([{ x: 0, z: 0 }, { x: 5, z: 0 }]).x === 5   // 10 m on, nose along -Z (heading 0); a short line still seats
+  const okRule = ruleOk(c()) && ruleOk(c({ fetch: true })) && !ruleOk(c({ fetch: true }), JOB, new Set(['pickup'])) && !ruleOk(c({ km: 12 })) && ruleOk(c({ family: 'freight' })) && ruleOk(c({ family: 'demolition' })) && !ruleOk(c({ family: 'haul' })) && pickJob([c({ fetch: true })], JOB, new Set(['pickup'])) === null   // run 5j item 12
   // 12-22 fix 7: freight and demolition once each, over a richer courier and over the deed rule; taken, the courier is back; a no-deed freight job is not held for another giver
   const mb = [c({ id: 'p', payBase: 50 }), c({ id: 'f', family: 'freight', payBase: 5, noDeed: true })]
-  const okMust = pickJob(mb)?.id === 'f' && pickJob(mb, JOB, new Set(['freight']))?.id === 'p' && !holdForDeed(mb[1], 'g1', ['g2'], new Set())
+  const okMust = pickJob(mb, JOB, new Set(['delivery']))?.id === 'f' && pickJob(mb, JOB, new Set(['freight']))?.id === 'p' && !holdForDeed(mb[1], 'g1', ['g2'], new Set())
   // 12-22 fix 8: unvisited before nearest, a wanted kind before both; all visited: the nearest
   const gv = [{ id: 'near', d: 100 }, { id: 'new', d: 900 }, { id: 'want', d: 2000, want: true }], pg = v => pickGiver(gv, new Map(), 0, new Set(v))?.id
   const okGiver = pg(['near']) === 'want' && pg(['near', 'want']) === 'new' && pg(['near', 'want', 'new']) === 'near' && pickGiver(gv, new Map([['want', 9]]), 0, new Set(['near'])).id === 'new'
@@ -204,16 +238,19 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   // ...and the game's own driver, on src/autopilot.js's self-check bicycle, really runs the aimed targets down (the body 1.66 m wide, 4.6 m long), pass after pass until none stands, and each pass ends where ramDue sees it
   const { createAutopilot, makeRoute } = await import('../../src/autopilot.js'), car = { wheelbase: 2.85, maxSteerAngle: 0.52, speedSteerRef: 15, frictionCoeff: 0.8, pacejkaD: 1, roadHalfWidth: 5 }
   const bend = Array.from({ length: 251 }, (_, i) => ({ x: i * 4, y: 0, z: 60 * Math.sin(i * 4 / 160) }))   // R > 400 m sweeps under the bends of the line
+  let vOff = 0, vOn = 0, T1 = 0   // lane H5: the fastest with the wheels off the pavement, the fastest anywhere, the seconds
   const run1 = road1 => {
     const at = (s, lat) => { let i = 0; while (onLine(road1, road1[i].x, road1[i].z).s < s) i++; const a = road1[i], b = road1[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z); return { x: a.x - (b.z - a.z) / l * lat, z: a.z + (b.x - a.x) / l * lat } }
     let left = [[300, 6.25], [303, 6.25], [340, -6.25], [500, -6.25], [650, 6.25], [900, -6.25]].map(q => at(...q)), pass = 0
     for (; left.length && pass < 4; pass++) {
-      const { line } = ramLine(road1, left, pass % 2 ? -1 : 1), A = line[0], B = line[1]
+      const { line, off } = ramLine(road1, left, pass % 2 ? -1 : 1), A = line[0], B = line[1]
       let h = Math.atan2(-(B.x - A.x), -(B.z - A.z)), x = A.x, z = A.z, v = 0, st = 0, due = false
       const ap = createAutopilot({ car, route: makeRoute([{ points: line }], () => 0.5, { x, z, dir: { x: B.x - A.x, z: B.z - A.z } }), ...RAM_DRIVER }); ap.locate({ x, z })
       for (let t = 0; t < 240 && !(due = ramDue({ pass: 1 }, line, [{ x: 0, z: 0 }], { x, z, v }) && t > 5); t += 1 / 60) {
         const c = ap.step({ position: { x, y: 0, z }, velocity: { x: -Math.sin(h) * v, y: 0, z: -Math.cos(h) * v }, quaternion: { x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) } }, 1 / 60)
         if (c.trouble) break
+        const cap = ramCap(line, off, x, z); if (v > cap) { c.throttle = 0; c.brake = 0.3 }
+        T1 += 1 / 60; if (off[line.reduce((b, p, i) => Math.hypot(p.x - x, p.z - z) < Math.hypot(line[b].x - x, line[b].z - z) ? i : b, 0)] > 4.5) vOff = Math.max(vOff, v); vOn = Math.max(vOn, v)
         st += Math.max(-2 / 60, Math.min(2 / 60, c.steer - st))
         v = Math.max(-3, Math.min(40, v + (c.hand ? -Math.sign(v) * Math.min(7, Math.abs(v) * 60) : c.brake > 0 ? (v > 0.556 ? -7 : -2.5) * c.brake : 4 * c.throttle) / 60))
         h += v * Math.tan(st) / car.wheelbase / 60; x -= Math.sin(h) * v / 60; z -= Math.cos(h) * v / 60
@@ -223,9 +260,9 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
     }
     return left.length ? left.length + ' still stand: ' + JSON.stringify(left.map(q => { const L = ramLine(road1, left).line; return { on: onLine(road1, q.x, q.z), miss: onLine(L, q.x, q.z) } })) : pass
   }
-  const ram = [run1(rd), run1(bend)], okDrive = ram.every(p => p === 2)
-  if (!okDrive) console.log('the ram drive:', ram)
-  const oks = { okDrive, okFast, okEnd, okSeat, okGrades, okPlain, okRule, okMust, okGiver, okRam, okDue }
+  const ram = [run1(rd), run1(bend)], okDrive = ram.every(p => p === 2) && vOff < 5.5 && vOn > 11
+  if (!okDrive) console.log('the ram drive:', ram, { vOff, vOn, T1 })
+  const oks = { okDrive, okFirst, okFast, okEnd, okSeat, okGrades, okPlain, okRule, okMust, okGiver, okRam, okDue }
   if (Object.values(oks).some(v => !v)) { console.log('FAIL', oks); process.exit(1) }
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }

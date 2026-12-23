@@ -10,15 +10,14 @@ export const NEED = {
   minMeal$: 2,      // less money than this and no food aboard: the meal cannot be bought (a finding, not a chore)
   minFuel$: 3,      // likewise for a pump
   minWear$: 10,     // 12-22 fix 9: a worn tire (about $7), a filter or an oil change is mended from this wallet up
-  upgrade$: 40,     // 12-22 fix 9: one upgrade a run, bought between jobs once the wallet holds this...
-  upgradeKeep$: 20, // ...and leaves this much (a tank, a day's food)
-  upgradeAgainMs: 1200000, // a shelf with no upgrade in reach: looked at again after this
+  upgrade$: 30,     // 12-22 fix 9: one upgrade a run, bought between jobs once the wallet holds this (lane H5: was 40, the wallet peaked at $38.31; the cheapest power part is $9)...
+  upgradeKeep$: 20, // ...and leaves this much: a 2 km tow ($10 + $2/km) and a tire ($7)
+  upgradeAgainMs: 600000, // a shelf with no upgrade in reach: looked at again after this
   patch$: 5, tire$: 10, wheel$: 20,   // a flat: about what the auto shop asks per corner (data/parts.js: a patch 5; a tire 5 to 8 and a wheel, each + 2 of labor)
   limpMs: 8,        // m/s on a flat (29 km/h): the tire is gone after 27800 m2/s of v2 dt (DAMAGE_PARAMS.durFlatTire), so about 3.5 km of limping
   minService$: 20,  // an oil change costs a few dollars: below this the visit is not tried
   jobFedLeftH: 2,   // run 5a fix 2 made this 0 (a mid-job stop runs the rank clock: seven of them in run 5a); run 5j item 2: 2 again, the bag opens while rolling, and 0 ate at 0.04 h left with the HUD red "hungry"
-  preJobFedH: 2,    // run 5a fix 2 (7), run 5g fix 11 (2: peckish): BETWEEN jobs (jobs mode) eat under this many hours left; the meal then fills to preJobFillH, so a whole job still fits
-  preJobFillH: 8,   // run 5c fix 3: a meal between jobs fills the hold to this (a 6.7 h par ran out of food mid-job on a 5 h loaf); the cap is 12
+  preJobFedH: 2,    // run 5a fix 2 (7), run 5g fix 11 (2: peckish): BETWEEN jobs (jobs mode) eat under this many hours left
   minFreshH: 16,    // run 5c fix 6: food bought has at least this long to spoil when a row like it exists (a salad has 12 h)
   dayLengthSec: 1440, // DAY_PARAMS.dayLengthSec: 1 s of par = 1 game minute (a par is REAL seconds: run 5c fix 4 read it as game seconds)
   preJobFuelFrac: 0.4, // run 5a fix 3: likewise the pump: between jobs, below this share (a job in hand refuels only at jobFuelFrac)
@@ -34,7 +33,7 @@ export const NEED = {
   fullEnergyH: 16,  // DAY_PARAMS.fullEnergyH: a full tank of energy (run 4 fix 12)
   dinnerBelowH: 3,  // run 4 fix 15: the dinner invitation is accepted only with under this many hours of food left
   wakeH: 6,         // the morning a dusk sleep runs to
-  stockH: 24,       // run 2 fix 6: hours of food bought in one stop between jobs (a day's)
+  stockH: 15,       // run 2 fix 6: hours of food kept aboard, topped up in one stop between jobs (lane H5: was 24 on top of what was there: ten loaves in half an hour)
   poiReachM: 60,    // run 5i fix 1: a camp site nearer than this to a POI's park spot hides the tent icon (the poi prompt answers first)
   bedM: 2000,       // run 5c fix 5 (was 250, run 2 fix 4): a job's drop nearer than this is delivered before sleeping (13 h asleep 1.1 km from the drop lost the rank)
   benchAfter: 2,    // run 3 fix 8: this many failures of one chore in a row bench it...
@@ -80,8 +79,9 @@ export const strayHunt = ({ row, on, panel }) => !!row && !!on && !panel
 export const rowNeedsOpen = (openSlot, slot) => openSlot == null || openSlot !== slot
 /** Run 5d fix 2: the shop rows ({ price, text }) that could mend a worn part, cheapest first, within the budget. The caller opens each until one has a fit button. */
 export const wearRows = (rows, id, budget) => rows.filter(r => (id === 'airFilter' ? /filter/i : /^wheel/.test(id) ? /wheel/i : /tire/i).test(r.text) && r.price <= budget).sort((a, b) => a.price - b.price)
-/** 12-22 fix 9: the shelf rows ({ id, price }) that are an upgrade (a sport part; never one odd tire or wheel) the wallet can take, the dearest first. PARTS: data/parts.js. */
-export const upgradeRows = (rows, PARTS, money, th = NEED) => rows.filter(r => { const p = PARTS[r.id]; return p && !p.stock && p.family === 'sport' && !['tire', 'wheel'].includes(p.slot) && r.price <= money - th.upgradeKeep$ }).sort((a, b) => b.price - a.price)
+/** 12-22 fix 9: the shelf rows ({ id, price }) that are an upgrade (a sport part; never one odd tire or wheel) the wallet can take, the dearest first. PARTS: data/parts.js. Lane H5: a power part before the others (the one a player feels). */
+const POWER = ['intake', 'cams', 'exhaust', 'induction', 'chip', 'flywheel']
+export const upgradeRows = (rows, PARTS, money, th = NEED) => rows.filter(r => { const p = PARTS[r.id]; return p && !p.stock && p.family === 'sport' && !['tire', 'wheel'].includes(p.slot) && r.price <= money - th.upgradeKeep$ }).sort((a, b) => POWER.includes(PARTS[b.id].slot) - POWER.includes(PARTS[a.id].slot) || b.price - a.price)
 /** Run 5d fix 2: a visit worked when any part it came for is no longer worn (not when the COUNT fell: two other tires stayed worn and a real fit read FAILED). */
 export const mended = (ids, left) => ids.some(i => !left.includes(i))
 
@@ -115,9 +115,17 @@ export function needPlan (s, th = NEED) {
 export const parGameH = (parS, th = NEED) => (parS ?? 0) * 24 / th.dayLengthSec
 /** Run 5a fix 6, run 5c fixes 3 and 4: does a job of `parS` real seconds fit the energy, the light and the food left? A job in hand is not stopped for sleep or a meal, so it
  *  is not taken short of any. The par is in game hours (402 s = 6.7 h, which run 5c read as 0.11 h). foodH: hours of food aboard (the hold + the bag), when known. */
-export const jobFits = (parS, energyH, clockH, th = NEED, foodH = null) => {
-  const par = parGameH(parS, th), h = par * th.jobEnergyFit
-  return h <= energyH - th.jobEnergyH && (clockH == null || (hourOf(clockH) >= 5 && hourOf(clockH) + par <= th.jobLateH)) && (foodH == null || par <= foodH)
+export const jobFits = (...a) => jobMiss(...a) === null
+/** Lane H5: ...and what it does not fit: 'energy' | 'light' | 'food', or null (it fits). The board's "left" line says it. */
+export const jobMiss = (parS, energyH, clockH, th = NEED, foodH = null) => {
+  const par = parGameH(parS, th)
+  return par * th.jobEnergyFit > energyH - th.jobEnergyH ? 'energy' : clockH != null && !(hourOf(clockH) >= 5 && hourOf(clockH) + par <= th.jobLateH) ? 'light' : foodH != null && par > foodH ? 'food' : null
+}
+/** Lane H5: the hours to nap so that a job of `parS` fits the energy, when it is then still done by jobLateH; null: no such nap (the night's sleep, sleepHours). rate: energy per hour asleep. */
+export const napHours = (parS, energyH, clockH, rate = 1, th = NEED) => {
+  if (parS == null) return null
+  const par = parGameH(parS, th), h = Math.max(2, Math.ceil((par * th.jobEnergyFit + th.jobEnergyH - energyH) / rate))
+  return h <= 8 && hourOf(clockH) >= 5 && hourOf(clockH) + h + par <= th.jobLateH ? h : null
 }
 /** ...and whether the miss is the energy's (sleep first) rather than the light's (that job is left for another). */
 export const jobMissIsEnergy = (parS, energyH, th = NEED) => parGameH(parS, th) * th.jobEnergyFit > energyH - th.jobEnergyH
@@ -240,8 +248,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
   // 12-22 fixes 2, 3, 9: with a job in hand no shop seat for a meal and no pump above 6 %; before one, the pump at 40 %; one upgrade between jobs with the wallet for it
   const PT = { a: { family: 'sport', slot: 'exhaust' }, b: { family: 'sport', slot: 'brakesFront' }, t: { family: 'sport', slot: 'tire' }, s: { family: 'oem', slot: 'exhaust', stock: true } }
   const ok1222 = plan({ job: true, fedLeftH: 0.5 }) === null && plan({ job: true, fedLeftH: 0.5, hasFood: true }) === 'eat' && plan({ jobs: true, fuelFrac: 0.35 }) === 'fuel' && plan({ jobs: true, job: true, fuelFrac: 0.1 }) === null &&
-    plan({ upgrade: true, money: 69 }) === 'service' && plan({ upgrade: true, money: 30 }) === null && plan({ upgrade: true, money: 69, job: true }) === null && plan({ upgrade: false, money: 69 }) === null && plan({ wear: ['tireRR'], money: 12 }) === 'service' &&
-    upgradeRows([{ id: 'b', price: 8 }, { id: 'a', price: 15 }, { id: 't', price: 15 }, { id: 's', price: 1 }, { id: 'a', price: 60 }, { id: 'x', price: 2 }], PT, 69).map(r => r.price).join() === '15,8'
+    plan({ upgrade: true, money: 69 }) === 'service' && plan({ upgrade: true, money: 29 }) === null && plan({ upgrade: true, money: 31.56 }) === 'service' && plan({ upgrade: true, money: 69, job: true }) === null && plan({ upgrade: false, money: 69 }) === null && plan({ wear: ['tireRR'], money: 12 }) === 'service' &&
+    upgradeRows([{ id: 'b', price: 18 }, { id: 'a', price: 9 }, { id: 'a', price: 15 }, { id: 't', price: 15 }, { id: 's', price: 1 }, { id: 'a', price: 60 }, { id: 'x', price: 2 }], PT, 69).map(r => r.price).join() === '15,9,18' && upgradeRows([{ id: 'a', price: 9 }, { id: 'a', price: 12 }], PT, 31.56).map(r => r.price).join() === '9'
   if (!ok1222) console.log('FAIL\n  12-22 fixes 2, 3, 9')
   // pressUntil: a key that only lands on the 3rd press (a poll behind it), one that never lands, one already satisfied
   let presses = 0, up = false
@@ -269,7 +277,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     jobMissIsEnergy(420, 6) && !jobMissIsEnergy(60, 6) && !jobMissIsEnergy(300, 20) &&
     // run 5c fix 4: the table (par 402 s = 6.7 h) at 16:15 with 5.9 h of energy and 4 h of light is refused (it was taken: par read as 0.11 h); in time and energy it is not; fix 3: nor with 5 h of food
     !jobFits(402, 5.9, 16.25) && parGameH(402) > 6.6 && parGameH(402) < 6.8 && jobFits(402, 12, 8) && !jobFits(402, 12, 8, NEED, 5) && jobFits(402, 12, 8, NEED, 8)   // 4:10 pm + 5 h = past the light but not an energy miss
-  const okFirst = plan({ sleepFirst: true, energyH: 8, clockH: 13 }) === 'sleep' && plan({ sleepFirst: true, energyH: 16, clockH: 7 }) === null && jb({ sleepFirst: true, energyH: 8 }) === null &&
+  // lane H5: why a job does not fit; the nap that makes it fit: 1 pm with 5.6 h for a 402 s job (6.7 h) naps, at 5:15 pm it does not (the night), a 3 h job at 4 h left naps 2 h at a camp's double rate
+  const okNap = jobMiss(420, 6, 9) === 'energy' && jobMiss(60, 6, 20.5) === 'light' && jobMiss(402, 12, 8, NEED, 5) === 'food' && jobMiss(60, 6, 9) === null &&
+    napHours(402, 5.6, 9, 1) === 5 && jobFits(402, 5.6 + 5, 14) && napHours(402, 5.6, 17.25, 2) === null && napHours(180, 4, 12, 2) === 2 && napHours(null, 5, 12) === null && napHours(402, 5.6, 2) === null
+  const okFirst = okNap && plan({ sleepFirst: true, energyH: 8, clockH: 13 }) === 'sleep' && plan({ sleepFirst: true, energyH: 16, clockH: 7 }) === null && jb({ sleepFirst: true, energyH: 8 }) === null &&
     sleepHours(13, NEED, 5) === 8 && sleepHours(13, NEED, 1) === 12 && sleepHours(20, NEED, 6) === 10 && sleepHours(10, NEED, 12.5) === 8   // never the 12 to 14 h of run 5a for a 3 h sleeper
   // run 4 fix 15: fed (4.5 h left, both stays in run 4) declines; hungry stays; any other card's button is accepted
   const okDinner = dinnerChoice('stay for dinner (30 min, −$3.00)', 4.5) === 'decline' && dinnerChoice('stay for dinner (30 min, −$3.00)', 1) === 'accept' && dinnerChoice('continue', 8) === 'accept' && dinnerChoice(undefined, 8) === 'accept'
@@ -344,28 +355,31 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['5b fix 4: a wear shop visit only through the planner', has(/service: chServiceOrWear \}/) && has(/A\.wearTried\[id\] = Date\.now\(\) \+ NP\.NEED\.wearCoolMs/)],
     ['5b fix 1: the line end seats at once', has(/'at the line\\'s end with nothing asked'/)],
     ['5b fix 2: both tutorial returns drain the disarm', has(/await drainDisarm\(\); return skipped/) && has(/await drainDisarm\(\); return 'stuck'/)],
-    ['5c fixes 3 to 6: food-aware fit, fill to the job, the near-drop sleep, eat order, fresh rows', has(/NP\.NEED, foodH\)/) && has(/NEED\.preJobFillH : NP\.NEED\.fedLeftH/) && has(/A\.job && \(needState\(\)\.dropM \?\? 1e9\) < NP\.NEED\.bedM \? 1/) && has(/\.sort\(NP\.eatOrder\)/) && has(/NP\.NEED\.minFreshH\)/)],
+    ['5c fixes 3 to 6: food-aware fit, fill to the job, the near-drop sleep, eat order, fresh rows', has(/NP\.NEED, foodH\)/) && has(/if \(d\.fedLeftH\(\) >= NP\.NEED\.fedLeftH\) break/) && has(/A\.job && \(needState\(\)\.dropM \?\? 1e9\) < NP\.NEED\.bedM \? 1/) && has(/\.sort\(NP\.eatOrder\)/) && has(/NP\.NEED\.minFreshH\)/)],
     ['5c fixes 10, 11: the click is repeated once, a key-only card does not stop the drive', has(/clickAgain\(S\.sig, S2\.sig, a\.i, clickSeen\)/) && has(/cardStopsDrive\(S\.dlg\?\.live \? null : S\.dlg\)/)],
     ['5i fixes 1 to 3: screens closed and POIs avoided before the camp search; a job drive is labelled; every board left says why', has(/await closeCards\(\)   \/\/ run 5i fix 1/) && has(/NP\.clearOfPois\(q\.point, pois, NP\.NEED\.poiReachM\)/) && has(/the AI driving the job route \(/) && has(/board: ' \+ \(cands\.length \? 'none of its '/) && has(/board: nothing takeable and it is dark/) && has(/board: a deed here is held/) && has(/board: a job is there but its par/) && has(/'wear visit: ' \+ ids\.map/) && has(/the camp key was not offered here/) && !has(/'no tent \(camp row hidden\)'/)],
     ['12-22 fix 1: the tutorial\'s seats are drop 0 too', has(/window\.__teleport = \(x, z, h, d = 0, \.\.\.r\) => \{ window\.__ptSeatAt/)],
     ['12-22 fix 4: a drive closes the stall it ends', has(/if \(drive\) \{[^\n]*\n\s*endStall\(S\)/)],
     ['12-22 fix 5: the cards are turned before the Driving AI is let go and in the brake\'s hold, which keeps taking frames', has(/await turnCards\(\)\n\s*await js\('window\.__pt\.lineStop\(\)'\)/) && has(/holdUntil\('S'/) && has(/holdUntil\('Space'/) && has(/if \(cardTurns\(S2\?\.dlg\)\)/)],
     ['12-22 fix 6: the chores say what they did', has(/choreWords\(c\)/) && has(/did: A\.did/) && !has(/CHORE_WORDS/)],
-    ['12-22 fix 7: the ram line drives a demolition site', has(/if \(A\.job\.site && JB\.ramDue\(/) && has(/A\.job\?\.pass \? JB\.RAM_DRIVER/) && has(/A\.job && !A\.job\.pass && A\.mode === 'drive'/)],
+    ['12-22 fix 7: the ram line drives a demolition site', has(/if \(A\.job\.site && JB\.ramDue\(/) && has(/A\.job\?\.pass \? JB\.RAM_DRIVER/) && has(/A\.ramV = A\.job\?\.pass \?/) && has(/A\.job && !A\.job\.pass && A\.mode === 'drive'/)],
     ['12-22 fix 8: the giver pick knows the visited ones', has(/JB\.pickGiver\([^\n]*visitedGivers\)/) && has(/visitedGivers\.add\(q\.id\)/)],
     ['12-22 fix 9: one upgrade a run', has(/NP\.upgradeRows\(/) && has(/A\.upgraded = /) && has(/upgrade: PT && !A\.upgraded/)],
     ['12-22 fix 10: a playtest drives one courier with the touge preset by default', has(/arg\('fastjob', PLAYTEST \? 'touge' : null\)/)],
     ['12-22 fix 11: a frame waits for the ground after a seat', has(/!window\.__pt\.ground\(\)/) && has(/S\.seated = [^\n]*!pt\.ground\(\)/)],
     ['12-22 fix 12: a flat frame is taken again once and the timeline says whether it stayed flat', has(/flatFrame\(buf\.length\)/) && has(/extra\.flat = /)],
     ['12-22 blind spot 12: the seats\' "spawn point set" toast is not shown', has(/#spawn-toast \{ display: none !important \}/)],
+    ['lane H5: a toast\'s key is pressed from the one place that reads the screen in both phases', has(/sayKey\(S, sayT\)/)],
+    ['lane H5: a pickup\'s leg is driven, parked and turned home', has(/m\.pickupPoiId\(\)/) && has(/A\.jobPoly = routeOf\(m\)/)],
+    ['lane H5: the expedition camp is seen once a run', has(/PT && A\.nDone && !A\.campSeen/)],
     ['5j item 3: the run log is saved on a timer too', has(/tDrain - logAt > RUNLOG_EVERY_MS\) \{ logAt = tDrain; await saveRunLog\(\)/)],
     ['5j item 4: a wall-clock jump or a boot failed after frames ends a playtest; a sleep is not a hang', has(/PLAYTEST && napped\.n > nap0\) \{ why = 'the machine slept'; over = true/) && has(/if \(!slept\) status\.hung\+\+/) && has(/\(slept \|\| pt\.tl\.frames > 0\)\) over = true/) && has(/!over\) \{\n    boots\+\+/)],
     ['5j item 14: the tutorial ends when it is decided, its seats are counted', has(/pt\.tally\.tutEndMs \?\?= Date\.now\(\)/) && has(/\(pt\.tally\.tutEndMs \?\? Date\.now\(\) - tutT0\)|\(\(pt\.tally\.tutEndMs \?\? Date\.now\(\)\) - tutT0\)/) && has(/sum\.tutorialSeats = pt\.tally\.seats/)],
     ['5j item 9: the tutorial return waits 3 s for the tent row, the free-roam tick takes it on', has(/DISARM_WAIT_MS = 3000/) && has(/Date\.now\(\) - t0d < DISARM_WAIT_MS/)],
     ['5j item 11: the polls after a seat are tallied apart from driving', has(/postSeat: Date\.now\(\) - \(window\.__ptSeatAt \?\? 0\) < \$\{SEAT_PERF_MS\}/) && has(/const T0 = p\.postSeat \? seatTot : perfTot/) && has(/postSeat: \{ note:/)],
-    ['5j item 12: an offer the rule does not take is remembered and its giver is not seated at again', has(/if \(!JB\.ruleOk\(cd\)\) ruleSkipped\.add\(cd\.id\)/) && has(/filter\(o => !ruleSkipped\.has\(o\.id\)\)/)],
+    ['5j item 12: an offer the rule does not take is remembered and its giver is not seated at again', has(/if \(!JB\.ruleOk\(cd, JB\.JOB, tookFam\)\) ruleSkipped\.add\(cd\.id\)/) && has(/filter\(o => !ruleSkipped\.has\(o\.id\)\)/)],
     ['5j: the stray camp hunt is switched off whether or not the map was opened', has(/if \(!PT \|\| A\.mode !== 'drive' \|\| n % 10 !== 1\) return/)],
-    ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobFits\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
+    ['fix 6: takeJob filters by fit and sets sleepFirst', has(/NP\.jobMiss\(c\.parS/) && has(/A\.sleepFirst = true/) && has(/if \(kind === 'sleep'\) A\.sleepFirst = false/)]].filter(([, v]) => !v)
   if (pin.length) console.log('PIN FAILED:', pin.map(x => x[0]).join('; '))
   const ui = ev.find(e => e.kind === 'fuelFailed')?.ui?.cards?.[0] === 'pump'
   const okPoi = clearOfPois({ x: 100, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && !clearOfPois({ x: 30, z: 0 }, [{ x: 0, z: 0 }], NEED.poiReachM) && clearOfPois({ x: 1, z: 1 }, [], 60)   // run 5i fix 1

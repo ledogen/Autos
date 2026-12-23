@@ -41,6 +41,16 @@ export const KEYS = {
 }
 export const keyOf = label => KEYS[label] ?? (/^[A-Za-z]$/.test(label) ? { key: label.toLowerCase(), code: `Key${label.toUpperCase()}`, vk: label.toUpperCase().charCodeAt(0) } : null)
 
+/** Lane H5: the key a toast names ("turn on your headlights with [L]"), once per showing of it; null: none. S.say: { text, keys } (the game's own word, #say-toast; the first-time tips
+ *  and the "hold M to skip" line are not asks). It waits while a card or a window would take the key, and is kept when the toast has gone by then. `st` is the caller's {}. */
+export function sayKey (S, st) {
+  const t = S.say?.text ?? null
+  if (t && t !== st.last) st.due = S.say.keys.find(k => keyOf(k) && !/^(Space|Enter|Esc)$/.test(k)) ?? null
+  st.last = t
+  if (!st.due || cardTurns(S.dlg) || S.menus?.length || S.screens?.length || S.title || S.loading) return null
+  const k = st.due; st.due = null; return k
+}
+
 /** The keys a card names, in reading order: { label, hold } ("Hold I to turn the key" holds I). Labels that are no key
  *  (a word in the key colour: "Park", "inventory") come back with key: null, so the caller can act on the word. */
 export function keyPlan (text, labels) {
@@ -533,6 +543,10 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   { const shelf = { ...base, prompt: 'park Space to shop', parked: false, strings: ['90 ft Buy peanuts at the gas station'], dlg: { typed: true, waits: true, text: 'Got it? Pick the peanuts off the shelf: ↑ ↓ to the row, Enter to open it, then add to cart.', keys: ['↑', '↓', 'Enter'] } }   // run 5f
     ok(decide(shelf).do === 'park' && decide({ ...shelf, parked: true }).do !== 'park' && decide({ ...shelf, screens: ['svc-screen'] }).do !== 'park', 'run 5f: a shelf card with no shop open and "park … to shop" up parks first; parked or shop open, the keys') }
   ok(decide({ ...base, toast: 'hold I to start the truck', gps: true }).label === 'I', 'the ignition prompt holds I')
+  { const st = {}, on = { text: 'turn on your headlights with L', keys: ['L'] }   // lane H5
+    ok(sayKey({ say: on }, st) === 'L' && sayKey({ say: on }, st) === null && sayKey({ say: null }, st) === null && sayKey({ say: on }, st) === 'L', 'a toast\'s key is pressed once per showing')
+    ok(sayKey({ say: null }, st) === null && sayKey({ say: on, dlg: { any: true } }, st) === null && sayKey({ say: null }, st) === 'L', 'a card holds the key back, and it is pressed once the card has gone')
+    ok(sayKey({ say: { text: 'the tow: 4 h', keys: [] } }, {}) === null, 'a toast with no key asks nothing') }
   ok(decide({ ...base, gps: true }).do === 'drive', 'a line → drive')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }).what === 'campsite', 'run 3 fix 3: the camp hunt wins over the GPS line')
   ok(decide({ ...base, gps: true, campRow: true, tut: { stop: 'camp' } }, new Set(['assist:::campsite'])).do === 'drive', 'the hunt tried: the line')
