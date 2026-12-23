@@ -16,9 +16,9 @@
 //   5. rank-timer.js imports nothing (pure; headless by construction).
 //
 // Pure node: no THREE, no worldgen, no DOM.
-import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, deedPips, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
+import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, deedPips, pipCells, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
 import { computePar, gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
-import { bonusEarned, EconomySystem, splitPayout } from '../src/economy.js'
+import { bonusEarned, EconomySystem, splitPayout, deedsFor, dockLines } from '../src/economy.js'
 import { MissionSystem } from '../src/mission.js'
 import { sitePar } from '../src/demolition.js'
 import { readFileSync } from 'node:fs'
@@ -156,6 +156,15 @@ const PAR = 180   // the measured day-1 average (economy.js)
       if (whole.label && half.label) both++
     }
     check('the deed pips: both whole inside the window at every tape position, never overlapping, a tick only on its own line', bad.length === 0 && both > 0, `x = ${bad.slice(0, 5)}`)
+  }
+  {
+    // DEC-848: the pips read the result card's own rule (economy.js deedsFor) at the load's condition now
+    const lines = dockLines('fragile', 2), at = (h, ls = lines) => { const c = pipCells(l => deedsFor(l, h, ls)); return `${c.whole}/${c.half}` }
+    check('DEC-848: a whole deed to the B line by the letter, to the C line cared for, none smashed; a half to the C line, in D too cared for, none destroyed',
+      at(1, null) === '3/4' && at(1) === '4/5' && at((lines[0] + lines.at(-1)) / 2) === '3/4' && at(lines.at(-1) - 0.01) === '0/4' && at(0) === '0/0', [at(1), at(0.01), at(0)].join())
+    check('DEC-848: the bar hands pipCells deedsFor, the job\'s dock lines and the live condition; a pip past its line is struck, one not on offer is off the bar',
+      /missionDockLines\(src\.job\), health = lines \? _cargoHealth\(src\.job\)/.test(block) && /pipCells\(l => deedsFor\(l, health, lines\)\)/.test(block)
+        && /_cargoHealth: \(j\) => _freight\?\.mission === j/.test(main) && /toggle\('none', !cells\[k\]\)/.test(block))
   }
   check('the driver takes its mode from rankBarMode; a tip-only bar carries no gate; demolition is hurried',
     /const mode = rankBarMode\(m\.mission\)/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))

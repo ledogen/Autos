@@ -4,6 +4,7 @@
 //             {token} in the line: {C}, {LS}; in a pad line {@menu} / {@throw} is the layout's role button (gamepad.js padRoleName).
 //             The pad line shows while the pad drives, the kb line otherwise; a row with only a kb line shows it to both.
 //   text      a hint with no button: one plain line for both devices (System voice: the game talks, never a character)
+//   noLoad    true: means nothing away from its own moment, so the loading screen never shows it
 //   anchor    optional element selector: "this meter" hints show beside that element instead of the bottom-left toast
 // FEAT-403 (DEC-803, DEC-782: "dont double explain things"): no row repeats what the tutorial teaches, for any player —
 //   the vibe bar, the rank, the map, the pedals, hold B and the card advance are the tutorial's alone.
@@ -22,5 +23,5 @@ export const HINTS = [
   { id: 'mapShop', kb: '{Q} to change to shopping mode, {Enter} to view stock', pad: '{X} to change to shopping mode, {A} to view stock' },
   { id: 'camera', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
   { id: 'due', text: 'Finish the mission before this timer or it expires.', anchor: '#jb-due' },
-  { id: 'paperThrow', kb: 'Hold {F} to aim, release to throw', pad: '{RS} to aim, tap {@throw} to throw' },
+  { id: 'paperThrow', kb: 'Hold {F} to aim, release to throw', pad: '{RS} to aim, tap {@throw} to throw', noLoad: true },
 ]

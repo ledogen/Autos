@@ -34,6 +34,13 @@ export const deedMoveLine = (letter, health, move = 0) => move > 0 ? `${letter},
 /** FEAT-400: the ONE wording of a lost item, the offer card's own words (DEC-254): the rank bar's beat and the result card. [DEFAULT] */
 export const ITEM_LOST = 'Optional item lost'
 
+/** FEAT-400: what a barricade row across a road says the first time the truck comes up to one (DEC-509): the region's edge, whose way out is
+ *  the expedition's (data/dialogue.js CAMP_GATE's words), or the boss road (`boss`), which the camp opens when its run is taken.
+ *  `met`: he has the deeds. [DEFAULT] words. */
+export const closedRoadLine = (boss, met, deeds) => 'Road closed. ' + (boss
+  ? met ? 'The expedition opens it when you take their run.' : `The expedition opens it for their driver: ${deeds} good deeds and you're in.`
+  : met ? 'The way out is with the expedition, and they will take you now.' : `The way out is with the expedition: ${deeds} good deeds and you're in.`)
+
 export const towLine = (km, price, hours) =>
   `Towed ${formatDistance(km * 1000)} · ${price > 0 ? '$' + formatMoney(price) : 'free'} · ${formatGameDuration(hours)}`
 
