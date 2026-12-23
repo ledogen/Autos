@@ -102,6 +102,12 @@ const memory = () => {
     check('site data blocked: no save, default settings, nothing throws', !hasRun() && loadRun() === null && !putRun({ a: 1 }) && !putTruck({ parts: { fitted: {} } })
       && localStore().load('k') === null && loadSettings().hints === SETTINGS_DEFAULTS.hints)
   } catch (e) { threw = e }
+  // the run log's own store (IndexedDB) is made as its module loads, so main.js dies with it: the same throwing getter
+  const wasDb = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, get () { throw new Error('Access is denied for this document.') } })
+  const logUp = await import('../src/run-log.js?blocked').then(() => true, () => false)
+  if (wasDb) Object.defineProperty(globalThis, 'indexedDB', wasDb); else delete globalThis.indexedDB
+  check('…and the run log loads with indexedDB blocked', logUp)
   if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage
   check('…a throwing localStorage getter never escapes', threw === null, String(threw))
 }
