@@ -1966,7 +1966,7 @@ const STEPS = [
     await js('document.getElementById("mm-continue").click()')
     check(await until(() => js('!!window.__bossRun && document.getElementById("resume-card").style.display === "flex"'), 60000, 250), 'mid-attempt reload: the run never resumed')
     await tap('F8')
-    check(await until(() => js('(e => e.style.display === "block" && /the run is off/.test(e.textContent))(document.getElementById("throw-readout"))'), 10000, 50), 'mid-attempt reload: nothing said the attempt was over')
+    check(await until(() => js('(e => e.checkVisibility() && /the run is off/.test(e.textContent))(document.getElementById("say-toast"))'), 10000, 50), 'mid-attempt reload: nothing said the attempt was over')
     check(Math.abs(await hour() - 22) < 0.1 && !await js('window.__bossRun.taken'), `mid-attempt reload: ${(await hour()).toFixed(2)} h, not a failed attempt at 22:00`)
     check(await js('!document.getElementById("camp-fade").classList.contains("on")'), 'mid-attempt reload: the line was said under the black')
     await sleep(1000)
