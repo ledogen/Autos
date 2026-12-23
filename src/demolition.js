@@ -168,18 +168,24 @@ export function siteTargets (route, dressing, key, { road, height, isWater, half
 }
 
 /**
- * DEC-827: the RANK par — the par oracle over the targets' part of the route alone (the first target to the last, along
- * the job's own road), so the drive in is not in it. The job's `par` (the whole route) still prices its base, its tip pool
- * and its due time. 0 with fewer than two spots to drive between.
+ * DEC-827: the RANK par — the par oracle over the targets' part of the route alone (the first cluster to the last, along
+ * the job's own road), so the drive in is not in it. DEC-399 (the papers' planning; slack for slowing down and leaving the
+ * road): the reference driver HALTS at every cluster, by the `stop` flag the paper round and the GPS tour price a stop with
+ * (par.js). The job's `par` (the whole route) still prices its base, its tip pool and its due time. 0 with one cluster.
  */
 export function sitePar (route) {
-    const us = route.targets.map(t => t.u), from = Math.max(...us), to = Math.min(...us), out = []
-    let u = 0   // m of route before its end, at the end of the segment in hand
-    for (const g of [...route.segments].reverse()) {
-        const len = Math.abs(g.s1 - g.s0), dir = g.s1 >= g.s0 ? 1 : -1
-        const a = Math.min(from, u + len), b = Math.max(to, u)
-        if (a > b) out.unshift({ ...g, s0: g.s1 - dir * (a - u), s1: g.s1 - dir * (b - u) })
-        u += len
+    const us = siteStops(route, route.targets.keys()).map(c => c.u).sort((a, b) => b - a), out = []
+    for (let i = 1; i < us.length; i++) {
+        const hop = []
+        let u = 0   // m of route before its end, at the end of the segment in hand
+        for (const g of [...route.segments].reverse()) {
+            const len = Math.abs(g.s1 - g.s0), dir = g.s1 >= g.s0 ? 1 : -1
+            const a = Math.min(us[i - 1], u + len), b = Math.max(us[i], u)
+            if (a > b) hop.unshift({ ...g, s0: g.s1 - dir * (a - u), s1: g.s1 - dir * (b - u) })
+            u += len
+        }
+        if (hop.length) hop.at(-1).stop = true
+        out.push(...hop)
     }
     return computePar(out).time
 }
@@ -199,8 +205,8 @@ export function siteStops (route, standing) {
     for (const [g, members] of groups) {
         if (!members.some(i => left.has(i))) continue
         const ts = members.map(i => route.targets[i]), mean = (f) => ts.reduce((a, t) => a + f(t), 0) / ts.length
-        const c = at(mean(t => t.u))
-        out.push({ id: `site:${g}`, aId: c.g.cellA, bId: c.g.cellB, s: c.s, x: mean(t => t.x), z: mean(t => t.z), members })
+        const u = mean(t => t.u), c = at(u)
+        out.push({ id: `site:${g}`, u, aId: c.g.cellA, bId: c.g.cellB, s: c.s, x: mean(t => t.x), z: mean(t => t.z), members })
     }
     return out
 }

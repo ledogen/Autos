@@ -208,9 +208,10 @@ const PAR = 180   // the measured day-1 average (economy.js)
   const g = (s0, s1) => ({ s0, s1, gradeAt: () => 0, centerline: { length: 2000, curvatureAt: () => 0,
     tangentAt: () => ({ x: Math.sign(s1 - s0), z: 0 }), pointAt: s => ({ x: s, z: 0 }) } })
   const segments = [g(0, 1000), g(1000, 500), g(0, 500), g(0, 1000)]
-  const targets = [{ u: 700 }, { u: 1200 }, { u: 100 }], par = computePar(segments).time, rankPar = sitePar({ segments, targets })
-  check('DEC-827: the rank par is the oracle over the first target to the last alone, never the drive in',
-    near(rankPar, computePar([g(0, 1100)]).time, 0.1) && rankPar < par / 2, `${rankPar} of ${par}`)
+  const targets = [{ u: 699, g: 'b' }, { u: 1200, g: 'a' }, { u: 701, g: 'b' }, { u: 100, g: 'c' }], par = computePar(segments).time, rankPar = sitePar({ segments, targets })
+  // from rest to rest over each hop: 1200 -> 700 -> 100, the halt at the middle cluster priced as a paper stop is
+  check('DEC-827: the rank par is the oracle over the first cluster to the last alone, a halt at each, never the drive in',
+    near(rankPar, computePar([{ ...g(0, 500), stop: true }, g(500, 1100)]).time, 0.1) && rankPar > computePar([g(0, 1100)]).time + 5 && rankPar < par, `${rankPar} of ${par}`)
   const job = () => {
     const eco = new EconomySystem(); eco.start()
     const ms = new MissionSystem({ getRoad: () => null, getCar: () => ({ x: 0, z: 0, heading: 0, speed: 0 }), teleport () {}, setMapOpen () {}, onChange () {},
@@ -232,6 +233,8 @@ const PAR = 180   // the measured day-1 average (economy.js)
   const r = late.result, want = splitPayout(par, 0.7, 1, 1, 1, T)
   check('DEC-827: the card grades on the bar\'s own two numbers; base and tip pool stay the whole route\'s',
     r.letter === 'A' && near(r.elapsed, 0.7 * rankPar, 1e-6) && r.par === rankPar && r.base === want.base && r.tip === want.tip, JSON.stringify(r))
+  const slow = job(); slow.mission.siteDown = 1; slow.update(0); slow.mission.cleared = true; slow.update(3 * rankPar)
+  check('DEC-572: a finished D keeps its 25 % tip however slow the site', slow.result.letter === 'D' && near(slow.result.tip, splitPayout(par, 1.1, 1, 1, 1, T).tip) && slow.result.tip > 0, JSON.stringify(slow.result))
 }
 
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)
