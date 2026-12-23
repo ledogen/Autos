@@ -4,7 +4,8 @@
 
 /** Speakers with a face of their own. "Larry" is how the offer board names him, "Phone" is the ring card. */
 export const CAST = { 'Mom': 'mom', 'Uncle Larry': 'larry', 'Larry': 'larry', 'Katie': 'katie', 'The manager': 'manager',
-  'Dell': 'dell', 'Dell Marrow': 'dell', 'Phone': 'phone' }
+  'Dell': 'dell', 'Dell Marrow': 'dell', 'Phone': 'phone',
+  'The camp foreman': 'm7' }   // ponytail: a pool face (bald, grey beard, overalls) until he gets his own in portraits.py
 /** Everybody else: m0..m9 and f0..f9. */
 export const POOL_N = 10
 
