@@ -26,7 +26,8 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
 }
 {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), main = read('src/main.js'), hud = read('src/run-hud.js'), css = read('index.html')
-  check('FEAT-400: the rank clock says it is real time (Due in, above it, is game time)', hud.includes("padStart(2, '0')} real time` }]"))
+  check('FEAT-400: the rank clock says it is real time (Due in, above it, is game time)', hud.includes("padStart(2, '0')} real time` }]")
+    && (main.match(/_jobDueText && `\$\{_jobDueText\} game time`/g) ?? []).length === 2)
   check('FEAT-400: the fragile line says what falls, not "dock"', main.includes("d.pct ? 'next cut' : 'pay drops'} below ") && !main.includes('next dock'))
   check('FEAT-400: a D has no "speed" tip', main.includes("row(letter === 'D' ? 'Tip' : 'Speed tip'") && main.includes('letter: r.letter, offBooks'))
   check('FEAT-400: one tree is not "1 trees"', main.includes("tree${st.site.trees === 1 ? '' : 's'}</span>"))

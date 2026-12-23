@@ -231,7 +231,7 @@ export function deedLine (kind, region = 1, cargoId = 'firewood', massKg = 0) {
     if (kind === 'freight') {
         // R-18: every freight load earns at least 1/2 (its C line is 0 kg); the posted kg decides which.
         const t = rankTable('freight', region)
-        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 — a load of ${formatMass(t.B)} or more earns 1`
+        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 for this weight — ${formatMass(t.B)} or more earns 1`
     }
     return null
 }

@@ -9175,7 +9175,7 @@ function _updateJobBlock () {
   const band = document.getElementById('jb-band').children
   _hudText(band[0], _jbDetails ? `JOB · ${card.family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[card.family] ?? card.family.toUpperCase()}` : 'JOB')
   _hudText(band[1], card.sentence[0].t)
-  _hudText(document.getElementById('jb-due'), _jobDueText)
+  _hudText(document.getElementById('jb-due'), _jobDueText && `${_jobDueText} game time`)   // its row's neighbor, the rank clock, says "real time"
   const pay = card.rows.find(r => r.label === 'Pays' || r.label === 'Bundle')
   _hudText(document.getElementById('jb-pays'), pay?.live ?? pay?.value ?? '')
   if (!_jbDetails) return
@@ -9185,7 +9185,7 @@ function _updateJobBlock () {
   const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
   _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, portrait: null, rows })
     + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)} twice</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job, then A</span></div>`)
-  _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText)
+  _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText && `${_jobDueText} game time`)
 }
 document.getElementById('jb-main')?.addEventListener('click', () => _toggleJobDetails(true))
 document.getElementById('jb-sheet')?.addEventListener('click', (e) => { if (!e.target.closest('.jc-x')) _toggleJobDetails(false) })
