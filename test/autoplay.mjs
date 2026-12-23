@@ -673,12 +673,14 @@ const PAGE = (seed) => String.raw`(async () => {
   // card: the shop's Shop / Jobs chooser (FEAT-394) → Jobs, or the offers directly). Everything after is driven for real: the offer is
   // read card by card (mp-next), the pick accepted (mp-accept), the truck driven along the mission's own polyline until the game's arrival
   // test settles it, the result card continued (mp-accept, 'continue'). Plain deliveries only (src/../test/lib/autoplay-jobs.mjs JOB).
+  const { PROP_MODELS } = await import('/data/prop-models.js')
   const JB = JOBS ? await import('/test/lib/autoplay-jobs.mjs') : null
   A.jb = []; A.job = null; A.jobPoly = null
   let jobAfter = 0
   const vis = id => !!document.getElementById(id)?.checkVisibility()
   const MS = () => window.__mission()
   const ruleSkipped = new Set()   // run 5j item 12: offer ids the rule read and does not take (a fetch, a long haul): a giver whose offers are all these is not seated at again
+  const isRoadside = q => q.type === 'strandedMotorist' || !!PROP_MODELS[q.modelKey]?.rv   // a stranded driver, a motorhome
   const givers = () => { const b = window.__cargo().board, now = window.__day().clockH()
     const live = q => b.offers(q.id, now).filter(o => !ruleSkipped.has(o.id)).map(o => b.spec(o)).filter(Boolean).map(sp => ({ family: sp.family, kind: JB.jobKind({ ...sp, fetch: sp.shape === 'fetch' }) }))
     return window.__map2d()._getPois().filter(q => q.jobs && q.park && !q.hidden && !q.drop && q.type !== 'expeditionCamp' && live(q).some(f => JB.JOB.families.includes(f.family))).map(q => ({ q, want: live(q).some(f => JB.wantKind(f.kind, tookFam)) })) }
@@ -688,17 +690,20 @@ const PAGE = (seed) => String.raw`(async () => {
   const closeCards = async () => { for (let i = 0; i < 4 && (vis('mp-accept') || vis('svc-screen')); i++) { key('Escape', 'Escape'); await wait(400) } }
   const modSeen = new Set(), framedOffers = new Set(), tookFam = new Set(), seenGivers = new Set(), visitedGivers = new Set(), skipGiver = new Map(), said = new Set()
   // The way of a running job, dense: the priced route itself (a pickup's or a multi-drop's current leg), each segment's centreline every 4 m, heights off the deck; the map line only if it has none.
-  const routeOf = m => { const mi = m.guideRoute?.() ?? m.mission, rs = road(), top = p => ({ x: p.x, y: rs.sampleRoadTopY(p.x, p.z) ?? 0, z: p.z })
-    const dense = (mi.segments ?? []).flatMap(g => { const n = Math.max(1, Math.ceil(Math.abs(g.s1 - g.s0) / 4)); return Array.from({ length: n + 1 }, (_, j) => top(g.centerline.pointAt(g.s0 + (g.s1 - g.s0) * j / n))) })
-    return dense.length >= 2 ? dense : (m.markers()?.poly ?? mi.poly ?? []).map(top) }
+  const deckTop = p => ({ x: p.x, y: road().sampleRoadTopY(p.x, p.z) ?? 0, z: p.z })
+  const denseOf = segs => segs.flatMap(g => { const n = Math.max(1, Math.ceil(Math.abs(g.s1 - g.s0) / 4)); return Array.from({ length: n + 1 }, (_, j) => deckTop(g.centerline.pointAt(g.s0 + (g.s1 - g.s0) * j / n))) })
+  const routeOf = m => { const mi = m.guideRoute?.() ?? m.mission, dense = denseOf(mi.segments ?? []); return dense.length >= 2 ? dense : (m.markers()?.poly ?? mi.poly ?? []).map(deckTop) }
   const napFirst = () => { if (A.napPar == null) return false; A.sleepFirst = true; A.missN = 0; skipGiver.clear(); return true }   // lane H5: the boards are read, and what is there needs more energy: sleep (a nap when it is early: chSleep)
   // FEAT-400: giver id → skipped until (wall ms); one finding per giver
   const takeJob = async () => {   // → { why, took, dark? }
     { const di = Math.floor((window.__day().clockH() - 5) / 24); if (A.skipDay !== di) { A.skipDay = di; skipGiver.clear() } }   // run 5d fix 3: a new daylight day forgets the givers skipped before it
-    const gv = givers(), gs = gv.map(g => g.q), pg = JB.pickGiver(gv.map(({ q: g, want }) => ({ id: g.id, want, d: Math.hypot(g.x - vs.position.x, g.z - vs.position.z) })), skipGiver, Date.now(), visitedGivers), q = pg && gs.find(g => g.id === pg.id)
+    const gv = givers(), gs = gv.map(g => g.q), dTo = g => Math.hypot(g.x - vs.position.x, g.z - vs.position.z)
+    const road1 = PT && !A.roadDone ? JB.roadsideStop(gs.map(g => ({ id: g.id, d: dTo(g), roadside: isRoadside(g) })), passed, A.nTaken ?? 0) : null   // lane H6 fix 9: one stop a run at a roadside thing
+    const pg = JB.pickGiver(gv.map(({ q: g, want }) => ({ id: g.id, want, first: g.id === road1, d: dTo(g) })), skipGiver, Date.now(), visitedGivers), q = pg && gs.find(g => g.id === pg.id)
     if (!q) { napFirst(); A.jb.push({ k: 'read', found: false }); return { why: null } }
     visitedGivers.add(q.id)   // 12-22 fix 8
     await seatAt(q)
+    if (q.id === road1) { A.roadDone = true; A.tl.push('stopped at the roadside: ' + (q.type === 'strandedMotorist' ? 'a stranded driver' : 'a motorhome') + (passed.has(q.id) ? ', passed on an earlier drive' : '')); await frame('stopped at the roadside', 500) }
     if (!await park(() => vis('svc-screen') || vis('mp-accept'))) return { why: 'parking at ' + q.type + ' opened no card' }
     if (vis('svc-screen')) { document.querySelector('#svc-screen [data-act=jobs]')?.click(); await cu(() => vis('mp-accept'), 3000) }
     const m = MS()
@@ -799,6 +804,13 @@ const PAGE = (seed) => String.raw`(async () => {
       A.ch.push({ t, kind: 'stock', ok: !why, why: why ?? undefined, ms: Date.now() - t, ui: why ? ui() : undefined }); if (vs.parked) await tap(' ', 'Space')
     }
     if (PT && A.nDone && (!A.campSeen || (deeds() >= 6 && !A.campIn))) { A.campSeen = true; A.campIn = deeds() >= 6; try { await campVisit() } catch (e) { A.tl.push('the visit to the expedition camp threw: ' + e.message) } }
+    if (paperDue()) {   // lane H6 fix 9: once a run
+      let w; try { w = await paperRound() } catch (e) { w = 'threw: ' + e.message }
+      if (w) A.jb.push({ k: 'fail', t: Date.now(), id: A.job?.id ?? null, why: 'the paper route: ' + w })
+      A.job = null; A.jobPoly = null; A.towed = false; jobAfter = Date.now() + 5000
+      if (vs.parked) await tap(' ', 'Space')
+      return resume()
+    }
     try { r = await takeJob() } catch (e) { r = { why: 'threw: ' + e.message } }
     if (r.why) A.jb.push({ k: 'fail', t, id: A.job?.id ?? null, why: r.why })
     if (r.why && A.job) A.job = null, A.jobPoly = null
@@ -846,8 +858,92 @@ const PAGE = (seed) => String.raw`(async () => {
     if (vs.parked) await tap(' ', 'Space')
     await resume()
   }
+  // Lane H6 fix 8: C ("change the camera view", the tutorial's own card) on the first free drive: 15 s in each view, a picture in each, then the chase view again.
+  const views = async () => {
+    A.viewsDone = true
+    for (const v of ['chase', 'hood', 'cockpit']) {
+      if (getCameraMode() !== v) key('c', 'KeyC')
+      await frame('the view: ' + v, 1500)
+      if (!await until(() => A.mode !== 'drive', 13000)) continue
+      break
+    }
+    for (let i = 0; i < 3 && getCameraMode() !== 'chase'; i++) { key('c', 'KeyC'); await wait(200) }
+    A.tl.push('pressed C on the drive: chase, hood, cockpit, chase')
+  }
+  // Lane H6 fix 9: Larry's paper round, once a run: his card and map, the drive leg by leg to each porch on the game's own line, a stop beside it, F held, the mouse until the reticle carries the paper there, F let go.
+  const PR = window.__paper?.system
+  const paperGiver = () => window.__map2d()._getPois().find(q => q.type === 'larrysHouse' && q.park && !q.hidden && window.__cargo().board.offers(q.id, window.__day().clockH()).length)
+  const paperDue = () => PT && PR && !A.paperDone && (A.nTaken ?? 0) >= 2 && !JB.lastDeed(deeds()) && NP.jobFits(NP.NEED.typicalParS, window.__day().energyH(), window.__day().clockH()) && !!paperGiver()
+  const mouse = (dx, dy) => { A.mx = (A.mx ?? 700) + dx; A.my = (A.my ?? 450) + dy; document.dispatchEvent(new MouseEvent('mousemove', { clientX: A.mx, clientY: A.my, movementX: dx, movementY: dy, bubbles: true })) }
+  const throwAt = async c => {   // → delivered?
+    const p = vs.position, y = window.__terrain().analyticHeight(c.x, c.z) + 0.3, a = JB.paperPitch(Math.hypot(c.x - p.x, c.z - p.z), p.y + 1.5 - y, THROW_PARAMS)
+    if (a === null) return false
+    const yaw = Math.atan2(c.x - p.x, c.z - p.z), f = t => document.dispatchEvent(new KeyboardEvent(t, { key: 'f', code: 'KeyF', bubbles: true, cancelable: true }))
+    mouse(0, 0); f('keydown')
+    for (let i = 0; i < 80; i++) {
+      const cam = window.__cam(), d = new cam.position.constructor(0, 0.5, 0.5).unproject(cam).sub(cam.position).normalize()   // the reticle: a quarter of the way down the screen
+      const ey = Math.atan2(Math.sin(yaw - Math.atan2(d.x, d.z)), Math.cos(yaw - Math.atan2(d.x, d.z))), ep = a - Math.asin(d.y)
+      if (Math.abs(ey) < 0.01 && Math.abs(ep) < 0.01) break
+      const px = e => Math.max(-60, Math.min(60, e * 0.5 / 0.005))   // half of what is left at 0.005 rad a pixel, a hand's pace
+      mouse(-px(ey), -px(ep)); await wait(60)
+    }
+    if (!A.aimSeen) { A.aimSeen = true; await frame('aiming the paper at the porch', 300) }
+    const n0 = PR.delivered(), s0 = PR.stock(); f('keyup')
+    await until(() => PR.state !== 'running' || (PR.stock() < s0 && !PR.run.inFlight), 10000)
+    if (PR.state !== 'running' || PR.delivered() > n0) { if (!A.hitSeen) { A.hitSeen = true; await frame('the paper on the porch', 200) } return true }
+    return false
+  }
+  const paperRound = async () => {   // → why it ended early, or null
+    const q = paperGiver(); A.paperDone = true
+    await seatAt(q)
+    if (!await park(() => PR.state !== 'idle')) return 'parking at Larry opened no paper route'
+    for (let t = 0; t < 90000 && PR.state === 'planning'; t += 500) { if (shown('dialogue-panel')) await readCards(); await wait(500) }
+    if (PR.state !== 'offer') return 'no paper route offer (state ' + PR.state + ')'
+    await frame('the paper route on the map', 1000)
+    if (window.__map2d().isOpen()) { key('m', 'KeyM'); await wait(800) }
+    await frame('the paper route card', 500)
+    const d = window.__day(), L0 = PR.line()
+    if (!NP.jobFits(L0.par, d.energyH(), d.clockH())) { document.getElementById('pp-decline').click(); return 'the paper route is longer than the energy or the light' }
+    const money0 = econ.money
+    document.getElementById('pp-accept').click()
+    if (!await until(() => PR.isCarrying(), 3000)) return 'the paper route did not start'
+    A.job = { poi: 'larrysHouse', family: 'papers', paper: true, id: 'papers', dueH: PR.run.dueH, t0: Date.now(), km: L0.distance / 1000, parS: L0.par, money0 }
+    A.jb.push({ k: 'take', t: Date.now(), id: 'papers', family: 'papers', poi: 'larrysHouse', km: +(L0.distance / 1000).toFixed(2), parS: Math.round(L0.par), payBase: 0, payMax: 0, dueH: PR.run.dueH, clockH: +d.clockH().toFixed(2), money0 })
+    let why = null, first = true
+    while (PR.isCarrying()) {
+      if (Date.now() - A.job.t0 > 600000 || A.towed || PR.run.expired) { why = A.towed ? 'towed' : PR.run.expired ? 'expired' : 'the paper route took over 10 min'; break }
+      await wait(1000)   // the line is planned again from here after a paper lands
+      const L = PR.line(), i = L.stopsAt.findIndex(s => !PR.isDelivered(s.c.id)); if (i < 0) { await wait(1000); continue }
+      const to = L.stopsAt[i], leg = denseOf(L.segments.slice(i ? L.stopsAt[i - 1].n : 0, to.n)), n = leg.length
+      if (n < 2) { A.mode = 'chore'; await stopAI(); await halt(); if (!await throwAt(to.c)) { why = 'missed from beside the porch'; break } continue }
+      const e = leg[n - 1], b = leg[n - 2], l = Math.hypot(e.x - b.x, e.z - b.z) || 1   // drawn on 40 m past the porch: the Driving AI stops short of a line's end
+      A.jobPoly = leg.concat(denseOf(L.segments.slice(to.n)).slice(1, 60), Array.from({ length: 10 }, (_, k) => ({ x: e.x + (e.x - b.x) / l * 4 * (k + 1), y: e.y, z: e.z + (e.z - b.z) / l * 4 * (k + 1) })).slice(0, to.n < L.segments.length ? 0 : 10))
+      if (first) { first = false; const sp = JB.seatOn(A.jobPoly); await window.__teleport(sp.x, sp.z, sp.h); await wait(1500) }
+      const dist = () => Math.hypot(to.c.x - vs.position.x, to.c.z - vs.position.z), due = () => { const o = JB.onLine(leg, vs.position.x, vs.position.z); return JB.porchDue(o.len - o.s, dist(), spd()) }
+      if (vs.parked) await tap(' ', 'Space')
+      if (!due()) { await resume(); await until(() => (A.mode === 'drive' && due()) || !PR.isCarrying() || A.towed || PR.run.expired, 240000) }
+      if (!PR.isCarrying() || A.towed) continue
+      A.mode = 'chore'; await stopAI(); await halt()
+      let hit = false
+      for (let k = 0; k < 2 && !hit && PR.isRunning() && PR.stock() > 0; k++) hit = await throwAt(to.c)
+      if (!hit && PR.isRunning() && PR.stock() > 0) {   // out of reach or missed twice: once more from beside the porch
+        A.tl.push('the paper missed from ' + dist().toFixed(0) + ' m'); const sp = JB.seatOn(leg.slice(-4)); await window.__teleport(e.x, e.z, sp.h); await wait(1500); hit = await throwAt(to.c)
+        if (!hit && (A.job.missed = (A.job.missed ?? 0) + 1) > 2) { why = 'the papers kept missing'; break }
+      }
+    }
+    A.mode = 'chore'; await stopAI()
+    if (PR.isCarrying()) { await halt(); await park(() => vs.parked); const b = document.getElementById('job-cancel'); b.click(); await wait(300); if (PR.isCarrying()) b.click(); await until(() => PR.state === 'done', 3000) }
+    const r = PR.result ?? {}
+    A.jb.push(why ? { k: 'fail', t: Date.now(), id: 'papers', why } : { k: 'done', family: 'papers', t: Date.now(), id: 'papers', grade: r.letter, elapsedS: Math.round(r.elapsed ?? 0), parS: Math.round(r.par ?? 0), payout: r.payout ?? 0, tip: r.spot ?? 0, points: 0, money1: +econ.money.toFixed(2) })
+    if (PR.state === 'done') { await heldFrame('the result card of the paper route', 2000); document.getElementById('pp-accept').click(); await wait(500) }
+    return null
+  }
+  const passed = new Set()   // lane H6 fix 9: the roadside givers a drive has gone by
   const jobTick = n => {
     if (A.mode !== 'drive' || A.ended || n % 10 !== 7) return
+    if (A.job) for (const { q } of givers()) if (isRoadside(q) && Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < 60) passed.add(q.id)
+    if (A.job?.paper) return   // paperRound() drives it
+    if (PT && A.job && !A.job.site && !A.viewsDone && spd() > 5) views()
     const m = MS()
     if (A.job) {
       const why = JB.jobEndWhy({ towed: A.towed, state: m.state, result: m.result, mission: m.mission, onJob: m.isOnJob(), ageMs: Date.now() - A.job.t0 })   // run 4 fix 9: a destroyed load ends it
@@ -1185,7 +1281,7 @@ const PT_PAGE = () => String.raw`(async () => {
       if (!pt.line || !this._ap) return
       const q = window.__vs.quaternion, p = window.__vs.position
       this._route = makeRoute([{ points: pt.line }], () => 0.5, { x: p.x, z: p.z, dir: { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) } })
-      this._ap = createAutopilot({ car: P, route: this._route, surfaceAt: (x, z) => window.__roadSys().surfaceAt(x, z), flat: this._h.flat, seed: 7 })
+      this._ap = createAutopilot({ car: P, route: this._route, surfaceAt: (x, z) => window.__roadSys().surfaceAt(x, z), flat: this._h.flat, seed: 7, skill: 1, pace: 0.75 })   // lane H6 fix 12: about 35 mph in the tutorial (the default 0.4 drove it at 22 to 29)
       this._ap.locate(p)
     }
     f.__pt = true; ad._start = f
@@ -1608,7 +1704,7 @@ async function ptTutorial (client, ctl, pt, end) {
 
 // Free roam under --playtest: the screen read twice a second (frames, sounds, spans) while the page's chores play.
 async function ptIdle (js, pt, ms) { const t = Date.now() + ms; while (Date.now() < t) { await sleep(500); try { await pt.observe(await js('window.__pt.read()')) } catch {} } }
-const jobWords = j => (j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card; a plain job first, then one freight, one demolition and one pickup job a run, then a deed-offering one, then the best pay per km)`
+const jobWords = j => (j.family === 'papers' ? (j.k === 'take' ? `took Larry's paper route [travel-free to it]: ${j.km} km` : `finished the paper route, $${j.payout} + $${j.tip} for the throws`) : j.k === 'take' ? `took a job at the ${j.poi} [travel-free to it]: ${j.family}, ${j.km} km, pays $${j.payBase}-$${j.payMax} (read every offer card; a plain job first, then one freight, one demolition and one pickup job a run, then a deed-offering one, then the best pay per km)`
   : j.k === 'done' ? `${j.family === 'demolition' ? 'knocked them all down' : 'delivered it'}, $${j.payout}${j.tip ? ` + $${j.tip} tip` : ''}` : `a job failed: ${j.why}`) + (j.fast ? ` [driven by the FAST preset (--fastjob=${FASTJOB}), not the standard driver: run 3 fix 19]` : '')
 
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1669,7 +1765,7 @@ async function world (seed, seconds) {
       await client.cmd('Inspector.enable')   // its targetCrashed event fails every pending command at once (lib/cdp.mjs)
       await client.cmd('Runtime.enable')
       let ptTime = false
-      if (PLAYTEST) {   // FEAT-400: the title screen, New game (the seed left blank: random), the tutorial through the UI
+      if (PLAYTEST) {   // FEAT-400: the title screen, New game (the seed left blank: a first playthrough, which a fresh browser profile always is, gets TUTORIAL.seed, src/main.js _startStory), the tutorial through the UI
         pt.attach(client, js)
         await client.cmd('Page.enable')
         // the viewport set exactly (WINDOW at scale 1; frames shrunk to 960 by FRAME_CLIP): on Windows the window frame ate the window size (frames came out 944 x 505)

@@ -234,6 +234,8 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     plan({ fedLeftH: 0.5 }) === 'eat' && plan({ fedLeftH: 0.5, money: 0, hasFood: true }) === 'eat' && plan({ fedLeftH: 0.5, money: 0 }) === null &&
     needBlocked({ ...base, fedLeftH: 0.5, money: 0 }) === 'eat' && plan({ energyH: 3 }) === 'sleep' && plan({ energyH: 3.1 }) === null &&
     plan({ fuelFrac: 0.1, fedLeftH: 0, energyH: 0 }) === 'fuel' && plan({ fedLeftH: 0, energyH: 0 }) === 'eat' &&
+    plan({ jobs: true, energyH: 6.9 }) === 'sleep' && plan({ jobs: true, energyH: 7.1 }) === null && plan({ jobs: true, job: true, energyH: 6.9 }) === null && plan({ energyH: 6.9 }) === null &&   // lane H6 fix 4: slept before the board is read...
+    napHours(NEED.typicalParS, 6.9, 10) === 2 && napHours(NEED.typicalParS, 3, 10) === 5 && napHours(NEED.typicalParS, 6.9, 15) === null && sleepHours(15.2) === 14 &&   // ...a nap that is enough for a job by day, the night from 3 pm
     s.samples === 10 && s.hungryH === 2.5 && s.minFuelGal === 7 && s.minEnergyH === 3 && s.money.end === 11 && s.money.start === 21.5 && s.refuels.n === 1 && s.refuels.gal === 10 && s.refuels.$ === 30 &&
     s.meals.n === 1 && s.meals.uses.burger === 1 && s.sleeps.hours === 8 && s.sleeps.energyGainedH === 12 && s.purchases.spend === 7 &&
     s.chores.eat.ok === 1 && s.chores.fuel.why['no pump'] === 1 && s.blockedPolls.eat === 1 &&
@@ -370,6 +372,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-needs.
     ['12-22 fix 8: the giver pick knows the visited ones', has(/JB\.pickGiver\([^\n]*visitedGivers\)/) && has(/visitedGivers\.add\(q\.id\)/)],
     ['12-22 fix 9, lane H6 fixes 5, 6: two upgrades a run, the flat spare patched on every shop visit', has(/NP\.upgradeRows\(/) && has(/A\.nUp\+\+/) && has(/upgrade: PT && A\.nUp < NP\.NEED\.upgrades/) && (src.match(/await mendSpare\(\)/g) ?? []).length === 2],
     ['lane H6 fix 2: a frame waits for its picture, one at a time; the harness acknowledges it after the shot', has(/window\.__pt\.got === w, 20000/) && has(/frameQ = frameQ\.then/) && has(/await shot\(why, S, [^\n]*cardMissing[^\n]*\n[^\n]*got = S\.want/)],
+    ['lane H6 fixes 8, 9: the three views on the first free drive, one roadside stop and one paper round a run', has(/!A\.viewsDone && spd\(\) > 5\) views\(\)/) && has(/PT && !A\.roadDone \? JB\.roadsideStop\(/) && has(/if \(paperDue\(\)\)/) && has(/JB\.paperPitch\(/) && has(/JB\.porchDue\(/)],
     ['lane H6 fix 3: no stop to eat with a job in hand', has(/if \(kind === 'eat' && A\.job && foods\(\)\.length\) return eatRolling\(\)\n[^\n]*await stopAI\(\)/)],
     ['12-22 fix 10: a playtest drives one courier with the touge preset by default', has(/arg\('fastjob', PLAYTEST \? 'touge' : null\)/)],
     ['12-22 fix 11: a frame waits for the ground after a seat', has(/!window\.__pt\.ground\(\)/) && has(/S\.seated = [^\n]*!pt\.ground\(\)/)],
