@@ -58,13 +58,14 @@ const READS = {
 /** FEAT-403 slice 12 (DEC-805): which optional goal a cart line ticks at checkout — 'eat' (a food item, carried or eaten
  *  here), 'camp' (a camp-kind item), 'tires' (a tire better than stock fitted: bought onto a corner or from the inventory)
  *  or 'truck' (any other part better than stock fitted) — else null. Better than stock = a family other than 'oem' / 'old',
- *  so the tutorial's replacement tire and a like-for-like part are not an upgrade. `id` is what the line names (READS). */
+ *  so a like-for-like part is not an upgrade; a tire only has to not be Old (DEC-830; the tutorial's own tire ticks nothing, main.js). `id` is what the line names (READS). */
 export function goalOf (m, id) {
     const kind = ITEMS[id]?.kind
     if (m === 'buyAndEat' || m === 'buyToInventory') return kind === 'food' ? 'eat' : kind === 'camp' ? 'camp' : null
     const p = PARTS[id]
-    if (!['buyAndFit', 'exchange', 'fitFromInventory', 'swapPair'].includes(m) || !p || p.family === 'oem' || p.family === 'old') return null
-    return p.slot === 'tire' ? 'tires' : 'truck'
+    if (!['buyAndFit', 'exchange', 'fitFromInventory', 'swapPair'].includes(m) || !p || p.family === 'old') return null
+    if (p.slot === 'tire') return 'tires'   // DEC-830: any tire that is not an Old one is a better tire, a stock one too
+    return p.family === 'oem' ? null : 'truck'
 }
 /** The cheapest shelf price now ($, before the day tier) that would tick goal `k`: the HUD list's "from $N". */
 export const goalFrom = (k, nowH) => Math.min(...onSale(nowH)

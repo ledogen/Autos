@@ -526,9 +526,9 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
 {
     check('goals: food carried or eaten ticks eat, a camp item ticks camp', goalOf('buyToInventory', 'bagOfPeanuts') === 'eat'
       && goalOf('buyAndEat', 'dinnerMeal') === 'eat' && goalOf('buyToInventory', 'bedroll') === 'camp')
-    check('goals: a better tire fitted (bought or from the inventory) ticks tires; stock and old tires do not',
+    check('goals: a tire that is not Old, fitted (bought or from the inventory), ticks tires, a stock one too (DEC-830); an old tire does not',
       goalOf('buyAndFit', 'tireSport') === 'tires' && goalOf('exchange', 'tireOffroad') === 'tires'
-      && goalOf('buyAndFit', 'tireStandard') === null && goalOf('buyAndFit', 'tireOld') === null && goalOf('swapPair', 'spareTire') === null)
+      && goalOf('buyAndFit', 'tireStandard') === 'tires' && goalOf('buyAndFit', 'tireOld') === null && goalOf('swapPair', 'spareTire') === 'tires')
     check('goals: any other better part fitted ticks truck; a part carried, a repair, a stock part do not',
       goalOf('buyAndFit', 'springsHD') === 'truck' && goalOf('fitFromInventory', 'turbo') === 'truck'
       && goalOf('buyToInventory', 'turbo') === null && goalOf('repair', 'engine') === null && goalOf('buyAndFit', 'dampersOEM') === null)
