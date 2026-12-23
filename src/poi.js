@@ -731,7 +731,7 @@ const SEARCH_HOPE = 1.5
 // BUG-320: a driveway shape stands only where every mouth's road end is this far off the pad front, its surface no steeper
 // than DRIVE_GRADE_MAX (test/poi-driveway.mjs: the drivetrain-climb gate has the truck climb 30 % from a stop) and no
 // cross slope over DRIVE_TILT_MAX (or the road's own grade + 2.5 %).
-const DRIVE_END_MIN = 1.0, DRIVE_GRADE_MAX = 0.25, DRIVE_TILT_MAX = 0.15
+const DRIVE_END_MIN = 1.0, DRIVE_GRADE_MAX = 0.25, DRIVE_TILT_MAX = 0.15, DRIVE_RAMP_W = 1.7   // the last: m, BUG-341, the truck's width
 
 // Footprint sampling for the earthwork test: a 3 × 5 lattice over the pad, plus the center.
 const CUTFILL_NU = 5, CUTFILL_NV = 3
@@ -1155,8 +1155,12 @@ export class PoiSystem {
             // level in front of it, so the home keeps most of its front yard. The ramps land on that edge. 45° first; a steep road makes the far mouth climb more
             // than the longer ramp gains, so then 27°, then straight across (a squared U), before giving up on the run.
             const L = q.halfLen - (P.poiPadCornerR ?? 0), c = L - w, run = { run: true, u0: -L, u1: L, v0: v1 - 1.5, v1: v1 - 1.5 + (P.poiDriveRunW ?? 3) }
-            for (const sh of [D, D / 2, 0]) shapes.push(['parallel', [run,
-                { u: -c - sh, hw: w, flare, shear: sh, vEnd: v1 }, { u: c + sh, hw: w, flare, shear: -sh, vEnd: v1 }]])
+            // BUG-341: D is the depth at the pad's MIDDLE; at the near end of a 30° pad the road is a third as far, and the same
+            // slant ran the ramp 75° off straight-in, a strip narrower than the truck on the side of its own fill (60 % across).
+            // So where a ramp comes out that narrow (below), each is 45° by the depth at its OWN road end: `own`.
+            const k = this._edgeV(q, P, 1) - this._edgeV(q, P, 0), own = sg => Math.min(D, (D - sg * k * c) / (1 + sg * k))
+            for (const [a, b] of [[D, D], [own(-1), own(1)], [D / 2, D / 2], [0, 0]]) shapes.push(['parallel', [run,
+                { u: -c - a, hw: w, flare, shear: a, vEnd: v1 }, { u: c + b, hw: w, flare, shear: -b, vEnd: v1 }]])
         }
         shapes.push([spec?.lot ? 'lot' : 'middle', middle()])
         for (const [fit, parts] of shapes) {
@@ -1174,6 +1178,7 @@ export class PoiSystem {
                 // DRIVE_GRADE_MAX), and no cross slope over DRIVE_TILT_MAX or the road's own grade at the mouth + 2.5 %
                 // (test/poi-driveway.mjs reads the same limits on the carved ground).
                 const v0 = edgeAt(p.u), L = Math.hypot(v1 - v0, p.shear), ex = p.shear / L, ev = (v1 - v0) / L
+                if (2 * p.hw * ev < DRIVE_RAMP_W) d.ok = false   // BUG-341: the ramp's width square across its run
                 const y = (u, v) => { const dr = driveAt(t, q.tx * u + q.nx * v, q.tz * u + q.nz * v, false); return dr.y - P.roadClearanceMargin * dr.s }
                 const gMax = fit === 'parallel' ? (P.poiRampGrade ?? 0.15) : DRIVE_GRADE_MAX
                 const roadG = Math.abs(d.ys.at(-1) - d.ys[0]) / ((d.us.at(-1) - d.us[0]) || 1)
@@ -2509,7 +2514,7 @@ export class PoiSystem {
         cands.sort((a, b) => a[0].score - b[0].score)
         // BUG-320: and its driveway stands (the middle mouth every POI falls back to, _driveway): a candidate whose
         // mouth breaks the limits fails here, so the search moves on (or the site stays a lay-by), never keeps it.
-        let best = cands.find(([c, K]) => !this._wet(road, c, K) && this._driveway(road, c, K)?.fit !== 'none')?.[0] ?? null
+        let best = cands.find(([c, K]) => !this._onRoad(road, c, ed.key, c.s, K) && !this._wet(road, c, K) && this._driveway(road, c, K)?.fit !== 'none')?.[0] ?? null
         if (!best || best.flat) {
             const lay = layBy()
             if (!best) return lay
@@ -2621,7 +2626,7 @@ export class PoiSystem {
             // The mission start point: ON the road at this arc position, facing along the edge.
             roadX: cp.x, roadZ: cp.z,
         }
-        return dry && this._wet(road, rec, P) ? null : rec
+        return dry && (this._onRoad(road, rec, ed.key, s, P) || this._wet(road, rec, P)) ? null : rec
     }
 
     /**
@@ -2669,6 +2674,22 @@ export class PoiSystem {
     }
 
     /**
+     * 5b. ON a road (BUG-341): asphalt under pad `c`'s footprint, or its OWN road's shoulder edge past the stretch it faces.
+     * _otherRoadNear passes the pad's own road, and one that bends back on itself (1510380470) ran its other leg through a
+     * motorhome's pad, its fill lifting the pad 1 m. A pure reject, on a ~5 m lattice (the asphalt is 10 m wide).
+     */
+    _onRoad (road, c, runKey, s, P) {
+        const halfW = P.roadHalfWidth ?? 5, reach = halfW + (P.roadShoulderWidth ?? 2.5)
+        for (const [x, z] of this._footprint(c.x, c.z, c.tx, c.tz, c.nx, c.nz, P, 4, 3)) {
+            const hit = road.queryNearest(x, z, reach)
+            if (!hit?.point) continue
+            if (Math.hypot(hit.point.x - x, hit.point.z - z) < halfW) return true
+            if (hit.runKey === runKey && Math.abs(hit.arcS - s) > P.poiPadHalfLen + 30) return true
+        }
+        return false
+    }
+
+    /**
      * 6. ON water — pond no-go (radius + skirt) or a stream channel under pad `c`'s footprint. LAST (FEAT-105, measured):
      * the water probes cost ~15x the earthwork lattice and the cap rejects most candidates, so testing it first skips them
      * on doomed sites; BUG-315's search runs it only down its ranking. A pure reject, so the order changes the cost and never
@@ -2690,6 +2711,11 @@ export class PoiSystem {
             const hl = P.poiPadHalfLen * cy + P.poiPadHalfWid * sy + (P.poiDriveFlare ?? 0), v0 = P.roadHalfWidth, v1 = lat - P.poiPadHalfWid * cy
             for (let a = -hl; a <= hl; a += 1) for (let b = v0; b <= v1; b += 1)
                 if (wet(c.roadX + c.rtx * a + c.rnx * b, c.roadZ + c.rtz * a + c.rnz * b)) return true
+            // BUG-341: an ANGLED pad's mouth runs along the pad's normal, not the road's, and up to 30 m out of that band
+            // (1799637907: a shop's drive crossed a stream by the asphalt): the same band again in the pad's own frame.
+            if (c.padYaw) for (let u = -P.poiPadHalfLen - (P.poiDriveFlare ?? 0); u <= P.poiPadHalfLen + (P.poiDriveFlare ?? 0); u += 1)
+                for (let v = this._edgeV(c, P, u); v <= -P.poiPadHalfWid; v += 1)
+                    if (wet(c.x + c.tx * u + c.nx * v, c.z + c.tz * u + c.nz * v)) return true
         }
         return false
     }
