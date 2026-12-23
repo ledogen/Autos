@@ -27,3 +27,43 @@ export const FIGURES = {
 
 export const PEOPLE = Object.fromEntries(Object.entries(FIGURES).flatMap(([face, poses]) => poses.map(pose =>
   [`person-${face}-${pose}`, { url: `assets/models/person-${face}-${pose}.glb`, ...POSES[pose] }])))
+
+/** Who is always at a place, by POI type: the people who speak there in person (data/dialogue.js) and whom the offer board
+ *  does not name. A phone call (`phone: true`) puts nobody anywhere; Katie's one scene is the picnic (camp-gear.js `guest`). */
+export const AT_POI = {
+  momsHouse:      [{ name: 'Mom', pose: 'wave' }],
+  foodVendor:     [{ name: 'The manager' }],
+  expeditionCamp: [{ name: 'The camp foreman' }],
+}
+
+/** Where the first person stands at a model whose own front says so: [x, z] in the model's frame, or the nearest free spot to
+ *  it (src/people.js). Any other model's people stand at the front of the pad, ahead of the parked truck. */
+export const STAND_AT = {
+  trailerHomeA:     [4.0, -3.2],    // out from the stoop (the door is at x 1.05), ahead of the truck in the spot
+  burgerJoint:      [3.3, -3.8],    // in front of the menu board: above the card in the firing's orbit, ahead of the parked truck
+  gasStation:       [10.9, 3.5],    // past the storefront's stall, off the lot
+  serviceStation:   [-1.7, -1.0],   // between the two lifts, behind the door pillar: in the service screen's fixed view
+  generalStore:     [0.9, -3.5],    // on the store's step, between the stalls and the wall
+  constructionSite: [0.9, -1.4],    // on the slab, behind the doorway's low wall
+  splittingYard:    [0.3, 0.75],    // off the end of the lane the drop zone lies in
+  office:           [0.9, -3.1],    // under the awning, on the step
+  doctorsOffice:    [1.9, -3.3],    // at the top of the ramp
+  expeditionCamp:   [2.3, -1.4],    // road side of the map table
+}
+
+/** What a model has underfoot that is not in its collision: [x0, x1, z0, z1, y] in its frame. A step or a deck is stood on at
+ *  its height y; without a y (a stoop, a ramp, a chair) nobody stands there. */
+export const UNDERFOOT = {
+  trailerHomeA:     [[0.3, 1.8, -2.65, -1.75]],
+  tackleShop:       [[-2.2, -1.2, -3.6, -3.1]],
+  generalStore:     [[-3.7, 4.7, -4.25, -2.8, 0.15]],
+  serviceStation:   [[-1.3, -0.7, -1.4, -0.6], [-0.8, 1.5, -2.7, -2.2]],
+  constructionSite: [[-4, 3.7, -2.5, 2.5, 0.15], [3.8, 4.9, -4.35, -3.2], [-1.3, -0.7, 0.8, 1.8]],
+  produceStall:     [[-1.7, 2.75, -1.2, 1.2]],
+  office:           [[-1.7, 1.7, -3.6, -2.54, 0.17]],
+  school:           [[-0.8, 0.8, -4.3, -3.6], [3.7, 4.3, -3.8, -3.2]],
+  doctorsOffice:    [[-4, 0.95, -4.2, -2.5], [0.95, 2.55, -4.2, -2.5, 0.4], [2.55, 3.4, -4.2, -2.5]],
+  brokenCar:        [[1, 1.8, 0.9, 2.1]],
+  burgerJoint:      [[-3.4, 1, -2.7, -1.75]],
+  expeditionCamp:   [[-2.5, 1, -3.6, -2.5], [3.2, 3.9, -1.5, -0.6], [0.7, 1.4, -0.9, 0.4], [0.7, 6.5, 1.6, 3.5], [5, 6, -3, -2]],
+}

@@ -21,6 +21,7 @@
 
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { PEOPLE } from '../data/people.js'
 
@@ -93,6 +94,25 @@ function _applyVariant (root, palette, variant) {
   })
 }
 
+/** DEC-836: a person is 10 to 14 flat materials that differ only in color: one mesh with vertex colors, so one draw call each. */
+export function mergeFigure (scene) {
+  const geos = []
+  let name = ''
+  scene.updateMatrixWorld(true)
+  scene.traverse((o) => {
+    if (!o.isMesh) return
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), n = g.attributes.position.count
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k)
+    const c = o.material.color
+    g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3))
+    geos.push(g)
+    name = o.material.name
+  })
+  const root = new THREE.Group()
+  root.add(new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: 0.9, metalness: 0 })))
+  return root
+}
+
 // Failure fallback (ratified 2026-08-03): a 0.5 m pink cube — loud in-world, never a silent
 // no-op, never null. Base-seated like a real asset so placement code behaves identically.
 function _fallbackTemplate () {
@@ -123,6 +143,7 @@ export function getModel (key) {
       return
     }
     new GLTFLoader().load(spec.url, (gltf) => {
+      if (PEOPLE[key]) gltf.scene = mergeFigure(gltf.scene)
       // A doubleSided glTF material casts from BOTH faces, so the sunlit outer wall writes its own
       // depth into the shadow map and self-shadows: sun-angle-dependent stripes ("corduroy") on
       // trailer-home-a / winnebago. Cast from back faces only — closed shells, so the silhouette
