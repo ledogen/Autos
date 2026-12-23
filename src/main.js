@@ -6918,7 +6918,7 @@ pad.atRest = () => !!vehicleState.parked || Math.hypot(vehicleState.velocity.x, 
 /** One physics step of an open pump. Handbrake down (or leaving story mode) settles the sale. */
 function _stepFuelStop (dt) {
   if (!fuelStop.isOpen) return
-  if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; _tut('tut-fillup') }
+  if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; if (!dialogueSystem.active) _tut('tut-fillup') }   // FEAT-400: never queued behind her gas call, to land after the $3 is spent (the pump's own line says it meanwhile)
   if (!vehicleState.parked || !storySystem.isActive()) { _settlePump(); return }
   fuelStop.step(dt, _fHeld, vehicleState.fuel, RANGER_PARAMS, _pumpWallet())   // DEC-719: the tutorial's pump stops at mom's $3
   switch (fuelStop.event) {
