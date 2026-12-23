@@ -4563,6 +4563,7 @@ const inventorySystem = new InventorySystem({
     setBedGrip(physicsEngine, vehicleChassis, inventorySystem.bedMu())
     setBedLook(inventorySystem.owns('rubberBedMat'), inventorySystem.owns('bedliner')) },   // FEAT-231: a mat / liner owned lies on the bed floor   // packing at camp re-dresses it; FEAT-199: room made
   onDrop: (e) => _dropToGround(e),   // FEAT-143: down behind the tailgate, not out of the game
+  locked: () => serviceCenter.cart.length > 0,   // keys 1-4 too: a discard puts the item back, not the gas or the meal
   // The spare and the plug kit open the tire picker and stay put (false): the choice made there spends
   // them. The picker opens once use() has put the unit back, so the inventory's indices hold.
   effects: { coffee: () => daySystem.drinkCoffee(), eat: (e) => daySystem.eat(foodSatietyH(e.id, _kitAtCamp())), gas: _pourGasCan, energy: () => daySystem.drinkEnergy(), stopLeak: _pourStopLeak,
@@ -4610,6 +4611,7 @@ const serviceCenter = new ServiceCenter({
   // FEAT-184 (DEC-151): on the evening, one tire is on mom — a mounted one or a bare one (the shelf's old tire is always
   // there), the part once and its fitting once.
   locked: (e) => _snackLock(e),   // DEC-356: the tutorial's snack stop sells the peanuts alone
+  mealNote: (h) => _mealNote(h),
   goal: (k) => { if (!_tutDrive()) runEconomy.goals[k] = true },   // FEAT-403 (DEC-805): the tutorial's own buys (peanuts, mom's tire) tick nothing
   onMom: (id, k) => _firingDay() && _momOwes[k] && (k === 'patch' ? id === 'patch' : id === 'spareTire' || PARTS[id]?.slot === 'tire'), useMom: (id, k) => { _momOwes[k] = false },
   onChange: () => serviceScreen.render(),
@@ -7087,6 +7089,7 @@ function _pickSpare (e) {
 
 // FEAT-403 (DEC-781: "swap from the condition screen"): the condition screen's own "Fit the spare", beside the flat.
 damageScreen.spare = () => runInventory.entries.some(e => e.id === 'spareTire')
+damageScreen.workOk = () => !serviceCenter.cart.length
 damageScreen.onSpare = () => inventorySystem.use('spareTire')   // the item's own use: ITEMS.spareTire → _pickSpare
 
 /** FEAT-177: the damage screen's "Swap two wheels" — pick one corner, then the button for the other. */
@@ -7228,7 +7231,7 @@ function _recoveryState () {
   const fuel = vehicleState.fuel
   const owned = inventorySystem.list()
   const kit = owned.some(r => r.id === 'tirePlugKit')
-  const shopTow = _towQuote(_SERVICE_CENTER), fuelTow = _towQuote(_FUEL_SELLER)
+  const shopTow = _towQuote(_SERVICE_CENTER), fuelTow = _towQuote(_FUEL_SELLER), pump = _pumpInReach()
   return {
     dry: !!fuel?.dry && fuel.gal <= 0,
     gasCan: owned.some(r => r.id === 'emergencyGas' || r.gal > 0.05),
@@ -7244,13 +7247,14 @@ function _recoveryState () {
     shopTow,
     tireService: tireServiceQuote(damageModel, shopTow, economySystem.tierNow(), ECONOMY_PARAMS),
     atShop: _shopCures(),
+    atPump: pump && { price: _pumpPrice(pump) * 0.05 },   // a twentieth of a gallon's worth, as _momMakesYouFill
   }
 }
 
-/** FEAT-162: parked at a service center, the least its bench or shelf charges to cure a seized engine
+/** FEAT-162: parked on a service center's lift (beside it the bench is out of reach: a tow is what lifts it on), the least its bench or shelf charges to cure a seized engine
  *  (the ×3 rebuild, or an engine off the shelf) and to put on one wheel, fitting included. Else null. */
 function _shopCures () {
-  const vp = vehicleState.position, q = poiSystem.list().find(q => q.type === 'autoShop' && onPoiGround(q, vp.x, vp.z, PARK_SLACK))
+  const q = poiSystem.list().find(q => q.type === 'autoShop' && _inPoiSpot(q))
   if (!q) return null
   const tier = economySystem.tierNow(), onShelf = shelf(q.id, daySystem.clockH())
   const buy = (slot, socket) => Math.min(...onShelf.filter(e => PARTS[e?.id]?.slot === slot)
@@ -7271,7 +7275,7 @@ function _checkStranded () {
   const c = storySystem.isActive() && !storySystem.isEntering() && !_runEnded && !fuelStop.isOpen && !serviceScreen.isOpen
     && !inventoryScreen.isOpen && !damageScreen.isOpen && Math.hypot(v.x, v.y, v.z) < 0.5 ? recoveryCard(_recoveryState()) : null
   // FEAT-172 (owner, 2026-11-06): stuck but able to pay, the truck says so and points at the tow — while the
-  // Recovery chip is there to press (never inside a POI's ring) and its card is shut.
+  // Recovery chip is there to press and its card is shut.
   const hint = document.getElementById('stranded-hint')
   const show = c?.stuck && !c.canEnd && !_recoveryOpen && document.getElementById('recovery-row')?.style.display === 'flex'
   if (c?.stuck && inventorySystem.list().some(r => r.id === 'hiLiftJack')) hintFire('hilift')   // FEAT-395
@@ -7287,7 +7291,8 @@ function _checkStranded () {
 function _updateRecovery () {
   const row = document.getElementById('recovery-row')
   if (!row) return
-  const show = storySystem.isActive() && !storySystem.isEntering() && !_runEnded && !fuelStop.isOpen && !serviceScreen.isOpen && !_atPoi()
+  const show = storySystem.isActive() && !storySystem.isEntering() && !_runEnded && !fuelStop.isOpen && !serviceScreen.isOpen
+    && (!_atPoi() || recoveryCard(_recoveryState()).call)   // a POI's ground does the work, unless the truck is stuck on it
   row.style.display = show ? 'flex' : 'none'
   const live = show && !!vehicleState.parked && !damageScreen.blocked
   const icon = document.getElementById('recovery-icon')
@@ -7306,9 +7311,10 @@ function _updateRecovery () {
       + `<div class="rc-dim">${formatGameDuration(ask.tow.hours)} ${_RC_WAIT[ask.act] ?? 'on the hook'}</div>`   // DEC-479 [DEFAULT] wording
       + `<button class="rc-opt" data-act="towGo">call the ${{ tireService: 'tire service', fuelDelivery: 'fuel delivery' }[ask.act] ?? 'tow'} &mdash; $${formatMoney(ask.tow.price)}</button>`
       + `<button class="rc-opt" data-act="towBack">back</button><div class="rc-dim">you have $${formatMoney(money)}</div>`
+      + `<div class="rc-dim">you will have $${formatMoney(money - ask.tow.price)} left</div>`   // [DEFAULT] wording
     : `<div class="rc-head">${c.head}</div>`
     + c.opts.filter(o => _RC_LABEL[o.act]).map(o => `<button class="rc-opt" data-act="${o.act}"${o.enabled ? '' : ' disabled'}>${_RC_LABEL[o.act](o)}</button>`
-      + `<div class="rc-dim">${formatGameDuration(o.tow.hours)} ${_RC_WAIT[o.act] ?? 'on the hook'}</div>`).join('')
+      + `<div class="rc-dim">${formatGameDuration(o.tow.hours)} ${_RC_WAIT[o.act] ?? 'on the hook'}${o.act === 'towShop' && c.why.includes('dry') ? ' &middot; no fuel there' : ''}</div>`).join('')
     + (c.opts.length ? '' : '<div class="rc-dim">no tow can reach you here</div>')
     + `<div class="rc-dim">you have $${formatMoney(money)}</div>`
   if (card.dataset.html !== html) {   // repaint only on change: the poll is 10 Hz and buttons must stay clickable
@@ -7415,7 +7421,8 @@ function _updateParkTriggers (zParked = false) {
 
   // FEAT-50: a pump zone. The brake there opens the pump and nothing else — an open pump owns the
   // brake until it is released (which pays), so no other parking action can answer it.
-  const pump = fuelStop.isOpen ? null : _pumpInReach()
+  // A truck stuck there on more than its tank skips the pump: the brake is what the tow's card waits for.
+  const island = fuelStop.isOpen ? null : _pumpInReach(), pump = island && !recoveryCard(_recoveryState()).call ? island : null
   if (fuelStop.isOpen || pump) {
     damageScreen.blocked = true
     if (pump && (pulled || _towOwed || _shopAfterHand)) {
@@ -11074,7 +11081,7 @@ function _runEndWhy (kind) {
   // What stranded it, and the cheapest of the Recovery card's cures: what the wallet fell short of — or, given up
   // on while the wallet covered it (FEAT-172), that it was there.
   const c = recoveryCard(_recoveryState()), o = c.cure
-  const words = { fuelDelivery: 'the fuel delivery', towFuel: 'the tow', towShop: 'the tow', tireService: 'the tire service', shopFix: 'the repair' }
+  const words = { fuelDelivery: 'the fuel delivery', towFuel: 'the tow', towShop: 'the tow', tireService: 'the tire service', shopFix: 'the repair', pump: 'the fuel' }
   return `<div class="re-why">${c.head} &mdash; ${o ? `${o.acts.map(a => words[a]).join(' and ')} ${o.acts.length > 1 ? 'came to' : 'was'} $${formatMoney(o.price)}`
     : 'no tow could reach you'}${o && runEconomy.money + 1e-9 >= o.price ? ', and you gave up' : `, you had $${formatMoney(runEconomy.money)}`}</div>`
 }

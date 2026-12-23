@@ -105,6 +105,7 @@ export class ServiceCenter {
      *   onMom(id, k) / useMom(id, k)   on mom (FEAT-184): part `id`'s k = 'part' or 'labour' is free, once; optional
      *   goal(k)                    FEAT-403 (DEC-805): a paid line ticked optional goal `k` (goalOf); optional
      *   locked(e)                  DEC-356: why shelf entry `e` is not for sale now (a short line), or null; optional
+     *   mealNote(h)                what a meal of `h` hours eaten now would waste (a short line), or null; optional
      *   onChange()                 something changed; the screen re-renders
      */
     constructor (deps) {

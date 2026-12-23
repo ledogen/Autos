@@ -38,12 +38,14 @@
 import { ServiceCenter } from '../src/service.js'
 import { PartsSystem } from '../src/parts.js'
 import { DamageModel } from '../src/damage.js'
-import { InventorySystem } from '../src/inventory.js'
+import { InventorySystem, runInventory } from '../src/inventory.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
 import { repairTargets, goalOf, goalFrom } from '../src/service.js'
 import { runShelves } from '../src/shop-stock.js'
-import { worstUnder } from '../src/service-screen.js'
+import { readFileSync } from 'node:fs'
+import { worstUnder, ServiceScreen } from '../src/service-screen.js'
+import { DamageScreen } from '../src/damage-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
 import { runLog } from '../src/run-log.js'
@@ -478,6 +480,26 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('…same for a part in the inventory', svc.cart.filter(l => l.m === 'repairOwned').length === 1 && inventory.list()[hd].cond === 0.65)
     svc.discard()
     check('…and a discard puts the engine back', damage.get('engine') === 0.5)
+
+    // FEAT-400, the A2 audit. F1: nothing is used over an unpaid cart, by key or by button (main.js wires `locked` to the cart).
+    let gal = 0
+    const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+    const keyed = new InventorySystem({ slotCap: () => 8, effects: { gas: () => { gal += 2 } }, locked: () => svc.cart.length > 0 })
+    setup(); stock(['emergencyGas']); wallet = 0
+    svc.queue('buyToInventory', [0], 'gas')
+    keyed.grant('emergencyGas')   // binds its quick key (the shop's own inventory here has no effects)
+    const key = runInventory.quick.indexOf('emergencyGas')
+    check('F1: a quick key over an unpaid cart uses nothing', key >= 0 && !keyed.useQuick(key) && gal === 0 && main.includes('locked: () => serviceCenter.cart.length > 0'))
+    svc.discard(); keyed.grant('emergencyGas')
+    check('…and works again once the cart is empty', keyed.useQuick(runInventory.quick.indexOf('emergencyGas')) && gal === 2)
+    // F7: the condition screen's roadside work is not offered over a cart, whose discard would undo it and keep its hours.
+    const shown = (cart) => {
+        const el = {}, fake = { _tabs: [], parts: [], onSwap: () => {}, spare: () => true, workOk: () => !cart, _job: null, screen: { querySelector: (q) => (el[q] ??= { style: {} }) } }
+        DamageScreen.prototype._setTab.call(fake, 0, false)
+        return el['.ds-swap'].style.display + '|' + el['.ds-spare'].style.display
+    }
+    check('F7: "Swap two wheels" and "Fit the spare" hide over an unpaid cart', shown(false) === '|' && shown(true) === 'none|none'
+        && main.includes('damageScreen.workOk = () => !serviceCenter.cart.length'))
 }
 
 // FEAT-232: the dinner meal — bought and eaten on the spot, in the cart, never stowed
@@ -488,6 +510,12 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     const slots = inventory.slotsUsed()
     check('dinner meal: quote is its price and 30 min', meal.buyQuote(0).price === 3.2 && meal.buyQuote(0).hours === 0.5)
     check('dinner meal: cannot be stowed', !meal.buyToInventory(0) && inventory.slotsUsed() === slots)
+    // FEAT-400 A2-F8: the row carries the inventory's too-full warning, and counts the meals already in the cart
+    const row = () => { const v = Object.create(ServiceScreen.prototype); v.service = meal; return v._buyOpts({ id: 'dinnerMeal', cond: null }, 0) }
+    meal.mealNote = (h) => h > 12 ? 'TOO FULL' : null
+    meal.stock = () => shelf   // the row is read with its slot in the cart
+    check('F8: "Eat here" warns once the cart would overfill him', !row().includes('TOO FULL') && meal.queue('buyAndEat', [0], 'eat') && row().includes('TOO FULL'))
+    meal.discard()
     check('dinner meal: queued, nothing eaten or paid until checkout', meal.queue('buyAndEat', [0], 'eat') && fed === 0 && w === 100 && inventory.slotsUsed() === slots)
     check('dinner meal: a discard eats nothing', (meal.discard(), fed === 0 && w === 100))
     meal.queue('buyAndEat', [0], 'eat')

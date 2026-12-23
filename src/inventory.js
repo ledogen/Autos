@@ -7,8 +7,8 @@
 //     slot EACH. Fitted parts and mission cargo take none (cargo is payload, not inventory).
 //   • ONE GRANT PATH. Rewards (FEAT-67), shop purchases (FEAT-104) and finds all call grant().
 //   • FULL → SWAP PROMPT. A grant that doesn't fit waits as `pending` until the player drops
-//     something and takes it, or leaves it. There is ONE pending place: a second grant arriving
-//     while one waits replaces it (the first is left behind).
+//     something and takes it, or leaves it. A second grant arriving while one waits queues behind it
+//     (`pending.next`): it may be paid for, so it is never thrown away.
 //   • QUICK SLOTS 1–4 are SHORTCUTS to owned items, not extra storage. An item whose effect is
 //     built auto-binds to the first free one; it unbinds when the last unit is gone.
 //   • BACKPACKS (items.md §2c; owner 2026-10-16). A pack takes ONE truck slot and holds its own
@@ -36,7 +36,7 @@ export const QUICK_SLOTS = 4
 export const runInventory = {
     entries: [],                          // { id, n } — a stacking kind has ONE entry; others one per unit.
                                           // A pack adds { equipped, contents: [itemId, …] }.
-    pending: null,                        // { id, n } waiting on a free slot (the swap prompt)
+    pending: null,                        // { id, n, next? } waiting on a free slot (the swap prompt); `next` waits behind it
     quick: new Array(QUICK_SLOTS).fill(null),   // item ids bound to keys 1–4
     applied: [],                          // FEAT-116 (DEC-514): cargo pads applied for the next fragile job, one of each id
 }
@@ -73,6 +73,7 @@ export class InventorySystem {
      *   onMassChange(kg)   — stowed mass changed; main.js pushes it onto the chassis
      *   onChange()         — anything changed; the screen re-renders
      *   onDrop(entry)      — FEAT-143: an entry was dropped; main.js lays it on the ground
+     *   locked()           — true while nothing may be used: an unpaid shop cart, whose discard puts back what a use spent
      *   effects            — { [hook]: () => void } for items whose effect is built (ITEMS[id].use)
      *   notes              — BUG-211: { [hook]: (entry) => string | null } what using it now would waste (a meal on a full
      *                        stomach), shown under its button before the player uses it
@@ -82,6 +83,7 @@ export class InventorySystem {
         this._onMassChange = deps.onMassChange ?? (() => {})
         this._onChange = deps.onChange ?? (() => {})
         this._onDrop = deps.onDrop ?? (() => {})
+        this._locked = deps.locked ?? (() => false)
         this._effects = deps.effects ?? {}
         this._notes = deps.notes ?? {}
     }
@@ -199,7 +201,11 @@ export class InventorySystem {
         if (!ITEMS[id]) return null
         runLog.on && runLog.event('item', { act: 'grant', id, n, src, fits: this.fits(id, n) })
         if (!this.fits(id, n)) {
-            runInventory.pending = { id, n, extra, src }
+            const p = { id, n, extra, src }
+            let last = runInventory.pending
+            while (last?.next) last = last.next
+            if (last) last.next = p
+            else runInventory.pending = p
             this._changed()
             return 'pending'
         }
@@ -221,12 +227,12 @@ export class InventorySystem {
     takePending () {
         const p = runInventory.pending
         if (!p || !this.fits(p.id, p.n)) return false
-        runInventory.pending = null
+        runInventory.pending = p.next ?? null
         return this.grant(p.id, p.n, p.extra, p.src) === 'taken'
     }
 
     leavePending () {
-        runInventory.pending = null
+        runInventory.pending = runInventory.pending?.next ?? null
         this._changed()
     }
 
@@ -401,7 +407,7 @@ export class InventorySystem {
      */
     use (id, i = runInventory.entries.findIndex(e => e.id === id)) {
         const e = runInventory.entries[i]
-        if (e?.id !== id || !this.usable(id)) return false
+        if (e?.id !== id || !this.usable(id) || this._locked()) return false
         if (ITEMS[id].freshH) _ages(e)   // the unit spent is the oldest: its age is still the last one (iceCooler reads it)
         if (--e.n <= 0) runInventory.entries.splice(i, 1)
         if (this._effects[ITEMS[id].use](e) === false) {

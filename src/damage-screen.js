@@ -530,6 +530,7 @@ export class DamageScreen {
     this._listKey = ''
     this._job = null       // pick mode's job (pick()), else null
     this.onSwap = null     // FEAT-177: main.js's corner swap — the "Swap two wheels" button opens it
+    this.workOk = () => true   // main.js: false over an unpaid shop cart, whose discard would undo the work and not its hours
     this.spare = null      // FEAT-403 (DEC-781): main.js — true while a mounted spare is in the inventory
     this.onSpare = null    // …and its fit (the spare's own tire picker), from right here beside the flat
     this._target = null    // what it has picked: { corner }, { index } (an inventory entry) or { track }
@@ -805,8 +806,8 @@ export class DamageScreen {
     this._tabs.forEach((el, i) => { el.classList.toggle('on', i === t); el.setAttribute('aria-selected', i === t) })
     const [, a, b] = SYSTEMS[t], ids = ORDER.slice(a, b)
     for (const el of this.parts) el.classList.toggle('ds-off', !ids.includes(el.dataset.track))
-    this.screen.querySelector('.ds-swap').style.display = this.onSwap && !this._job && t === 0 ? '' : 'none'
-    this.screen.querySelector('.ds-spare').style.display = this.spare?.() && !this._job && t === 0 ? '' : 'none'
+    this.screen.querySelector('.ds-swap').style.display = this.onSwap && this.workOk() && !this._job && t === 0 ? '' : 'none'
+    this.screen.querySelector('.ds-spare').style.display = this.spare?.() && this.workOk() && !this._job && t === 0 ? '' : 'none'
     if (render) { this._listKey = ''; this._renderList(); this.listEl.scrollTop = 0; this._cue() }
   }
 
