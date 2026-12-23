@@ -65,3 +65,5 @@ way out frees from the edge fade. The dev trial of the final mission (FEAT-381) 
 
 ## Log
 - 2026-12-23: lanes 1, 2, 3 and 5 built. World fingerprint identical to the base; the tutorial's layout and exit identical.
+- 2026-12-23: the 78 seeds that failed a touched check: 0 still fail one (3 keep a grade fault, lane 4). 20 fresh random seeds
+  clean. 67 affected gates green. The first 300-seed sweep has not been rerun whole; `cdp-smoke` not run.
