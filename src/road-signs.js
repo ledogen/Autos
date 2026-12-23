@@ -38,6 +38,7 @@
  */
 
 import { computePar, PAR_REF } from './par.js'
+import { SURFACES } from '../data/road-surface.js'
 import { runAt } from './rockslide.js'
 import { throughPair } from './road.js'
 import { overDropZone } from './poi.js'   // BUG-287: a POI's parking spot, in its own frame
@@ -150,6 +151,8 @@ function bendsOf (kap, P) {
 export function runHazards (road, e, P = SIGN_PARAMS) {
     const S = resample(e, P.ds), n = S.length, L = S[n - 1].s
     const { kap, gr } = runReadings(S, P.kWin)
+    const grip = SURFACES[e.surface]?.grip ?? 1   // FEAT-423: a loose bend is posted for what it holds, as par prices it
+    P = { ...P, advisoryG: P.advisoryG * grip }
     const bends = bendsOf(kap, P), out = []
     const step = L / (n - 1)
     for (const dir of [1, -1]) {
@@ -162,7 +165,7 @@ export function runHazards (road, e, P = SIGN_PARAMS) {
         for (const o of order) {
             let vA = 0
             for (let t = prevExit; t <= o.entry; t++) vA = Math.max(vA, v[t])
-            const vLim = Math.sqrt(PAR_REF.mu * G * o.b.R)   // computePar's envelope (its step 1) at the bend's tightest
+            const vLim = Math.sqrt(PAR_REF.mu * grip * G * o.b.R)   // computePar's envelope (its step 1) at the bend's tightest
             Object.assign(o, { vA, vLim, lo: arcT(prevExit), loM: prevExit * step, entryM: o.entry * step, exitM: o.exit * step,
                 right: dir * o.b.turn > 0, hairpin: Math.abs(o.b.turn) >= P.hairpinDeg * Math.PI / 180,
                 drop: (vA - vLim) * 3.6 })

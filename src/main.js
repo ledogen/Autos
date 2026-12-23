@@ -167,6 +167,7 @@ import { StreamMotion } from './stream-priority.js'         // PERF-33: travel d
 import { StreamBudget } from './stream-budget.js'           // PERF-33: one shared per-frame streaming budget
 import { createGenHold } from './gen-hold.js'              // PERF-33: the freeze guard's hold/warn timing (pure)
 import { ClutterQueue } from './clutter.js'                // FEAT-278: world clutter streams in after the loading screen
+import { markRoadSurfaces } from './road-surface.js'   // FEAT-423 (DEC-838): which roads are gravel or dirt
 import { placeRoadSigns } from './road-signs.js'          // FEAT-72 (DEC-501): warning signs derived from the road
 import { scatterTreePositions } from './props/prop-scatter.js'  // FEAT-45: read-only tree re-roll (camp shade score)
 import { ShadowBakeSystem, ATLAS_N, TILE_PX, shearFromSun } from './props/prop-shadow-bake.js'  // PERF-07: baked prop-shadow atlas
@@ -570,6 +571,7 @@ function _looseSurfaceFactorAt (x, z) {
   const hw = RANGER_PARAMS.roadHalfWidth ?? 5
   const paved = RANGER_PARAMS.dustPavedFactor ?? 0.1
   const band = 1.5                                        // m — edge feather into the shoulder
+  if (lat < hw && roadSystem._network.get(nr.runKey)?.surface) return 0.99   // FEAT-423: gravel and dirt fly like the ground; under 1, so no grass flies with them
   if (lat <= hw - band) return paved
   if (lat >= hw) return 1
   return paved + (1 - paved) * (lat - (hw - band)) / band
@@ -10306,6 +10308,8 @@ const storySystem = new StorySystem({
     // a fresh run on a seed with no boss road is refused (story.js _goLive → onSeedRejected re-rolls, as for a condemned road);
     // a resume or the tutorial keeps today's answer, the mission marked done.
     if (!_buildBossWorld(center, radius) && !_pendingResume && !_paperScenario) { console.info('[FEAT-326] no boss road — the seed is refused'); return false }
+    // FEAT-423: gravel and dirt roads, once the places are down (their roads stay paved) and before anything is priced or signed.
+    { const m = markRoadSurfaces({ road: roadSystem, pois: poiSystem.list(), center, radius }); console.info(`[FEAT-423] ${m.marked.length} loose roads, ${(m.share * 100).toFixed(1)} % of the region`) }
     // FEAT-61: AFTER build() — mom is a newspaper customer, and she is a roster POI, so the roster
     // has to exist before customers() can be asked who receives a paper. FEAT-295: it adds the route houses' pads to
     // the roster's, so the re-bake below (storyPadReach) carves both.

@@ -215,6 +215,7 @@ export class PartsSystem {
         ;(p._wheelMass ??= [null, null, null, null])[i] = mi?.mass ?? null
         ;(p._wheelInertia ??= [null, null, null, null])[i] = mi?.inertia ?? null
         ;(p._tireStrength ??= [null, null, null, null])[i] = TIRE_STRENGTH[tire.family] ?? null   // DEC-531: read by damage.js
+        ;(p._tireLooseGrip ??= [1, 1, 1, 1])[i] = tire.looseGrip / tire.grip   // FEAT-423: over its pavement grip, which _tireGrip carries (tire.js surfaceGrip)
     }
 
     /** The lift owns the strut's length and bump travel; a lowering spring (`drop`) takes its drop off

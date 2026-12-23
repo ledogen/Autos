@@ -8,7 +8,15 @@
 // It is the owner's named exception to "there is no default seed" (DEC-111, DEC-149): the first playthrough
 // ever is on it, and so is the main menu's "tutorial". Every other world stays random unless the player
 // types one. A world-generation change can move its places (BUG-121 moved every region once): re-pick then.
-export const TUTORIAL = { seed: '3260616168' }
+// `paved` (FEAT-423, DEC-838): the roads the tutorial's legs drive, by their two junctions, kept paved whatever the seed's draw
+// (road-surface.js). test/tutorial-seed.mjs plans the legs and fails, printing the list, when a road is missing or idle here.
+export const TUTORIAL = {
+    seed: '3260616168',
+    paved: [
+        '2,-1,0|2,0,2', '1844469,-366185,-1|2,-1,0', '1,0,0|2,0,2', '1,0,0|845858,294226,-1', '0,0,1|845858,294226,-1', '0,-1,0|0,0,1',
+        '-1,0,0|0,-1,0', '-1,0,0|-628631,145314,-1', '-2,0,0|-628631,145314,-1', '0,1,1|845858,294226,-1', '2,0,2|2,1,1', '-1,0,0|-418848,689866,-1',
+    ],
+}
 
 // FEAT-184 (DEC-238): where mom's toss lands Larry's old pack — model-local m on her trailer-home-a (it faces −Z: the door
 // spans x 0.6–1.5, the stoop runs out to z −2.8), out in the yard (FEAT-288, owner 11-20: it used to land 1.6 m off the siding; now ~3 m once settled (the fresh item is set 0.6 m toward the house of where it is dropped), 0.1 m inside the pad's road-side edge at z −5.7), dropped from y m so it falls to the ground.

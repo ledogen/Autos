@@ -37,6 +37,7 @@ let _detailNoiseTex = null   // PERF-41: one bake per page, shared by every terr
 import { perfAdd, perfEvent } from './perf.js'  // ?hitch / ?prof timing buckets (no-op otherwise)
 import { streamScore } from './stream-priority.js'   // PERF-33: near-then-ahead queue ordering
 import { smooth01 as _smooth01 } from './seed.js'
+import { SURFACES } from '../data/road-surface.js'   // FEAT-423: the far roads' gravel and dirt
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore (the bore floor)
 import { vegBlendOf, farLook, farSpacing } from './terrain-far.js'   // PERF-59: the far ring's builder runs in the Worker; terrain.js swaps its mesh in
 
@@ -825,7 +826,7 @@ export class TerrainSystem {
                 rs.runProfile(arc, key, at)
                 pts.set([p.x, at.gradeY, p.z, arc, at.tx, at.tz], (i - i0) * 6)
             }
-            runs.push({ key, spans: e.tunnelSpans ?? null, pts })
+            runs.push({ key, spans: e.tunnelSpans ?? null, kind: SURFACES[e.surface]?.kind ?? 0, pts })
         }
         return { half: this._params.roadHalfWidth, dirt: this._params.roadDirtColor, runs }
     }

@@ -140,30 +140,29 @@ const HD_SPRINGS = { springs: { softKg: 800, hardKg: 1100 } }
 const HD_DAMPERS = { dampers: { softKg: 800, hardKg: 1100 } }
 
 export const PARTS = {
-    // ── Tires (§3g) — ONE tire each, any corner. Grip is against the stock tire; dirt grip waits on
-    //    FEAT-38. Masses are the tire alone (a 225/70R15 is ~12 kg); the all-terrain is the standard
+    // ── Tires (§3g) — ONE tire each, any corner. `grip` is against the stock tire on
+    //    pavement; `looseGrip` is the same number on gravel, dirt and off the road (§3g's dirt column, FEAT-423). Masses are the tire alone (a 225/70R15 is ~12 kg); the all-terrain is the standard
     //    one's × 1.2 (owner, 2026-10-21).
     //    Prices (owner, 2026-10-22): old $7, standard $15, sport $20, all-terrain $25. Sport grip +10% on pavement and wears ×1.25
-    //    (`durability` 0.8 overrides its family). Its −10% and the all-terrain's +15% ON DIRT wait on
-    //    FEAT-38: grip is one number per tire until the physics knows what each tire stands on.
+    //    (`durability` 0.8 overrides its family).
     //    The spare is its own part (owner, 2026-10-20): a full-size spare MOUNTED on a steel wheel, new
     //    at ~$25 (owner, 2026-10-21; a worn one, 50–80%, comes from the reward pools). It is carried,
     //    never fitted as itself: `mounted` names what goes on the corner (src/recovery.js fitSpare).
     // FEAT-165 (owner, 2026-11-05: "Old $8 · Standard $18"): Old 7 → 8, Standard 15 → 18 — the price of
     // always being on the shelf. FEAT-168 then took the standard tire back into rotation.
     // FEAT-325 (arc trial, owner 2026-11-23): Old $6, Standard $10, Sport $15, All-terrain $15.
-    tireOld:       { name: 'Old tire',             slot: 'tire', family: 'old', rarity: 'common', price: 5, massKg: 12, grip: 0.9,
+    tireOld:       { name: 'Old tire',             slot: 'tire', family: 'old', rarity: 'common', price: 5, massKg: 12, grip: 0.9, looseGrip: 0.9,
                      patch: {}, desc: 'Cracked and dry rotted rubber. Slippery and fragile.' },
-    tireStandard:  { name: 'Standard tire',        slot: 'tire', family: 'oem', rarity: 'common', price: 8, massKg: 12, grip: 1, stock: true,
+    tireStandard:  { name: 'Standard tire',        slot: 'tire', family: 'oem', rarity: 'common', price: 8, massKg: 12, grip: 1, looseGrip: 0.98, stock: true,
                      durability: 0.9, patch: {}, desc: 'The factory all-season. Fine everywhere, great nowhere.' },
-    spareTire:     { name: 'Mounted tire',         slot: 'tire', family: 'oem', rarity: 'common', price: 25, massKg: 21, grip: 1, mounted: { tire: 'tireStandard', wheel: 'wheelSteel' },
+    spareTire:     { name: 'Mounted tire',         slot: 'tire', family: 'oem', rarity: 'common', price: 25, massKg: 21, grip: 1, looseGrip: 0.98, mounted: { tire: 'tireStandard', wheel: 'wheelSteel' },
                      patch: {}, desc: 'A tire mounted on a wheel.' },
-    tireSport:     { name: 'Sport tire',           slot: 'tire', family: 'sport', rarity: 'uncommon', price: 15, massKg: 11.5, grip: 1.1, durability: 0.8,
+    tireSport:     { name: 'Sport tire',           slot: 'tire', family: 'sport', rarity: 'uncommon', price: 15, massKg: 11.5, grip: 1.1, looseGrip: 0.9, durability: 0.8,
                      patch: {}, desc: 'Good grip on road. Worse off road.' },   // owner's words, 2026-11-05 (FEAT-167)
     // FEAT-330 (DEC-506): taller — §3g's 31×10.5R15, 0.394 m against the stock P235/75R15's 0.368 [DEFAULT].
-    tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1, radius: 0.394,
+    tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1, looseGrip: 1.15, radius: 0.394,
                      patch: {}, desc: 'Chunky tread. Hard to puncture, no worse on pavement. Heavy.' },
-    tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 15, massKg: 15, grip: 1,
+    tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 15, massKg: 15, grip: 1, looseGrip: 0.98,
                      patch: {}, load: LT_LOAD,
                      desc: 'Stiff sidewalls built to carry a load. Outlasts every other tire.' },   // FEAT-401 (owner, 2026-12-14): same grip as stock, the all-terrain's price, a little heavier (15 kg, a load-range E 225/70R15), life 2 (the longest; AT 1.2, stock 0.9)
 

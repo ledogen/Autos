@@ -270,6 +270,7 @@ const POI_ROAD_FEATHER = 2.0
 // quality hook as markings. Importing from road-quality.js (not road-mesh.js) avoids
 // the road-mesh.js → terrain.js → road.js chain issues.
 import { roadQuality } from './road-quality.js'
+import { SURFACES, asphaltOf } from '../data/road-surface.js'   // FEAT-423
 import { perfAdd } from './perf.js'  // ?hitch sub-buckets (D-arc perf triage)
 
 // ── Module-scope scratch vectors (queryNearest allocation guard) ───────────────
@@ -2262,7 +2263,9 @@ export class RoadSystem {
             // driven arc out from under the sampler and silently restore the bug. Measured 0 on
             // every run; fail loudly rather than assume it stays that way.
             if (hit.arcOrigin) throw new Error(`BUG-41: run ${k} has arcOrigin ${hit.arcOrigin}; edgeParData assumes 0`)
-            return { key: k, centerline: clOf(hit), gradeAt: _gradeSampler(hit.points, arcOf(hit)) }
+            const cl = clOf(hit)
+            if (hit.surface) cl.surface = SURFACES[hit.surface]   // FEAT-423: rides with the line, so par prices it on every route
+            return { key: k, centerline: cl, gradeAt: _gradeSampler(hit.points, arcOf(hit)) }
         }
         if (this._network.has(key)) return par(key, this._network.get(key))
         if (this._network.has(alt)) return par(alt, this._network.get(alt))
@@ -2500,6 +2503,7 @@ export class RoadSystem {
                 rerouted: !!e.rerouted, condemned: !!e.condemned,
                 ...(e.mapHidden ? { mapHidden: true } : {}),   // FEAT-326 PROTOTYPE (DEC-507): the boss road is not drawn on the map
                 ...(e.mapOpen ? { mapOpen: true } : {}),       // …and the open exit and the camp leg are drawn through the fog
+                ...(e.surface ? { surface: e.surface } : {}),   // FEAT-423: 'gravel' / 'dirt'; absent on a paved road
             })
         }
         // Band box parsed back out of the sig (mz0:mz1:mx0:mx1:gen) — the adopter re-composes the
@@ -2607,6 +2611,7 @@ export class RoadSystem {
             if (r.offCurveSpans) entry.offCurveSpans = r.offCurveSpans
             if (r.mapHidden) entry.mapHidden = true
             if (r.mapOpen) entry.mapOpen = true
+            if (r.surface) entry.surface = r.surface
             if (r.rerouted) entry.rerouted = true
             if (r.condemned) entry.condemned = true
             this._network.set(r.key, entry)
@@ -2908,6 +2913,44 @@ export class RoadSystem {
         this._detectJunctions()
         this._sliceNetwork()
         this._generation++
+    }
+
+    /** FEAT-423 (DEC-838): lay the region's loose roads ([{ key, surface }], road-surface.js markRoadSurfaces). The rev and the
+     *  generation bump as storyRoadsDone's do: the road tiles and the far roads rebuild in the new surface. */
+    setSurfaces(marks) {
+        for (const { key, surface } of marks) this._network.get(key).surface = surface
+        this.invalidateProfileCaches()
+        this._generation++
+    }
+
+    /**
+     * FEAT-423: the surface (data/road-surface.js SURFACES) at a world point; `nr` is its road resolve (carveHint). On a road's
+     * own deck: gravel, dirt, or the asphalt's age. On a junction pad: padSurface. Anywhere else: the ground.
+     */
+    surfaceAt(x, z, nr = this.carveHint(x, z)) {
+        let e = null, key, arc
+        if (nr) {
+            const dx = x - nr.point.x, dz = z - nr.point.z, t = nr.tangent
+            key = nr.runKey ?? ''; arc = (nr.arcS ?? 0) + dx * t.x + dz * t.z
+            if (Math.abs(dx * t.z - dz * t.x) < this._params.roadHalfWidth && this._leafEndDist(key, arc) >= 0) e = this._network.get(key)
+        }
+        if (!e || !this._ribbonDrawnAt(key, arc)) {
+            const pad = this._junctionPadCarve(x, z, 0, -Infinity)?.node
+            if (pad) return this.padSurface(pad)
+            if (!e) return SURFACES.ground
+        }
+        return SURFACES[e.surface] ?? asphaltOf(roadQuality(arc, key, this._worldSeed))
+    }
+
+    /** FEAT-423: a junction pad is asphalt of its roads' mean age, unless every road that meets on it is loose: then the first's. */
+    padSurface(node) {
+        const s = node.legs.map(l => this._network.get(l.runKey)?.surface)
+        return s.every(Boolean) ? SURFACES[s[0]] : asphaltOf(this.padQuality(node))
+    }
+
+    /** DEC-838: a pad wears the mean age of the roads that meet on it (at their ends). */
+    padQuality(node) {
+        return node.legs.reduce((s, l) => s + roadQuality(l.arc, l.runKey, this._worldSeed), 0) / node.legs.length
     }
 
     /**
@@ -9450,6 +9493,7 @@ export class RoadSystem {
         // one resolve serves both (a resolve of its own here was a second full resolve per wheel query, +10 % at seed
         // 759313244's spikes). Its feet seed the patch: each analytic foot's true arc from its runProfile-domain arcS.
         const nr = out.nr = this.carveHint(hx, hz)
+        out.surface = this.surfaceAt(hx, hz, nr)   // FEAT-423: one surface per tire, read at its hub
         const foot = (runKey, arcS) => {
             const e = this._network.get(runKey)
             if (!e?.clArc || !e.polyCum || !e.points) return
@@ -10917,7 +10961,7 @@ export class RoadSystem {
         // (36 of 52 leg edges on random seeds; a wheel climbing back on at 15 m/s took a 75 kN strut spike). The
         // dirt steps 0.15 m at the ring edge itself, which is where the asphalt edge is: under the pad on one
         // side, the curb's drop on the other.
-        if (bestSd <= PAD_RIM_HOLD) return { blendW: 1.0, gradeY: topC - clearanceMargin - (bestSd <= 0 ? PAD_DIRT_EXTRA : 0), padTopY, sd: bestSd }
+        if (bestSd <= PAD_RIM_HOLD) return { blendW: 1.0, gradeY: topC - clearanceMargin - (bestSd <= 0 ? PAD_DIRT_EXTRA : 0), padTopY, sd: bestSd, node: bestSd <= 0 ? best : null }
 
         // Outside the hold band: ramp designY → raw over shoulder + fill/cut toe, mirroring
         // _carveCrossSection (which ramps beyond carveHalfWidth). `over` = distance past the hold.

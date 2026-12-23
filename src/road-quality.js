@@ -6,13 +6,15 @@
  * terrain.js for CHUNK_SIZE, so that direction is forbidden).
  *
  * Consumers:
- *   - road-mesh.js  (the per-vertex q the marking shader tiers on — D-02 — and ribbon potholes)
- *   - road.js       (pothole severity on the carved surface — D-03 / SURF-06; the terrain mesh
+ *   - road-mesh.js  (the per-vertex q the road shader tiers on — D-02: the paint, and since DEC-838 the
+ *                    asphalt's tone, cracks and patches — and the ribbon's waviness)
+ *   - terrain-far.js (the same q on the far-off ribbon)
+ *   - road.js       (the waviness' height on the carved surface — D-03 / SURF-06; the terrain mesh
  *                    carve reads it through road.js's shared resolver, not directly)
- *   - mission.js    (par oracle: a rough stretch is slower)
+ *   - mission.js    (a column in the run export; par does NOT read it — a worn road costs no par time)
  *
- * D-03: same per-stretch roadQuality value drives both lane markings
- * (visual, road-mesh.js) and pothole severity (physics+mesh, SURF-06).
+ * D-03: same per-stretch roadQuality value drives the look (road-mesh.js) and the
+ * waviness (physics+mesh, SURF-06: road-carve.js potholeNoise — smooth lumps, no holes).
  *
  * Phase: 09-road-surface
  * Plan: 09-06 (extracted from 09-05)

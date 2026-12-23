@@ -153,7 +153,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   let route = makeRoute(() => w.road._network.values(), rng, FROM ? { x: FROM[0], z: FROM[1], dir: { x: FROM[2], z: FROM[3] } } : { x: 0, z: 0 }, { keep, onDeck: deck })   // across pads on an arc (BUG-323, DEC-678)
   if (JOB && FROM) route = jobRoute(route, w.road)
   const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-  const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
+  const ap = createAutopilot({ car: P, route, inBore, surfaceAt: (x, z) => w.road.surfaceAt(x, z), flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
   const seat = (i) => {
     const a = route.path[i], b = route.path[Math.min(i + 3, route.path.length - 1)]
     const top = w.road.sampleRoadTopY(a.x, a.z) ?? w.terr.analyticHeight(a.x, a.z)

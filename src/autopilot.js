@@ -37,7 +37,7 @@
 
 import { makeClutchAssist, stepClutchAssist } from './clutch-assist.js'
 import { wheelRadiusOf } from './suspension.js'
-import { computeTireForces, gripLoad, optimalSlipAngle, turnForceStick } from './tire.js'
+import { computeTireForces, gripLoad, optimalSlipAngle, surfaceGrip, tireOn, turnForceStick } from './tire.js'
 import { engineDragNm } from './drivetrain.js'
 
 /** FEAT-330: the driven (rear) tires' mean radius — what the revs and the hill hold turn on. */
@@ -292,13 +292,14 @@ export const deckOf = (road, halfW = 5) => (x, z) => {
  *                   transmissionType / gearRatios / finalDrive / wheelRadius (+ _wheelRadius) / engineRedlineRPM (a manual box), roadHalfWidth.
  * @param o.route    makeRoute(...)
  * @param o.inBore   optional (x, z) => bool — inside a tunnel: shorter look-ahead, 10 m/s cap
+ * @param o.surfaceAt  optional (x, z) => surface (road.js surfaceAt) — FEAT-423: what the road ahead is made of; none = new asphalt
  * @param o.flat     optional () => bool — a flat tire (src/damage.js flat[]); the driver stops for it
  * @param o.keepRight  drive its own lane on the two-lane deck (default true); false keeps the centerline (the bench)
  * @param o.recover  true (default): fix what a driver can (above); false (the bench): report every trouble at once
  * @param o.vMax, o.kLat, o.kBrake   cruise (m/s); the cornering and braking budgets as shares of μ·g (× the pace's)
  * @param o.skill, o.pace, o.seed   FEAT-388: the driver, two sliders in [0, 1] (driverOf), and its own random seed
  */
-export function createAutopilot ({ car, route, inBore = () => false, flat = () => false, vMax = 24, kLat = 0.42, kBrake = 0.38,
+export function createAutopilot ({ car, route, inBore = () => false, surfaceAt = () => null, flat = () => false, vMax = 24, kLat = 0.42, kBrake = 0.38,
   keepRight = true, recover = true, skill, pace, seed = 1 } = {}) {
   const { path } = route
   const D = driverOf({ skill, pace })
@@ -307,13 +308,15 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const rng = () => ((rs = (rs * 1664525 + 1013904223) >>> 0) / 2 ** 32)
   const gauss = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
   const salt = D.judge ? (rng() * 2 ** 32) >>> 0 : 0
-  // The grip it believes the road at arc position s has, as a share of the real: bias ± judge, one guess per 40 m (a hash of
+  // The grip it believes the road at arc position s has, as a share of its tires' own on new asphalt (muNow): the surface's
+  // (FEAT-423, read off the road ahead as a driver sees it), times bias ± judge, one guess per 40 m (a hash of
   // the stretch, so the same bend reads the same from every frame).
   const belief = (s) => {
-    if (!D.judge) return D.bias
+    const gr = gripAt(s)
+    if (!D.judge) return D.bias * gr
     let h = (Math.floor(s / 40) ^ salt) >>> 0
     h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = (h ^ (h >>> 16)) >>> 0
-    return D.bias + D.judge * (h / 2 ** 32 * 2 - 1)
+    return (D.bias + D.judge * (h / 2 ** 32 * 2 - 1)) * gr
   }
   const seen = []   // [clock, steer, vT]: what it decided, waiting out its reaction time
   let wander = 0
@@ -321,16 +324,17 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   const NS = 40, skv = new Float64Array(NS), ssn = new Float64Array(NS), scs = new Float64Array(NS), sx = new Float64Array(NS), sz = new Float64Array(NS), sy = new Float64Array(NS), ss = new Float64Array(NS), sv = new Float64Array(NS), sr = new Float64Array(NS)
   // FEAT-388 (DEC-690): the line. Per station: the centreline point (cx, cz), its right normal (nx, nz), the offset sd it
   // means to drive at (m right of the centreline) and its grid record, kept by grid index between frames in `line`
-  // ({ d, bore }: bore asked once per station, the only road query the plan makes; a junction pad's arc counts as a
+  // ({ d, bore, sf, g }: bore and the surface, with its grip share, asked once per station, the only road queries the plan makes; a junction pad's arc counts as a
   // bore, its lane for every driver: a touge on the pad's outside spun off at a −95° junction where the lane holds).
   const cx = new Float64Array(NS), cz = new Float64Array(NS), nx = new Float64Array(NS), nz = new Float64Array(NS), sd = new Float64Array(NS), rec = new Array(NS)
   const line = new Map()
+  const gripAt = (s) => line.get(Math.floor(s / GRID))?.g ?? 1
   let gDrop = null
   const station = (k, g, x, z, y, s, dx, dz, pad) => {
     const l = Math.hypot(dx, dz) || 1
     cx[k] = x; cz[k] = z; sy[k] = y; ss[k] = s; nx[k] = -dz / l; nz[k] = dx / l
     let r = g === null ? null : line.get(g)
-    if (g !== null && !r) line.set(g, r = { d: ap.lane, bore: !!inBore(x, z) || pad })
+    if (g !== null && !r) { const sf = surfaceAt(x, z); line.set(g, r = { d: ap.lane, bore: !!inBore(x, z) || pad, sf, g: Math.min(...[0, 1, 2, 3].map(i => surfaceGrip(car, i, sf))) }) }
     rec[k] = r; sd[k] = r ? r.d : ap.lane
   }
   // The corridor and the relaxation. Corridor: at line 0 the body right of the centreline (d ≥ 1.15 m, half the body's
@@ -604,7 +608,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       // FEAT-388: never past the pedal that brakes D.brkMax × its budget (the default's ceiling is 0.58 of the pedal), plus
       // what a descent takes, g·sinθ: a grandma's 0.16 of the pedal could not hold the truck on a −24 % grade (it ran
       // away to 14 m/s into a junction)
-      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * G + G * Math.max(0, -gr) / Math.sqrt(1 + gr * gr)) / aPedalOf()) : 0
+      out.brake = brakeOn ? Math.min(Math.max(0.05, clamp(-0.6 * u, 0, 1), ff), (D.brkMax * kBrake * muNow() * gripAt(projS) * G + G * Math.max(0, -gr) / Math.sqrt(1 + gr * gr)) / aPedalOf()) : 0
     }
     if (brakeOn || brakeT < 0.3) out.throttle = 0
     thrLast = out.throttle
@@ -776,12 +780,24 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
   // by as much, the front wheels follow where the truck is going): nothing scripts it. Below 3 m/s θr is noise: 0.
   const bR = car.wheelbase * (car.weightFront ?? 0.5)   // CG → rear axle
   const tireOk = car.pacejkaB && car.tireRelaxationLength && car.tireNominalLoad
-  const aOpt = tireOk ? optimalSlipAngle(car) : 0
-  const sOf = (a) => Math.min(car.tireRelaxationLength * Math.tan(a), car.tireBreakawaySlip * car.tireSlipVelRef)
-  // the path-normal peak per wheel as a share of μ·Fn (the tire's own μ is muNow's); one evaluation, the tire is fixed
-  const peakShare = tireOk ? Math.abs(computeTireForces(0, sOf(aOpt), car.tireNominalLoad, car).Flat) * Math.cos(aOpt) /
-    ((car.frictionCoeff ?? 0.8) * (car.pacejkaD ?? 1) * gripLoad(car.tireNominalLoad, car)) : 1
-  const frontSlip = (aLat) => tireOk ? Math.sign(aLat) * aOpt * turnForceStick(car, Math.abs(aLat) / (G * muNow() * peakShare), aOpt) : 0
+  // The tire's peak on the surface under it (FEAT-423: loose ground has a curve of its own, tire.js tireOn): the slip angle aOpt,
+  // and the path-normal peak per wheel as a share of μ·Fn (the tire's own μ is muNow's). Worked out once per surface curve.
+  const peaks = new Map()
+  let aOpt = 0, peakShare = 1, onP = car
+  const standOn = (sf) => {
+    if (!tireOk) return
+    onP = tireOn(car, sf)
+    let k = peaks.get(onP)
+    if (!k) {
+      const a = optimalSlipAngle(onP), s = Math.min(onP.tireRelaxationLength * Math.tan(a), onP.tireBreakawaySlip * onP.tireSlipVelRef)
+      peaks.set(onP, k = { a, share: Math.abs(computeTireForces(0, s, car.tireNominalLoad, onP).Flat) * Math.cos(a) /
+        ((car.frictionCoeff ?? 0.8) * (car.pacejkaD ?? 1) * gripLoad(car.tireNominalLoad, car)) })
+    }
+    aOpt = k.a; peakShare = k.share
+  }
+  standOn(null)
+  const aRoad = aOpt   // the let-go slip angle on asphalt
+  const frontSlip = (aLat) => tireOk ? Math.sign(aLat) * aOpt * turnForceStick(onP, Math.abs(aLat) / (G * muNow() * gripAt(projS) * peakShare), aOpt) : 0
   function steerFor (p, hx, hz, vF, L, off) {
     const vs = ap._vs, r = vs.angularVelocity?.y ?? 0
     const rx = p.x - bR * hx, rz = p.z - bR * hz                                     // the rear axle
@@ -827,6 +843,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
       station(n++, g, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.y + (b.y - a.y) * t, s, b.x - a.x, b.z - a.z, !a.e || !b.e)
       if (s - projS > H) break
     }
+    standOn(line.get(Math.floor(projS / GRID))?.sf)
     // The line (DEC-690): each station's offset relaxed toward the line of least curvature inside its corridor (relax).
     relax(n)
     // Bend speeds on the line it drives, then the backward pass with the grade in the braking budget.
@@ -893,7 +910,7 @@ export function createAutopilot ({ car, route, inBore = () => false, flat = () =
     // Pure pursuit at the line's own offset where it aims (it sets up for a bend as the point enters it and is on its line
     // by the exit). FEAT-388: the bore no longer shortens the look-ahead or caps the speed (DEC-690, portals: it was a 10 m/s
     // cap read at the car, so it braked hard IN the portal and the look-ahead halved there, a steering step).
-    const Lp = lpLast = Math.min(clamp(D.look * v + 3, 5, 40), Math.max(4, 0.8 * rNear))   // DEC-699: 40 m, not 22 (0.7 s at 31 m/s: twitchy)
+    const Lp = lpLast = Math.min(clamp((D.look * v + 3) * (aOpt / aRoad || 1), 5, 40), Math.max(4, 0.8 * rNear))   // DEC-699: 40 m, not 22 (0.7 s at 31 m/s: twitchy). FEAT-423: a loose road's softer tire answers later, so it aims further (1.4×), or it weaves ±0.5 rad/s
     offNow = offAt(n, projS)
     // the line's own bend over the pursuit's arc, weighted as pure pursuit weighs it (Lp − s: the aim's offset is ∫∫κ)
     kLineNow = 0; { let w = 0; for (let i = Math.max(1, c0); i < n - 1 && ss[i] < projS + Lp; i++) { const q = Math.max(0, projS + Lp - ss[i]); kLineNow += q * kLine(i, n); w += q } kLineNow = w > 0 ? kLineNow / w : 0 }

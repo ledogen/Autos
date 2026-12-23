@@ -1,0 +1,75 @@
+---
+id: FEAT-423
+type: feature
+status: open
+severity: major
+opened: 2026-12-23
+source: owner, 2026-12-23 — "add visual cracks, cracks that are hot asphalt filled, the potholes with geometry, gravel roads and dirt roads. Gravel and dirt should be full stretches from node to node. ~20% of total network if they exist. Can't be too steep"
+relates: FEAT-106, FEAT-38, src/road-surface.js, src/road-mesh.js, src/road-quality.js, src/tire.js, src/physics.js, src/par.js, src/autopilot.js
+---
+lane: RS1
+
+# FEAT-423: Road surfaces: asphalt that shows its age, gravel and dirt roads
+
+## Next steps
+Lane: slice 4, the basic bumps. Slices 5 and 6 come after the alpha.
+
+## Summary
+Asphalt shows its age, about a fifth of the story region's roads are gravel or dirt, and those roads grip less, roll heavier and
+are priced into par. DEC-838.
+
+## Description
+The build plan is the scoping report's (RS0, 2026-12-23): six slices, ordered by value per risk.
+
+1. Asphalt you can read: tone, cracks, tar lines, patches. Look only.
+2. Gravel and dirt roads exist: whole roads, node to node, picked from the seed.
+3. They grip less and roll heavier; par, the speed signs and the bots know.
+4. The basic bumps: one roughness per surface; rows every 1 m on loose roads.
+5. Washboard and ruts.
+6. Potholes with geometry (FEAT-106).
+
+## Tracker
+- [x] Slice 1: asphalt you can read.
+- [x] Slice 2: gravel and dirt roads exist.
+- [x] Slice 3: loose roads grip less, and par knows.
+- [ ] Slice 4: the basic bumps.
+- [ ] Slice 5: washboard and ruts.
+- [ ] Slice 6: potholes with geometry (FEAT-106).
+
+## Decisions
+- 2026-12-23, owner (DEC-838): "~20% of total network if they exist. Can't be too steep some roads are already hard enough to get
+  up"; "Par will also be affected"; "I'll leave it up to you how much to build".
+
+- 2026-12-23, agent `[DEFAULT]`: 60 % of the loose roads are gravel, 40 % dirt; a loose road is a dashed line on the map; a junction
+  pad is paved unless every road on it is loose; par prices gravel and dirt but not the asphalt's age (new or old asphalt is the
+  same par).
+
+## Open questions
+None for the owner. Known approximations, for whoever touches this next:
+- Off the road (raw ground) keeps asphalt's grip, curve and rolling; only the tire's own loose-ground share applies there.
+- The loose tire curve keeps the published C and E, but its B is set for the let-go point (1.5 × asphalt's slip), not the published
+  1.53. The stored slip stops at the curve's peak on every surface, so no surface shows the fall past the peak; gravel's published
+  curve has almost none.
+- One surface per tire, read at its hub: a tire half on the shoulder is on one or the other.
+- Older than this ticket: where the story's trim cuts a road at the region wall (20 of 107 roads on one seed) the cut end gets a new
+  id but the road keeps its key, so `edgeParData` asked by the graph's ids misses it and routes a fresh line, with no surface.
+  Harmless today (nothing drives through a stub, and a place on one keeps the old ids); a new caller should go by the key.
+
+## Links
+DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 answers) · `.planning/story-mode/items.md` § 3g (the tire table)
+
+## Files
+`src/road-surface.js` (which roads) · `data/road-surface.js` (the numbers: grade limit, share, grip, rolling, curve) ·
+`src/road-mesh.js` (the look) · `src/road.js` `surfaceAt` · `src/tire.js` `tireOn`, `surfaceGrip` · `src/physics.js` ·
+`src/par.js` · `src/autopilot.js` · gates `test/road-surface.mjs`, `test/surface-grip.mjs`, `test/tutorial-seed.mjs`
+
+## Log
+- 2026-12-23: slice 1 built.
+- 2026-12-23: slices 2 and 3 built. On six seeds 20.1 to 20.7 % of the length is loose, no road over 20 % on its steepest 20 m, the
+  must-reach places all joined by pavement, 2 to 11 of the 22 other places on or past a loose road
+  (`node test/road-surface.mjs --seeds=…` prints the table).
+- 2026-12-23: the rule changed from the scoping report's. "Mark a road only if its two ends stay joined by pavement" gave 20 % on
+  the untrimmed network, but the story trims the roads that leave the region, and there it stops at 7 to 14 %. A second pass now
+  fills the share with roads that only leave the must-reach places joined.
+- 2026-12-23: the bot wove on gravel (45 km/h where the paved road gave 74, 20° of body slip): the softer tire answers later. It now
+  aims ahead by the ratio of the let-go angles (1.4×): 65 km/h and 8° on Standard, 70 km/h on All-terrain.

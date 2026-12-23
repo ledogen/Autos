@@ -187,6 +187,7 @@ const EPS = 1e-9
  * One traversed piece of one edge, in TRAVEL order.
  * @typedef {object} ParSegment
  * @property {{ curvatureAt(s:number):number, tangentAt(s:number):{x:number,z:number}, length:number }} centerline
+ *           (`surface`, optional: what the road is made of, data/road-surface.js; road.js edgeParData sets it on a loose road)
  * @property {(s:number)=>number} gradeAt   — routed design elevation at centerline arc s (m)
  * @property {number} s0                    — arc position where this segment is entered (m)
  * @property {number} s1                    — arc position where it is left (m). s1 < s0 means
@@ -197,17 +198,18 @@ const EPS = 1e-9
  * Sample a route into a flat profile in travel order. Exported so the run-export can report the
  * same curvature/grade profile par actually priced, rather than a re-derivation that could drift.
  * Returns parallel arrays: `d` (3D distance traveled to sample i), `kappa` (|1/m|),
- * `sinT`/`cosT` (grade), plus `capIdx`/`capV` for junction speed caps at segment joins.
+ * `sinT`/`cosT` (grade), `mu` (the surface's share of the reference's grip, FEAT-423: 1 on any asphalt), plus `caps` for
+ * junction speed caps at segment joins.
  */
 export function sampleRoute(segments) {
-    const d = [], kappa = [], sinT = [], cosT = []
+    const d = [], kappa = [], sinT = [], cosT = [], mu = []
     const caps = []            // { i, v } hard speed caps injected at segment joins
     let stops = 0              // segment ends the driver must pull up at (FEAT-61)
     let dist = 0
     let prevTangent = null
 
     for (let seg = 0; seg < segments.length; seg++) {
-        const { centerline, gradeAt, s0, s1 } = segments[seg]
+        const { centerline, gradeAt, s0, s1 } = segments[seg], grip = centerline.surface?.grip ?? 1
         const dir = s1 >= s0 ? 1 : -1
         const span = Math.abs(s1 - s0)
         if (span < EPS) continue
@@ -241,7 +243,7 @@ export function sampleRoute(segments) {
             if (i > 0) dist += dsXZ / Math.max(0.2, Math.cos(theta))   // 3D distance
             // The join sample is shared: skip the duplicate at i===0 of later segments.
             if (i === 0 && d.length > 0) continue
-            d.push(dist); kappa.push(k); sinT.push(Math.sin(theta)); cosT.push(Math.cos(theta))
+            d.push(dist); kappa.push(k); sinT.push(Math.sin(theta)); cosT.push(Math.cos(theta)); mu.push(grip)
         }
         // FEAT-61: a WAYPOINT, not a corner. The paper route's stops are places the driver comes to
         // rest and sets off again — so the envelope is pinned to ZERO here (see the cap loop in
@@ -257,7 +259,7 @@ export function sampleRoute(segments) {
 
         prevTangent = (() => { const t = centerline.tangentAt(s1); return { x: t.x * dir, z: t.z * dir } })()
     }
-    return { d, kappa, sinT, cosT, caps, stops }
+    return { d, kappa, sinT, cosT, mu, caps, stops }
 }
 
 function clamp(s, len) { return s < 0 ? 0 : (s > len ? len : s) }
@@ -306,7 +308,7 @@ export function routeDistance(segments, memo = null) {
  * @returns {{ time:number, distance:number, speeds:Float64Array, dist:Float64Array }}
  */
 export function computePar(segments, ref = PAR_REF) {
-    const { d, kappa, sinT, cosT, caps, stops } = sampleRoute(segments || [])
+    const { d, kappa, sinT, cosT, mu, caps, stops } = sampleRoute(segments || [])
     const n = d.length
     if (n < 2) return { time: 0, distance: 0, speeds: new Float64Array(0), dist: new Float64Array(0) }
 
@@ -322,7 +324,7 @@ export function computePar(segments, ref = PAR_REF) {
     // is allowed past its flat cruise speed, which is the whole point.
     for (let i = 0; i < n; i++) {
         const kap = kappa[i]
-        const vCorner = kap < EPS ? Infinity : Math.sqrt((gmu * cosT[i]) / kap)
+        const vCorner = kap < EPS ? Infinity : Math.sqrt((gmu * mu[i] * cosT[i]) / kap)
         v[i] = Math.max(ref.vMin, Math.min(vCeil, vCorner))
     }
     // Junction caps sit on top of the envelope.
@@ -353,7 +355,7 @@ export function computePar(segments, ref = PAR_REF) {
     for (let i = 1; i < n; i++) {
         const ds = d[i] - d[i - 1]
         const vv = v[i - 1]
-        const a = Math.min(ref.accel, gripLimit(vv, kappa[i - 1], gmu))   // powertrain, grip-capped
+        const a = Math.min(ref.accel, gripLimit(vv, kappa[i - 1], gmu * mu[i - 1]))   // powertrain, grip-capped
             - ref.g * sinT[i - 1]                                        // gravity along the road
             - kDrag * vv * vv                                            // drag
         const vf = Math.sqrt(Math.max(ref.vMin * ref.vMin, vv * vv + 2 * a * ds))
@@ -367,7 +369,7 @@ export function computePar(segments, ref = PAR_REF) {
         const ds = d[i + 1] - d[i]
         const vv = v[i + 1]
         const a = Math.max(0.15,
-            Math.min(ref.brake, gripLimit(vv, kappa[i + 1], gmu))
+            Math.min(ref.brake, gripLimit(vv, kappa[i + 1], gmu * mu[i + 1]))
             + ref.g * sinT[i + 1]
             + kDrag * vv * vv)
         const vb = Math.sqrt(Math.max(0, vv * vv + 2 * a * ds))
