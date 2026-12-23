@@ -1776,6 +1776,10 @@ const STEPS = [
     const [m1, n1] = [await js('window.__econ.money'), await coffees()]
     check(price > 0 && Math.abs(m0 - m1 - price) < 0.005, `buying a coffee listed at $${price} took $${(m0 - m1).toFixed(2)}`)
     check(n1 === n0 + 1, `buying a coffee left ${n1} coffees (had ${n0})`)
+    // FEAT-396 (DEC-715): the shopkeeper answers a paid cart beside the shop screen, by name (a pleasantry each, once a run: the demolition step's purchase had the first).
+    const word = () => js('document.getElementById("dialogue-panel").checkVisibility() ? document.getElementById("dlg-speaker").textContent + ": " + document.getElementById("dlg-text").textContent : ""')
+    check(await until(async () => /^\S.*: (Pleasure doing business with you|Thanks, kid\. Come again)\.$/.test(await word()), 3000), `the coffee brought no word from the shopkeeper: "${await word()}"`)
+    check(await until(async () => await word() === '', 8000), `the shopkeeper's card did not leave by itself: "${await word()}"`)
     // FEAT-403 slice 12 (DEC-805): a camp item paid for at checkout ticks "get better camping gear"
     const blanket = 'Array.from(document.querySelectorAll("#svc-screen [data-act=node][data-slot]")).find(r => /Blanket/.test(r.textContent))'
     await js(`${blanket}.click()`); await js('document.querySelector("#svc-screen .sv-kids [data-act=stow]").click()')
