@@ -125,7 +125,7 @@ after 02:00. A catch-up file and a build went to the PC by Taildrop at 20:35 (`R
 suite, the 300-seed sweep, then playtests back to back. A one-shot check-in at 01:42 sends the final build. Reviews of that
 batch may carry four readers (`tools/extra-readers.mjs` in the session scratchpad adds a racing fan and a casual player).
 
-## 1e. The playtest loop's branch (DEC-834), 12-23
+## 1e. The playtest loop's branch (DEC-834), 12-23 (state at 14:00)
 
 Since the night of 12-22 every playtest fix lands on the branch `loop/playtest-fixes` (its own checkout, a sibling folder
 `CarGame-loop`), NOT on main. The PC plays that branch. The owner is shown its diff, finding by finding, before main takes it.
@@ -158,23 +158,48 @@ On the branch, in order:
   spare patched, three cameras, a paper route. A first playthrough always gets the tutorial's world, by design.
 - TB the tutorial's Step B (e059f685, DEC-840): ends at Mom's breakfast, one gas-station stop, Larry teaches the map;
   1538 s to 1097 s (18:17) on the bot's clock. Every new line is a draft.
-- Checks: full `cdp-smoke` PASS, 51 steps, on 2f789126 (05:14). No full smoke or pad run yet on anything later. The PC's
-  full suite was green on 2052df61 (234 gates).
-- The PC's 300-seed sweep on 2052df61: 208 clean, 92 failed; triage `wip/audit/ws1-sweep-triage.md`: 24 seeds real (5
-  unwinnable through the camp exit, 17 steep short roads, 14 driveway faults), 68 too-strict checks. Lane WS2 (BUG-341) fixes
-  four of the five; the short-road grade fix is written up for a later lane.
-- Playtests (FEAT-400 log; page keys in `local-links.md`): three PC hours on eeb25e9e, tutorial ended on its own each time
-  (1567, 1579, 1571 s), all C grades, money flat or falling in two of three. Reviewed: `playtest-run-1223a` (PC run 1) and
-  `playtest-run-1223b` (the Mac's hour on 0b150cd7 with H6's bot): 1 up, 3 down. Gravel was noticed by 3 of 4 readers, the
-  roadside props by none. Top finding both times: speed is the only thing that earns a deed (DEC-822, the owner's of 12-22),
-  then the empty road, then people who are only pictures.
-- In flight, each waiting its turn at the one browser: PE2 people placement, WS2 the sweep's world faults, Q1 eight free-play
-  quick wins, RS1 the gearbox fault.
-- Waiting on the owner, none of it blocking: whether care should earn something on a fragile job (recommended: a small pay
-  line for an unmarked load, letters unchanged); the gravel grade limit (20 % taken); wheel mass (18 kg a corner, a real one
-  is 35 to 60); bumps finer than the mesh. Step B's three cuts went ahead as recommended (DEC-840) for the owner's look.
-- The PC session is named "Orchestrator instructions". It plays one-hour playtests back to back until 17:30, on 0b150cd7
-  since 06:49, and holds anything new for the owner's yes in its own window.
+- BW the condition alert (be0faac5, BUG-342): speaks once, and again only 10 points lower; no false "wheel is bent".
+- PE2 the people placed (9d076a08): givers stand at their places and wave only for an offer that can be taken (9d6368ae).
+- CB the care bonus (b94d2de7, DEC-841): +10 % on a fragile load at or above its top condition line.
+- WS2 the sweep's world faults (ff10aa08, BUG-341): the camp exit joins the main network, driveway ramps as wide as the
+  truck, a pad never on its own road; new gate `boss-exit`.
+- Q1 eight free-play quick wins (676a7860); the to-do lines carry no price (6f0fccb2, DEC-842).
+- The cockpit view's glass at 8 % (f5f662fc, owner 12-23); the tutorial's morning holds 06:30 through Mom's breakfast
+  (23c6e242); Mom's porch light (a8f99d3d, DEC-844, FEAT-419).
+- Two test fixes: the smoke pins the card slides on, because the PC's Windows asks for reduced motion (fe562d47); `pad-e2e`
+  no longer stalls the engine before its clutchless checks (416aed5d). That closes RS1's "open fault" above: the game was right.
+- Q2 ten fixes from review C (2f0a3f77): spring buttons named, parts compared with what is on the truck, Katie above her
+  card, the stranded driver on the shoulder, the turn arrow fades, Larry's waypoint leads to the ranch, the paper route's
+  camera, the clock row from the start on papers, freight and haul, two more calls. Its new lines are drafts.
+- SG steep short roads (46fc28e1): roads over 40 % went 18 to 6 across 17 seeds; six left need the router; one new steep
+  pad on seed 213470898.
+- WM the real unsprung mass (abea559e, DEC-845): 45 kg front, 65 kg rear a corner; `rimPinchRoadMult` 24 to 36 holds the
+  tire-pop rate (DEC-847, DRAFT, the owner's call against DEC-169). Dampers not retuned: wants the owner's drive.
+- DR care moves the deed one step on a fragile job (349ac506, DEC-848, inside DEC-843). The rank bar's pips do not follow
+  it yet (lane Q3).
+- Checks: full `cdp-smoke` PASS, 51 steps, on a8f99d3d, on fe562d47 and on 349ac506 (the Mac); the PC's first full smoke
+  and pad pass was on 416aed5d. The tip is 349ac506.
+- The PC's 300-seed sweep on 2052df61: 208 clean, 92 failed; triage `wip/audit/ws1-sweep-triage.md`. WS2 and SG took the
+  real ones they could; a rerun of the sweep is owed after the PC's playtests.
+- Playtests (FEAT-400 log; page keys in `local-links.md`): PC hours 1 to 5 on eeb25e9e and 0b150cd7 (tutorial about
+  1570 s); 6 on 9d076a08 (916 s); 7 on a8f99d3d (912 s); 8 on 416aed5d STALLED at Mom's sleep card and was skipped; 9 on
+  416aed5d; then 349ac506 until 17:30. Reviewed, four blind readers each: `playtest-run-1223a` (hour 1), `-1223b` (the
+  Mac's hour), `-1223c` (hour 6), `-1223d` (hour 7). Every time 1 up (the sim fan, "just") and 3 down. Since Step B all
+  four readers call the first fifteen minutes good; the people, the porch light and the cockpit are noticed. Standing top
+  findings: nothing happens on the road; speed is the only thing a job rewards (the care bonus alone did not move it, hence
+  DEC-848); the truck jobs do not use the truck (freight pays about $3.50 a mile against takeout's $4.90); the goal is a
+  number. Money (lane EC, hours 1 to 5): +$26.83 a free-play hour on necessary costs, tires and damage 43 % of income.
+- Empty roads: traffic and animals are post-alpha by the owner's word (DEC-821, DEC-043: traffic, if ever, is simulated);
+  a traffic lane started on 12-23 in error and was stopped before any code. Inside the alpha: calls on drives, a line at
+  the barricade, a reason to stop at roadside scenes.
+- In flight: TS the tutorial's sleep stall (Space freed the brake under Mom's card, so breakfast never fired; the camp card
+  now hides under the black); PH potholes stamped locally (DEC-846; felt only, a hole cannot pop a tire); Q3 a third batch
+  from review D (the barricade line, the deed pips, why prices rise, the 1.9 s freeze at the tutorial's end).
+- Waiting on the owner, none of it blocking: DEC-847's 36; freight pay (recommended: at least takeout's rate a mile);
+  whether a pothole may cost a tire; steer on roadside calls and stops; the damper retune; the cast's style (reference
+  sheet, key `cast-reference-sheet`).
+- The PC session is named "Win Test". On each new bundle it runs `cdp-smoke` and `pad-e2e` once (the owner's instruction in
+  its window), then one-hour playtests back to back until 17:30.
 - At the batch's end: ONE page of the branch's diff, finding by finding, for the owner; then main takes the branch.
 
 ## 2. Release (after the builds land)
