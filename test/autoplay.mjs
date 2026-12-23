@@ -205,7 +205,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const until = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; await wait(100) } return false }
   // Dialogues close with Enter; a screen the game opened on its own (the shop on a tow's arrival, a pump) with Escape.
   const tidy = () => {
-    if (shown('dialogue-panel')) key('Enter', 'Enter')
+    if (shown('dialogue-panel') && !window.__tutorial().live) key('Enter', 'Enter')   // DEC-835: a live card (Larry's last call) turns by itself
     const open = (window.__openMenus?.() ?? []).filter(m => !(A.mode === 'tow' && m === 'recovery'))
     if (open.length || document.getElementById('pause-menu')?.style.display === 'flex') key('Escape', 'Escape')
   }
@@ -345,7 +345,7 @@ const PAGE = (seed) => String.raw`(async () => {
   const foods = () => inv.list().map((r, i) => ({ id: r.id, i, sat: ITEMS[r.id]?.satiety ?? 0, n: r.n ?? 1, spoil: r.spoilH ?? null })).filter(f => ITEMS[f.id]?.use === 'eat' && inv.usable(f.id)).sort(NP.eatOrder)   // run 5c fix 6: what spoils soonest first
   const needState = () => { const d = window.__day(); return { fuelFrac: vs.fuel.gal / P.fuelTankGal, fedLeftH: d.fedLeftH(), energyH: d.energyH(), money: econ.money, hasFood: foods().length > 0, job: !!A.job, dropM: A.jobPoly?.length ? Math.hypot(A.jobPoly.at(-1).x - vs.position.x, A.jobPoly.at(-1).z - vs.position.z) : null, dueH: A.job?.dueH ?? null, clockH: d.clockH(), oil: window.__damage?.get('oil'), benched: benched(), serviced: !!A.serviced, wear: wornNow(), look: PT && !A.modsSeen, flat$: NP.flatCost(corners()), deadTire: corners().flat().some(w => w !== 'patch'), upgrade: PT && !A.upgraded && Date.now() > (A.upgradeAfter ?? 0), jobs: !!JOBS, sleepFirst: !!A.sleepFirst } }   // FEAT-400: a job in hand holds the meal and the sleep back (needPlan)
   const nearest = list => list.reduce((b, q) => !b || Math.hypot(q.x - vs.position.x, q.z - vs.position.z) < Math.hypot(b.x - vs.position.x, b.z - vs.position.z) ? q : b, null)
-  const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel')) key('Enter', 'Enter'); await wait(100) } return false }
+  const cu = async (f, ms) => { for (let t = 0; t < ms; t += 100) { if (f()) return true; if (shown('dialogue-panel') && !window.__tutorial().live) key('Enter', 'Enter'); await wait(100) } return false }
   const heading = () => { const q = vs.quaternion; return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)) }
   const seatAt = async q => { hk('where the nearest ' + q.type + ' is, and the drive there', 'the Driving AI has no destination, so the truck is seated at it (travel-free); a player reads the map and drives'); const s = window.__towSeat(q); A.tl.push('cut: the drive to the ' + q.type + ' was not filmed; the truck was seated at it'); await window.__teleport(s.x, s.z, s.heading); await wait(1500); await cu(() => !/spawn point/i.test(document.body.innerText), 4000) }   // run 5g fix 7: the cut is written on the timeline, and the frame waits for the "spawn point set" toast to go
   // Run 5c fix 1 (run 5a's halt held the handbrake at road speed with nobody steering: a 36 m bank, a spin): stop as a driver does, on the foot brake with the
@@ -1360,7 +1360,14 @@ async function ptTutorial (client, ctl, pt, end) {
     await pt.input({ do: 'hold', label: 'W', why: `drove off the pad (${S.prompt}) before the Driving AI took over` }, S)
   }
   // FEAT-400 run-2 fixes 2 and 3: the marked spot, where the truck stands or the line ends (the Driving AI cannot steer into a parking box).
-  const pumpHere = async S => { const ok = await js('window.__pt.toPump()'); if (ok) { await pt.assist('pulled up at a pump', 'the card says to; the Driving AI cannot steer into a pump lane', S); await parkNow(S) } return ok }
+  // DEC-835: the pump stays shut until mom's call has paid the $3 (DEC-804), so an early truck waits for her. The seat lands parked, and that opens the pump: a second
+  // pull let the brake off before the fill ("Not yet, honey"), so the brake is pulled only when no pump came up.
+  const pumpHere = async S => {
+    for (let t = Date.now() + 40000; Date.now() < t && await js('window.__worstDay().pumpsShut'); await sleep(500)) await look()
+    const ok = await js('window.__pt.toPump()')
+    if (ok) { await pt.assist('pulled up at a pump', 'the objective says to; the Driving AI cannot steer into a pump lane', S); if (!await js('document.getElementById("pump-display").classList.contains("on")')) await parkNow(await look() ?? S) }
+    return ok
+  }
   const seatHere = async (S, at) => {
     if (S.tut?.stop === 'pump') return pumpHere(S)   // lane H4: the station's pump, not its storefront bay first
     const place = await js('window.__pt.seatPlace()')

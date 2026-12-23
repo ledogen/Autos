@@ -3038,11 +3038,12 @@ const STEPS = [
       hud: getComputedStyle(document.getElementById('mission-hud')).display !== 'none' && document.getElementById('mission-hud').textContent.trim() }))()`)
     const e0 = await eve()
     check(e0.s === 'idle' && e0.tut === 'day', `the firing day is not job-free: ${JSON.stringify(e0)}`)
-    // FEAT-184 stage 3 (DEC-306): the tank starts near empty, for the station's pump later; the line goes to mom's.
-    check(/Mom's/.test(e0.hud) &&   // FEAT-406 (DEC-785): '[dist] - Mom's'
+    // DEC-835: the tank starts near empty and the line goes to the station from the start.
+    check(/gas station/.test(e0.hud) &&   // FEAT-406 (DEC-785): '[dist] - Mom's'
       await js('window.__vs.fuel.gal < 0.2 * 16.5') && await js('window.__econ.money') === 0,
-      `the day does not open on mom's line, a near-empty tank and an empty wallet ("${e0.hud}", ${await js('window.__vs.fuel.gal.toFixed(2)')} gal, $${await js('window.__econ.money')})`)
-    check(await until(async () => (await eve()).gps, 5000), "the GPS has no way to mom's")
+      `the day does not open on the gas station's line, a near-empty tank and an empty wallet ("${e0.hud}", ${await js('window.__vs.fuel.gal.toFixed(2)')} gal, $${await js('window.__econ.money')})`)
+    check(await until(async () => (await eve()).gps, 5000), 'the GPS has no way to the gas station')
+    check((await tut()).stop === 'pump' && await js('window.__worstDay().pumpsShut'), `DEC-804: before her call the pump is not the stop, or it is open without her $3: ${JSON.stringify(await tut())}`)
     // BUG-135: the played run's start, the joint's lay-by, drives off too. FEAT-403 (DEC-775): that is the first drive —
     // TUT_PARAMS.callM (40 m) from the joint Billy is on the phone to mom: live cards, no ring (he called her), the truck
     // driving on under them, each turning on its own (no press), ending on her <click>. FEAT-288 P8: under reduced motion
@@ -3057,11 +3058,10 @@ const STEPS = [
     check(await until(async () => await speaker() === 'Mom', 5000), `DEC-775: no call to mom once rolling (${(await fromJoint()).toFixed(0)} m from the joint)`)
     { const p0 = await car(); await hold('w', 1); const p1 = await car()
       check(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 1 && await speaker() === 'Mom', 'DEC-775: mom\'s live card held the truck (or turned under a second)') }
-    // FEAT-403 (DEC-776, DEC-777): she calls back at once about the gas (live, rings), and her $3 lands in the wallet on the
-    // card that names it, not before.
+    // DEC-777, DEC-835: the gas is in the same call, and her $3 lands in the wallet on the card that names it, not before.
     const call = []
     let paidAt = -1
-    for (let i = 0, quiet = 0; i < 320 && quiet < 8; i++) {   // ≤ 80 s: both calls turn on their reading time (~40 s); 2 s of no card ends them
+    for (let i = 0, quiet = 0; i < 320 && quiet < 8; i++) {   // ≤ 80 s: the call turns on its reading time (~25 s); 2 s of no card ends them
       if (!await speaker()) { quiet++; await sleep(250); continue }
       quiet = 0
       const line = `${await speaker()}: ${await js('document.getElementById("dlg-text").textContent')}`
@@ -3069,13 +3069,11 @@ const STEPS = [
       if (paidAt < 0 && await js('window.__econ.money') > 0) paidAt = call.length - 1
       await sleep(250) }
     await client.cmd('Emulation.setEmulatedMedia', { features: [] })
-    check(!await speaker(), `DEC-775: mom's calls did not play out on their own: ${JSON.stringify(call)}`)
-    check(/^Mom: He what/.test(call[0] ?? '') && call[3] === 'Mom: click' && !/^Phone:/.test(call[1] ?? '') && call.length === 8,
-      `DEC-775: mom's call is not "he what", her two cards, <click> (no ring), then her gas call: ${JSON.stringify(call)}`)
-    check(call[4] === 'Phone: Ring ring ring' && /plumb outta gas/.test(call[5]) && /^Mom: Pull up at a pump/.test(call[6]) && call[7] === 'Mom: click',
-      `DEC-776: her gas call is not ring, "plumb outta gas", the pump, <click>: ${JSON.stringify(call.slice(4))}`)
-    check(paidAt === 6 && await js('window.__econ.money') === 3, `DEC-777: her $3 did not land on the card that names it (card ${paidAt}, $${await js('window.__econ.money')})`)
-    check((await tut()).stop === 'pump' && !await js('window.__worstDay().pumpsShut'), `DEC-776: her gas call did not make the station the stop: ${JSON.stringify(await tut())}`)
+    check(!await speaker(), `DEC-775: mom's call did not play out on their own: ${JSON.stringify(call)}`)
+    check(/^Mom: He what/.test(call[0] ?? '') && /plumb outta gas/.test(call[2] ?? '') && /three dollars/.test(call[3] ?? '') && call[4] === 'Mom: click' && call.length === 5,
+      `DEC-835: mom's one call is not "he what", come by, "plumb outta gas", the $3, <click> (no ring): ${JSON.stringify(call)}`)
+    check(paidAt === 3 && await js('window.__econ.money') === 3, `DEC-777: her $3 did not land on the card that names it (card ${paidAt}, $${await js('window.__econ.money')})`)
+    check((await tut()).stop === 'pump' && !await js('window.__worstDay().pumpsShut'), `DEC-804: her $3 in hand, the station is not the stop or its pump is shut: ${JSON.stringify(await tut())}`)
     { const R = (await js('window.__dlgRec')).slice(rec0)
       check(R.some(r => r.sp === 'Mom') && R.every(r => !r.out && !r.in), `P8: under reduced motion a card slid (or mom's call never showed): ${JSON.stringify(R.slice(0, 4))}`) }
     const evePeek = () => js('JSON.stringify({ tut: window.__tutorial().phase, h: window.__day().clockH(), dlg: getComputedStyle(document.getElementById("dialogue-panel")).display })')
@@ -3161,11 +3159,10 @@ const STEPS = [
     const stamped = async (h, what) => check(await until(async () => Math.abs(await clock() - (h - 24)) < 0.6, 15000),   // FEAT-403 (DEC-778): it runs up, 2 h a second
       `${what}: the clock is not stamped ${h}:00 on day 0 (clockH ${await clock()})`)
     console.log(`  firing day: ${JSON.stringify(await wd())}`)
-    // FEAT-403 (DEC-776): the first stop is the station nearest the joint, her $3 already in the wallet (her gas call).
+    // FEAT-403 (DEC-776): the first stop is the station nearest the joint, her $3 already in the wallet (her call).
     const pz = await js(`(() => { const q = window.__poi().list().find(q => q.id === window.__worstDay().pump.id); return window.__towSeat(q) })()`)
     await tp(pz.x, pz.z, pz.heading); await park(true)
     check(await until(() => js('document.getElementById("pump-display").classList.contains("on")'), 3000), "the station: parking at its pump opened no pump")
-    await readCards()   // the pump's first-use card
     // FEAT-184 (DEC-151) → DEC-719: mom makes you put her $3 of gas in, the same fuel for every player whatever her job paid —
     // the brake does not let go before (her card says so), and the pump stops at the $3.
     const gal0 = await js('window.__vs.fuel.gal'), pm0 = await js('window.__econ.money')
@@ -3447,7 +3444,7 @@ const STEPS = [
       const menu = await js('document.body.classList.contains("hud-menu-on")')
       await js('__fp.b[1] = 0'); await frames(3, 80); await padOff(); await sleep(300)
       check(!menu && await card() !== t0, `FEAT-288: the pad's B did not turn Katie's card (menu opened ${menu}, card "${(await card()).slice(0, 40)}")`) }
-    check(await readCards() >= 5, "Katie's call is not her six cards")
+    check(await readCards() === 3, "Katie's talk is not her four cards (DEC-835)")   // the first was turned by B above
     { const w = said.findLastIndex(t => /now that you don.t have a job/.test(t))
       check(said[w] === "Katie: So what are you gonna do now that you don't have a job?" && said[w - 1] !== 'Phone: Ring ring ring' && !said.slice(w).includes('Katie: click'),
         `Katie's talk at the camp is not in person (no "Hey, it's me.", no ring, no click, DEC-355): ${JSON.stringify(said.slice(w - 1, w + 1))}`) }
@@ -3631,7 +3628,7 @@ const STEPS = [
     if (!await panel()) { await simFor(1); await park(true) }   // the 0.5 m drop lands, then a fresh pull
     check(await until(panel, 3000), "parking at mom's that night opened no sleep card")
     lessons += await readCards()
-    check(lessons >= 5, `no welcome, hunger and sleep lessons at hers (${lessons} read, want her welcome, her hunger card and her three sleep cards)`)
+    check(lessons >= 4, `no welcome, hunger and sleep lessons at hers (${lessons} read, want her welcome, her hunger card, rest here and the parked clock)`)
     check(await until(async () => await clock() >= -2.51, 15000), `her door that night did not stamp 21:30 (clockH ${await clock()})`)   // DEC-778: it runs up
     check(saidAny(/^Mom: .*Set your alarm clock for 06:30/), `mom's sleep card does not say to set the alarm clock (DEC-357): ${JSON.stringify(said.slice(-3))}`)
     // FEAT-288 P3a (DEC-422/426 Q4): no packed lunch before breakfast; under her sleep card (it waits for the night) "leave" is
@@ -3705,8 +3702,10 @@ const STEPS = [
       `seed 6 is not back outside its joint at 07:00 on day 1 in free will: ${JSON.stringify(back)}`)
     check(back.money > cash0, `the last paycheck did not land: $${cash0} → $${back.money}`)
     check(await until(async () => await speaker() === 'Phone', 5000), `no Larry's call ringing after the paycheck (speaker "${await speaker()}")`)
+    const larryHeld = !await js('window.__tutorial().live')
     await readCards()
     check(saidAny(/^Uncle Larry: .*find yourself some work/) && said[said.length - 1] === 'Uncle Larry: click', `Larry's call after a played tutorial is not DEC-326's, rung and hung up: ${JSON.stringify(said.slice(-3))}`)
+    check(!larryHeld, "DEC-835: Larry's last call holds the truck: it is not read on the move")
     // FEAT-148: midnight drops its overlay over the road, then clears it (every clock path counts). Day 0 → 1 is the run's
     // first midnight, adopted silently; day 1 → 2 is the first the overlay marks.
     const toMidnight = '{ const d = window.__day(); d.advanceMinutes((24 - (d.clockH() % 24 + 24) % 24) * 60 + 1) }'
@@ -3752,13 +3751,13 @@ const STEPS = [
     }
     const nearest = type => `window.__poi().list().filter(q => q.type === '${type}').sort((a, b) => { const v = window.__vs.position
       return Math.hypot(a.x - v.x, a.z - v.z) - Math.hypot(b.x - v.x, b.z - v.z) })[0]`
-    // FEAT-403 (DEC-776): the day's first stop — out of the lot (the teleport) mom's call and her live gas call put the $3 in,
+    // FEAT-403 (DEC-776): the day's first stop — out of the lot (the teleport) mom's live call puts the $3 in,
     // then a fresh pull at the station's pump opens it and her $3 goes in; the stop moves on to mom's.
     const fillUp = async () => {
       const pz = await js(`(() => { const q = window.__poi().list().find(q => q.id === window.__worstDay().pump.id); return window.__towSeat(q) })()`)
       await tp(pz.x, pz.z, pz.heading)
       check(await until(async () => (await js('window.__tutorial()')).stop === 'pump' && await js('window.__econ.money') >= 3, 60000, 250),
-        `fill-up: her gas call never paid the $3: ${JSON.stringify(await js('window.__tutorial()'))}`)
+        `fill-up: her call never paid the $3: ${JSON.stringify(await js('window.__tutorial()'))}`)
       await readCards(); await park(true)
       check(await until(() => js('document.getElementById("pump-display").classList.contains("on")'), 3000), 'fill-up: a fresh pull at the station opened no pump')
       await readCards(); await hold('f', 12); await tap(' ')
@@ -3775,12 +3774,12 @@ const STEPS = [
     const CASES = {
       clean: null,
       pump: async () => {
-        // The wallet starts empty: out of the lot (the teleport), mom's call and then her live gas call put the $3 in
-        // (FEAT-403, DEC-777) — and the skip must take her money back too (a clean skip's wallet below).
+        // The wallet starts empty: out of the lot (the teleport), mom's live call puts the $3 in
+        // (DEC-777) — and the skip must take her money back too (a clean skip's wallet below).
         const ms = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'momsHouse')
           return { h: Math.atan2(-q.tx, -q.tz), ...${PAD_SEAT}(q) } })()`)
         await tp(ms.x, ms.z, ms.h); await park(true); await readCards()
-        check(await until(async () => await js('window.__econ.money') > 0, 40000), `mom's gas call put no money in the wallet: ${JSON.stringify(await js('window.__tutorial()'))}`)
+        check(await until(async () => await js('window.__econ.money') > 0, 40000), `mom's call put no money in the wallet: ${JSON.stringify(await js('window.__tutorial()'))}`)
         await readCards()
         const due = await js('window.__worstDay().pump?.id ?? null')   // the snack station's pump, when there is one
         await seatAt(due ? `window.__poi().list().find(q => q.id === ${JSON.stringify(due)})` : nearest('gasStation'))
