@@ -2929,7 +2929,7 @@ const STEPS = [
         if (stopAt && await speaker() === stopAt) return n
         if (await js('window.__tutorial().live')) {   // FEAT-403 (DEC-804): it turns by itself — recorded as each passes, no press
           for (let k = 0; k < 160 && await js('window.__tutorial().live'); k++) {
-            const w = `${await speaker()}: ${await js('document.getElementById("dlg-text")?.textContent ?? ""')}`; if (w !== said[said.length - 1]) said.push(w)
+            const w = `${await speaker()}: ${await js('document.getElementById("dlg-text")?.textContent ?? ""')}`; if (!w.startsWith('false: ') && w !== said[said.length - 1]) said.push(w)   // closed between the two reads: no card
             await sleep(250) }
           check(!await js('window.__tutorial().live'), 'a live card never turned'); continue }
         if (await js('window.__tutorial().until')) { await sleep(1500)   // typed out, then recorded once
