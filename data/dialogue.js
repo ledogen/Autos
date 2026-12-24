@@ -3,6 +3,9 @@
 // The player is BILLY (DEC-343). He has just been fired from the burger joint (opening.md, ratified 2026-08-05)
 // and has gone to his uncle Larry, who runs the delivery service, for a source of income.
 //
+// `pose` (FEAT-427, optional): how the speaker stands while the card is up, a data/people.js GESTURES name, where they are there
+// in person to be seen. No `pose` = as they were.
+//
 // `text` is TRUSTED AUTHORED MARKUP: <span class="dlg-key">…</span> colors a control glyph. Never
 // put player input or a formatted number through this field — the renderer sets innerHTML.
 // A line that differs by input says it once per input: <span class="kc-kb">…</span><span class="kc-pad">…</span>,
@@ -75,7 +78,7 @@ export const PHONE = { ring: { speaker: 'Phone', text: `Ring ring ring` }, click
 /** The firing: played over the camera's slow move round the burger joint (owner, 2026-11-05), at 07:00 (DEC-299). The boss
  *  fires him (DEC-320); DEC-800 dropped Katie's wrap-up call before it. DEC-307 → DEC-324: not a word about the paycheck. */
 export const FIRING = [   // FEAT-403 (DEC-800): the manager's line alone — Katie speaks in the tutorial only
-    { speaker: 'The manager', text: `Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore.` },
+    { speaker: 'The manager', pose: 'hips', text: `Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore.` },
 ]
 
 /** Mom's call, once the player chose the tutorial at the intro's card (FEAT-184). FEAT-403 (DEC-775): Billy calls her once
@@ -94,13 +97,13 @@ export const MOM_CALL = [
 /** DEC-835: the played tutorial's last act, at mom's breakfast table: she hands over the last paycheck (the drive back to the
  *  burger joint for it is gone), at 07:00, 24 h after the firing (DEC-159, DEC-299). "run the grill again" is the owner's (DEC-277). */
 export const PAYCHECK = [
-    { speaker: 'Mom', text: `Your last paycheck came, too. Your boss says don't come back asking to run the grill again. Drive safe, honey.` },
+    { speaker: 'Mom', pose: 'hips', text: `Your last paycheck came, too. Your boss says don't come back asking to run the grill again. Drive safe, honey.` },
 ]
 
 /** FEAT-184 (DEC-152, DEC-150): a skip lands outside the burger joint, and the manager hands over the last check. The
  *  line is the owner's words (FEAT-184 dive, 2026-11-14). */
 export const BOSS_CHECK = [
-    { speaker: 'The manager', text: `And just so you have no excuse to come back, here's your last check.` },
+    { speaker: 'The manager', pose: 'crossed', text: `And just so you have no excuse to come back, here's your last check.` },
 ]
 
 /** FEAT-184 (DEC-305, DEC-322 -> DEC-470 -> DEC-835): parked at Larry's with his old pack — the first time Billy speaks with
@@ -109,14 +112,14 @@ export const BOSS_CHECK = [
  *  its Shopping page, a waypoint on the ranch, where Katie's call then sends you (FEAT-400: main.js getNextStop puts it first on
  *  the list; the tutorial's own pin on it takes over once the map is shut). [DEFAULT] words. */
 export const LARRY_PACK = [
-    { speaker: 'Uncle Larry', text: `Hey sport, I heard ol' <i>greasebeard</i> let you go. It's too bad you got fired.` },
-    { speaker: 'Uncle Larry', text: `What's that? You brought my old pack? Thanks, kiddo. Hang onto it. There's a bedroll in there and everything.` },
+    { speaker: 'Uncle Larry', pose: 'crossed', text: `Hey sport, I heard ol' <i>greasebeard</i> let you go. It's too bad you got fired.` },
+    { speaker: 'Uncle Larry', pose: 'point', text: `What's that? You brought my old pack? Thanks, kiddo. Hang onto it. There's a bedroll in there and everything.` },
     { speaker: 'Uncle Larry', until: 'map', allow: [], text: `There's always work around here. Some of it's a rush, some of it's fragile, some of it's heavy, and some folks just want old junk knocked down. `
         + `Open up your map and you'll see who's asking: <span class="dlg-key">M</span>.` },
     { speaker: 'Uncle Larry', until: 'shoptab', allow: [], hi: ['#map-list-head [data-tab="shopping"]'],
         text: `That list on the side is everybody with work. The other page is the shops: `
         + `<span class="kc-kb"><span class="dlg-key">Q</span></span><span class="kc-pad"><span class="dlg-key">X</span></span>.` },
-    { speaker: 'Uncle Larry', until: 'mapshut', allow: ['map: drop / clear the waypoint'], hi: ['#map-list .ml-shop:first-child'],
+    { speaker: 'Uncle Larry', pose: 'point', until: 'mapshut', allow: ['map: drop / clear the waypoint'], hi: ['#map-list .ml-shop:first-child'],
         text: `Your friend Katie's been going on about the old McGill ranch. It's first on the list. Pick it with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
         + `<span class="kc-pad">the <span class="dlg-key">D-pad</span></span> and drop a waypoint on it: `
         + `<span class="kc-kb"><span class="dlg-key">N</span></span><span class="kc-pad"><span class="dlg-key">Y</span></span>. `
@@ -211,10 +214,10 @@ export const TUT = {
     // At hers that night, when her sleep card opens: glad you're home safe (DEC-325), then hunger and energy (DEC-315: the
     // owner's words; true of day.js — past the last meal's hold energy drains faster than an hour per hour, and low energy
     // is sleepy, tired, exhausted), then her bed.
-    'tut-home': [{ speaker: 'Mom', text: `There you are! I'm so happy you're home, and safe. You must be hungry by now. When you get hungry you run out of energy really quickly.` }],
+    'tut-home': [{ speaker: 'Mom', pose: 'hips', text: `There you are! I'm so happy you're home, and safe. You must be hungry by now. When you get hungry you run out of energy really quickly.` }],
     'tut-moms': [
         // FEAT-339 (DEC-024; owner 2026-11-17): the parked clock. PLACEHOLDER words (the owner writes them).
-        { speaker: 'Mom', text: `Here's a secret, honey: while you're parked with the handbrake up, time doesn't pass, unless you've got a job going.` },
+        { speaker: 'Mom', pose: 'crossed', text: `Here's a secret, honey: while you're parked with the handbrake up, time doesn't pass, unless you've got a job going.` },
         // DEC-357 / DEC-426 (Q1): the last card, as it waits for the night: sleep, the slider and its Sleep only (grayed
         // until the slider reads the alarm, main.js _syncSleepRow); "leave" is locked.
         { speaker: 'Mom', until: 'slept', allow: ['#cp-sleep', '#cp-hours', '#cp-sleep-go'], hi: ['#cp-sleep', '#cp-hours', '#cp-sleep-go:not(:disabled)'],
@@ -224,7 +227,7 @@ export const TUT = {
     // FEAT-184 stage 5: breakfast is yours to eat — one of her packed lunches, from the inventory. DEC-422/426 (Q4): she hands
     // them over here (main.js grants four as you wake at hers), you eat one and leave with three; nothing else in the bag. Her
     // spending money (DEC-713, DEC-802) lands as this card, which names it, comes up (`pays`, main.js _pumpTut).
-    'tut-breakfast': [{ speaker: 'Mom', pays: 'topup', until: 'lunch', allow: ['inventory', '.inv-slot[data-id="packedLunch"]', '#inv-screen:has(.inv-slot.sel[data-id="packedLunch"]) [data-act="use"]'],
+    'tut-breakfast': [{ speaker: 'Mom', pose: 'hips', pays: 'topup', until: 'lunch', allow: ['inventory', '.inv-slot[data-id="packedLunch"]', '#inv-screen:has(.inv-slot.sel[data-id="packedLunch"]) [data-act="use"]'],
         hi: ['#hud-b-hint', '#inv-icon', '#cp-item', '.inv-slot[data-id="packedLunch"]'], text: `Morning! I packed you some lunches, and here's a little extra spending money. Eat one before you go: open your inventory, `
         + `<span class="kc-kb"><span class="dlg-key">Tab</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick the inventory</span>, then a packed lunch.` }],   // FEAT-403 (DEC-782) [DEFAULT]: the page's key named
     // FEAT-229 (DEC-305): parked at her door on the firing day, her hand-over — she tosses Larry's old pack out her front
@@ -232,10 +235,10 @@ export const TUT = {
     // money for food came with her call (MOM_CALL, DEC-835). The pick-up lesson is a
     // PLACEHOLDER; its keys are the game's (D-pad ↓ / G).
     // FEAT-395 (DEC-713): the errand is her job now, and she dangles the reward (the owner's words, in full sentences; DEC-714).
-    'tut-handover': [{ speaker: 'Mom', text: `Your uncle Larry left his pack here. I'll give you some spending money if you take it over to him.` }],
+    'tut-handover': [{ speaker: 'Mom', pose: 'point', text: `Your uncle Larry left his pack here. I'll give you some spending money if you take it over to him.` }],
     // FEAT-395 part 1 (DEC-713, DEC-705): her job's card is up (main.js _openTutJob) — the clock and the rank (the owner's
     // words), then take it; only accept acts (DEC-443), and a decline just opens it again.
-    'tut-joboffer': [{ speaker: 'Mom', until: 'accepted', allow: ['#mp-accept'], hi: ['#mp-accept'],
+    'tut-joboffer': [{ speaker: 'Mom', pose: 'hips', until: 'accepted', allow: ['#mp-accept'], hi: ['#mp-accept'],
         text: `If you want to maximize your reward, watch the clock. The rank shows you what kind of tip you'll get. `
         + `Take the job with <span class="kc-kb"><span class="dlg-key">Enter</span></span><span class="kc-pad"><span class="dlg-key">A</span></span>.` }],
     // …under way (data/tutorial.js DRIVE_CALLS says when): dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's
@@ -279,7 +282,7 @@ export const TUT = {
         { speaker: KATIE, text: `So what are you gonna do now that you don't have a job? I hear there's an expedition camp up at the old {dir} road. `
             + `Supplies are drying up around here, so they're looking to make a new supply route.` },
         { speaker: KATIE, text: `It won't be easy if you join up with them, but it might be the best way to get connected back up with the outside world.` },
-        { speaker: KATIE, text: `They'd take anyone with {deeds} good deeds to their name. That's all it takes, and you're in! Wow, we talked until five. `
+        { speaker: KATIE, pose: 'point', text: `They'd take anyone with {deeds} good deeds to their name. That's all it takes, and you're in! Wow, we talked until five. `
             + `I better get going. Break camp whenever you're ready, and head on home.` },   // DEC-422: the paycheck is mom's
     ],
 

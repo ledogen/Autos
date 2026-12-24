@@ -123,6 +123,7 @@ import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, vibeParts, campFastLine } 
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
 import { figureFor } from './portraits.js'
+import { Puppet } from './people-rig.js'   // FEAT-427: the idle, the wave, the cards' poses
 import { CampGear, slotXZ, guestView } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
 import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
@@ -3964,7 +3965,7 @@ const _poiMeshes = new Map()
 // customer.id → [ring, pip]. FEAT-61: a delivery target is only lit when it is ON your route and
 // still owed a paper — see _updateCustomerRings.
 const _customerRings = new Map()
-const _figures = []   // DEC-836: [{ g, p, q, key }] — the people at the POIs (q.people), rebuilt with the markers
+const _figures = []   // DEC-836: the people at the POIs (q.people), rebuilt with the markers; a row is _figure()'s
 const _ornaments = []   // FEAT-149: [{ kind, mesh, lift, body }] — knockable yard ornaments, rebuilt with the markers
 // FEAT-278: world clutter goes in after the loading screen, nearest the truck first, inside the PERF-33 streaming budget
 // (src/clutter.js). Its own ceiling per frame: a yard piece is one clone, ~0.1–0.3 ms.
@@ -4080,7 +4081,9 @@ function _rebuildPoiMarkers () {
       g.position.set(p.x, p.y - (q.modelKey ? 0 : half), p.z)
       g.rotation.y = p.yaw
       _poiMeshes.get(q.id).add(g)
-      _figures.push({ g, p, q, key: null })
+      const f = _figure(p, q, spawnModel(figureKey(p, p.pose === 'wave' ? 'stand' : p.pose), { receiveShadow: true }), g)
+      g.add(f.stand)
+      _figures.push(f)
     }
     const rib = driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z), 0.02)
     if (rib) {
@@ -4314,17 +4317,67 @@ function _updatePoiNightLights () {
   }
   _placePoiLight()   // after the porch's switch, which it reads
 }
-/** DEC-836: a giver with a job on offer waves; anybody else keeps the pose data/people.js gives them. The offers come through
- *  _takeableOffers, as every reader's do (BUG-341): nobody waves for an offer that opens nothing. */
+// FEAT-427: a person moves (src/people-rig.js) this near the camera and in view; farther off they are one still mesh.
+const FIGURE_NEAR_M = 60, FIGURE_WATCH_M = 25   // …and their head follows the truck driving by this near [DEFAULT]
+const _figFrustum = new THREE.Frustum(), _figM = new THREE.Matrix4(), _figBall = new THREE.Sphere(new THREE.Vector3(), 1.4)
+/** One person: `stand` = their model, moved by `pup` once it is in; `wave` = the arm-up model, what somebody hailing the truck
+ *  looks like from far off. `g` places them. */
+const _figure = (p, q, stand, g) => ({ p, q, g, stand, wave: null, pup: null, hail: false, met: false, speaks: false, at: null, yaw: 0, near: false })
+let _guestFigure = null   // Katie by the fire (camp-gear.js `guest`)
+let _hostSeen = null      // the host of the stop the truck is parked at: waves as it parks, and once more as it leaves
+/** DEC-836: a giver with a job on offer hails the truck; anybody else keeps the pose data/people.js gives them. The offers come through
+ *  _takeableOffers, as every reader's do (BUG-341): nobody waves for an offer that opens nothing. FEAT-427: whoever you have
+ *  parked by knows you are here, and hails you no more till you have been away. */
 function _updateFigures () {
   const quiet = _tutDrive(), now = daySystem.clockH()   // no giver has work while the tutorial drives (DEC-152)
-  for (const f of _figures) {
-    const hail = !quiet && _takeableOffers(f.q.id, now).some(o => { const p = offerBoard.spec(o).person; return p && personLabel(p) === f.p.name })
-    const key = figureKey(f.p, hail ? 'wave' : f.p.pose)
-    if (key === f.key) continue
-    f.key = key
-    f.g.clear()   // clones share the template's geometry and material
-    f.g.add(spawnModel(key, { receiveShadow: true }))
+  if (campGear.guest !== (_guestFigure?.g ?? null)) _guestFigure = campGear.guest && _figure({ name: 'Katie' }, null, campGear.guest, campGear.guest)
+  const card = dialogueSystem.waiting ? null : dialogueSystem.current(), speaker = card && !card.phone ? card.speaker : null
+  for (const f of _guestFigure ? [..._figures, _guestFigure] : _figures) {
+    f.hail = !!f.q && !f.met && (f.p.pose === 'wave' || (!quiet && _takeableOffers(f.q.id, now).some(o => { const p = offerBoard.spec(o).person; return p && personLabel(p) === f.p.name })))
+    if (f.hail && !f.wave) f.g.add(f.wave = spawnModel(figureKey(f.p, 'wave'), { receiveShadow: true }))
+    f.speaks = !!speaker && figureFor(speaker) === figureFor(f.p.name)
+    f.pup?.pose(f.speaks ? card.pose : null)
+  }
+  if (_hostSeen && !_figures.includes(_hostSeen)) _hostSeen = null   // the markers were rebuilt
+  if (!vehicleState.parked) {
+    if (_hostSeen && Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) > 1) { _greet(_hostSeen); _hostSeen = null }   // as it sets off, while the driver can still see it
+  } else if (!_hostSeen || !_inPoiSpot(_hostSeen.q)) {
+    _hostSeen = _figures.find(f => f.pup && f.p === f.q.people[0] && !f.q.hidden && _inPoiSpot(f.q)) ?? null
+    if (_hostSeen) { _hostSeen.met = true; _greet(_hostSeen) }
+  }
+}
+/** A wave to the truck, unless they have their back to it or no wish to (data/people.js `noWave`). */
+const _greet = (f) => { if (f.at && !f.p.noWave && Math.abs(_figureYawTo(f)) < 1.6) f.pup.wave() }
+/** Where the truck is off a figure's front, rad, + = their left. */
+function _figureYawTo (f) {
+  const a = Math.atan2(f.at.x - vehicleState.position.x, f.at.z - vehicleState.position.z) - f.yaw
+  return Math.atan2(Math.sin(a), Math.cos(a))
+}
+/** FEAT-427: every frame, the people near the camera. A held sim holds nobody's breath: a card is up most of the time they are looked at. */
+function _moveFigures (dt) {
+  const t = performance.now() / 1000, v = vehicleState.velocity, moving = Math.hypot(v.x, v.z) > 1
+  _figFrustum.setFromProjectionMatrix(_figM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  for (let i = _guestFigure ? -1 : 0; i < _figures.length; i++) {
+    const f = i < 0 ? _guestFigure : _figures[i]
+    if (!f.at) {
+      f.g.updateWorldMatrix(true, false)
+      const e = f.g.matrixWorld.elements
+      f.at = new THREE.Vector3(e[12], e[13] + 0.9, e[14]); f.yaw = Math.atan2(e[8], e[10])
+    }
+    if (!f.pup && f.stand.children[0]) f.pup = new Puppet(f.stand.children[0], f.p.name)
+    const near = !!f.pup?.rig && f.at.distanceToSquared(camera.position) < FIGURE_NEAR_M ** 2
+    if (near !== f.near) {
+      f.near = near
+      f.pup.show(near)
+      if (near && f.hail) f.pup.armUp()
+      if (!near && f !== _hostSeen) f.met = false
+    }
+    if (f.wave) { f.wave.visible = f.hail && !near; f.stand.visible = !f.wave.visible }
+    if (!near || f.q?.hidden || (!f.pup.busy && !_figFrustum.intersectsSphere(_figBall.set(f.at, 1.4)))) continue   // a wave is finished out of view too
+    f.pup.hailing = f.hail
+    const watch = f.speaks || f.pup.waveT >= 0 || (moving && Math.hypot(f.at.x - vehicleState.position.x, f.at.z - vehicleState.position.z) < FIGURE_WATCH_M)
+    f.pup.lookAt(watch ? _figureYawTo(f) : null)
+    f.pup.update(t, dt)
   }
 }
 function _updatePoiPresence (force = false) {
@@ -11392,6 +11445,7 @@ document.getElementById('tc-back')?.addEventListener('click', () => {
 document.getElementById('tc-end')?.addEventListener('click', () => _endRun(recoveryCard(_recoveryState()).stuck ? 'broke' : 'towel'))
 window.__board = () => offerBoard   // dev handle — test/cdp-smoke.mjs delivers the requisition (FEAT-146)
 window.__worldCode = () => formatWorldCode(_seedString, activeWorld())   // dev handle — cdp-smoke names a failed step's world
+window.__people = () => _guestFigure ? [..._figures, _guestFigure] : _figures   // dev handle — test/feat427-look.mjs
 window.__poi = () => poiSystem      // dev handle — test/cdp-smoke.mjs drives at a barricade row (FEAT-154)
 window.__towSeat = towSeat         // dev handle — cdp-smoke parks in a POI's park box (FEAT-178: the shop's lift) as a tow would
 
@@ -12241,6 +12295,7 @@ function loop (t) {
   gpsSystem?.setNight(_nightF)   // FEAT-238
   syncMeshesToState(vehicleState)
   campfire.update(frameTime, skySystem.nightFactor())   // no-op unless a camp is up
+  _moveFigures(frameTime)   // FEAT-427
 
   // Wheel dust trails — advance + emit using the interpolated render pose (vehicleState is
   // still the render copy here; restored below). Ground sampler = _fxGroundY (mirrors queryContacts).

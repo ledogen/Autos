@@ -1,4 +1,4 @@
-// data/people.js — DEC-836: the people who stand in the world, static figures, one .glb per person and pose.
+// data/people.js — DEC-836: the people who stand in the world, one .glb per person and pose; FEAT-427 cuts them into parts that move.
 // Built by assets/models/src/people.py from the portrait recipes; src/portraits.js figureFor(name, sex, pose) picks one, and
 // spawnModel(key) loads it like any prop (src/model-service.js reads this table beside PROP_MODELS; same row fields).
 //
@@ -6,17 +6,31 @@
 // A person is SOLID and immovable for the alpha: `collision` is a fixed box and no row is `knockable` (nobody is knocked over).
 // `boxes` is what is solid; `size` is only the footprint, as in prop-models.js.
 
-/** What each pose is, and what the placement needs to know about it. */
+/** What each pose is, and what the placement needs to know about it. `still`: never cut into moving parts (FEAT-427): the arm-up
+ *  model is only the far look of a wave, and nobody leans yet. */
 export const POSES = {
   stand: { collision: { shape: 'box', size: [0.55, 1.80, 0.40] } },
   /** The right hand up, flagging the truck down. */
-  wave:  { collision: { shape: 'box', size: [0.55, 1.80, 0.40] } },
+  wave:  { still: true, collision: { shape: 'box', size: [0.55, 1.80, 0.40] } },
   /** Arms folded, left shoulder on a post, a door frame or a cab: put the upright's face at x = leanX (shoulder height 1.3 m). */
-  lean:  { leanX: -0.38, collision: { shape: 'box', size: [0.70, 1.80, 0.45] } },
+  lean:  { still: true, leanX: -0.38, collision: { shape: 'box', size: [0.70, 1.80, 0.45] } },
   /** On the ground, knees up. `seat` = the middle of the seat: a bedroll or a blanket goes under it (raise the figure by its height). */
   sit:   { seat: [0, 0, 0.56], collision: { shape: 'box', size: [0.60, 0.95, 1.30], boxes: [{ c: [0, 0.47, 0.20], s: [0.60, 0.95, 0.85] }] } },
   /** On a chair, a tailgate or a step 0.42 m high, its front edge near z = 0.20. */
   chair: { seat: [0, 0.42, 0.46], collision: { shape: 'box', size: [0.60, 1.35, 1.10], boxes: [{ c: [0, 0.67, 0.22], s: [0.60, 1.35, 0.90] }] } },
+}
+
+/** FEAT-427: what a person near the camera does with their arms (src/people-rig.js), on top of the pose they are modeled in. A
+ *  dialogue card names one in `pose` (data/dialogue.js); a person whose card names none stands as modeled ('neutral').
+ *  An arm: `at` = the wrist off the shoulder, m, [out, up, back]; `pole` = the way the elbow points, the same axes; `twist` =
+ *  the palm turned about the forearm, rad; `chest`: `at`'s third number is off the front of the chest instead. No arm = as modeled. */
+export const GESTURES = {
+  neutral: {},
+  hips:    { right: { at: [0.10, -0.33, -0.02], pole: [1, 0, 0.45] }, left: { at: [0.10, -0.33, -0.02], pole: [1, 0, 0.45] } },
+  point:   { right: { at: [0.32, -0.03, -0.42], pole: [0.6, -1, 0] } },
+  crossed: { right: { at: [-0.15, -0.20, -0.045], pole: [1, -0.9, -0.5], chest: true }, left: { at: [-0.15, -0.155, -0.075], pole: [1, -0.9, -0.5], chest: true } },
+  /** Not for a card: the wave itself, by the host as the truck parks and leaves, and by somebody hailing it. */
+  wave:    { right: { at: [0.24, 0.40, -0.08], pole: [1, -0.3, 0.2], twist: 1.57 } },
 }
 
 /** Which poses each face ships in: the cast by scene, every pool face standing and waving. The generator's SHIP is the same list. */
@@ -29,10 +43,10 @@ export const PEOPLE = Object.fromEntries(Object.entries(FIGURES).flatMap(([face,
   [`person-${face}-${pose}`, { url: `assets/models/person-${face}-${pose}.glb`, ...POSES[pose] }])))
 
 /** Who is always at a place, by POI type: the people who speak there in person (data/dialogue.js) and whom the offer board
- *  does not name. A phone call (`phone: true`) puts nobody anywhere; Katie's one scene is the picnic (camp-gear.js `guest`). */
+ *  does not name. `noWave`: does not greet the truck (he fired you). `pose: 'wave'`: hails it till it has been by. A phone call (`phone: true`) puts nobody anywhere; Katie's one scene is the picnic (camp-gear.js `guest`). */
 export const AT_POI = {
   momsHouse:      [{ name: 'Mom', pose: 'wave' }],
-  foodVendor:     [{ name: 'The manager' }],
+  foodVendor:     [{ name: 'The manager', noWave: true }],
   expeditionCamp: [{ name: 'The camp foreman' }],
 }
 
