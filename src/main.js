@@ -10485,7 +10485,7 @@ const storySystem = new StorySystem({
   // signal that covers every story entry (main menu, pause button, a rejected-seed retry), so the
   // stage is raised and dropped from here rather than at each call site.
   isGroundReady: () => (!terrainSystem || terrainSystem.isRingSettled()) && _shadersWarm(),
-  loadProgress: () => _sweepProgress(),
+  loadProgress: () => _loadProgress(),
   setLoading: (visible, text) => { if (visible) _enterStageLoad(text, true); else _exitStageLoad() },
   getVehiclePosition: () => ({ x: vehicleState.position.x, z: vehicleState.position.z }),
   isMissionActive: () => !!missionSystem?.isActive(),
@@ -10886,7 +10886,7 @@ async function _startFreeRoam (seedStr) {
     if (!_isWorldLoaded(seedStr)) await applyWorldSeed(seedStr)
     else await _reseatTruckAtSpawn()
     for (let t0 = performance.now(), t = t0, was = -1; !_shadersWarm() && performance.now() - t < SWEEP_IDLE_MS && t - t0 < SWEEP_MAX_MS;) {   // BUG-344
-      const at = _sweepProgress(); if (at !== was) { was = at; t = performance.now() }
+      const at = _loadProgress(); if (at !== was) { was = at; t = performance.now() }
       await new Promise(requestAnimationFrame)
     }
   } finally {
@@ -13011,8 +13011,8 @@ function _menuWarm () {
   if (!_menuSwept) { _menuSwept = true; _lampSweepI = _sweepAt = 0; return false }   // the scene stands: look it all up again
   return (_lampSweepI < 0 || _lampSweepI >= WARM_LAMPS.length) && renderer.info.programs.every(p => p.isReady())
 }
-/** Moves while a load's sweep gets anywhere: a slow driver is waited for, a stuck one is not (story.js _pumpHandoff, _startFreeRoam). */
-const _sweepProgress = () => _loadSweep ? renderer.info.programs.reduce((n, p) => n + p.isReady(), 0) + Math.max(0, _lampSweepI - LIGHT_STATE_COUNT) : 0
+/** Moves while a load gets anywhere, the ground and the models first, then the sweep: a slow machine is waited for, a stuck one is not (story.js _pumpHandoff, _startFreeRoam). */
+const _loadProgress = () => _loadSweep ? 1000 + renderer.info.programs.reduce((n, p) => n + p.isReady(), 0) + _lampSweepI : -(terrainSystem?.ringReady() ?? 0) - loadedModels().length
 /**
  * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded and the
  * water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
