@@ -91,6 +91,12 @@ for (const [name, route] of ROUTES) {
         pts.push(route[i])
     }
     const builder = fresh(), live = fresh()
+    // BUG-341 ended the flip in the game (a window now brings the trunk of every T it holds; road-flip-distance: none out
+    // to 300 m). This builder keeps the old window rule, edges by their SITES alone, so the adopt diff still has one to name.
+    builder._v2WindowEdges = function (g, drop, ...box) {
+        const inBand = this._nodeInBand(...box)
+        return new Set(g.edges.filter(([a, b]) => inBand(a) || inBand(b)).flatMap(([a, b]) => [g.key(a) + '|' + g.key(b), g.key(b) + '|' + g.key(a)]))
+    }
     const built = new Map()   // chunk key → { surf, covered }
     let lastRev = -1
     for (const [x, z] of pts) {

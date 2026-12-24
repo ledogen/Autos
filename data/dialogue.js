@@ -34,8 +34,8 @@ export const PAPER_ROUTE_INTRO = [
 /**
  * FEAT-403 (DEC-805: "Larry tells you how to upgrade and buy stuff and Katie tells you how to get to the expedition camp and
  * beat the game ... redisplay that information briefly for players who skip"): one voice per purpose. A played run hears
- * the camp from Katie in person (TUT 'tut-katie') and Larry's call (LARRY_CALL) after the paycheck; a skip (after the
- * manager's check) and a run with no opening hear both as two short calls: Katie's (below), then the same LARRY_CALL.
+ * the camp from Katie in person (TUT 'tut-katie') and Larry's call (LARRY_CALL) after the paycheck; a skip (after
+ * mom's two cards, SKIP_HOME) and a run with no opening hear both as two short calls: Katie's (below), then the same LARRY_CALL.
  * [DEFAULT] words, condensed from the owner's own (DEC-236's four Larry cards, tut-katie): the owner's to change. Two fills,
  * both from the game, never typed (main.js _fillCamp): {dir} is the expedition camp's true compass direction from the spawn
  * (COMPASS below), {deeds} the camp's gate, ECONOMY_PARAMS.campDeeds. Both are words or digits of our own, so they are safe
@@ -100,10 +100,11 @@ export const PAYCHECK = [
     { speaker: 'Mom', pose: 'hips', text: `Your last paycheck came, too. Your boss says don't come back asking to run the grill again. Drive safe, honey.` },
 ]
 
-/** FEAT-184 (DEC-152, DEC-150): a skip lands outside the burger joint, and the manager hands over the last check. The
- *  line is the owner's words (FEAT-184 dive, 2026-11-14). */
-export const BOSS_CHECK = [
-    { speaker: 'The manager', pose: 'crossed', text: `And just so you have no excuse to come back, here's your last check.` },
+/** DEC-874: a skip lands where the played tutorial ends, parked at mom's at 07:00: one line that says how you got there, then her
+ *  own last card, the paycheck from her hand. [DEFAULT] words on the first (after the owner's "then you went home", DEC-299). */
+export const SKIP_HOME = [
+    { speaker: 'Mom', text: `Morning, honey. After he fired you, you came home to my place and slept on it. I packed you some lunches.` },
+    ...PAYCHECK,
 ]
 
 /** FEAT-184 (DEC-305, DEC-322 -> DEC-470 -> DEC-835): parked at Larry's with his old pack — the first time Billy speaks with
@@ -465,10 +466,9 @@ export const DLG = {
     firing: 'firing',         // FEAT-147 — also how main.js knows the run opened on the firing
     momCall: 'mom-call',
     skipped: 'opening-skipped',   // FEAT-170: the opening was held-to-skip — no first-use cards this run
-    bossCheck: 'boss-check',   // FEAT-184: the skip's last check
     played: 'tutorial-played',   // FEAT-184: "play the tutorial" chosen at the intro's card
     tutJob: 'tut-job',           // DEC-835: mom's job was taken — the day goes on to Larry's
     morning: 'morning',          // FEAT-184 (DEC-153): the firing day is over; breakfast at mom's
-    paycheck: 'paycheck',        // FEAT-184: the tutorial's last act heard — free will from here
+    paycheck: 'paycheck',        // FEAT-184: the tutorial's last act heard — free will from here (DEC-874: a skip hears it too, SKIP_HOME)
     larryPack: 'larry-pack',     // FEAT-184 (DEC-305): the errand's end — Larry gave you his old pack; the day goes on to the picnic
 }

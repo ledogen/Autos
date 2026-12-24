@@ -34,7 +34,7 @@ const idExists = (id) => html.includes(`id="${id}"`) || new RegExp(`id\\s*[=:]\\
 const svcSrc = readFileSync(new URL('../src/service-screen.js', import.meta.url), 'utf8')
 const actions = new Set(BINDINGS.map(b => b.action))
 const cards = [...Object.entries(DLG.TUT).flatMap(([k, cs]) => cs.map((c, i) => [`${k}[${i}]`, c])),
-  ...['MOM_CALL', 'FIRING', 'LARRY_CALL', 'PAYCHECK', 'BOSS_CHECK', 'LARRY_PACK'].flatMap(k => (DLG[k] ?? []).map((c, i) => [`${k}[${i}]`, c]))]
+  ...['MOM_CALL', 'FIRING', 'LARRY_CALL', 'PAYCHECK', 'SKIP_HOME', 'LARRY_PACK'].flatMap(k => (DLG[k] ?? []).map((c, i) => [`${k}[${i}]`, c]))]
 let steps = 0
 for (const [name, c] of cards) {
   if (!c.until && !c.allow && !c.hi) continue
@@ -194,6 +194,12 @@ ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1
 for (const k of ['tut-gas', 'tut-fuel', 'tut-service', 'tut-tow', 'tut-hungry', 'tut-topup', 'tut-morning', 'tut-calltires', 'tut-snackcamp']) ok(!(k in DLG.TUT) && !mainSrc.includes(k), `DEC-835: ${k} is gone`)
 ok(DLG.TUT['tut-abandon'].every(c => c.live) && /skipped \? _runIntro\(\) : LARRY_CALL\.map\(c => \(\{ \.\.\.c, live: true \}\)\)/.test(mainSrc), "DEC-835: dropping a job and Larry's last call are read on the move")
 ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
+// DEC-874: a skip lands where the played tutorial ends, on the same money, tank and spare.
+{ const m = mainSrc, end = m.slice(m.indexOf('function _checkOpeningEnd'), m.indexOf('// ── FEAT-61: the paper route'))
+  ok(/if \(!_returnSeed\) _seatAt\(_mom\(\) \?\? _joint\(\)\)/.test(m) && /if \(!s\.pose\) \{ _seatAt\(_mom\(\)\)/.test(m), "DEC-874: a skip seats the truck at mom's, on this world and on the run's own")
+  ok(DLG.SKIP_HOME.length === DLG.PAYCHECK.length + 1 && DLG.SKIP_HOME[0].speaker === 'Mom' && DLG.SKIP_HOME.at(-1) === DLG.PAYCHECK.at(-1), 'DEC-874: one bridging line, then her own last card')
+  ok(/fuelTankGal \* TUT_PARAMS\.lowTankFrac \+ TUT_PARAMS\.gasCash \/ _pumpPrice\(_evePump\.q\)/.test(m), "DEC-874: a skip's tank is the near-empty one plus mom's gas money")
+  ok(/clockH\(\) <= FREE_WILL_H \+ 0\.1\) daySystem\.start/.test(end) && /if \(_eveSpare\) _undoSpare\(\)/.test(end) && end.indexOf('SKIP_HOME') < end.indexOf('payPaycheck()'), 'DEC-874: both ends open fed and rested with a sound spare, and the paycheck lands with her card') }
 // FEAT-424 (DEC-870): every card prints the button that turns it, and that button turns it: A where A is free, else B; the layouts by the gearbox.
 { const was = PAD_PARAMS.padLayout, got = {}
   for (const l of Object.keys(PAD_LAYOUTS)) { PAD_PARAMS.padLayout = l; got[l] = [cardButton(false), cardButton(true), cardButton(false, true)].join() }
@@ -266,7 +272,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(w[3].out === 1 && w[3].in === 0, `FEAT-305: the last card leaves to the right: ${JSON.stringify(w[3])}`)
   // Every played script, framed as main.js frames it (DEC-354's ring and <click> cards included): each step obeys the rule.
   const dlg = new DialogueSystem(DLG.PHONE)
-  const scripts = [...Object.values(DLG.TUT), ...['FIRING', 'MOM_CALL', 'LARRY_CALL', 'PAYCHECK', 'BOSS_CHECK', 'LARRY_PACK', 'RUN_INTRO', 'PAPER_ROUTE_INTRO'].map(k => DLG[k])]
+  const scripts = [...Object.values(DLG.TUT), ...['FIRING', 'MOM_CALL', 'LARRY_CALL', 'PAYCHECK', 'SKIP_HOME', 'LARRY_PACK', 'RUN_INTRO', 'PAPER_ROUTE_INTRO'].map(k => DLG[k])]
     .filter(cs => Array.isArray(cs) && cs.length)
   let changes = 0
   for (const cs of scripts) {

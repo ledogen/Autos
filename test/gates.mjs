@@ -130,6 +130,8 @@ export const GATES = [
   { file: 'road-flip-distance.mjs', subsystem: 'road', cost: 'heavy',
     extraDeps: [],
     desc: 'BUG-76: window-dependent road (T promotions) stays out of the region that matters' },
+  { file: 'road-window-keep.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
+    desc: 'BUG-341: a moving free-roam window never drops or re-shapes the road being driven (live network = cold wide build)' },
   { file: 'route-merge.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'FEAT-10: no degenerate stub run (under 40 m with ends nearly meeting); no collinear-duplicate pairs' },
   { file: 'crossing-classifier.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
