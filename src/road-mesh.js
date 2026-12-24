@@ -186,12 +186,16 @@ vec3 rsLooseRoad(float kind, float u, float s, float track, float cut, vec2 p, f
 // it is gravel and dirt (1 at a loose road's mouth, 0 one mesh step in), cut by a noise into a ragged edge.
 vec3 rsRoad(vec4 mark, vec2 p, float aaL, float aaS, float px) {
     rsDx = dFdx(p); rsDy = dFdy(p);
-    if (mark.w < -0.5) {
-        float n = 0.25 + 0.5 * tdVNoise(p * 1.4), k = mark.x > n ? 1.0 : (mark.y > n ? 2.0 : 0.0);
-        return k > 0.0 ? rsLooseRoad(k, 0.0, 0.0, 0.0, 0.0, p, px) : rsAsphalt(mark.z, 0.0, 0.0, 0.0, aaL, aaS);
-    }
+    // One return, and the pad folded into the ribbon's arguments: Direct3D's compiler warned X4000 (a result it could not see set on every path)
+    // on each of this shader's programs when the pad returned early.
+    bool pad = mark.w < -0.5;
     float kind = floor(mark.z * 0.5);
-    return kind > 0.0 ? rsLooseRoad(kind, mark.x, mark.y, mark.w, mark.z - 2.0 * kind, p, px) : rsAsphalt(mark.z, mark.x, mark.y, mark.w, aaL, aaS);
+    if (pad) { float n = 0.25 + 0.5 * tdVNoise(p * 1.4); kind = mark.x > n ? 1.0 : (mark.y > n ? 2.0 : 0.0); }
+    vec4 m = pad ? vec4(0.0) : vec4(mark.x, mark.y, mark.w, mark.z - 2.0 * kind);
+    vec3 c;
+    if (kind > 0.0) c = rsLooseRoad(kind, m.x, m.y, m.z, m.w, p, px);
+    else c = rsAsphalt(mark.z, m.x, m.y, m.z, aaL, aaS);
+    return c;
 }
 `
 
