@@ -3928,8 +3928,10 @@ const STEPS = [
       const v = await car(), c = await js('(p => ({ x: p.x, z: p.z }))(window.__cam().position)')
       check(Math.hypot(c.x - v.x, c.z - v.z) < 9, `skip at the ${at}: the camera is ${Math.hypot(c.x - v.x, c.z - v.z).toFixed(1)} m off the truck (left on the orbit)`)
       check(!await js('document.querySelectorAll(".tut-locked, .tut-hi").length'), `skip at the ${at}: the tutorial gate's marks stayed`)
-      const mom = await js('(q => ({ x: q.x, z: q.z }))(window.__poi().list().find(q => q.type === "momsHouse"))')
-      check(await js(`window.__map2d()._onWaypoint({ x: ${mom.x}, z: ${mom.z} })`) && await until(() => js('!!window.__gps()'), 3000), `skip at the ${at}: a waypoint drew no line`)
+      // Not mom's: the skip parks there (DEC-874), and a pin within 28 m is one already arrived at.
+      const pin = await js(`(() => { const v = window.__vs.position, d = q => Math.hypot(q.x - v.x, q.z - v.z)
+        const q = window.__map2d()._getPois().filter(q => !q.hidden && d(q) > 500).sort((a, b) => d(a) - d(b))[0]; return { x: q.x, z: q.z } })()`)
+      check(await js(`window.__map2d()._onWaypoint({ x: ${pin.x}, z: ${pin.z} })`) && await until(() => js('!!window.__gps()'), 3000), `skip at the ${at}: a waypoint drew no line`)
       check(await wrongWayEitherWay(), `skip at the ${at}: no "Wrong way" turned against a waypoint's line (left silenced)`)
       await js('window.__map2d()._onWaypoint(null)')
     }
