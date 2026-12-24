@@ -1059,7 +1059,7 @@
     #rank-timer .rt-gate.lost { border-left-color: var(--line-control); }
     /* DEC-822: the deed rule on the bar. Under the tape, a pip and its worth end on the line they hold to: a whole deed up to the B line, a half
        up to the C line. run-hud.js sets .rt-deeds where the letter earns the deed, and .past on a pip whose line went past (struck). DEC-848: a fragile load's condition moves the lines.
-       It places them per frame (rank-timer.js pipLayout, which holds these widths): .off = the line is outside the window, .bare = no room for the label. */
+       It places them per frame (rank-timer.js pipLayout, which holds these widths): .none = its line is outside the window, .off = the rule in words at the edge, no line yet, .bare = no room for the label. */
     #rank-timer .rt-pip { display: none; position: absolute; top: 32px; left: 0; align-items: center; gap: 3px; height: 14px; padding-right: 2px; border-right: 2px solid var(--text);
       font: 700 12px/14px var(--font); white-space: nowrap; color: var(--text); }
     #rank-timer .rt-pip.off { padding-right: 0; border-right: 0; }
@@ -1197,6 +1197,7 @@
       opacity: 0;
       transition: opacity 1s ease;
     }
+    #say-toast { white-space: normal; width: max-content; max-width: min(92vw, 780px); text-align: center; text-wrap: balance; }   /* FEAT-400: two parts fitted on the way out are two sentences each */
     /* BUG-204: the strip's rows never sit on the job stack (rank bar and tile, promise lines, a fragile load's bars,
        "Wrong way" under the tile; BUG-297: and under the top-right dock, --dock-b): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
        writes it from a ResizeObserver; unset with no job, so the 8 % / 14 % / 20 % rows stand). px rides FEAT-248's
@@ -1433,6 +1434,7 @@
     .jc-x:hover > .jc-detail, .jc-x.nav-rest > .jc-detail { display: inline-block; min-width: 100%; vertical-align: top; }   /* inline-block: the dotted underline is not inherited into it; min-width: it opens on its own line */
     .jc-mod .jc-x > .jc-detail { min-width: 0; }
     :is(#mp-actions, #pp-actions) { margin-top: 0; padding: 14px 18px 18px; gap: 10px; flex-wrap: nowrap; align-items: center; justify-content: stretch; }
+    .mp-full { padding: 8px 18px 0; font-size: 14px; line-height: 1.5; } .mp-full button { display: block; margin-top: 8px; padding: 0 14px; }
     :is(#mission-panel, #paper-panel) button { min-height: 44px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper);
       color: var(--r-ink); font-size: 16px; font-weight: 700; }
     :is(#mission-panel, #paper-panel) button:is(:hover, .nav-focus):not(:disabled) { outline: 3px solid var(--r-ink); outline-offset: 3px; background: var(--r-paper); }
@@ -2003,6 +2005,7 @@
          story mode with no job, not out of the mode — leaving story mode is the pause menu's job.
          (The seed control that used to sit under here is gone: you chose the world when you entered
          story mode, and offering it again mid-run invited a world rebuild under a live planner.) -->
+    <div class="mp-full" id="mp-full" style="display:none"></div>   <!-- FEAT-400: no room for the earned item (main.js _syncItemChoice) -->
     <div id="mp-actions">
       <!-- FEAT-67: step through the POI's live offers (also Q / E). Hidden when there is one. -->
       <button id="mp-prev" title="previous offer">&lsaquo; <span class="kc-kb">Q</span><span class="kc-pad">LB</span></button>
@@ -2217,6 +2220,7 @@
     <div class="mp-title" id="pp-title">the paper route</div>
     <div id="pp-body"></div>
     <div id="pp-sizes"></div>   <!-- FEAT-141: the route sizes the player may drive (any unlocked rung) -->
+    <div class="mp-full" id="pp-full" style="display:none"></div>
     <div id="pp-actions">
       <button id="pp-item" style="display:none">take the item</button>   <!-- DEC-291: Larry's item, main.js _syncItemChoice -->
       <button id="pp-accept" data-primary>start the route</button>
@@ -2245,10 +2249,10 @@
       <div class="vseg vseg-water"></div>
     </div>
     <div class="vibe-legend" id="cp-vibe-legend" style="display:none;">
-      <span><i class="lg-flat"></i>flat</span>
-      <span><i class="lg-view"></i>view</span>
-      <span><i class="lg-shade"></i>shade</span>
-      <span><i class="lg-water"></i>water</span>
+      <span><i class="lg-flat"></i>flat <b></b></span>
+      <span><i class="lg-view"></i>view <b></b></span>
+      <span><i class="lg-shade"></i>shade <b></b></span>
+      <span><i class="lg-water"></i>water <b></b></span>
     </div>
     <div id="cp-body"></div>
     <!-- Sleep face: the energy meter + the integer-hour timer. Static markup (the slider keeps its
