@@ -32,7 +32,7 @@ import { CAMP_SLOTS, slotXZ, guestView, slotModels, stackBed, supportField, fiel
 import { mergeFigure } from '../src/model-service.js'
 import { PEOPLE } from '../data/people.js'
 import { DaySystem } from '../src/day.js'
-import { CAMP_PARAMS, VIBE_W, VIBE_ASSIST_CAP, vibeAssist } from '../src/camp.js'
+import { CAMP_PARAMS, VIBE_W, VIBE_ASSIST_CAP, vibeAssist, vibeParts } from '../src/camp.js'
 import { InventorySystem } from '../src/inventory.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -193,6 +193,17 @@ check('a treeless site gets the whole shade segment back', Math.abs(vibeAssist({
 check('a fully shaded site gets nothing', vibeAssist({ shadeScore: VIBE_W.shade }, S).shade === 0)
 check('a part-shaded site gets its deficit', Math.abs(vibeAssist({ shadeScore: 0.05 }, S).shade - 0.15) < 1e-12)
 check('nothing packed, nothing given', Object.keys(vibeAssist({ shadeScore: 0 }, new Set())).length === 0)
+{
+  // FEAT-400: the camp card's four shares add up to its percentage on any ground, and none passes its own weight
+  let bad = null
+  const total = (s, a) => Object.keys(VIBE_W).reduce((n, k) => n + (s[k + 'Score'] ?? 0) + (a[k] ?? 0), 0)
+  for (let i = 0; i < 4000; i++) {
+    const s = Object.fromEntries(Object.entries(VIBE_W).map(([k, w], j) => [k + 'Score', w * ((i * (j * 37 + 11)) % 101) / 100])), a = i % 2 ? vibeAssist(s, S) : {}
+    const p = vibeParts(s, a), sum = Object.values(p).reduce((x, y) => x + y, 0)
+    if (sum !== Math.floor(total(s, a) * 100 + 1e-9) || Object.entries(p).some(([k, v]) => v < 0 || v > VIBE_W[k] * 100)) bad ??= JSON.stringify([s, a, p])
+  }
+  check('FEAT-400: the camp card names flat, view, shade and water as shares that add up to its percentage', !bad, bad ?? '')
+}
 const all = Object.values(vibeAssist({}, new Set(Object.keys(VIBE_W)))).reduce((a, b) => a + b, 0)
 check(`every assist together stays under the cap (${VIBE_ASSIST_CAP})`, Math.abs(all - VIBE_ASSIST_CAP) < 1e-12, String(all))
 

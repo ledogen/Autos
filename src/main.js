@@ -119,7 +119,7 @@ import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, s
 import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
 import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, itemPrice, deedRule, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
-import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
+import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, vibeParts, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
 import { figureFor } from './portraits.js'
@@ -136,7 +136,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -4737,6 +4737,7 @@ const serviceScreen = new ServiceScreen(serviceCenter, vehicleState, {
     missionSystem.enterFromPoi(_servicePoi, offers, _planOffer)
     _jobsShop = _servicePoi
   },
+  say: (t) => _say(t),   // FEAT-400: what a fit changed, when the checkout closed the shop
   openDiagnostics: () => damageScreen.open(),   // FEAT-212: Maintenance's first item, the V-key screen over the shop's
   nowH: () => daySystem.clockH(),
   outlook: (h) => { const o = h > 0 ? daySystem.outlookAfter(h) : null; _previewJob(o); return o && outlookLine(o, inventorySystem.spoilingIn(h)) },   // FEAT-372
@@ -8375,6 +8376,7 @@ function _renderCampUI () {
   const isConfirm = st.mode === 'confirm'
   const isHome = st.mode === 'camp' || st.mode === 'moms' || st.mode === 'truck'
   const vibe = st.moms ? 0.5 : st.site ? _siteVibe(st.site) : 0
+  const share = st.site ? vibeParts(st.site, vibeAssist(st.site, inventorySystem.fills())) : null, vibePct = share ? Object.values(share).reduce((a, b) => a + b, 0) : 0
 
   set('cp-title', st.exped ? 'expedition camp' : st.moms ? "mom's house" : st.truck ? 'sleep in the truck' : 'camp')
   show('cp-make',   isConfirm)
@@ -8420,7 +8422,11 @@ function _renderCampUI () {
   set('cp-prep-go', PREP_TEXT.go)
   show('cp-vibe',        isConfirm)
   show('cp-vibe-legend', isConfirm)
-  if (isConfirm) _renderVibeBar(st.site, document.getElementById('cp-vibe'))
+  if (isConfirm) {
+    _renderVibeBar(st.site, document.getElementById('cp-vibe'))
+    // FEAT-400: each part's share of the score in the legend: "dead flat" at 43 % and "inclined" at 84 % read as a contradiction without it
+    document.querySelectorAll('#cp-vibe-legend b').forEach((b, i) => { const k = Object.keys(VIBE_W)[i]; b.textContent = `${share[k]}/${VIBE_W[k] * 100}` })
+  }
 
   // The confirm face LOOKS at the ground it is asking about: camera onto the graded site and the
   // siting ring left standing on it. Same seam _enterCampScene uses, so committing is a re-target
@@ -8445,7 +8451,7 @@ function _renderCampUI () {
       // because a grayed "no view" would read as a promise the site broke rather than a fact.
       const vf = (st.site.viewScore ?? 0) / VIBE_W.view
       const vista = vf >= CAMP_VIEW_BIG ? 'big view' : vf >= CAMP_VIEW_OK ? 'open outlook' : ''
-      body.innerHTML = `<span class="cp-stat">Camp Vibe ${(vibe * 100) | 0}%</span>`
+      body.innerHTML = `<span class="cp-stat">Camp Vibe ${vibePct}%</span>`
         + ` &middot; <span class="cp-flat">${ground}</span>`
         + (vista ? ` &middot; <span class="cp-view">${vista}</span>` : '')
         + ` &middot; <span class="cp-trees">${st.site.trees} tree${st.site.trees === 1 ? '' : 's'}</span>`
@@ -8465,7 +8471,7 @@ function _renderCampUI () {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
       body.innerHTML = 'camp is made.<br>'
-        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>` + restLine
+        + `<span class="cp-dim">Camp Vibe ${vibePct}%</span>` + restLine
         + (st.note ? `<br><span class="cp-warn">${st.note}</span>` : '')   // BUG-209: why a cook was refused
     }
   }
@@ -8670,6 +8676,7 @@ function _renderMissionUI () {
 
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
   btn('mp-map', false)   // DEC-573: the offer shows it (below)
+  document.getElementById('mp-full').style.display = 'none'
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
   // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _hudHtml).
   if (m.state !== 'offer') { body._html = null; _hudHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
@@ -9062,7 +9069,7 @@ function _renderPaperUI () {
   const earned = p.state === 'done' && p.result?.award && !p.result.award.stowed   // DEC-291: Larry's item, taken or not on this card
   if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'start the route'
   const pi = document.getElementById('pp-item')
-  if (pi) { pi.style.display = earned ? '' : 'none'; _syncItemChoice() }
+  if (pi) { pi.style.display = earned ? '' : 'none'; document.getElementById('pp-full').style.display = 'none'; _syncItemChoice() }
   const pm = document.getElementById('pp-map')
   if (pm) pm.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // DEC-573
   if (dec) { _hudHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
@@ -9422,8 +9429,19 @@ function _syncItemChoice () {
     const room = inventorySystem.fits(aw.rewardId)
     b.innerHTML = room ? `take ${aw.name} + $${formatMoney(r.payout - aw.cost)}` : `no room for the ${aw.name} ${keycap('Tab', false)}`
     b.disabled = !room
+    // FEAT-400: what the bag is full of, and its cheapest part put down behind the truck in one press (the take button then opens)
+    const el = document.getElementById(id.replace('item', 'full')), off = room ? null : inventorySystem.dropFor(aw.rewardId)
+    el.style.display = room ? 'none' : 'block'
+    if (!room) el.innerHTML = `<span>Inventory full: ${heldNames(inventorySystem.list())}.</span>`
+      + (off ? `<button data-drop="${off.index}">drop the ${off.name}${off.cond == null ? '' : ` (${off.flat ? 'flat' : `${Math.round(off.cond * 100)}%`})`}</button>` : '')
   }
 }
+for (const id of ['mp-full', 'pp-full']) document.getElementById(id)?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-drop]')
+  if (!b) return
+  if (!vehicleState.parked) { hintPark(); return }   // as the inventory's own drop
+  inventorySystem.drop(+b.dataset.drop)
+})
 /** DEC-291: the item option on a result card — charged at once and in full (the cost, capped at the pay), exactly as on any job. */
 function _takeItem (sys, done) {
   const aw = sys.state === 'done' ? sys.result?.award : null

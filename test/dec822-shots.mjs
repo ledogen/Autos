@@ -76,7 +76,7 @@ try {
         const at = await js(`(() => { const v = document.querySelector('#rank-timer .sc-v').getBoundingClientRect(), f = id => { const e = document.getElementById(id), q = e.getBoundingClientRect()
           return { l: +(q.left - v.left).toFixed(1), r: +(q.right - v.left).toFixed(1), cls: e.className } }
           return { w: v.width, blockH: document.getElementById('job-block').offsetHeight, whole: f('rt-pip'), half: f('rt-half') } })()`)
-        console.log(`PIPS at ${r}`, at.whole.l >= 0 && at.half.r <= at.w && at.whole.r < at.half.l ? 'ok' : 'CUT', JSON.stringify(at))
+        console.log(`PIPS at ${r}`, at.whole.l >= 0 && at.half.r <= at.w && (!at.half.r || at.whole.r < at.half.l) ? 'ok' : 'CUT', JSON.stringify(at))
         await shot(`pips-960-${r}`)
       }
       await client.cmd('Emulation.clearDeviceMetricsOverride')

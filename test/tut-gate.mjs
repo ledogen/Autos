@@ -379,6 +379,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/expedition/.test(B['beat-morning3'].map(c => c.text).join()) && /expedition/.test(B['beat-oneshort'].map(c => c.text).join()), 'FEAT-400: both late calls say "expedition"')
   ok(/^\{deeds\} good deeds/.test(DLG.CAMP_GATE) && /expedition/.test(DLG.CAMP_GATE) && /CAMP_GATE\.replace\('\{deeds\}', ECONOMY_PARAMS\.campDeeds\)/.test(mainSrc), 'FEAT-400: the camp turns him away with the number and where they are going')
   ok(B['beat-prices'].length <= 2 && /drying up/.test(B['beat-prices'][0].text) && /every day/.test(B['beat-prices'][0].text) && /never going to be cheaper/.test(B['beat-prices'][1].text)
+    && /won't pay any more/.test(B['beat-prices'][1].text) && /payTier: 1,/.test(readFileSync(new URL('../src/economy.js', import.meta.url), 'utf8'))
     && /pricesUp: economySystem\.tierNow\(\) > dayTier\(1\)/.test(mainSrc), 'the prices call: two cards at most, why, that it goes on, and that waiting costs; off the live cost curve')
   ok(beatDue({ ...idle, day: 9, hour: 14, pricesUp: true, bossTaken: true }, k => k === 'beat-final') === null, 'beat: no prices call once the boss run is taken')
   const said = new Set(), buy = (spend, ...lines) => { const k = shopBeat(lines, spend, x => said.has(x)); if (k) said.add(k); return k }

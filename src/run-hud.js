@@ -267,13 +267,17 @@ export function _updateRankTimer () {
   // DEC-848: the deed the job would settle for if it arrived now, off the result card's own rule (a load's condition moves the lines)
   const lines = src.job && missionDockLines(src.job), health = lines ? _cargoHealth(src.job) : 1
   const cells = pipCells(l => deedsFor(l, health, lines)), pipKey = `${cells.whole}|${cells.half}|${f.letter}`
-  if (E.pipX !== E.strip._x || E.pipKey !== pipKey) {   // the deed pips ride their lines, kept whole inside the window
+  if (E.pipX !== E.strip._x || E.pipKey !== pipKey) {   // the deed pips ride their lines
     E.pipX = E.strip._x; E.pipKey = pipKey
-    const at = pipLayout(E.pipX + (cells.half - 1) * TAPE_CELL_W, E.pipX + cells.half * TAPE_CELL_W, TAPE_VIEW_W)
+    const at = pipLayout(cells, E.pipX, TAPE_CELL_W, TAPE_VIEW_W)
     for (const k in at) {
-      E.pips[k].style.transform = `translateX(calc(${at[k].right}px - 100%))`
-      E.pips[k].classList.toggle('bare', !at[k].label); E.pips[k].classList.toggle('off', !at[k].tick)
-      E.pips[k].classList.toggle('none', !cells[k]); E.pips[k].classList.toggle('past', RANK_ORDER.indexOf(f.letter) >= cells[k])   // DEC-822: a pip whose line went past is struck (CSS)
+      const p = at[k], el = E.pips[k]
+      el.classList.toggle('none', !p)
+      if (!p) continue
+      el.style.transform = `translateX(calc(${p.right}px - 100%))`
+      if (el.textContent !== p.text) el.textContent = p.text
+      el.classList.toggle('bare', !p.label); el.classList.toggle('off', !p.tick)
+      el.classList.toggle('past', RANK_ORDER.indexOf(f.letter) >= cells[k])   // DEC-822: a pip whose line went past is struck (CSS)
     }
   }
   // BUG-303: a line went past (FEAT-87's event) = the synthesized side-window break, once per rank missed (owner 2026-12-03: preferred over the FEAT-345 mug sample).

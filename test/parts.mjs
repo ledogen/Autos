@@ -19,6 +19,7 @@
 //      with the lift kit instead of overwriting it (owner, 2026-10-22).
 //
 // Pure node: no THREE, no DOM.
+import { readFileSync } from 'node:fs'
 import { stepDrivetrain, engineTorqueAt, revLimiterCut } from '../src/drivetrain.js'
 import { PARTS, SLOTS, FAMILY_DURABILITY, takes, socketsFor, partChoices, stockPart } from '../data/parts.js'
 import { REWARD_LIST, rewardsIn } from '../src/offer-board.js'
@@ -65,6 +66,14 @@ for (const [id, p] of Object.entries(PARTS)) {
   check(`${id}: fits a socket, known family and rarity`, fits && p.family in FAMILY_DURABILITY && p.rarity in RARITY_COLOR)
   check(`${id}: a tire carries grip, nothing else does`, (p.slot === 'tire') === (typeof p.grip === 'number'))
   check(`${id}: desc carries no digit (SM-INV-10)`, !/\d/.test(p.desc), p.desc)
+  // FEAT-400: a real part that can replace another kind says what fitting it changes
+  const kinds = Object.values(PARTS).filter(q => q.slot === p.slot && !q.mounted).length
+  check(`${id}: a feel line exactly where fitting it can change something, no digits`, !!p.feel === (p.price > 0 && !p.mounted && kinds > 1) && !/\d/.test(p.feel ?? ''), p.feel)
+}
+{
+  // FEAT-400: the flywheel's `manualOnly` is the drivetrain's truth: the automatic step never reads the engine's inertia
+  const dt = readFileSync(new URL('../src/drivetrain.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), at = dt.indexOf('function stepManual')
+  check('flywheelLight: only the manual box reads engineInertia', at > 0 && !dt.slice(0, at).includes('engineInertia') && dt.slice(at).includes('engineInertia') && Object.entries(PARTS).every(([, p]) => !!p.manualOnly === !!(p.inertiaX && !p.torque)))
 }
 
 // ── 2. start() ────────────────────────────────────────────────────────────────────────────────

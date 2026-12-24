@@ -26,6 +26,7 @@ import { REWARD_CATS } from '../data/offers.js'
 import { SOLD, VENDOR, ITEM_PRICE } from '../data/shop-stock.js'
 import { REWARD_LIST, rewardsIn } from '../src/offer-board.js'
 import { CampSystem, CAMP_PARAMS } from '../src/camp.js'
+import { heldNames } from '../src/feedback-lines.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -477,6 +478,16 @@ check('the starting Pack is a pack with room beside the bed', ITEMS.pack.kind ==
   check('DEC-514: a use is gone for good once spent (furniture pad now 2 left)', p.list().find(r => r.id === 'furniturePad').left === 2)
   const snap = p.snapshot(); p.applyPad('bubbleWrap'); p.restore(snap)
   check('DEC-514: applied pads ride the save and restore', p.applied().length === 0 && (p.applyPad('bubbleWrap'), p.snapshot().applied.join() === 'bubbleWrap'))
+}
+
+// ── FEAT-400: a full bag offers its cheapest part to put down for an earned item ─────────────────────
+{
+  const f = new InventorySystem({ slotCap: () => 5 }); f.start()
+  f.grant('tireStandard', 1, { cond: 0.4 }); f.grant('airFilterStock', 1, { cond: 0.2 }); f.grant('tireOld', 1, { cond: 0.5 })
+  check('FEAT-400: with room there is nothing to drop', f.dropFor('tireStandard') === null)
+  f.grant('burger')
+  check('FEAT-400: full, the cheapest part (price x condition) goes, and then it fits', f.dropFor('tireStandard')?.id === 'airFilterStock' && f.drop(f.dropFor('tireStandard').index) && f.fits('tireStandard'))
+  check('FEAT-400: the card names what fills it, with a count', heldNames([{ name: 'Old tire' }, { name: 'Pack' }, { name: 'Old tire' }]) === 'Old tire ×2, Pack')
 }
 
 // ── FEAT-372: spoilingIn(h) is what tick() would do over h, read-only ────────────────────────────────

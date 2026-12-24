@@ -185,7 +185,9 @@ export class ServiceCenter {
         this.unpreview()
         this._snap ??= this._capture()
         const r = READS[m] ?? {}, named = r.shelf ? this.stock()[args[r.shelf[0]]]?.id : r.inv ? this.inventory.list()[args[r.inv[0]]]?.id : null
-        const line = { m, id: named, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
+        // FEAT-400: the least worn tire already carried, when it beats the one being bought (the cart says so)
+        const spare = r.shelf ? this.betterTire(named, this.stock()[args[r.shelf[0]]]?.cond) : null
+        const line = { spare, m, id: named, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
         const socks = PARTS[named] ? socketsFor(named) : [], was = socks.map(k => this.condNow(k))
         this._line = line
         let ok = false
@@ -199,6 +201,24 @@ export class ServiceCenter {
         else if (!this.cart.length) this._snap = null
         this.onChange()
         return ok
+    }
+
+    /** FEAT-400: the least worn tire in the inventory (loose or mounted, holding air) when it beats a tire `id` at `cond`, or null. */
+    betterTire (id, cond) {
+        const tire = (r) => PARTS[r.id]?.slot === 'tire'
+        if (!tire({ id })) return null
+        return this.inventory.list().filter(r => tire(r) && !r.flat && (r.cond ?? 1) > (cond ?? 1) + 0.005).sort((a, b) => (b.cond ?? 1) - (a.cond ?? 1))[0] ?? null
+    }
+
+    /** FEAT-400: where the part line `l` took off is now: its inventory row, 'full' while it waits for room (the swap prompt at
+     *  checkout), or null (nothing came off, or it is sold already). */
+    offRow (l) {
+        const o = l.off, same = (r) => r.id === o.id && (r.cond ?? 1) === o.cond && !!r.flat === !!o.flat
+        if (!o) return null
+        const row = this.inventory.list().findLast(same)
+        if (row) return row
+        for (let p = this.inventory.pending(); p; p = p.next) if (same({ id: p.id, ...p.extra })) return 'full'
+        return null
     }
 
     /** What is on `socket`, 0..1: its condition, and 0 for a flat tire (any tire that holds air is better). */
@@ -625,7 +645,9 @@ export class ServiceCenter {
         const q = this.fitLabour(r.id, TIRE_IDS[corner]), labour = this._mom(r.id, 'labour')
         if (!this.spend(q.price)) return false
         this._usedMom(r.id, 'labour', labour)
-        this.inventory.amend(index, this.parts.fitMounted(r, corner))
+        const off = this.parts.fitMounted(r, corner)
+        this.inventory.amend(index, off)
+        this._fitted([TIRE_IDS[corner], WHEEL_IDS[corner]], { ...off, id: r.id })
         this.advanceHours(q.hours)
         this.onChange()
         return true
@@ -652,7 +674,24 @@ export class ServiceCenter {
         runLog.on && runLog.event('fit', { act: 'service', id, socket, cond, off: off.id, offCond: off.cond })   // FEAT-324: the part taken off, as it was
         this.advanceHours(q.hours)
         if (PARTS[off.id].massKg > 0) this.inventory.grant(off.id, 1, { cond: off.cond, flat: off.flat }, 'service:swap')
+        this._fitted([socket], PARTS[off.id].massKg > 0 ? off : null)
         this.onChange()
+    }
+
+    /** FEAT-400: the cart line remembers the sockets it fitted and the part it took off. */
+    _fitted (sockets, off) { if (this._line) Object.assign(this._line, { fits: sockets, off }) }
+
+    /** FEAT-400: the truck now against the truck before the cart, for the sockets it fitted: { sockets, was, now }, each side
+     *  { fitted, cond: socket → 0..1 }. Read it before checkout(). */
+    fitDiff () {
+        const sockets = [...new Set(this.cart.flatMap(l => l.fits ?? []))], s = this._snap?.parts
+        const side = (fitted, condition, flat) => ({ fitted, cond: Object.fromEntries(sockets.map(k => {
+            const t = SLOTS[k].tracks[0], w = TIRE_IDS.indexOf(k)
+            return [k, t ? (w >= 0 && flat[w] ? 0 : condition[t]) : null]
+        })) })
+        if (!s || !sockets.length) return null
+        const now = this.parts.snapshot()
+        return { sockets, was: side(s.fitted, s.condition, s.flat), now: side(now.fitted, now.condition, now.flat) }
     }
 
     /** The screen closed. The screen asks for checkout or discard before it lets the player go; a close it cannot ask

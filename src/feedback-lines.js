@@ -78,3 +78,9 @@ export function rotLines (rows, warned) {
   return out
 }
 
+/** FEAT-400: what the inventory's slots hold, by name with a count: "Old tire ×2, Air filter, Pack". `rows`: InventorySystem.list(). */
+export function heldNames (rows) {
+  const n = new Map()
+  for (const r of rows) n.set(r.name, (n.get(r.name) ?? 0) + 1)
+  return [...n].map(([name, k]) => k > 1 ? `${name} ×${k}` : name).join(', ')
+}
