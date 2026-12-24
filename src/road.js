@@ -1107,6 +1107,7 @@ const STUB_TURN_M = 15, STUB_TURN_GRADE = 0.08, STUB_TURN_EASE_M = 15
 // (the edge key), so widening only changes WHICH runs land in the network, never their geometry/arcS
 // (D-16 invariant). [margin=1 validated: replay window-invariance on the disappearing-road capture
 // passes with gradeΔ=hitΔ=0.]
+const ROAD_REACH_MAX_R = 1024   // m — BUG-341: windows up to this radius also register the roads that only pass through
 const ROAD_BAND_MARGIN = 1  // extra macro-cols beyond ceil(R/spacing) each side (edge reach past its nodes + bulge)
 
 
@@ -2140,7 +2141,7 @@ export class RoadSystem {
      * Pure dispatch: routes nothing itself beyond what _v2RunSample1 already would, and every key it
      * warms is one the clearance pass demands, so the output is unchanged (network-worker-parity).
      */
-    _warmPass1(g, drop, edges) {
+    _warmPass1(g, drop, edges, partners = true) {
         const jobs = []
         let deferred = false
         const seen = new Set()
@@ -2158,7 +2159,7 @@ export class RoadSystem {
             jobs.push(this._v2EdgeSpec(c1, c2, dirs))
         }
         for (const [c1, c2] of edges) want(c1, c2)
-        if (jobs.length || deferred) return { jobs, deferred }
+        if (jobs.length || deferred || !partners) return { jobs, deferred }
         for (const [c1, c2] of edges) {
             const S = this._v2RunSample1(g, drop, c1, c2)
             if (!S) continue
@@ -2364,6 +2365,14 @@ export class RoadSystem {
         const g = this._buildUrquhart(mx0, mx1, mz0, mz1, false)
         const { drop, wide } = this._degreeDrops(mx0, mx1, mz0, mz1)
         const _mband = this._params.roadMergeBand, _mband2 = _mband * _mband
+        // Wave 0 — BUG-341: the pass-1 lines _v2WindowEdges reads to find roads that only pass through.
+        // First its reach candidates, then the legs at its edges' nodes (the T forecast reads those).
+        if (this._proto.radius <= ROAD_REACH_MAX_R) {
+            const s0 = this._warmPass1(g, drop, this._v2ReachCandidates(g, drop, mx0, mx1, mz0, mz1), false)
+            if (s0.jobs.length || s0.deferred) return s0
+            const s01 = this._warmPass1(g, drop, this._v2IncidentEdges(g, drop, this._v2BandEdges(g, drop, mx0, mx1, mz0, mz1)), false)
+            if (s01.jobs.length || s01.deferred) return s01
+        }
         // Wave 1 — the settle set (the same selection _v2SettleDeletions settles).
         const settleEdges = this._v2SettleEdges(g, drop, mx0, mx1, mz0, mz1)
         const s1 = this._warmScan(g, drop, settleEdges)
@@ -5768,9 +5777,7 @@ export class RoadSystem {
         const GAPM = C.mergeGapM ?? 200
         const FLARE = C.mergeFlareM ?? 60
         const out = { regEdges: 0, wideChords: 0, candPairs: 0, walked: 0, routedFresh: 0, disjoint: [] }
-        const wx0 = mx0 * PROTO_ANCHOR_SPACING, wx1 = (mx1 + 1) * PROTO_ANCHOR_SPACING
-        const wz0 = mz0 * PROTO_ANCHOR_SPACING, wz1 = (mz1 + 1) * PROTO_ANCHOR_SPACING
-        const inBand = (p) => p.x >= wx0 && p.x < wx1 && p.z >= wz0 && p.z < wz1
+        const inWindow = this._v2WindowEdges(g, drop, mx0, mx1, mz0, mz1)
         const _mband = this._params.roadMergeBand, _mband2 = _mband * _mband
         const spellG = this._v2EdgeSpellings(g)
         // routedFresh counts PARTNER samples that were memo misses at walk time — the census's
@@ -5788,8 +5795,8 @@ export class RoadSystem {
         for (const [c1, c2] of g.edges) {
             const kA = g.key(c1), kB = g.key(c2)
             if (drop.has(kA + '|' + kB)) continue
+            if (!inWindow.has(kA + '|' + kB)) continue
             const A = this._nodePos(c1), B = this._nodePos(c2)
-            if (!inBand(A) && !inBand(B)) continue
             { const ex = A.x - B.x, ez = A.z - B.z; if (ex * ex + ez * ez <= _mband2) continue }
             const S = sampleOf(g, [c1, c2], false)   // registration spelling = g.edges tuple order
             if (!S || S.L < 60) continue
@@ -6272,18 +6279,84 @@ export class RoadSystem {
         return (c) => { const p = this._nodePos(c); return p.x >= wx0 && p.x < wx1 && p.z >= wz0 && p.z < wz1 }
     }
 
+    // BUG-341: the edges a window registers, as a Set of 'kA|kB' (both orders). An edge belongs to the window when a node
+    // of it is in the box OR its ROAD enters the box. The node test alone dropped a road whose two sites sit outside while
+    // the road between them runs through the middle: a route leaves its chord by up to ~560 m (1677 routes, 6 seeds), more
+    // than the box's reach past the disc. Seed 2251607914: sites at z −101 and −275, the road at z 349, 4 m from the window
+    // center — driving down it moved the box off its sites and the road went from under the truck.
+    // A road that ends on another at a T also brings that TRUNK, wherever it lies: with no trunk the T is declined and the
+    // side road goes back to its site, a different line and a different grade (9 cm, 131 m from the truck, seed 3310045521).
+    // Read on the PASS-1 lines and plans (pure per edge), and frozen per (rev, box), because once the settle pass has
+    // frozen its deletes the same calls would answer with pass-2 pins. Pure fn of the box, so D-16 stands.
+    _v2WindowEdges(g, drop, mx0, mx1, mz0, mz1) {
+        const sig = `${mx0}:${mx1}:${mz0}:${mz1}`
+        if (this._v2WindowMemo?.rev !== this._networkRev) this._v2WindowMemo = { rev: this._networkRev, map: new Map() }
+        const hit = this._v2WindowMemo.map.get(sig)
+        if (hit) return hit
+        const edges = this._v2BandEdges(g, drop, mx0, mx1, mz0, mz1)
+        const out = new Set()
+        const add = (c1, c2) => { const a = g.key(c1), b = g.key(c2); out.add(a + '|' + b); out.add(b + '|' + a) }
+        for (const [c1, c2] of edges) add(c1, c2)
+        if (this._proto.radius <= ROAD_REACH_MAX_R) {
+            for (const [c1, c2] of edges) {   // grows as it goes: a trunk may itself end on another
+                for (const { winner: [w1, w2] } of this._v2MergeFor(g, drop, c1, c2, true) || []) {
+                    if (out.has(g.key(w1) + '|' + g.key(w2))) continue
+                    add(w1, w2); edges.push([w1, w2])
+                }
+            }
+        }
+        this._v2WindowMemo.map.set(sig, out)
+        return out
+    }
+
+    // The undropped edges with a node in the box, or a road that enters it.
+    _v2BandEdges(g, drop, mx0, mx1, mz0, mz1) {
+        const inBand = this._nodeInBand(mx0, mx1, mz0, mz1)
+        const out = g.edges.filter(([c1, c2]) => !drop.has(g.key(c1) + '|' + g.key(c2)) && (inBand(c1) || inBand(c2)))
+        for (const [c1, c2] of this._v2ReachCandidates(g, drop, mx0, mx1, mz0, mz1)) {
+            const S = this._v2RunSample1(g, drop, c1, c2)
+            if (S && this._entersBand(S.pts, mx0, mx1, mz0, mz1)) out.push([c1, c2])
+        }
+        return out
+    }
+
+    // The edges with no node in the box whose road could still reach it. The router searches within max(800 m, chord) of
+    // the two sites' box (_v2EdgeSpec's margin), so nothing outside that can.
+    // Only for a window that MOVES (free roam's, 576 m at most): the 2800 m story region is built once and frozen, no road
+    // inside its 2500 m wall was missed on 12 seeds, and leaving it alone keeps every story world byte-identical.
+    _v2ReachCandidates(g, drop, mx0, mx1, mz0, mz1) {
+        if (this._proto.radius > ROAD_REACH_MAX_R) return []
+        const inBand = this._nodeInBand(mx0, mx1, mz0, mz1)
+        const _mband2 = this._params.roadMergeBand ** 2
+        return g.edges.filter(([c1, c2]) => {
+            if (drop.has(g.key(c1) + '|' + g.key(c2)) || inBand(c1) || inBand(c2)) return false
+            const A = this._nodePos(c1), B = this._nodePos(c2)
+            const d2 = (A.x - B.x) ** 2 + (A.z - B.z) ** 2
+            return d2 > _mband2 && this._entersBand([A, B], mx0, mx1, mz0, mz1, Math.max(800, Math.sqrt(d2)))
+        })
+    }
+
+    // Does the bounding box (pad > 0) or any vertex (pad 0) of `pts` touch the macro band's world box?
+    _entersBand(pts, mx0, mx1, mz0, mz1, pad = 0) {
+        const wx0 = mx0 * PROTO_ANCHOR_SPACING, wx1 = (mx1 + 1) * PROTO_ANCHOR_SPACING
+        const wz0 = mz0 * PROTO_ANCHOR_SPACING, wz1 = (mz1 + 1) * PROTO_ANCHOR_SPACING
+        if (!pad) return pts.some((p) => p.x >= wx0 && p.x < wx1 && p.z >= wz0 && p.z < wz1)
+        const b = _xzBox(pts)
+        return b.minx - pad < wx1 && b.maxx + pad >= wx0 && b.minz - pad < wz1 && b.maxz + pad >= wz0
+    }
+
     // The settle set: every undropped edge incident to a node of an in-band edge, minus merge-band
     // stubs (≤ roadMergeBand chord). ONE selection for the build (_v2SettleDeletions) and the
     // pre-warm (_warmPlanJobs), so the warm can never miss a route the settle pass demands.
     _v2SettleEdges(g, drop, mx0, mx1, mz0, mz1) {
+        const inWindow = this._v2WindowEdges(g, drop, mx0, mx1, mz0, mz1)
+        return this._v2IncidentEdges(g, drop, g.edges.filter(([c1, c2]) => inWindow.has(g.key(c1) + '|' + g.key(c2))))
+    }
+
+    _v2IncidentEdges(g, drop, edges) {
         const _mband = this._params.roadMergeBand, _mband2 = _mband * _mband
-        const inBand = this._nodeInBand(mx0, mx1, mz0, mz1)
         const coreNodes = new Set()
-        for (const [c1, c2] of g.edges) {
-            if (drop.has(g.key(c1) + '|' + g.key(c2))) continue
-            if (!inBand(c1) && !inBand(c2)) continue
-            coreNodes.add(g.key(c1)); coreNodes.add(g.key(c2))
-        }
+        for (const [c1, c2] of edges) { coreNodes.add(g.key(c1)); coreNodes.add(g.key(c2)) }
         const out = []
         for (const [c1, c2] of g.edges) {
             if (drop.has(g.key(c1) + '|' + g.key(c2))) continue
@@ -7592,8 +7665,6 @@ export class RoadSystem {
         this._v2Shoves = this._v2Reroutes = this._v2Infeasible = this._v2Condemned = 0
         this._v2Rung = [0, 0, 0, 0]
         const _mband = this._params.roadMergeBand, _mband2 = _mband * _mband
-        // in-band test is by WORLD extent now (site ids live on a different grid than the macro band).
-        const inBand = this._nodeInBand(mx0, mx1, mz0, mz1)
         const g = this._buildUrquhart(mx0, mx1, mz0, mz1)
         // QUAL-21 Stage 2: the degree pass is pure topology, so its drops apply HERE — before any
         // routing — instead of after every edge has already paid for its route search, which is
@@ -7608,6 +7679,7 @@ export class RoadSystem {
                 g.adj.get(g.key(c1))?.delete(g.key(c2)); g.adj.get(g.key(c2))?.delete(g.key(c1))
             }
         }
+        const inWindow = this._v2WindowEdges(g, drop, mx0, mx1, mz0, mz1)   // BUG-341: before the settle pass freezes its deletes
         // R4: settle the crossing-rung delete set FIRST (plan pass 1, graph-degree pins). If any
         // deletion flips a node's pin class, everything re-plans on built-degree pins (pass 2:
         // _planRev bumps, plan memos lazily invalidate, delete verdicts stay frozen).
@@ -7647,7 +7719,7 @@ export class RoadSystem {
         }
         for (const [c1, c2] of g.edges) {
             if (drop.has(g.key(c1) + '|' + g.key(c2))) continue   // degree-capped: settled spec-time, never routed
-            if (!inBand(c1) && !inBand(c2)) continue   // fully-margin edge: not registered (frontier, like rows pad)
+            if (!inWindow.has(g.key(c1) + '|' + g.key(c2))) continue   // fully-margin edge: not registered (frontier, like rows pad)
             const A = this._nodePos(c1), B = this._nodePos(c2)
             { const ex = A.x - B.x, ez = A.z - B.z; if (ex * ex + ez * ez <= _mband2) continue }   // degenerate (coincident) edge
             // The delete rung (_v2DeleteFor — BUG-57's crossing invariant, which superseded the
@@ -7715,7 +7787,7 @@ export class RoadSystem {
             }
         }
         // FEAT-265 (DEC-401): a failed route puts back the side Urquhart dropped on its account.
-        this._v2RestoreDropped(g, drop, wide, inBand, failedReg)
+        this._v2RestoreDropped(g, drop, wide, this._nodeInBand(mx0, mx1, mz0, mz1), inWindow, failedReg)
         // FEAT-76: promote every planned wye to a T. Assembly-layer only — see _v2PromoteTs.
         this._v2PromoteTs(g, drop, promos)
         // BUG-105: two shipped roads the plan never paired that lie on each other's pavement join with two Ts.
@@ -7751,7 +7823,9 @@ export class RoadSystem {
     // derives. A short side this window does not register is routed here on its base pins: a cache hit when the
     // settle pass routed it, an extra route otherwise. Pure per (seed, site set, routes): the sync path, the network
     // worker and its route workers agree by construction.
-    _v2RestoreDropped(g, drop, wide, inBand, failedReg) {
+    // ponytail: a restored side is still picked by its nodes alone (BUG-341 widened the planned edges only): it is one road
+    // in thousands, and deciding by its line would route every dropped side near the box. Widen it here if one vanishes.
+    _v2RestoreDropped(g, drop, wide, inBand, inWindow, failedReg) {
         const key = g.key
         const _mband = this._params.roadMergeBand, _mband2 = _mband * _mband
         const known = new Map()
@@ -7759,7 +7833,7 @@ export class RoadSystem {
             const kx = key(x), ky = key(y), pk = kx < ky ? kx + '|' + ky : ky + '|' + kx
             if (failedReg.has(pk)) return true
             if (!g.adj.get(kx)?.has(ky)) return false            // not a planned road (Urquhart-dropped or degree-capped)
-            if (inBand(x) || inBand(y)) return false             // registered here: failedReg holds the answer
+            if (inWindow.has(pk)) return false                   // registered here: failedReg holds the answer
             const A = this._nodePos(x), B = this._nodePos(y)
             if ((A.x - B.x) ** 2 + (A.z - B.z) ** 2 <= _mband2) return false
             let f = known.get(pk)
