@@ -24,6 +24,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { PEOPLE } from '../data/people.js'
+import { cutFigure } from './people-rig.js'
 
 const _records = new Map()   // key → Promise<record>; the promise IS the dedup + cache
 const _loaded = new Map()    // key → record, once its load resolved (FEAT-278: spawnModel clones those synchronously)
@@ -94,9 +95,10 @@ function _applyVariant (root, palette, variant) {
   })
 }
 
-/** DEC-836: a person is 10 to 14 flat materials that differ only in color: one mesh with vertex colors, so one draw call each. */
-export function mergeFigure (scene) {
-  const geos = []
+/** DEC-836: a person is 10 to 14 flat materials that differ only in color: one mesh with vertex colors, so one draw call each.
+ *  FEAT-427: beside that mesh ('whole'), the same figure cut into parts that turn ('rig', hidden), which src/people-rig.js moves near the camera. */
+export function mergeFigure (scene, spec = {}) {
+  const geos = [], ends = []   // ends: [first vertex past it, its material's name]
   let name = ''
   scene.updateMatrixWorld(true)
   scene.traverse((o) => {
@@ -107,9 +109,14 @@ export function mergeFigure (scene) {
     g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3))
     geos.push(g)
     name = o.material.name
+    ends.push([(ends.at(-1)?.[0] ?? 0) + n, name])
   })
   const root = new THREE.Group()
-  root.add(new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: 0.9, metalness: 0 })))
+  const whole = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: 0.9, metalness: 0 }))
+  whole.name = 'whole'
+  root.add(whole)
+  const rig = spec.still ? null : cutFigure(whole.geometry, (i) => ends.find(e => i < e[0])[1], whole.material)
+  if (rig) { rig.visible = false; root.add(rig) }
   return root
 }
 
@@ -143,7 +150,7 @@ export function getModel (key) {
       return
     }
     new GLTFLoader().load(spec.url, (gltf) => {
-      if (PEOPLE[key]) gltf.scene = mergeFigure(gltf.scene)
+      if (PEOPLE[key]) gltf.scene = mergeFigure(gltf.scene, PEOPLE[key])
       // A doubleSided glTF material casts from BOTH faces, so the sunlit outer wall writes its own
       // depth into the shadow map and self-shadows: sun-angle-dependent stripes ("corduroy") on
       // trailer-home-a / winnebago. Cast from back faces only — closed shells, so the silhouette

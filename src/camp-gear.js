@@ -204,6 +204,7 @@ export class CampGear {
     parent.add(this.root)
     this._last = null
     this._made = []   // the draped bed's own geometries (stackBed), disposed on hide
+    this.guest = null   // the person by the fire, for main.js _updateFigures
     this._gen = 0     // bumped by hide(): a bed still loading for an old dressing drops itself
   }
 
@@ -217,7 +218,7 @@ export class CampGear {
       const { x, z } = slotXZ(pad, 'guest'), m = spawnModel(guest, { receiveShadow: true })
       m.position.set(x, groundAt(x, z), z)
       m.rotation.y = Math.atan2(pad.tx, pad.tz)   // its front (−Z) along −t: the fire
-      this.root.add(m)
+      this.root.add(this.guest = m)
     }
     for (const [slot, items] of Object.entries(slotModels(packedIds))) {
       const { x, z } = slotXZ(pad, slot)
@@ -254,6 +255,7 @@ export class CampGear {
 
   hide () {
     this._last = null
+    this.guest = null
     this._gen++
     this.root.clear()   // clones share the template's geometry and materials — all but the draped bed's own
     for (const g of this._made) g.dispose()
