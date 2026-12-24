@@ -37,6 +37,9 @@
 //   node test/autoplay.mjs --minutes=10                       a short trial: one random world
 //   node test/autoplay.mjs --hours=8                          a night: a new world every 2 h
 //   node test/autoplay.mjs --hours=8 --world-h=1 --seed=123   the first world pinned, then random ones
+//   node test/autoplay.mjs --lows                              the same hour as the owner sees it, for the 1 % lows (test/lib/lows.mjs): a real window (2560 x 1440,
+//                                                              scale 1, vsync on, the game's own frame cap), quality Normal checked, a production build, muted (the sound graph
+//                                                              runs whole; on the Mac add --fake-audio), nothing filmed (--film brings the pictures back); lows/ in the package
 //   node test/autoplay.mjs --playtest --minutes=60 --jobs --needs --fake-audio   FEAT-400: a new player's first hour, captured (below)
 // Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --fastjob=<preset>|none [--fastjob-n=2] (the first plain job, courier or fragile, and every N-th after it is driven by that preset; touge by default under --playtest) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33) --needs (FEAT-393 stage 2: fuel, food and sleep are real; off until proven) --jobs (stage 3: take and deliver board jobs; wants --needs, else the wallet is granted)
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
@@ -51,13 +54,15 @@ import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
 import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, preSkipStep, closeStall, frameWaits, keyToPress, cardStopsDrive, cardTurns, flatFrame, choreWords, withBtnSig, tutorialOnlyFill, stallWatch, clock, STALL_M, towAllowed, clickAgain, driveStep, loopGuard, LOOP_MAX, LOOP_ROUNDS, onPad, lineReversed, lineBehind, stillReading, PUMP_REACH_M, keyNamed, noteSeen, seatHolds, sayKey } from './lib/playtest.mjs'
+import { buildLows, createLows, LOWS_PRE, LOWS_FLAGS } from './lib/lows.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const has = k => process.argv.includes(`--${k}`)
-const PLAYTEST = has('playtest')
-const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', 8) * 3600
+const LOWS = has('lows'), FILM = !LOWS || has('film')
+const PLAYTEST = has('playtest') || LOWS
+const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', LOWS ? 1 : 8) * 3600
 const WORLD_S = PLAYTEST ? Infinity : +arg('world-h', 2) * 3600   // a playtest is one run, one world
 // --driver (FEAT-393) wins over --pace: default (DEC-678's driver, pace slider 0.4) | grandma | drunk | touge | lawful | <skill>,<pace>
 // (two sliders in [0, 1], src/autopilot.js driverOf). It is passed to createAutopilot as it is; --pace is the older speed multiplier.
@@ -70,7 +75,7 @@ const DRV = DRIVER ? driverOf(DRIVER) : null
 const FASTJOB = arg('fastjob', PLAYTEST ? 'touge' : null), FAST = FASTJOB && FASTJOB !== 'none' ? (PRESETS[FASTJOB] ? { ...PRESETS[FASTJOB] } : (console.error(`--fastjob=${FASTJOB}: ${Object.keys(PRESETS).join(' | ')}`), process.exit(2))) : null, FASTN = +arg('fastjob-n', 2)   // 12-22 fix 10; --fastjob=none switches it off
 /** FEAT-416: playtest frames are 960 px wide whatever the viewport (the readers' image budget); the layout sees the real viewport. */
 const FRAME_CLIP = () => { if (!PLAYTEST) return {}; const [w, h] = WINDOW.split(',').map(Number); return { clip: { x: 0, y: 0, width: w, height: h, scale: 960 / w } } }
-const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', 33), WINDOW = arg('window', PLAYTEST ? '1440,900' : '1045,700')   // playtest: a 1440 x 900 laptop viewport, frames shrunk to 960 px (FEAT-416: a 960 px viewport at UI 100 % made the HUD look enormous)   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
+const PACE = +arg('pace', 1.3), HITCH = +arg('hitch', LOWS ? 80 : 33), WINDOW = arg('window', LOWS ? '2560,1440' : PLAYTEST ? '1440,900' : '1045,700')   // playtest: a 1440 x 900 laptop viewport, frames shrunk to 960 px (FEAT-416: a 960 px viewport at UI 100 % made the HUD look enormous)   // round 2 on one world: 1.25 = +20 % km/h over 1.0; 1.3 for the middle of the owner's 20–30 %
 // --playtest (FEAT-400): from the title screen, New game, the whole tutorial through the UI, then free roam with needs and jobs; the
 // package (frames, timeline.jsonl, store.md; the run log and summary kept apart in _withheld/) goes to wip/playtest/<stamp>/.
 const NEEDS = has('needs') || PLAYTEST, JOBS = has('jobs') || PLAYTEST   // --jobs (FEAT-393 stage 3): the board's deliveries are taken, driven and delivered through the UI; off until proven
@@ -83,12 +88,13 @@ const WIN = process.platform === 'win32'
 
 // Vite, restarted if it stops serving (a night is long). Spawned as node + vite's own script: no shell, so cmd, PowerShell
 // and zsh start it the same way.
-let vite = await startVite(ROOT)
+if (LOWS) { console.log('building dist/ …'); await buildLows(ROOT) }
+let vite = await startVite(ROOT, LOWS)
 if (!vite) { console.error('vite never served this checkout'); process.exit(1) }
 const viteUp = async () => {
   if (await fetch(`http://localhost:${vite.port}/`).then(r => r.ok, () => false)) return true
   try { vite.proc.kill() } catch {}
-  vite = await startVite(ROOT) ?? vite
+  vite = await startVite(ROOT, LOWS) ?? vite
   return !!vite.proc && vite.proc.exitCode === null
 }
 let chromeCleanup = null
@@ -130,14 +136,15 @@ const othersWin = () => execFileSync('powershell.exe', ['-NoProfile', '-NonInter
 const PAGE = (seed) => String.raw`(async () => {
   ${wheelsOnDeck.toString()}
   const STALL_M = ${STALL_M}, towAllowed = ${towAllowed.toString()}
-  const { RANGER_PARAMS: P } = await import('/data/ranger.js')
+  const imp = p => window.__mods?.[p] ? Promise.resolve(window.__mods[p]) : import(p)   // --lows drives the bundled build: its modules, not a second copy
+  const { RANGER_PARAMS: P } = await imp('/data/ranger.js')
   const { createAutopilot, deckOf, makeRoute } = await import('data:text/javascript;base64,${autopilotB64()}')
-  const { buildPlaceCapture } = await import('/src/capture.js')
-  const { parseWorldSeed } = await import('/src/seed.js')
-  const { DAY_PARAMS } = await import('/src/day-params.js')
-  const { exitFreecam, getCameraMode } = await import('/src/camera.js')
-  const { THROW_PARAMS } = await import('/src/throw.js')
-  const { SKY_CYCLE, nightWeight } = await import('/src/sky.js')
+  const { buildPlaceCapture } = await imp('/src/capture.js')
+  const { parseWorldSeed } = await imp('/src/seed.js')
+  const { DAY_PARAMS } = await imp('/src/day-params.js')
+  const { exitFreecam, getCameraMode } = await imp('/src/camera.js')
+  const { THROW_PARAMS } = await imp('/src/throw.js')
+  const { SKY_CYCLE, nightWeight } = await imp('/src/sky.js')
   const SEED = ${seed}, PACE = ${PACE}, DRIVER = ${JSON.stringify(DRIVER)}, NEEDS = ${NEEDS}, JOBS = ${JOBS}, PT = ${PLAYTEST}, FAST = ${JSON.stringify(FAST)}, FASTN = ${FASTN}
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const vs = window.__vs, D = window.__damage, AD = window.__autoDrive, RL = window.__runLog
@@ -341,7 +348,7 @@ const PAGE = (seed) => String.raw`(async () => {
   // and everything after is the player's: the brake (Space), F held at the pump, the shop's rows and checkout, the inventory's
   // use button, the camp card (Z, cp-truck, cp-sleep, the slider, cp-sleep-go). A UI that will not answer is a chore failure.
   const NP = NEEDS ? await import('/test/lib/autoplay-needs.mjs') : null
-  const ITEMS = NEEDS || JOBS ? (await import('/data/items.js')).ITEMS : null
+  const ITEMS = NEEDS || JOBS ? (await imp('/data/items.js')).ITEMS : null
   const inv = window.__inv, econ = window.__econ
   A.nUp = 0; A.nd = []; A.ch = []; A.tl = []; A.wearTried = {}
   const wornNow = () => NP.wornParts(Object.fromEntries(Object.keys(NP.NEED.wearAt).map(id => [id, D.get(id)])), A.wearTried, Date.now())
@@ -454,7 +461,7 @@ const PAGE = (seed) => String.raw`(async () => {
   }
   // 12-22 fix 9, lane H6 fix 5: two upgrades a run (the parts are the game's shop, and no run ever bought one): the dearest sport part the wallet takes with NEED.upgradeKeep$ left. On the open shop, paid by its checkout.
   const buyUpgrade = async () => {
-    const { PARTS } = await import('/data/parts.js')
+    const { PARTS } = await imp('/data/parts.js')
     A.upgradeAfter = Date.now() + NP.NEED.upgradeAgainMs
     svQ('[data-tab=shop]')?.click(); await wait(300)
     for (const r of NP.upgradeRows(shelf(), PARTS, econ.money)) {
@@ -673,7 +680,7 @@ const PAGE = (seed) => String.raw`(async () => {
   // card: the shop's Shop / Jobs chooser (FEAT-394) → Jobs, or the offers directly). Everything after is driven for real: the offer is
   // read card by card (mp-next), the pick accepted (mp-accept), the truck driven along the mission's own polyline until the game's arrival
   // test settles it, the result card continued (mp-accept, 'continue'). Plain deliveries only (src/../test/lib/autoplay-jobs.mjs JOB).
-  const { PROP_MODELS } = await import('/data/prop-models.js')
+  const { PROP_MODELS } = await imp('/data/prop-models.js')
   const JB = JOBS ? await import('/test/lib/autoplay-jobs.mjs') : null
   A.jb = []; A.job = null; A.jobPoly = null
   let jobAfter = 0
@@ -1036,7 +1043,7 @@ const PAGE = (seed) => String.raw`(async () => {
   // 10 Hz: the sample, the needs, the tidy-up, the trouble watch. Steer is the wheel angle over the lock the speed allows.
   const onDeck = deckOf(road(), P.roadHalfWidth ?? 5)
   let n = 0
-  const timer = setInterval(() => {
+  const tick10 = () => {
     if (++n % 10 === 0) { needs(); if (A.mode === 'drive') tidy() }
     if (NEEDS || JOBS || PT) needsTick(n)
     if (JOBS) jobTick(n)
@@ -1057,9 +1064,10 @@ const PAGE = (seed) => String.raw`(async () => {
     // Run 2 fix 16: off the deck for 6 s with a job clock running is trouble now, not after the Driving AI's own 27 s verdict
     if (A.job && !A.job.pass && A.mode === 'drive' && AD.on && A.q.at(-1)?.w === 2) offT ??= Date.now(); else offT = null
     if (offT && Date.now() - offT > 6000 && !A.ended) { offT = null; A.mode = 'trouble'; handle('off the road with a job running').catch(e => { A.out.push({ t: Date.now(), why: 'handler threw: ' + e.message, action: 'none' }); A.mode = 'drive' }) }
-    if (n % 10 === 5 && A.mode === 'drive' && AD.on) assess()
+    if (!window.__lows && n % 10 === 5 && A.mode === 'drive' && AD.on) assess()
     if (A.mode === 'drive' && !AD.on && !A.ended) { A.mode = 'trouble'; handle(AD.status.replace(/^stopped: /, '')).catch(e => { A.out.push({ t: Date.now(), why: 'handler threw: ' + e.message, action: 'none' }); A.mode = 'drive' }) }
-  }, 100)
+  }
+  const timer = setInterval(window.__lowsWrap?.(tick10) ?? tick10, 100)
 
   // Recorder 1: per poll, the frames since the last one (their dt), main-thread ms by bucket, hitches (then reset), heap,
   // terrain streaming. ?prof's user-timing entries are cleared here, or they would pile up for hours.
@@ -1151,12 +1159,13 @@ const PT_PRE = `(() => {
 
 const PT_PAGE = () => String.raw`(async () => {
   if (window.__pt) return true
+  const imp = p => window.__mods?.[p] ? Promise.resolve(window.__mods[p]) : import(p)   // --lows drives the bundled build: its modules, not a second copy
   ${visibleBlocks.toString()}
   ${lineReversed.toString()}
   ${lineBehind.toString()}
   const { createAutopilot, makeRoute } = await import('data:text/javascript;base64,${autopilotB64()}')
-  const { RANGER_PARAMS: P } = await import('/data/ranger.js')
-  const { bakeRoute } = await import('/src/gps.js')
+  const { RANGER_PARAMS: P } = await imp('/data/ranger.js')
+  const { bakeRoute } = await imp('/src/gps.js')
   const wait = ms => new Promise(r => setTimeout(r, ms))
   const vis = e => !!e && e.checkVisibility({ opacityProperty: true, visibilityProperty: true, checkOpacity: true, checkVisibilityCSS: true })
   const byId = id => document.getElementById(id), shown = id => vis(byId(id))
@@ -1371,6 +1380,7 @@ function ptSession (out) {
   const shot = async (why, S, extra = {}) => {
     if (why === 'toast') await sleep(300)   // run 5g fix 13: a toast is caught fading in and read as faint: the picture is taken once it is up
     const f = tl.frameName()
+    if (!FILM) { lastFrame = Date.now(); return }
     try {
       const take = async () => Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 70, ...FRAME_CLIP() })).result.data, 'base64')
       let buf = await take()
@@ -1751,13 +1761,13 @@ async function world (seed, seconds) {
   while (Date.now() < end - 60000 && !over) {
     boots++
     if (failed) { await sleep(30000); if (!await viteUp()) console.log('   vite is down and would not restart') }
-    let client = null, cleanup = () => {}, js = async () => null
+    let client = null, cleanup = () => {}, js = async () => null, lows = null, lowsPoll = null, lowsTimer = null, lowsView = ''
     const errors = []
     const saveRunLog = async () => { try { const text = await js('(window.__ap ?? window.__pt)?.saveLog?.()'); if (text) writeFileSync(join(dir, `runlog-${boots}.jsonl`), text) } catch {} }
     let why = 'time'; const nap0 = napped.n
     try {
       const cdp = await freePort()
-      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed'), windowSize: WINDOW, extraArgs: [`--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
+      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed') || LOWS, windowSize: WINDOW, extraArgs: [...(LOWS ? LOWS_FLAGS : []), `--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
       chromeCleanup = cleanup
       client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
       const ctl = pageCtl(client); js = ctl.js
@@ -1770,11 +1780,24 @@ async function world (seed, seconds) {
         await client.cmd('Page.enable')
         // the viewport set exactly (WINDOW at scale 1; frames shrunk to 960 by FRAME_CLIP): on Windows the window frame ate the window size (frames came out 944 x 505)
         const [vw, vh] = WINDOW.split(',').map(Number)
-        await client.cmd('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: 1, mobile: false })
+        if (LOWS) { await sleep(2000); const at = await js('[innerWidth, innerHeight, devicePixelRatio].join()'); lowsView = at === `${vw},${vh},1` ? `${vw}x${vh} real window` : `${vw}x${vh} emulated in a window of ${at}` }
+        if (!/real/.test(lowsView)) await client.cmd('Emulation.setDeviceMetricsOverride', { width: vw, height: vh, deviceScaleFactor: 1, mobile: false })
         await client.cmd('Page.addScriptToEvaluateOnNewDocument', { source: PT_PRE })
+        if (LOWS) await client.cmd('Page.addScriptToEvaluateOnNewDocument', { source: LOWS_PRE })
         await client.cmd('Page.navigate', { url: `http://localhost:${vite.port}/index.html?prof=1&hitch=${HITCH}` })
         if (!await until(() => js('!!document.getElementById("mm-new") && window.__rsReady === true'), 90000)) throw new Error('the title screen never came up')
         await js(PT_PAGE())
+        if (LOWS) {
+          const q = await js('window.__quality()'); if (q !== 'Normal') throw new Error(`the game runs at quality ${q}, not Normal`)
+          const lock = async () => (await client.cmd('Runtime.evaluate', { expression: 'window.__lows.lock()', awaitPromise: true, returnByValue: true, userGesture: true })).result?.result?.value
+          const gpu = await js('(() => { const g = window.__renderer().getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e && g.getParameter(e.UNMASKED_RENDERER_WEBGL) })()')
+          const drew = await js('(() => { const c = window.__renderer().domElement; return c.width + "x" + c.height })()')
+          lows = createLows(join(OUT, 'lows'), { build, startedAt: new Date().toISOString(), platform: process.platform, gpu, viewport: lowsView, canvas: drew, quality: q, frameCap: await js('window.__settings.frameCap'), sound: has('fake-audio') ? 'on, into a fake output device (--fake-audio)' : 'on, the browser muted', wakeLock: await lock() ? 'granted' : `refused (${await js('window.__lows.wakeLost ?? window.__lows.wakeWhy ?? "?"')})` })
+          console.log(`   lows: ${gpu} · ${lowsView}, canvas ${drew} · quality ${q} · cap ${lows.meta.frameCap} · wake lock ${lows.meta.wakeLock}`)
+          let busy = false
+          lowsPoll = async () => { if (busy) return; busy = true; try { const d = await js('window.__lows.take()'); if (d) lows.add(d); if (d && !d.wake) await lock() } catch {} finally { busy = false } }
+          lowsTimer = setInterval(lowsPoll, 5000)
+        }
         const tutT0 = Date.now()
         const r = await ptTutorial(client, ctl, pt, end)
         Object.assign(pt.tally, { tutorialS: Math.round(((pt.tally.tutEndMs ?? Date.now()) - tutT0) / 1000), tutorialHow: r, tutorialKm: pt.tally.km, tutorialDriveS: pt.tally.driveS })   // every exit: free, time, stuck
@@ -1795,9 +1818,9 @@ async function world (seed, seconds) {
       while (!ptTime && Date.now() < end) {
         if (PLAYTEST) await ptIdle(js, pt, POLL_MS); else await sleep(POLL_MS)
         const tDrain = Date.now()
-        if (tDrain - logAt > RUNLOG_EVERY_MS) { logAt = tDrain; await saveRunLog() }   // run 5j item 3: the log is kept on a timer too (a page that is gone at the boot's end gave none)
+        if (!LOWS && tDrain - logAt > RUNLOG_EVERY_MS) { logAt = tDrain; await saveRunLog() }   // run 5j item 3: the log is kept on a timer too (a page that is gone at the boot's end gave none)
         const d = await js('window.__ap.drain()')
-        const m = machine()   // this poll's machine context
+        const m = LOWS ? { harness: 0, chrome: null, node: null, load: null } : machine()   // this poll's machine context (--lows reads the whole machine's CPU per minute instead: on Windows this one starts a PowerShell)
         const lines = d.logs.flatMap(l => { try { return [JSON.parse(l)] } catch { return [] } })
         for (const r of d.nd ?? []) { needsRec.sample(r); appendFileSync(join(dir, 'needs.jsonl'), JSON.stringify({ ...r, t: new Date(r.t).toISOString() }) + '\n') }
         for (const l of lines) needsRec.logLine(l)
@@ -1844,7 +1867,7 @@ async function world (seed, seconds) {
         // the events: a place capture and a shot each, worst first, at most one per CAPTURE_GAP_S and CAPTURES_MAX per world
         const batch = pending.splice(0)
         for (const e of [...batch].sort((a, b) => severity(b) - severity(a))) {
-          if (e.capture && captures < CAPTURES_MAX && e.t - lastCap >= CAPTURE_GAP_S * 1000) {
+          if (FILM && e.capture && captures < CAPTURES_MAX && e.t - lastCap >= CAPTURE_GAP_S * 1000) {
             const c = await js(`window.__ap.capture(${e.x}, ${e.z}, ${JSON.stringify(`${e.rec}.${e.kind}`)})`)
             const f = `captures/${String(++captures).padStart(3, '0')}-${e.kind}.json`
             writeFileSync(join(dir, f), JSON.stringify(c)); lastCap = e.t; e.capture = f
@@ -1880,6 +1903,7 @@ async function world (seed, seconds) {
       if (PLAYTEST) pt.tl.line({ ev: 'harness', why: slept ? `the recording stopped here (the machine went to sleep for ${Math.round(napped.s / 60)} min): not the game's doing` : `the recording stopped here (the machine or the browser went away: ${e.message.slice(0, 160)}): not the game's doing` })   // run 5e fix 2: the readers' copy shows the cut
     }
     // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
+    if (lows) { clearInterval(lowsTimer); await sleep(1600); await lowsPoll(); for (const l of lows.lines()) console.log(l) }
     await saveRunLog()
     console.log(`   boot ${boots} over (${why}) · ${(rec.m / 1000).toFixed(1)} km so far · ${evLines.length} events${errors.length ? ` · ${errors.length} page errors, first: ${String(errors[0]).slice(0, 160)}` : ''}`)
     try { client?.close() } catch {}
