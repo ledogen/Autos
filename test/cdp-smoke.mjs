@@ -2162,7 +2162,13 @@ const STEPS = [
     check(await js(`${row}.length`) === 0, 'a row 2 km from the truck already has bodies (they would fall through the world)')
     await seat(P.b.x + f.x * 150, P.b.z + f.z * 150, Math.atan2(f.x, f.z))   // first OUTSIDE the bodies' 120 m, to let the ground stream (INFRA-15)
     await simFor(5)
-    await seat(P.b.x + f.x * 30, P.b.z + f.z * 30, Math.atan2(f.x, f.z))   // 30 m inside, nose at the row
+    // On the road's centerline: P.b is the row's first barricade, 3.56 m off it here, and from there the truck, unsteered at full throttle, has its
+    // outer wheels on a gravel road's rolled-off edge (DEC-901), where the spinning rear walks downhill. This step is about the fade.
+    const mid = await js(`(() => { const R = window.__roadSys(), x = ${P.b.x + f.x * 30}, z = ${P.b.z + f.z * 30}, nr = R._resolveRoadSurface(x, z)
+      if (!nr) return { x, z }
+      const lat = (x - nr.point.x) * nr.tangent.z - (z - nr.point.z) * nr.tangent.x
+      return { x: x - lat * nr.tangent.z, z: z + lat * nr.tangent.x } })()`)
+    await seat(mid.x, mid.z, Math.atan2(f.x, f.z))   // 30 m inside, nose at the row
     check(await until(() => js(`(window.__edgeRow = ${row}).length === 3`), 2000), `the row near the truck has ${await js(`${row}.length`)} bodies, want 3`)
     await simFor(1)   // settled on the deck
     const pos = 'window.__edgeRow.map(r => r.mesh.position.toArray())'

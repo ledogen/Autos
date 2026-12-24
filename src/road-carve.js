@@ -193,13 +193,14 @@ export function crownProfile(uLat, halfWidth, crownHeight) {
 // the same determinism guarantee and is the only input available at both sites.
 
 /**
- * DEC-881: how far down a loose road's edge has rolled off, 0..1, at `lat` m from the centerline: nothing over the middle half, a
- * quarter three quarters of the way out, all of it at the edge. Straight between those: they are the ribbon's own outer columns
- * (road-mesh.js CROSS_SEGS), so the drawn edge and the one the tires read are the same.
+ * DEC-901: how far down a loose road's edge has rolled off, 0..1, at `lat` m from the centerline: nothing over the inner three
+ * quarters, all of it at the edge, straight between: that is the ribbon's own outermost column (road-mesh.js CROSS_SEGS), so the
+ * drawn edge and the one the tires read are the same. The roll-off began at half width at first (DEC-881), which put a lane's
+ * outer wheels on a side slope: at full throttle from rest the rear walked down it and the truck yawed 18 degrees in 5 s.
  */
 export function looseEdge(lat, halfWidth) {
-    const t = 4 * Math.abs(lat) / halfWidth - 2   // 0 at the middle half's edge, 1 a column on, 2 at the road's edge
-    return t <= 0 ? 0 : t <= 1 ? 0.25 * t : t >= 2 ? 1 : 0.75 * t - 0.5
+    const t = 4 * Math.abs(lat) / halfWidth - 3   // 0 a column in from the road's edge, 1 at the edge
+    return t <= 0 ? 0 : t >= 1 ? 1 : t
 }
 
 /**

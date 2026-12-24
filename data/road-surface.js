@@ -39,7 +39,7 @@ export const SURFACES = {
 export const NEW_ABOVE = 0.66
 export const asphaltOf = (q) => q >= NEW_ABOVE ? SURFACES.new : q >= 0.33 ? SURFACES.aged : SURFACES.old
 
-// The edge of a gravel or dirt road (DEC-881, road.js edgeDrop): rolled off across its outer half, so it runs into the verge.
+// The edge of a gravel or dirt road (DEC-901, road.js edgeDrop): rolled off across its outer quarter, so it runs into the verge.
 export const LOOSE_EDGE_LIP = 0.03    // m it still stands over the dirt beside it (asphalt: roadClearanceMargin, 0.15), or the ground's mesh shows through
 export const LOOSE_EDGE_FADE = 8      // m along the road to come back up to a junction's mouth or a driveway
 

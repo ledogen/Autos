@@ -1,6 +1,6 @@
 ---
 id: DEC-881
-status: standing
+status: superseded
 decided: 2026-12-24
 area: roads
 governs: FEAT-423, src/road.js, src/road-carve.js, src/road-mesh.js, data/road-surface.js, gravel, dirt, shoulder, road edge, DEC-069
