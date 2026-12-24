@@ -31,7 +31,7 @@ export async function buildLows (root) {
       if (!src.includes(at)) throw new Error('lows: main.js no longer sets window.__rsReady on a line of its own')
       return { map: null, code: MODS.map((m, i) => `import * as __lm${i} from '..${m}'\n`).join('')
         + src.replace('if (_PROF) perfEnableUserTiming()', '')
-          .replace(at, `window.__mods = { ${MODS.map((m, i) => `'${m}': __lm${i}`).join(', ')} }\nwindow.__quality = () => _qualityName\n${at}`) }
+          .replace(at, `window.__mods = { ${MODS.map((m, i) => `'${m}': __lm${i}`).join(', ')} }\nwindow.__quality = () => _qualityName\nwindow.__lowsScene = () => scene\n${at}`) }
     } }] })
   cpSync(join(root, 'test/lib'), join(root, 'dist/test/lib'), { recursive: true })   // the bot's own page helpers, fetched by URL
 }
@@ -44,8 +44,8 @@ export const LOWS_FLAGS = ['--disable-backgrounding-occluded-windows', '--disabl
 const page = (SLOW) => {
   if (window.__lows) return
   const L = window.__lows = { fr: [], raf: [], slow: [], hid: 0, vis: document.visibilityState, wake: false }
-  // GL work a frame issued: programs linked, ms spent waiting on the driver in queries, bytes uploaded
-  const zero = () => ({ link: 0, waitMs: 0, texKB: 0, bufKB: 0, harness: 0 })
+  // GL work a frame issued: programs linked, programs drawn for the first time, ms spent waiting on the driver in queries, bytes uploaded
+  const zero = () => ({ link: 0, first: [], waitMs: 0, texKB: 0, bufKB: 0, harness: 0 })
   let g = zero()
   const GL = WebGL2RenderingContext.prototype
   const wrap = (n, f) => { const o = GL[n]; GL[n] = function (...a) { const t = performance.now(), r = o.apply(this, a); f(performance.now() - t, a); return r } }
@@ -54,6 +54,10 @@ const page = (SLOW) => {
   for (const n of ['getProgramParameter', 'getProgramInfoLog', 'getShaderParameter', 'getShaderInfoLog', 'getActiveUniform', 'getUniformLocation', 'readPixels', 'clientWaitSync', 'getSyncParameter', 'getBufferSubData', 'getError', 'checkFramebufferStatus']) wrap(n, dt => { g.waitMs += dt })
   for (const n of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D']) wrap(n, (dt, a) => { g.texKB += kb(a) })
   for (const n of ['bufferData', 'bufferSubData']) wrap(n, (dt, a) => { g.bufKB += typeof a[1] === 'number' ? a[1] / 1024 : kb(a) })
+  // A program's FIRST DRAW: the driver may build the pipeline there and then, with no program compiled (BUG-175)
+  const drew = new WeakSet(); let cur = null
+  { const o = GL.useProgram; GL.useProgram = function (p) { cur = p; return o.call(this, p) } }
+  for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const o = GL[n]; GL[n] = function (a, b, c, d, e) { if (cur && !drew.has(cur)) { drew.add(cur); g.first.push(cur) } return o.call(this, a, b, c, d, e) } }
   /** A harness function with its synchronous time booked to the frame it ran in. */
   const timed = window.__lowsWrap = f => Object.assign(function (...a) { const t = performance.now(); try { return f.apply(this, a) } finally { g.harness += performance.now() - t } }, { _lows: true })
   const wrapAll = o => { for (const k in o ?? {}) if (typeof o[k] === 'function' && !o[k]._lows) o[k] = timed(o[k]) }
@@ -73,6 +77,7 @@ const page = (SLOW) => {
     o.job = q(() => { const m = window.__mission(); return m.state + (m.mission ? ':' + (m.mission.family ?? m.mission.kind ?? '') : '') })
     o.card = q(() => document.getElementById('dialogue-panel').style.display === 'block' ? document.getElementById('dlg-speaker').textContent + ': ' + document.getElementById('dlg-text').textContent.slice(0, 50) : null)
     o.menus = q(() => window.__openMenus().join(',')) || null
+    o.lights = q(() => { let s = 0, p = 0; window.__lowsScene().traverseVisible(l => { if (l.isSpotLight) s++; else if (l.isPointLight) p++ }); return `${s} spot ${p} point` })   // the light state the programs are keyed on
     o.programs = q(() => window.__renderer().info.programs.length)
     return o
   }
@@ -100,7 +105,8 @@ const page = (SLOW) => {
         const flag = (g.harness > HARNESS_LIMIT ? 1 : 0) | (seat ? 2 : 0) | (performance.now() - liveAt < LIVE_LIMIT ? 4 : 0)
         L.fr.push([Math.round(Date.now() - (performance.now() - tPrev)), ms, phase === 'tutorial' ? 0 : phase === 'free play' ? 1 : 2, flag])
         if (ms >= SLOW) L.slow.push({ k: 'slow', T: Date.now(), at: tPrev, from: drawn, ms: Math.round(ms), phase, sinceLiveS: Math.round((performance.now() - liveAt) / 1000), sinceSeatS: window.__ptSeatAt ? Math.round((Date.now() - window.__ptSeatAt) / 1000) : null, ...where(), heapMB: [heap, Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576)],
-          gl: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v)])), newPrograms: fresh })
+          gl: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, k === 'first' ? v.length : Math.round(v)])), newPrograms: fresh,
+          firstDrawn: g.first.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }) })
       }
       if (on && !was) liveAt = performance.now()
       was = on; drawn = tPrev; count = n; g = zero()
