@@ -26,7 +26,7 @@
 //      mouth) is under 15 % on the pinned seeds, and under 20 % (the ruling's fallback) on the random ones. Census of 25
 //      seeds, 2026-12-12 (test/joint-grade-census.mjs): before, 10 over 15 % and 5 over 20 % (worst 27.4 %); after, none.
 //
-//   6. DEC-836: the people (src/people.js). Everyone the place has (data/people.js AT_POI, the offer board's people) stands
+//   6. DEC-836: the people (src/people.js). Everyone whoAt gives the place (one person at a business, DEC-857) stands
 //      there, wearing the face of their card, solid (their box is in q.collision, so 1 and 4 above see them too), on the
 //      pad, and clear of every ground the truck is put on or driven over: the parking spot, the drop zone, a pump lane, a
 //      lot, the driveway, the tow's seat. Their feet are on what the model draws there (its .glb, rays down over the
@@ -46,7 +46,6 @@ import { TerrainSystem } from '../src/terrain.js'
 import { PoiSystem, POI_PARAMS, satSolid, startSeat, towSeat, dropZoneWorld, mouthGrade } from '../src/poi.js'
 import { whoAt, standPeople } from '../src/people.js'
 import { portraitUrl } from '../src/portraits.js'
-import { AT_POI } from '../data/people.js'
 import { TUTORIAL } from '../data/tutorial.js'
 import { OfferBoard } from '../src/offer-board.js'
 import { padSd, driveAt } from '../src/road-carve.js'
@@ -219,7 +218,7 @@ for (const s of SEEDS) {
   // 6. DEC-836: the people.
   let stood = 0
   for (const q of poi.list()) {
-    const want = [...(AT_POI[q.type] ?? []).map(p => p.name), ...(q.jobs ? board.people(q.id) : [])], got = q.people ?? []
+    const want = whoAt(q, board.people(q.id)), got = q.people ?? []
     stood += got.length
     const at = (b) => { const w = dropZoneWorld(q, b); return { x: w.x, z: w.z, hx: w.halfX, hz: w.halfZ, yaw: w.yaw } }
     const spec = PROP_MODELS[q.modelKey], used = [['its parking spot', q.park], ['its drop zone', q.drop], ['its lot', spec?.lot], ...(q.pumpZones ?? []).map(b => ['a pump lane', b])]
