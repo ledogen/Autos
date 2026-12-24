@@ -444,9 +444,9 @@ const seg = (centerline, s0, s1, gradeAt = level) => ({ centerline, gradeAt, s0,
   const L = cum.at(-1), at = (s) => { let i = 0; while (i < P.length - 2 && cum[i + 1] < s) i++
     const k = (s - cum[i]) / (cum[i + 1] - cum[i]); return { x: P[i][0] + (P[i + 1][0] - P[i][0]) * k, z: P[i][1] + (P[i + 1][1] - P[i][1]) * k } }
   const mission = { segments: [{ centerline: { pointAt: at, length: L }, gradeAt: () => 0, s0: 0, s1: L }] }
-  const drive = (path) => {   // [x, z] steps, the truck pointing along its own path; the points where the alert is up
+  const drive = (path, inArea = null) => {   // [x, z] steps, the truck pointing along its own path; the points where the alert is up
     const car = { x: 0, y: 0, z: 0 }; let f = { x: 0, z: 1 }
-    const gps = new GpsSystem(new THREE.Scene(), { getRoute: () => mission, getCar: () => car, getSpeed: () => 5, getFwd: () => f })
+    const gps = new GpsSystem(new THREE.Scene(), { getRoute: () => mission, getCar: () => car, getSpeed: () => 5, getFwd: () => f, inArea })
     const up = []
     for (let i = 0; i < path.length - 1; i++) {
       const dx = path[i + 1][0] - path[i][0], dz = path[i + 1][1] - path[i][1], m = Math.hypot(dx, dz)
@@ -460,10 +460,13 @@ const seg = (centerline, s0, s1, gradeAt = level) => ({ centerline, gradeAt, s0,
   const wide = [...steps([0, -100], [0, -14]), ...steps([0, -14], [13, -1]), ...steps([13, -1], [17, -12], 10), ...steps([17, -12], [17, -100])]
   const up = drive(wide)
   check('a hairpin cut across, on the route: no "Wrong way"', up.length === 0, JSON.stringify(up.slice(0, 4)))
-  const back = drive([...steps([17, -100], [17, -4]), ...steps([17, -4], [0, -4]), ...steps([0, -4], [0, -100])])
-  check('the same road driven backwards: "Wrong way" on both legs', back.some(p => p[0] === 17) && back.some(p => p[0] === 0 && p[1] < -30), `${back.length} up`)
-  check('17 m off the road (a shop pad), rolling out against the line: no "Wrong way" yet', drive(steps([-17, -50], [-17, -56])).length === 0)
-  check('...and on the road it is up', drive(steps([-4, -50], [-4, -56])).length > 0)
+  const back = drive([...wide, ...steps([17, -100], [17, -4]), ...steps([17, -4], [0, -4]), ...steps([0, -4], [0, -100])])
+  check('the same road driven backwards: "Wrong way" on both legs', back.some(p => p[0] === 17 && p[1] < -30) && back.some(p => p[0] === 0 && p[1] < -30), `${back.length} up`)
+  check('17 m off the road (a shop pad), rolling out against the line: no "Wrong way" yet', drive(steps([-17, -50], [-17, -76])).length === 0)
+  check('...and on the road it is up', drive(steps([-4, -50], [-4, -76])).length > 0)
+  check('a truck turning round on the road (a paper thrown, 10 m against the line): no "Wrong way"',
+    drive([...steps([-3, -50], [-3, -60]), ...steps([-3, -60], [3, -60], 10), ...steps([3, -60], [3, -20])]).length === 0)
+  check('among a demolition job\'s targets, driven against its line: no "Wrong way"', drive(steps([0, -40], [0, -100]), () => true).length === 0)
 }
 
 console.log(fails === 0 ? '\nPASS gps-route' : `\nFAIL gps-route (${fails})`)

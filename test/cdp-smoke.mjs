@@ -241,7 +241,7 @@ const dAng = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 // BUG-203: seated on the nearest road along it, then turned round: one of the two faces against any line along that road,
 // so "Wrong way" shows at one of them unless something silences it. Puts the truck back where it stood.
 // BUG-332 (DEC-287 "whenever the player is GOING the wrong way"): a parked truck shows no "Wrong way", so each face is driven
-// off at a crawl (engine cranked, handbrake off, W held) before the alert is read. A face ends at 6 m/s, not on the clock: until()
+// off at a crawl (engine cranked, handbrake off, W held) before the alert is read. A face ends 25 m on (the alert opens at 15), not on the clock: until()
 // stretches on a loaded box, and 8 s of throttle drove 40 m from the joint, into mom's call, which silences the alert (FEAT-400).
 async function wrongWayEitherWay () {
   const v = await car(), h0 = await heading()
@@ -254,7 +254,7 @@ async function wrongWayEitherWay () {
     check(await until(() => js('window.__seated'), 30000, 250), 'the seat on the road never seated')
     await crank(); if (await js('window.__vs.parked')) await tap(' ')
     await key('w', true)
-    await until(async () => (shown = await wrongWayUp()) || await js('Math.hypot(window.__vs.velocity.x, window.__vs.velocity.z) > 6'), 4000)
+    await until(async () => (shown = await wrongWayUp()) || await js(`Math.hypot(window.__vs.position.x - ${r.x}, window.__vs.position.z - ${r.z}) > 25`), 8000)
     await key('w', false)
     if (shown) break
   }

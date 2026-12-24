@@ -6268,6 +6268,7 @@ gpsSystem = new GpsSystem(scene, {
   getCar: () => vehicleState.position,
   getSpeed: () => Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z),   // BUG-332
   getFwd: () => { _gpsFwd.set(0, 0, -1).applyQuaternion(vehicleState.quaternion); const m = Math.hypot(_gpsFwd.x, _gpsFwd.z) || 1; return { x: _gpsFwd.x / m, z: _gpsFwd.z / m } },   // FEAT-215
+  inArea: () => !!_site?.arrived && _site.mission === missionSystem.mission && missionSystem.isOnJob(),   // FEAT-400: among the targets, any pass is right
   // Read at BAKE time only (once per mission, plus while the bake is still partial): the design
   // profile the carve, the ribbon mesh and the physics all read. Without it the overlay bakes the
   // par oracle's elevation instead, which is a different pipeline stage and disagrees by up to
