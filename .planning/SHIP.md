@@ -125,7 +125,7 @@ after 02:00. A catch-up file and a build went to the PC by Taildrop at 20:35 (`R
 suite, the 300-seed sweep, then playtests back to back. A one-shot check-in at 01:42 sends the final build. Reviews of that
 batch may carry four readers (`tools/extra-readers.mjs` in the session scratchpad adds a racing fan and a casual player).
 
-## 1e. The playtest loop's branch (DEC-834), 12-23 (state at 14:00)
+## 1e. The playtest loop's branch (DEC-834), 12-23 (state at 16:30)
 
 Since the night of 12-22 every playtest fix lands on the branch `loop/playtest-fixes` (its own checkout, a sibling folder
 `CarGame-loop`), NOT on main. The PC plays that branch. The owner is shown its diff, finding by finding, before main takes it.
@@ -175,17 +175,31 @@ On the branch, in order:
   pad on seed 213470898.
 - WM the real unsprung mass (abea559e, DEC-845): 45 kg front, 65 kg rear a corner; `rimPinchRoadMult` 24 to 36 holds the
   tire-pop rate (DEC-847, DRAFT, the owner's call against DEC-169). Dampers not retuned: wants the owner's drive.
-- DR care moves the deed one step on a fragile job (349ac506, DEC-848, inside DEC-843). The rank bar's pips do not follow
-  it yet (lane Q3).
+- DR care moves the deed one step on a fragile job (349ac506, DEC-848, inside DEC-843). The rank bar's pips follow it
+  since lane Q3.
+- TS the tutorial's sleep stall (d9ad65c3): Space freed the brake under Mom's card, so breakfast never fired; the camp
+  card now hides under the sleep's black. PC playtests 8 and 9 (416aed5d, before the fix) both stalled there; playtest 10
+  (d9ad65c3) ended on its own.
+- Q3 a third batch from review D (0baf83ff): a line at the barricade, the deed pips, Larry's call on why prices rise, the
+  hand-over message before a shop opens, "game time" on the deadline, the freight "Deed:" line. New lines are drafts.
+- MF the map's one-frame rebuild (e318a846): a resize keeps the old sheet while the new one builds in slices; 185 ms to
+  11 ms at a job giver on the Mac. The PC's 1768 ms is ten times the Mac's, not explained; recheck on a PC playtest that
+  has the fix.
+- PH potholes (db332b2a, DEC-846): two kinds stamped locally on worn asphalt, old roads about one per 21 m, none on the
+  tutorial's drives; felt only, no tire pop from 30 to 120 km/h; tile build 0.26 to 0.34 ms mean.
 - Checks: full `cdp-smoke` PASS, 51 steps, on a8f99d3d and on 349ac506 (the Mac; fe562d47 ran only boot and opening: a
   filtered run still prints "51 steps", the size of the list); the PC's first full smoke
-  and pad pass was on 416aed5d. The tip is 349ac506.
+  and pad pass was on 416aed5d. Since then full smoke and pad PASS on 0baf83ff and on db332b2a (the Mac) and on d9ad65c3
+  (the PC); e318a846 ran the map steps only. The tip is db332b2a, and the owner's play copy (port 3950) is on it.
 - The PC's 300-seed sweep on 2052df61: 208 clean, 92 failed; triage `wip/audit/ws1-sweep-triage.md`. WS2 and SG took the
   real ones they could; a rerun of the sweep is owed after the PC's playtests.
 - Playtests (FEAT-400 log; page keys in `local-links.md`): PC hours 1 to 5 on eeb25e9e and 0b150cd7 (tutorial about
   1570 s); 6 on 9d076a08 (916 s); 7 on a8f99d3d (912 s); 8 on 416aed5d STALLED at Mom's sleep card and was skipped; 9 on
-  416aed5d; then 349ac506 until 17:30. Reviewed, four blind readers each: `playtest-run-1223a` (hour 1), `-1223b` (the
-  Mac's hour), `-1223c` (hour 6), `-1223d` (hour 7). Every time 1 up (the sim fan, "just") and 3 down. Since Step B all
+  416aed5d stalled the same way; 10 and 11 on d9ad65c3 (10: 924 s, ended on its own). Reviewed, four readers each:
+  `playtest-run-1223a` (hour 1), `-1223b` (the Mac's hour), `-1223c` (hour 6), `-1223d` (hour 7), `-1223e` (hour 10).
+  A to D: 1 up (the sim fan, "just") and 3 down. E: 2 up (sim and sandbox), 2 down; the marble statue, a whole deed for
+  care on a C time, is the most praised job. The readers are subagents of this repo and see its instruction file: blind
+  to what changed, not to what the game is; a cleaner setup runs them from an empty folder. Since Step B all
   four readers call the first fifteen minutes good; the people, the porch light and the cockpit are noticed. Standing top
   findings: nothing happens on the road; speed is the only thing a job rewards (the care bonus alone did not move it, hence
   DEC-848); the truck jobs do not use the truck (freight pays about $3.50 a mile against takeout's $4.90); the goal is a
@@ -193,9 +207,10 @@ On the branch, in order:
 - Empty roads: traffic and animals are post-alpha by the owner's word (DEC-821, DEC-043: traffic, if ever, is simulated);
   a traffic lane started on 12-23 in error and was stopped before any code. Inside the alpha: calls on drives, a line at
   the barricade, a reason to stop at roadside scenes.
-- In flight: TS the tutorial's sleep stall (Space freed the brake under Mom's card, so breakfast never fired; the camp card
-  now hides under the black); PH potholes stamped locally (DEC-846; felt only, a hole cannot pop a tire); Q3 a third batch
-  from review D (the barricade line, the deed pips, why prices rise, the 1.9 s freeze at the tutorial's end).
+- In flight (from review E): Q4 a fourth batch (the wrong-way toast at a demolition job, praise and the wear alert on a
+  worn part, the tomatoes' B, a toast for the eyelids, a deed line on every offer, the tip over the rank clock, rest time
+  on the camp card); DL voices and loads (a line at each hand-over, Dan Black's lines, calls on long free-play drives, a
+  parcel in the bed). All new text is a draft; DL's lines collect in `wip/polish/dl/LINES.md`.
 - Waiting on the owner, none of it blocking: DEC-847's 36; freight pay (recommended: at least takeout's rate a mile);
   whether a pothole may cost a tire; steer on roadside calls and stops; the damper retune; the cast's style (reference
   sheet, key `cast-reference-sheet`).
