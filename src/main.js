@@ -8436,6 +8436,8 @@ function _renderCampUI () {
 
   const body = document.getElementById('cp-body')
   if (body) {
+    // FEAT-400: what the vibe is worth in the morning, for a driver as tired as he is now; nothing to say when he is not tired
+    const fullH = st.site ? daySystem.hoursToFull(vibe, _campRest(st)) : 0, restLine = fullH > 0 ? `<br>This spot: fully rested in ${fullH} h` : ''
     if (isConfirm) {
       const sp = st.site.spread
       const ground = sp <= CAMP_FLAT_M ? 'dead flat' : sp <= CAMP_TILT_M ? 'inclined' : 'hilly'
@@ -8449,6 +8451,7 @@ function _renderCampUI () {
         + ` &middot; <span class="cp-trees">${st.site.trees} tree${st.site.trees === 1 ? '' : 's'}</span>`
         // No water ⇒ the word is simply absent. A grayed "fishable" would read as a broken promise.
         + (st.site.waterFound ? ' &middot; <span class="cp-water">fishable</span>' : '')
+        + restLine
         + _campPerks(st.site).map(l => `<br><span class="cp-perk">${l}</span>`).join('')   // FEAT-312
     } else if (st.mode === 'prep') {
       body.innerHTML = _prepHtml()
@@ -8462,7 +8465,7 @@ function _renderCampUI () {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
       body.innerHTML = 'camp is made.<br>'
-        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>`
+        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>` + restLine
         + (st.note ? `<br><span class="cp-warn">${st.note}</span>` : '')   // BUG-209: why a cook was refused
     }
   }
