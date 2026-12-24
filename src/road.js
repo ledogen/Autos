@@ -28,7 +28,7 @@
 
 import * as THREE from 'three'
 import { seedFor, mulberry32 } from './seed.js'
-import { coarseHeight, makeCoarseNoise, CHUNK_SIZE } from './terrain-height.js'   // the raw coarse layer — same function the terrain renders (road grade is amplitude-independent)
+import { coarseHeight, makeCoarseNoise, makeTerrainNoise, height, CHUNK_SIZE } from './terrain-height.js'   // the raw coarse layer — same function the terrain renders (road grade is amplitude-independent)
 import { crownProfile, potholeNoise, looseEdge, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'
 import { ROAD_V2 } from '../data/road-v2.js'   // FEAT-68: the v2 price list (QUAL-37: one copy)
 import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, priceProfile, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_TRUNC_K, clearReq, nearestOnFlat } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
@@ -1014,6 +1014,19 @@ const RIVAL_TIE_M      = 2.5     // m
 // limb) born at a fold has prominence 0, so it starts at weight 0 instead of arriving whole as a step inside the tie
 // distance; at a flip of two developed minima (prominence > TIE_PROM_M) it is whole, as before.
 const TIE_PROM_M       = 0.1     // m
+// BUG-343: the ground at the center of a bend. Every point of an arc is equally far from its center, so "the nearest point
+// of the road" is undefined there: within centimeters the nearest foot swings from one end of the arc to the other, and
+// the bank swings with it between the two ends' grades (7.0 m apart on a 143° bend of 12 m radius at 24 %: a wall of
+// 5.4 m in 0.15 m). No weight on the two passes can repair it (they must weigh the same at the flip and one must be 0
+// where it is born, and both happen at that one point). So inside BEND_FILL_R × radius of an arc's center the earthwork is
+// one graded face spanning the bend: the carve read once at BEND_FILL_N points round that circle, filled across it by the
+// circle's mean-value (Poisson) weights. Whole within BEND_FILL_CORE of the circle's radius, eased back to the passes' own
+// banks at its edge. Census of 233 arcs under 36 m radius, 2 random story regions, arcs whose bank still drops over 0.3 m in
+// 0.1 m: 43 at 0.375, 33 at 0.5, 22 at 0.65 (core 0.4), 26 at 0.8: too small a circle leaves the two arms' tie fade outside it.
+const BEND_FILL_R    = 0.65
+const BEND_FILL_CORE = 0.4
+const BEND_FILL_N    = 24
+const BEND_FILL_EDGE = 3     // m past ANY road's shoulder over which the fill eases in: no deck or shoulder ever moves
 const _rivalSmooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 let _passD = new Float64Array(256), _passT = new Float64Array(256)   // _runPassMinima scratch (grown as needed)
 let _legSeq = new Float64Array(256)   // _projectLegNearNode scratch: the window's stationary distances² (grown as needed)
@@ -1258,6 +1271,7 @@ export class RoadSystem {
         this._worldSeed  = worldSeed
         this._params     = params
         this._noiseCoarse = makeCoarseNoise(worldSeed)
+        this._noiseAll    = null   // BUG-343: all three layers, built by _rawH on first use
         this._v2TruncF   = null   // FEAT-68: octave-truncated corridor field re-derives from the new noise
     }
 
@@ -1288,6 +1302,13 @@ export class RoadSystem {
             return this._coarseHeightOverride(wx, wz)
         }
         return coarseHeight(wx, wz, this._noiseCoarse, this._params)
+    }
+
+    // The full raw terrain height (every layer: what analyticHeight carves). Only _bendRing needs it at points of its own.
+    _rawH(wx, wz) {
+        if (this._coarseHeightOverride) return this._coarseHeightOverride(wx, wz)
+        const n = this._noiseAll ??= makeTerrainNoise(this._worldSeed)
+        return height(wx, wz, n.noiseCoarse, n.noiseFine, n.noiseRegional, this._params)
     }
 
     // ── Public API ──────────────────────────────────────────────────────────────
@@ -1724,9 +1745,12 @@ export class RoadSystem {
      */
     collectConnectorSamples(centerX, centerZ, radiusM) {
         if (this._nodeJunctionsRev !== this._networkRev) this._detectNodeJunctions()
-        if (!this._deg2ArcTiles || !this._deg2ArcTiles.size) return []
         const out = []
         const r2 = radiusM * radiusM
+        // BUG-343: a bend's fill reaches its arc's center, past a shallow bank's own toe: the skip must not cull it.
+        this._bendDiscsAt(centerX, centerZ)
+        for (const q of this._bendDiscs.all) if ((q.x - centerX) ** 2 + (q.z - centerZ) ** 2 <= r2) out.push(q.x, this.runProfile(q.s, q.key, _CD_RP).gradeY, q.z)
+        if (!this._deg2ArcTiles || !this._deg2ArcTiles.size) return out
         const seen = new Set()
         const blk = Math.ceil(radiusM / CHUNK_SIZE)
         const qTileX = Math.floor(centerX / CHUNK_SIZE), qTileZ = Math.floor(centerZ / CHUNK_SIZE)
@@ -9559,10 +9583,14 @@ export class RoadSystem {
      */
     // PERF-39: does a REUSED resolve still describe (wx, wz) exactly? The caller resolves afresh (the mesh's own
     // per-point answer) where it would not:
-    //  · OFF the winner's deck, beyond the carveHint memo's own 5 cm. There the rivals' banks blend in with weights
+    //  · OFF the winner's deck, anywhere but the resolve point itself. There the rivals' banks blend in with weights
     //    (rv.m) frozen at the resolve point, and rivals that fade in nearby are missing: 0.2 m of tread depth 0.37 m
     //    away on a switchback bank (seed 7). ON the deck rivals are never blended (_carveCrossSectionBlended).
-    //  · in the inner half of a bend: near a hairpin's center the nearest foot jumps round the arc.
+    //    BUG-343: this let the carveHint memo's own 5 cm through, on the reading that a weight moves little in 5 cm. Beside
+    //    a bend's center it moved 0.38 → 0.06 (1.79 m of height). A sample that close to its hub is 1 in ~50 of a tread's.
+    //  · in the inner half of a bend: near a hairpin's center the nearest foot jumps round the arc. BUG-343: a SOLO frame on
+    //    the straight before the arc has curvature 0, so that test cannot see the arc: the bend's circle itself is asked
+    //    (_inBendCircle; a line's frame reused where a fresh resolve lands on the arc read 26.7 mm off, seed 759313244).
     //  · past the end of the winner's primitive: _curvedOffset is exact on one line / arc only (8 mm of tread depth at
     //    an arc→line joint).
     //  PERF-42: except a SOLO resolve (_resolveRoadSurface) within HINT_REACH_M of where it was made, where its run does
@@ -9574,8 +9602,8 @@ export class RoadSystem {
         const dx = wx - nr.point.x, dz = wz - nr.point.z, v = dx * nr.tangent.z - dz * nr.tangent.x
         const q2 = (wx - nr.qx) ** 2 + (wz - nr.qz) ** 2
         const vEff = nr.endRadial !== undefined ? Math.max(Math.abs(v), Math.hypot(dx, dz)) : Math.abs(v)
-        if (vEff > this._params.roadHalfWidth && q2 > 0.0025
-            && !(nr.solo && q2 <= HINT_REACH_M * HINT_REACH_M && this._soloPassFree(nr, wx, wz))) return false
+        if (vEff > this._params.roadHalfWidth && q2 > 1e-10
+            && !(nr.solo && q2 <= HINT_REACH_M * HINT_REACH_M && !this._inBendCircle(wx, wz) && this._soloPassFree(nr, wx, wz))) return false
         if (nr.primLo === undefined) return true
         if (1 + nr.kappa * v < 0.5) return false
         const a = _curvedOffset(dx * nr.tangent.x + dz * nr.tangent.z, v, nr.kappa).a
@@ -9717,6 +9745,7 @@ export class RoadSystem {
             // there is NO run (the bend-outside void) does the connector's own edge stand in for it.
             if (!nr) { latDist = co.lat; arcSEff = co.arcS; runKey = '' }
         }
+        cs = this._bendFill(cs, nr, co, latDist, wx, wz)   // BUG-343
 
         // FEAT-46: the POI lay-by bench, composed the same way as the connector above (dominance +
         // feather), NOT via _mergeCarve — see _poiPadCarve for why the pad must dominate its own
@@ -12922,6 +12951,83 @@ export class RoadSystem {
         }
         if (!(w > 1e-4)) return null
         return { blendW: w, gradeY: rawAmp + (fill + cut) / w }
+    }
+
+    // BUG-343: the graded face inside a bend (BEND_FILL_R), laid over the runs' + the connector's carve `cs`. nr, co: the
+    // resolve and the connector there (either may be null); latDist: the point's lateral on nr. Shared by _sampleCarve and
+    // the terrain mesh (_buildCarveTable): mesh == collision.
+    _bendFill(cs, nr, co, latDist, wx, wz) {
+        const discs = this._bendDiscsAt(wx, wz)
+        if (!discs) return cs
+        const lat = Math.min(co ? co.lat : Infinity, nr?.endRadial !== undefined ? Math.hypot(wx - nr.point.x, wz - nr.point.z) : latDist)
+        const edge = lat - this._params.roadHalfWidth - this._params.roadShoulderWidth
+        if (!(edge > 0)) return cs
+        let w = cs ? cs.blendW : 0, y = cs ? w * cs.gradeY : 0, hit = false   // both blend linearly: h = raw + (y − w · raw)
+        for (const q of discs) {
+            const dx = wx - q.x, dz = wz - q.z, rho = Math.hypot(dx, dz) / q.r
+            if (rho >= 1 || !(q.ring === undefined ? this._bendRing(q) : q.ring)) continue
+            const k = Math.min(1, 0.8 / rho) * 2 / q.r, c = 1 + Math.min(rho, 0.8) ** 2   // the kernel sharpens toward the rim: held at 0.8, where the fill is almost faded out
+            let sum = 0, gw = 0, gy = 0
+            for (let i = 0, o = q.ring; i < o.length; i += 4) {
+                const p = 1 / (c - k * (dx * o[i] + dz * o[i + 1]))
+                sum += p; gw += p * o[i + 2]; gy += p * o[i + 3]
+            }
+            const m = _rivalSmooth((1 - rho) / (1 - BEND_FILL_CORE)) * _rivalSmooth(edge / BEND_FILL_EDGE)
+            w += (gw / sum - w) * m; y += (gy / sum - y) * m; hit = true
+        }
+        if (!hit) return cs
+        return w > 1e-4 ? { blendW: w, gradeY: y / w } : null
+    }
+
+    // BUG-343: the bend circles that can hold (wx, wz), from an index over the network's arcs (one build per network revision).
+    // Sorted by position, not by run order: where two circles overlap their order shows, and it must not follow the window.
+    _bendDiscsAt(wx, wz) {
+        if (this._bendDiscs?.rev !== this._networkRev) {
+            const map = new Map(), all = [], footHW = this._resolveFootHW()
+            for (const [key, e] of this._network) (e.centerline?.primitives ?? []).forEach((p, n) => {
+                const k = p.kappa, R = 1 / Math.abs(k), r = Math.min(BEND_FILL_R * R, footHW - R)   // a larger one would reach past the resolver's footprint
+                if (!k || r < 1) return
+                const q = { x: p.x0 - Math.sin(p.theta0) / k, z: p.z0 + Math.cos(p.theta0) / k, r, ring: undefined, key, s: e.centerline.starts[n] + p.length / 2 }
+                all.push(q)
+                for (let i = Math.floor((q.x - r) / RESOLVE_CELL); i <= Math.floor((q.x + r) / RESOLVE_CELL); i++)
+                    for (let j = Math.floor((q.z - r) / RESOLVE_CELL); j <= Math.floor((q.z + r) / RESOLVE_CELL); j++) {
+                        const t = _tileKey(i, j), l = map.get(t)
+                        if (l) l.push(q); else map.set(t, [q])
+                    }
+            })
+            for (const l of map.values()) l.sort((a, b) => a.x - b.x || a.z - b.z || a.r - b.r)
+            this._bendDiscs = { rev: this._networkRev, map, all }
+        }
+        return this._bendDiscs.map.get(_tileKey(Math.floor(wx / RESOLVE_CELL), Math.floor(wz / RESOLVE_CELL)))
+    }
+
+    _inBendCircle(wx, wz) {
+        for (const q of this._bendDiscsAt(wx, wz) ?? []) if ((wx - q.x) ** 2 + (wz - q.z) ** 2 < q.r * q.r) return true
+        return false
+    }
+
+    // The carve before the fill at BEND_FILL_N points round circle q, on the first sample inside it: [cos, sin, blendW,
+    // blendW · gradeY] each. Null (no fill) where a bore is in it: the hill over a tube is no bank.
+    _bendRing(q) {
+        const ring = new Float64Array(4 * BEND_FILL_N), patch = this._patch
+        this._patch = undefined   // the circle is every caller's: it must not read one wheel's context
+        q.ring = ring
+        for (let i = 0; i < BEND_FILL_N; i++) {
+            const c = Math.cos(2 * Math.PI * i / BEND_FILL_N), s = Math.sin(2 * Math.PI * i / BEND_FILL_N)
+            const x = q.x + c * q.r, z = q.z + s * q.r, nr = this._resolveRoadSurface(x, z), o = 4 * i
+            ring[o] = c; ring[o + 1] = s
+            const raw = this._rawH(x, z), co = this._connectorCarve(x, z, raw)
+            let cs = null
+            if (nr) {
+                const dx = x - nr.point.x, dz = z - nr.point.z, arc = nr.arcS + dx * nr.tangent.x + dz * nr.tangent.z
+                if (this.boreSpanAt(nr.runKey, arc)) { q.ring = null; break }
+                cs = this._carveCrossSectionBlended(nr, dx * nr.tangent.z - dz * nr.tangent.x, arc, raw, undefined, x, z)
+            }
+            if (co) cs = this._withConnector(cs, co)
+            if (cs) { ring[o + 2] = cs.blendW; ring[o + 3] = cs.blendW * cs.gradeY }
+        }
+        this._patch = patch
+        return q.ring
     }
 
     // ── Longitudinal grade: there is NO smoother (FEAT-68) ────────────────────────

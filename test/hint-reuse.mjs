@@ -13,7 +13,7 @@
 //   poi         round synthetic lay-by pads beside the road (FEAT-46; none are set in free roam, so the gate sets some)
 // (The FEAT-18 stream carve is applied per sample outside the road stack, analyticHeight; the patch never holds it.)
 //   points  6 per hub within PATCH_R = 1 m (the tread lies within 0.39 m, a normal's ±0.5 m differences round it)
-//   check   |analyticHeight(p, patch) − analyticHeight(p, fresh)| ≤ TOL at every driven point, ≤ BANK_CEIL on the bank;
+//   check   |analyticHeight(p, patch) − analyticHeight(p, fresh)| ≤ TOL at every point, driven or bank;
 //           and the patch VALID (no sample needed a cold search) on ≥ MIN_VALID of the DRIVEN hubs (deck + 2 m, pad interiors,
 //           connector cores) — non-vacuous: the patch is in force where the wheels are
 // Every random draw is seeded by the thing it belongs to (a hub's or a node's position, a run's key), never by one running
@@ -36,15 +36,13 @@ const LATS = [-22, -17, -13, -9.5, -7, -5.6, -5.05, -4.6, -2, 0, 2, 4.6, 5.05, 5
 const hw = P.roadHalfWidth ?? 5, DRIVEN_LAT = hw + 2
 // TWO CLASSES, by where the point lies on the road a fresh resolve puts it on:
 //   DRIVEN  within roadHalfWidth + roadShoulderWidth of the centerline, plus every junction, connector and lay-by point: TOL.
-//   BANK    beyond that: BANK_CEIL. BUG-343: inside a tight bend the patch reuses its hub's frame where a fresh resolve
-//           weighs the bend's two arms anew. The ceiling drops to TOL when BUG-343 is fixed.
-// Both bounds hold for the points sampled HERE only. BUG-343, dense scan (test/bug343-patch-scan.mjs) of the first named
-// bend, seed 1768572700: the worst known bank error is 1788 mm, at (512.63, 1297.17); the shoulder misses by up to 11.6 mm,
-// at (521.38, 1301.67); the deck does not miss (0.8 mm). A green run says "no worse than it was", not "bank and shoulder clean".
-const BANK_CEIL = 0.15
+//   BANK    beyond that: TOL too since BUG-343 (the patch reused its hub's frame inside a tight bend: 1788 mm at the first
+//           named point, 11.6 mm on the shoulder). Reported apart. The dense scan of a bend is test/bug343-patch-scan.mjs.
 const DRIVEN_W = P.roadHalfWidth + P.roadShoulderWidth
-// The named BUG-343 points, printed every run (the worst within a few cm of each); assert them at TOL when it is fixed.
+// The named BUG-343 points: the worst within a few cm of each, held to TOL.
 const KNOWN = [
+  { seed: 1768572700, x: 512.63, z: 1297.12, dx: 0, dz: 0.05 },
+  { seed: 1768572700, x: 521.38, z: 1301.62, dx: 0, dz: 0.05 },
   { seed: 1768572700, x: 513.46, z: 1296.87, dx: 0, dz: 0 },
   { seed: 759313244, x: -459.83, z: -4.27, dx: 0.49, dz: 0.45 },   // hub, and the sample's offset from it
 ]
@@ -155,13 +153,14 @@ for (const seed of SEEDS) {
         worst = Math.max(worst, Math.abs(T.analyticHeight(x, z, undefined, qy) - T.analyticHeight(x, z, patch, qy)))
       }
     }
-    const at = road.debugSampleAt(k.x, k.z)
-    console.log(`  KNOWN BUG-343 seed ${seed} (${k.x}, ${k.z}) run ${at.runKey}, ${Math.abs(at.lat).toFixed(1)} m off center: ${(worst * 1000).toFixed(1)} mm`)
-  }
-  for (const [name, c, lim] of [['driven', cls.driven, TOL], ['bank', cls.bank, BANK_CEIL]]) {
-    const ok = c.worst <= lim
+    const at = road.debugSampleAt(k.x, k.z), ok = worst <= TOL
     if (!ok) fail++
-    console.log(`  seed ${seed} ${name.toUpperCase()} ${c.n} points, worst ${(c.worst * 1000).toFixed(2)} mm (limit ${lim * 1000}${name === 'bank' ? ', BUG-343' : ''}) at ${JSON.stringify(c.at)}${ok ? '' : ' — FAIL'}`)
+    console.log(`  KNOWN BUG-343 seed ${seed} (${k.x}, ${k.z}) run ${at.runKey}, ${Math.abs(at.lat).toFixed(1)} m off center: ${(worst * 1000).toFixed(1)} mm${ok ? '' : ' — FAIL'}`)
+  }
+  for (const [name, c] of [['driven', cls.driven], ['bank', cls.bank]]) {
+    const ok = c.worst <= TOL
+    if (!ok) fail++
+    console.log(`  seed ${seed} ${name.toUpperCase()} ${c.n} points, worst ${(c.worst * 1000).toFixed(2)} mm (limit ${TOL * 1000}) at ${JSON.stringify(c.at)}${ok ? '' : ' — FAIL'}`)
   }
   let dr = 0, va = 0, bad = false
   for (const [fam, f] of Object.entries(st)) {
