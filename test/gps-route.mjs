@@ -464,6 +464,7 @@ const seg = (centerline, s0, s1, gradeAt = level) => ({ centerline, gradeAt, s0,
   check('the same road driven backwards: "Wrong way" on both legs', back.some(p => p[0] === 17 && p[1] < -30) && back.some(p => p[0] === 0 && p[1] < -30), `${back.length} up`)
   check('17 m off the road (a shop pad), rolling out against the line: no "Wrong way" yet', drive(steps([-17, -50], [-17, -76])).length === 0)
   check('...and on the road it is up', drive(steps([-4, -50], [-4, -76])).length > 0)
+  check('driven off the wrong way from the line\'s first point: it is up, and stays up', drive(steps([0, -120], [0, -160])).length > 20)
   check('a truck turning round on the road (a paper thrown, 10 m against the line): no "Wrong way"',
     drive([...steps([-3, -50], [-3, -60]), ...steps([-3, -60], [3, -60], 10), ...steps([3, -60], [3, -20])]).length === 0)
   check('among a demolition job\'s targets, driven against its line: no "Wrong way"', drive(steps([0, -40], [0, -100]), () => true).length === 0)

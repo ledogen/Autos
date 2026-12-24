@@ -642,6 +642,10 @@ export class GpsSystem {
 
   _updateWrongWay (route, { s, idx, lat }, car) {
     const f = this._getFwd?.()
+    if (s <= 0) {   // behind the line's first point (driven off the wrong way at the accept): off the road is sideways of it, not back along it
+      const t0 = sampleRoute(route, 0)
+      lat = Math.abs((car.x - route.px[0]) * t0.dz - (car.z - route.pz[0]) * t0.dx)
+    }
     if (!f || this._inArea?.() || route.length - s < 30 || lat > UT_ROAD_M || this._getSpeed?.() < UT_MIN_SPEED) { this._uturn = false; this._utFrom = null; return }   // BUG-332: a parked truck points nowhere in particular
     // FEAT-406: the route's direction UNDER the truck, not 8 m on: a route's own 130-160° junction turn read 8 m ahead points
     // against a truck that is driving it correctly.
