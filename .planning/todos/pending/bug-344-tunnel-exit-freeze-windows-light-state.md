@@ -73,6 +73,22 @@ The Mac cannot show the Direct3D time, so the proof is the count.
 
 The camp row set the fire and the gear directly, not through the camp card. The "before" drive is the 6 minutes only.
 
+### The lost button press (round 2)
+The first fix made the PC's pad test fail: a press on the menu half a second after it came up was never seen. The boot's own prewarm was the
+cause, not the load's sweep. It runs while the menu is already up, and the first fix gave it real work for the states it used to skip: 18 states
+of ~50 programs, each state issued in one frame and then drawn. "Issued" is not free: the next frame waits behind the translation.
+
+There is one sweep now (`_lampSweepStep`), and it is paced by what the driver still has to do:
+- At most 16 programs are out at the driver at once behind a loading screen, 1 on the menu and in play. A frame looks materials up for at most 16 ms or 2 ms.
+- The boot prewarm is gone. The menu is up at once; the sweep has a head start under it and is finished behind the load.
+- Nothing is drawn while a program is unready, so three's reads of the program log and link status never wait. Two things broke that before: the shadow
+  pass's own programs were first asked for in the draw (their key has no fog in it), and an unlit material was left on the program just issued.
+- The menu's world shows once its own lamp states are ready; the menu's truck stage stands until then.
+
+**A machine that needs longer than 15 s.** The 15 s were wall time, and at a sixth of the speed they ran out: the states not reached by then were left to
+play, where each could still freeze it. Now the 15 s only count while nothing moves (no chunk, no model, no program ready), with 120 s in all. If a load does
+give up, the stand-ins stay in the scene and the sweep goes on in play, one program at a time; a light state it has not reached can still freeze play once.
+
 ### Why the counts are not fixed instead
 One fixed count (lights parked at intensity 0) would need the station light in the scene everywhere. That costs 3.1 to 4.1 % GPU per point light
 (FEAT-227, Mac) and DEC-300 rules it out. Keeping only the tails in, dark, by day was built and measured: about 5 % of a world draw
