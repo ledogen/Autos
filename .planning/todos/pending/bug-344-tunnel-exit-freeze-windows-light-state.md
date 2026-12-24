@@ -12,7 +12,7 @@ lane: HX
 # BUG-344: Windows: a 2 to 4 s freeze leaving a tunnel by day with the headlights on
 
 ## Next steps
-Orchestrator: land the branch and bundle it for the PC. The PC runs `node test/autoplay.mjs --lows` and compares the frames over 100 ms.
+Orchestrator: land round 2 and bundle it for the PC. The PC runs its pad test (70 failed on the first fix) and `node test/autoplay.mjs --lows`.
 
 ## Summary
 Leaving a tunnel by day with the headlights on put the scene into a light state no load had compiled, so every material in view got
@@ -89,6 +89,31 @@ There is one sweep now (`_lampSweepStep`), and it is paced by what the driver st
 play, where each could still freeze it. Now the 15 s only count while nothing moves (no chunk, no model, no program ready), with 120 s in all. If a load does
 give up, the stand-ins stay in the scene and the sweep goes on in play, one program at a time; a light state it has not reached can still freeze play once.
 
+The Mac's CPU throttle does not slow the GPU process, and the unfixed base passes the pad test at 6x on it: the PC's own pad test is the proof.
+
+| Mac, headless | Before (b57a8d8df) | After |
+|---|---|---|
+| Menu, first 3 s, 6x throttle: programs in one frame, gaps over 120 ms | 53, 10 | 4, 3 |
+| Menu, first 3 s, unthrottled: programs in one frame, waited for | 57, 26 | 4, 5 |
+| Load, unthrottled, two runs each: programs, waited for, start to live | 476 to 478, 92, 30.4 to 30.5 s | 289, 2, 30.5 to 30.9 s |
+
+### What the PC's runs 3 and 4 still built in play
+| What | Why the load missed it | Now |
+|---|---|---|
+| `Strap` on the tomato pallet, 126 ms | a job's cargo loads when the job is taken, and no loaded model had that kind of material (two-sided, vertex colors) | one stand-in per kind of material the .glbs hold (`MODEL_KINDS`, 10 kinds; gate `light-states` reads the .glbs) |
+| `bed-parcels`, 124 to 158 ms, at every small job again | each job made its own material and threw it away, its programs with it | one material, kept; the bed mat and the liner wear its program |
+| a `ShaderMaterial` in the second frame, 130 ms | the exposure meter's own scene | asked for at boot |
+| a `MeshPhongMaterial` in the scene, up to 233 ms | a terrain chunk wears one of three materials by its distance from the truck, so which are on the ground hangs on where the truck stands; the bore floor and the driveways have a fourth | all of them have a stand-in |
+
+All 188 models and every parcel, by day and by night, spawned in a live game: 161 programs built and 18 waited for without this, 0 and 0 with it. The drive
+(6 min of tutorial, 2 of free roam): 0 and 0.
+
+### The slow frames with 2 ms of main thread
+Not the game, and not the GPU: a timer task of 85 to 152 ms holds the main thread between two frames. It is the test driver's search for a flat campsite, 20 samples
+a turn (autoplay.mjs `chSleepIn`). Every cluster in both runs ends in the driver's own teleport, 0 to 6 s after its last slow frame. The driver was idle in all of them.
+`--lows` books that time to the harness now, so those frames no longer count as the player's. Two spots more are the taillights: they cast no shadow, so
+they redraw no shadow map.
+
 ### Why the counts are not fixed instead
 One fixed count (lights parked at intensity 0) would need the station light in the scene everywhere. That costs 3.1 to 4.1 % GPU per point light
 (FEAT-227, Mac) and DEC-300 rules it out. Keeping only the tails in, dark, by day was built and measured: about 5 % of a world draw
@@ -114,3 +139,4 @@ HUD is up when the frame ends.
 
 ## Log
 - 2026-12-24: fixed in 89c86ffd6; the stand-ins and the depth programs in 7bc403b63, f0e99af8a and fd9fd377c.
+- 2026-12-24: round 2, the paced sweep, the cargo's and the terrain's stand-ins, and the campsite search booked to the harness.
