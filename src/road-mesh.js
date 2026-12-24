@@ -29,6 +29,7 @@ import { CHUNK_SIZE } from './terrain.js'
 import { addWorldVaryings, tdBumpGLSL } from './terrain-detail.js'  // FEAT-05: shared procedural detail
 import { _hexLin } from './terrain-texture.js'   // BUG-112: the terrain palette's hex → rgb
 import { makeMasonryTextures } from './stone-texture.js' // FEAT-40: portal-ring masonry
+import { BORE_SHADE_DEEP } from './road.js'
 import { crownProfile, potholeNoise, padFillDelaunay } from './road-carve.js'
 // roadQuality lives in road-quality.js (Plan 09-06) to break the terrain.js → road-mesh.js →
 // terrain.js circular import that SURF-06 would otherwise create.
@@ -1371,6 +1372,7 @@ export class RoadMeshSystem {
         let uv  = new Float32Array(rings * vpr * 2)
         const CUT = _hexLin(params.terrainCutoutColor ?? 0x757066)   // terrain.js's cut-face color, same convention
         const prof = { gradeY: 0, tx: 1, tz: 0 }, lipProf = { gradeY: 0, tx: 1, tz: 0 }
+        const deep = []   // ring → in the full dark (FEAT-425's plugs)
         let vi = 0, ui = 0
         for (let r = 0; r < rings; r++) {
             const ir = Math.min(inner - 1, Math.max(0, r - nA))
@@ -1386,6 +1388,7 @@ export class RoadMeshSystem {
             // Brightness: 1 at the portals → dark deep inside (BUG-112: RoadSystem.boreShade, the one ramp
             // the ribbon, pads and truck darken by too).
             const shade = road.boreShade(runKey, s)
+            deep.push(shade < BORE_SHADE_DEEP + 0.01)
             // Dirt-apron Y (relative to gradeY) — the _carveDirtY fold at lateral L, minus the drop.
             // Camber from camberProfile, the SAME source the ribbon and the carve read.
             // BUG-221: the lip ring's FLOOR stands on the deck where it lies, the run's profile at s + ext. It took the
@@ -1547,13 +1550,15 @@ export class RoadMeshSystem {
             floor.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4))
             floor.computeVertexNormals()
         }
-        // FEAT-425: a black plug across the tube at each end that is not a mouth (a slice boundary, a node underground). The
-        // lining's material draws it only past the band where content dissolves (boreMaterials above), so the bore ends in the
+        // FEAT-425: a black plug across the tube in the full dark: at each end that is not a mouth (a slice boundary, a node
+        // underground) and where a mouth's daylight ends (a plug in the lit stretch showed a bright rim of lining in front of it).
+        // The lining's material draws it only past the band where content dissolves (boreMaterials above), so the bore ends in the
         // dark wherever the built tiles stop, and never shows the sky through the undrawn inside of the hill.
         // NO INDEX, on purpose: RoadPhysics colliders are built from indexed geometry only, and this must never stop a truck.
         const cpos = []
-        for (const [plug, r] of [[!extA || lipA === R, 0], [!extB || lipB === R, rings - 1]]) {
-            if (!plug) continue
+        for (let r = 0; r < rings; r++) {
+            const end = (r === 0 && (!extA || lipA === R)) || (r === rings - 1 && (!extB || lipB === R))
+            if (!deep[r] || !(end || deep[r - 1] === false || deep[r + 1] === false)) continue
             const at = (k) => { const i = (r * vpr + k) * 3; return [pos[i], pos[i + 1], pos[i + 2]] }
             for (let k = 1; k < vpr - 2; k++) cpos.push(...at(0), ...at(k), ...at(k + 1))
         }

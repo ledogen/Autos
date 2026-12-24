@@ -193,12 +193,16 @@ const NEEDLE = '#f2f0ea'
 // or under DASH_GLOW[0] (the light face is 0.095), 1 at DASH_GLOW[1] (the red is 0.69, the white 0.8; low enough that a thin
 // tick blurred by the mip chain keeps its glow). The key's bare metal is as bright as the markings, so its disc is cut out.
 export const DASH_GLOW = [0.1, 0.35]
+// The faces are painted near-black to be seen at full brightness. Under the cab's own light by day that is a black hole, so the
+// plastic is lifted, as the cabin's colors are (data/vehicle-models.js `cabin`); capped so the key's metal is not lifted past itself.
+const DASH_LIFT = 3.5
 export const DASH_METAL = { u: KEY.cx / W, v: 1 - KEY.cy / H, r: (KEY_FASCIA_R + 1) / H, aspect: W / H }
 /** A lit material's fragment shader, its `map` this cluster: the plastic keeps the scene's light and the tone curve; what glows is drawn as painted. */
 export function dashGlowShader (fs) {
   const M = DASH_METAL, f = (x) => x.toFixed(5)
   return fs.replace('#include <map_fragment>', `#include <map_fragment>
-	vec3 dashLit = diffuseColor.rgb;
+	vec3 dashLit = sampledDiffuseColor.rgb;
+	diffuseColor.rgb = max(dashLit, min(dashLit * ${f(DASH_LIFT)}, vec3(0.4)));
 	float dashK = smoothstep(${f(DASH_GLOW[0])}, ${f(DASH_GLOW[1])}, max(dashLit.r, max(dashLit.g, dashLit.b)))
 		* step(${f(M.r)}, length((vMapUv - vec2(${f(M.u)}, ${f(M.v)})) * vec2(${f(M.aspect)}, 1.0)));`)
     .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\n\tgl_FragColor.rgb = mix(gl_FragColor.rgb, dashLit, dashK);')

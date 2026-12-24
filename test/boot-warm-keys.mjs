@@ -62,7 +62,9 @@ for (const s of SEEDS) {
     if (t?.tube) { tubes++; const k = key(new THREE.Mesh(t.tube, lining)); if (!warm.has(k)) bad.add('tube ' + k) }
     // FEAT-425: a slice ending inside the bore is plugged. The plug has no index, so RoadPhysics makes no collider of it
     // (terrain-physics.js syncTile): the truck drives through; and it draws the lining's warmed program.
-    if (s1 - s0 > 40) {
+    // Only in the full dark, 25 m from a mouth (a plug in the lit stretch showed a bright rim round it).
+    if (rm.buildTunnelTube(runKey, s0, Math.min(s0 + 10, s1), { ...sp, s0, s1 }, P)?.cap && s0 === sp.s0 && road.isMouth(runKey, s0)) bad.add('plug in the lit stretch')
+    if (s1 - s0 > 52) {
       const m = s0 + (s1 - s0) / 2, cap = rm.buildTunnelTube(runKey, m - 10, m, sp, P)?.cap
       if (!cap || cap.index || cap.attributes.color.array.some(c => c)) bad.add('plug missing, indexed or lit')
       else { plugs++; const k = key(new THREE.Mesh(cap, lining)); if (!warm.has(k)) bad.add('plug ' + k) }

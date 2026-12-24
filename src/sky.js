@@ -593,14 +593,14 @@ if (skyGlare.w > 0.5) {
   #endif
   #ifdef BORE_OPEN
   // FEAT-425 (owner, 12-24: "filled in dark so that you don't see the bright sky behind the center of the dark tunnel"):
-  // deep in a tube nothing dissolves onto the sky. It stays solid and goes black over the same band, and the black plug
+  // deep in a tube nothing dissolves onto the sky. It stays solid and goes black before the band (from half way out, so the dark has no edge), and the black plug
   // across the tube (road-mesh.js, BORE_CAP) comes in over it, so past the built edge the bore is simply dark.
   float boreIn = 1.0 - BORE_OPEN;
-  float boreDark = skyEdge.y > skyEdge.x ? smoothstep(skyEdge.x, skyEdge.y, length(fogW.xz)) : 0.0;
+  float fogR = length(fogW.xz), boreDark = skyEdge.y > skyEdge.x ? smoothstep(skyEdge.x * 0.5, skyEdge.x, fogR) : 0.0;
   #ifndef NO_EDGE_K
   edgeK = max(edgeK, boreIn);
   #ifdef BORE_CAP
-  if (BORE_CAP) edgeK = boreDark;
+  if (BORE_CAP) edgeK = smoothstep(skyEdge.x, skyEdge.y, fogR);
   #endif
   #endif
   #endif

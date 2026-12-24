@@ -1,8 +1,9 @@
 // FEAT-425 browser look (rainy-day script, not a gate). From a checkout's root:
-//   tools/chrome-slot.sh node test/feat425-look.mjs --out=<dir> [--root=<other checkout>] [--tag=after] [--only=tunnel,dash,cockpit,truck]
+//   tools/chrome-slot.sh node test/feat425-look.mjs --out=<dir> [--root=<other checkout>] [--tag=after] [--only=tunnel,dash,cockpit,exit,truck]
 // tunnel: a long straight bore by day at Normal, seen from outside its portal, just inside and 60 m inside. --root=<a checkout without
 //   the change> --tag=before gives the other half of the pair.
 // dash: the parked cockpit view at noon, 20:00 and midnight (DEC-864: in the dark only the markings, needles and lit lamps glow).
+// exit: the bore's far mouth coming up out of the dark, 200 to 80 m off, zoomed in (not in the default set).
 // truck: the parked truck from its right side and from behind, by day (not in the default set).
 // cockpit: the driving AI from the same spot in the cockpit view, printing the eye's offset from its mark (cm: right, up, back) each second.
 import { join, dirname, resolve } from 'node:path'
@@ -58,6 +59,15 @@ try {
       await screenshot(client, join(OUT, `${TAG}-tunnel-${name}.png`)); console.log('wrote', name)
     }
     await js('window.__chase()')
+  }
+  if (ONLY.includes('exit')) {
+    await js('window.__fov = window.__cam().fov; true')
+    for (const d of [200, 180, 160, 140, 125, 110, 80]) {
+      const e = pose(best.L - d)
+      await js(`window.__view(${e.x}, ${e.y}, ${e.z}, ${e.yaw}, 0); window.__cam().fov = 12; window.__cam().updateProjectionMatrix()`); await sleep(d === 200 ? 12000 : 4000)
+      await screenshot(client, join(OUT, `${TAG}-exit-${String(d).padStart(3, '0')}m.png`)); console.log('wrote exit', d)
+    }
+    await js('window.__cam().fov = window.__fov; window.__cam().updateProjectionMatrix(); window.__chase()')
   }
   if (ONLY.includes('truck')) {
     const v = JSON.parse(await js('JSON.stringify(window.__vs.position)')), fx = -Math.sin(out.yaw), fz = -Math.cos(out.yaw)
