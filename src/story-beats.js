@@ -3,6 +3,10 @@
 // state that the save carries, and "said" is the dialogue system's seen set (dialogueSeen in the save), so a resume neither
 // loses a main beat nor repeats one. No beat explains anything (DEC-692): a hint is src/hints.js.
 
+import { DOOR, RIDE } from '../data/dialogue.js'
+import { CALL } from '../data/tutorial.js'
+import { rngFor } from './requisition.js'
+
 export const BEAT = { roadM: 1200, roadMinM: 500, campM: 80, bigOrder: 75 }   // [DEFAULT] m to the camp; $ of one checkout
 
 /** The run's next main beat, or null, one at a time. `s`: { missions, day, hour, deedsMet, oneShort (a whole deed or less to go), half (half of the deeds), bossTaken, bossLive, campM (m,
@@ -36,4 +40,37 @@ export function shopBeat (lines, spend, has) {
         ['beat-bigorder', spend >= BEAT.bigOrder], ['beat-order', true], ['beat-order2', true],
     ]) if (when && !has(key)) return key
     return null
+}
+
+const TIMED = new Set(['delivery', 'fragile', 'demolition', 'papers'])   // the families whose letter is the clock's (haul and freight count the load)
+/** How a hand-over went: 'rough' (the load), else 'late' (a C or a D on the clock), else 'good'. `r`: { letter, dockPct, aboard,
+ *  loaded, line, meanAccuracy }, a job's or a paper round's result, or { letter } at a stop part-way. */
+export function doorMood (family, r) {
+    if (r.line && !r.line.delivered) return 'late'   // the camp did not count it
+    if (r.dockPct > 0 || r.aboard < r.loaded || r.meanAccuracy < 0.5) return 'rough'
+    return TIMED.has(family) && !r.line && 'CD'.includes(r.letter) ? 'late' : 'good'
+}
+
+/** FEAT-400 (finding 8): what the person at the door says, or null (mom's house: DEC-714).
+ *  Seeded on the job and the stop (`id`, `leg`): the same hand-over always says the same line, unless it is `last`, the one said
+ *  just before, and then the next in the pool. `type`: the place's POI type, null at a roadside spot. Returns { who, text },
+ *  who null unless the place has a cast of its own. */
+export function doorLine ({ id, leg = 0, type = null, family, thingId = null, passenger = false, fetch = false, mood }, last = null) {
+    if (type === 'momsHouse') return null
+    const cast = DOOR.cast[type], row = cast ?? DOOR.kind[passenger ? 'ride' : fetch ? 'fetch' : DOOR.kind[thingId] ? thingId : family]
+    const at = row === DOOR.kind.delivery && mood === 'good' ? DOOR.place[type ?? 'roadside'] : null
+    const pool = [...(row?.[mood] ?? row?.good ?? []), ...(at ? [at, at] : [])]   // the place's own line at double weight
+    if (!pool.length) return null
+    const i = Math.floor(rngFor(`door:${id}:${leg}`)() * pool.length)
+    return { who: cast?.who ?? null, text: [...pool.slice(i), ...pool].find(t => t !== last) ?? pool[i] }
+}
+
+export const RIDE_AT = [0.12, 0.4, 0.66]   // [DEFAULT] of the way there: a passenger's three lines
+/** A passenger's line that is due, or null: { key, text }. The last mark passed only, so a wait behind another card never brings
+ *  two in a row; and only while the road left holds it (DEC-804), `runS(text)` being its reading time. */
+export function rideLine (id, goneM, leftM, runS, has) {
+    const i = RIDE_AT.findLastIndex(f => goneM >= f * (goneM + leftM)), key = `ride:${id}:${i}`
+    if (i < 0 || has(key)) return null
+    const text = RIDE[Math.floor(rngFor(`ride:${id}`)() * RIDE.length)][i]
+    return leftM >= runS(text) * CALL.kmh / 3.6 + CALL.spareM ? { key, text } : null
 }

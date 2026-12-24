@@ -362,6 +362,82 @@ export const BEATS = {
     'beat-tow': [{ live: true, text: `At least its in one piece.` }],   // owner
 }
 
+// ── FEAT-400 (finding 8): what the person at the door says ──────────────────────────────────────
+// One line per hand-over, on the result card or the "next stop" message; src/story-beats.js doorLine picks it. Full sentences, no
+// jokes that need context (DEC-714). [DEFAULT], a lane's drafts of 2026-12-23, the owner's to edit. good: on time and whole ·
+// late: a C or a D on the clock · rough: a fragile load docked, a haul short, papers thrown wide. No row for mom's house:
+// DEC-714 lets her speak only when you sleep there, so her door is silent until the owner says otherwise.
+export const DOOR = {
+    /** Whoever is always at a place (data/people.js AT_POI, and Larry): their own lines, whatever the job. */
+    cast: {
+        larrysHouse: { who: 'Uncle Larry',
+            good: [`Look at you, kiddo! I barely had time to put my boots on.`, `Nice driving, sport. I might just have to take the credit.`, `Right to my door! You're a natural.`],
+            late: [`You took the scenic route, huh? I always do.`, `There you are, kiddo. I was about to come looking.`],
+            rough: [`It got a little banged up, huh? It happens to the best of us.`] },
+        expeditionCamp: { who: 'The camp foreman',
+            good: [`That's one less thing for me to worry about. Thank you, driver.`, `We needed that. You drive like you know the road.`],
+            late: [`That doesn't get us there. I still need it done, driver.`],
+            rough: [`You lost some on the way. We'll make do with what's left.`] },
+        foodVendor: { who: 'The manager',
+            good: [`You again? Fine. Put it by the back door.`, `You're on time. Where was this when you worked for me?`],
+            late: [`You're late. Some things never change.`],
+            rough: [`It's banged up, and it's from you. Why am I not surprised?`] },
+    },
+    /** Everyone else, by what the job was: a thing's own row, else its family's. */
+    kind: {
+        takeout: {
+            good: [`It's still hot! You're my new favorite person.`, `I could smell it coming up the road.`, `You're just in time. I was about to eat the napkins.`],
+            late: [`It's gone a little cold, but I'm hungry enough.`, `I was starting to think you ate it.`] },
+        delivery: {
+            good: [`That was quick! Thank you.`, `You're a lifesaver. Thank you.`, `That's the one. You just saved me a drive.`],
+            late: [`There it is. I was starting to wonder about you.`, `You made it. I'd almost given up for today.`, `Better late than never, I guess.`] },
+        fragile: {
+            good: [`It's all in one piece! I was holding my breath.`, `You must have gone easy on the bumps. Thank you.`],
+            late: [`You took your time, and it's in one piece. I'll take that.`],
+            rough: [`Well, most of it made it.`, `It was in better shape when it left, wasn't it?`] },
+        freight: { good: [`Set it down right here. I'll take it from there.`, `It's all here. That truck of yours earned its keep.`] },
+        haul: {
+            good: [`It's all here! That'll keep the stove going.`, `You didn't lose a single piece. I counted.`],
+            rough: [`I was told there'd be a little more than that.`, `Some of it's still out on the road, isn't it?`] },
+        demolition: {   // a neighbor: the giver is not at the site
+            good: [`I came out just to watch that.`, `Good riddance. That stretch looks better already.`],
+            late: [`That took a while, but they're gone.`] },
+        papers: {   // the last house
+            good: [`There's my paper! Tell Larry thanks.`, `That's the last one, isn't it? Tell Larry I said hi.`],
+            late: [`I almost gave up and read yesterday's again.`],
+            rough: [`I'll find it. It's in the bushes somewhere.`] },
+        fetch: {   // back at the giver's
+            good: [`You came back! I owe you one.`, `That was fast. I'd barely sat down.`],
+            late: [`You came back. I was starting to worry.`] },
+        ride: {   // the passenger, getting out
+            good: [`This is me. Thanks for the lift, and for the company.`, `You got me here quicker than a tow truck would. Thanks.`],
+            late: [`We got here. That's all I asked for.`] },
+    },
+    /** A courier's thanks where it was brought, beside the family's own; `roadside`: a drop with no place on the map. */
+    place: {
+        generalStore: `Put it on the counter. I'll find room for it.`,
+        autoShop: `Set it on the bench. I'll get to it next.`,
+        gasStation: `Thanks. Now I don't have to close up and go get it.`,
+        workSite: `Drop it over there. We were waiting on this.`,
+        residence: `Thanks! I'd invite you in, but the place is a mess.`,
+        farm: `Thanks for coming all the way out here. Not many do.`,
+        office: `Leave it at the front desk. Somebody will sign for it.`,
+        school: `The kids are going to be glad to see this.`,
+        doctor: `Thank you. That's one less thing for the nurse to chase.`,
+        firewoodYard: `Set it down by the splitter. Watch your step.`,
+        tackleShop: `You're not here to fish? That's a shame. Thanks, though.`,
+        roadside: `You found it! Everybody drives right past this spot.`,
+    },
+}
+
+/** FEAT-400 (finding 8): a stranded driver's three lines on the way to the shop, in the cab, so no ring (DEC-354). One set a
+ *  ride. True of any of them: the car quit and was left on the shoulder. [DEFAULT], as DOOR. */
+export const RIDE = [
+    [`You're the first truck I've seen all day.`, `You drive this thing every day? I can feel every bump.`, `I should have had that noise looked at weeks ago. I just turned up the radio.`],
+    [`She made a noise, then a worse noise, and then no noise at all.`, `I walked around her twice. I don't know what I was looking for.`, `If they tell me it's the engine, I might just leave her there.`],
+    [`I'm glad you came along. I didn't want to spend the night out there.`, `You know these roads pretty well. I'd be lost by now.`, `I hope they can fix her. I really don't want to walk home.`],
+]
+
 /** FEAT-400: the expedition camp to a driver short of its deeds: the number, and where they are going. [DEFAULT]. {deeds}: ECONOMY_PARAMS.campDeeds. */
 export const CAMP_GATE = `{deeds} good deeds and you're in.<br>the expedition is opening a new route past the end of this road`
 

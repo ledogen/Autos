@@ -634,7 +634,7 @@ export const GIVER_LINES = {
         axe: ["There's a whole lot of wood waiting on this axe."],
         shovel: ["There's a ditch out there that won't dig itself."],
         jerryCan: ["Careful with it, it's full right up to the cap."],
-        motoristRide: ['She just quit on me. I can talk or be quiet, your pick.'],
+        motoristRide: ['She just quit on me. I can tell you all about it on the way.'],
         muffler: ['You can hear that truck coming from two miles off.'],
         wheelBearings: ["If it sounds like an airplane, it's the bearings."],
         driveShaft: ["It's been sitting up on blocks for a week waiting on this."],

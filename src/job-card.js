@@ -173,5 +173,10 @@ export function _upgradeRows (row) {
   return ups.map((id, i) => row(i ? '' : 'truck', PARTS[id].name + (n[id] > 1 ? ` ×${n[id]}` : ''), !i)).join('')
 }
 
+/** FEAT-400 (finding 8): the person at the door, over a result card's figures: `d` = { who, sex, text } (src/story-beats.js doorLine), or
+ *  null. Nobody named (a roadside drop): the words alone. */
+export const _doorRow = (d) => !d ? '' : `<div class="jc-door">${d.who ? `<img class="dlg-icon" alt="" src="${portraitUrl(d.who, d.sex)}">` : ''}`
+  + `<div><div class="jc-flavor">&ldquo;${_esc(d.text)}&rdquo;</div>${d.who ? `<b>${_esc(d.who)}</b>` : ''}</div></div>`
+
 /** FEAT-405 (DEC-768): the rank as the scroller's own coloured cell, ahead of the time on a result card. */
 export const _rankChip = (letter) => RANK_COLOR[letter] ? `<span class="mp-big mp-rank" style="background:${RANK_COLOR[letter]}">${letter}</span> &nbsp;` : ''

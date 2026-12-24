@@ -119,7 +119,7 @@ export function _renderDialogue () {
     if (card.call === 'ring' || card.rings) playRing(); else if (card.call === 'click') playPhoneShut()   // FEAT-288 P7
     const cue = soundCue(card.text)   // DEC-354's <click>: a stage direction, not a line (the panel's dlg-cue hides the name)
     panel.classList.toggle('dlg-cue', !!cue)
-    document.getElementById('dlg-face').src = portraitUrl(card.speaker)   // DEC-832; a cue hides it with the name
+    document.getElementById('dlg-face').src = portraitUrl(card.speaker, card.sex)   // DEC-832; a cue hides it with the name
     tx.innerHTML = cue ? `<i class="dlg-cue">${cue}</i>` : card.text
     // FEAT-125: a key a card names reads the pad's button while the pad drives — the prompts' keycap(). Only keys the
     // pad has ONE button for: A / D (the stick steers) and F (the stick aims, RB throws) need the card's own pad words,

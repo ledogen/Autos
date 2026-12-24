@@ -395,6 +395,39 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/\n  _beatTick\(\)[^\n]*\n  _pumpTut\(\)/.test(m) && /dialogueSeen: dialogueSystem\.seen\(\)/.test(m), 'main.js: the beats run on the HUD poll and what was said is in the save')
   ok(/if \(dialogueSystem\.current\(\)\?\.live && serviceScreen\.isOpen\) return/.test(m), 'main.js: Enter stays the shop screen\'s under a shopkeeper\'s card') }
 
+// 10. FEAT-400 (findings 2 and 8): the person at the door, the passenger in the cab.
+{ const { doorLine, doorMood, rideLine, RIDE_AT } = await import('../src/story-beats.js')
+  const { THINGS, REQUISITION, SOURCES } = await import('../data/offers.js')
+  const { AT_POI } = await import('../data/people.js')
+  const types = [...new Set([...Object.keys(SOURCES), null])].filter(t => t !== 'strandedMotorist'), silent = []
+  for (const t of [...THINGS, ...REQUISITION]) for (const mood of ['good', 'late', 'rough']) for (const type of t.passenger || t.family === 'papers' ? [null] : types) for (const fetch of t.fetchBy ? [true, false] : [false])
+    if (!doorLine({ id: 'x', type, family: t.family, thingId: t.id, passenger: t.passenger, fetch, mood })?.text) silent.push(`${t.id} ${mood} ${type}`)
+  ok(!silent.length, `door: every job kind in data/offers.js has a line, however it went (${silent.slice(0, 3)})`)
+  const job = { family: 'delivery', thingId: 'note', type: 'residence', mood: 'good' }
+  let last = null, twice = 0; const said = new Set()
+  for (let i = 0; i < 400; i++) { const o = { ...job, id: `p#0#${i}`, leg: i % 3, mood: i % 5 ? 'good' : 'late' }, d = doorLine(o, last)
+    if (d.text === last || doorLine(o, last).text !== d.text) twice++; last = d.text; said.add(last) }
+  ok(!twice && said.size === 7, `door: the same hand-over says the same line, never the one before it, and all ${said.size} are heard`)
+  ok(doorLine({ ...job, type: 'momsHouse' }) === null, "door: nobody speaks at mom's (DEC-714)")
+  for (const [type, c] of Object.entries(DLG.DOOR.cast)) ok(c.good && c.late && c.rough && (type === 'larrysHouse' || AT_POI[type][0].name === c.who), `door: ${c.who} answers at his own place, every way it can go`)
+  const lines = [...Object.values(DLG.DOOR.cast), ...Object.values(DLG.DOOR.kind)].flatMap(r => ['good', 'late', 'rough'].flatMap(m => r[m] ?? [])).concat(Object.values(DLG.DOOR.place))
+  ok(new Set(lines).size === lines.length && lines.every(l => /[.!?]$/.test(l) && l.split(' ').length <= 14 && !/[<&]/.test(l)), `door: ${lines.length} lines, no two the same, one breath each`)
+  ok(doorMood('delivery', { letter: 'B' }) === 'good' && doorMood('delivery', { letter: 'C' }) === 'late' && doorMood('freight', { letter: 'D' }) === 'good'
+    && doorMood('fragile', { letter: 'S', dockPct: 10 }) === 'rough' && doorMood('haul', { letter: 'A', aboard: 11, loaded: 12 }) === 'rough' && doorMood('haul', { letter: 'D', aboard: 12, loaded: 12 }) === 'good'
+    && doorMood('papers', { letter: 'S', meanAccuracy: 0.3 }) === 'rough' && doorMood('delivery', { letter: 'D', line: { delivered: false } }) === 'late', 'door: late is the clock, rough is the load')
+  // a ride driven at 10 Hz, at two paces: three lines, in order, spaced, over before the stop; a resume repeats none; a short one says less
+  const ride = (m, kmh, seen = []) => { const d = new DialogueSystem(DLG.PHONE), got = []; d.restoreSeen(seen); let end = null
+    for (let t = 0, x = 0; x < m; t += 0.1, x += kmh / 36) {
+      const l = d.active ? null : rideLine('m#0#1', x, m - x, s => d.runS([{ live: true, text: s }]), k => d.has(k))
+      if (l) { d.play(l.key, [{ speaker: 'Dan Black', live: true, text: l.text }]); got.push([l.text, t]) }
+      if (d.active) { d.tickLive(t); if (!d.active) end = m - x } }
+    return { got, end, seen: d.seen() } }
+  for (const kmh of [40, 90]) { const r = ride(2600, kmh)
+    ok(r.got.length === RIDE_AT.length && DLG.RIDE.some(s => s.join() === r.got.map(g => g[0]).join()) && r.got.every((g, i) => !i || g[1] - r.got[i - 1][1] > 15) && r.end >= 170, `ride: at ${kmh} km/h all three lines, spaced, over ${r.end?.toFixed(0)} m before the stop`)
+    ok(!ride(2600, kmh, r.seen).got.length, `ride: at ${kmh} km/h a resume says none again`) }
+  ok(ride(250, 60).got.length === 0 && !/your pick/.test(readFileSync(new URL('../data/offers.js', import.meta.url), 'utf8')), 'ride: a hop says nothing, and nobody offers a pick there is not')
+  ok(/!_beatsOn\(\) \|\| missionSystem\.state !== 'running'[^\n]*dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked \|\| _winOpen\(\)/.test(mainSrc), 'main.js: a passenger never talks over a card, a menu or a result') }
+
 // 8. EVERY STOP RESUMES. A card plays once, so a save taken at one (or R, or a screen closed) can bring its stop back with the
 //    card gone. Two rules hold that: a lesson still waiting for its action is saved as not heard (dialogue.js seen), and the
 //    step with no card up allows the locked action its stop still needs (betweenFor). Quitting in the camp lesson and at the

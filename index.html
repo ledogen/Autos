@@ -1402,6 +1402,8 @@
       box-shadow: inset 0 var(--r-dr-gap) 0 var(--r-paper), inset 0 calc(var(--r-dr-gap) + 1px) 0 var(--r-ink); }   /* the double rule: 3 px ink, --r-dr-gap paper, 1 px ink (DEC-566 halved the gap, 3 to 1.5 px) */
     .jc-face { float: left; margin: 0 14px 8px 0; }   /* DEC-832: the giver, .dlg-icon's box beside their words */
     .jc-table { clear: left; }
+    .jc-door { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--r-rule); }   /* FEAT-400: who took it, over the result */
+    .jc-door .jc-flavor { margin-bottom: 2px; }
     .jc-flavor { margin-bottom: 8px; font-size: 14px; font-style: italic; color: var(--r-dim); }
     .jc-sentence { margin-bottom: 10px; font-size: 16px; }
     .jc-sentence b, .jc-v { font-weight: 800; }
