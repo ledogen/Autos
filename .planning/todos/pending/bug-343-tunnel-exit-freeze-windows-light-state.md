@@ -69,6 +69,7 @@ The Mac cannot show the Direct3D time, so the proof is the count.
 | Tunnel in, through, out × day, night × 3 headlight modes × coasting, braking, reversing; a fire by the station | 301 / 56 / 24 | 0 / 0 / 0 |
 | Camp: fire and all the gear, day and night | 302 / 38 / 25 (55 issued in one frame) | 0 / 0 / 0 |
 | 41 places by day and by night: every POI type and the 17 places the PC built late programs | not run | 0 / 0 / 0 |
+| The hood and cockpit views, first look | 10 waited for, 1 a frame | 0 / 0 / 0 |
 
 The camp row set the fire and the gear directly, not through the camp card. The "before" drive is the 6 minutes only.
 
