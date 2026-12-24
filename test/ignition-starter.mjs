@@ -234,7 +234,7 @@ console.log('\n── 8. bump start (FEAT-258): already turning above ignitionBu
 
 // 9. FEAT-364: the cluster's warning lamps show the real fault in EVERY key position (the key off no longer
 // blanks them); BRAKE and CHECK ENGINE keep their momentary bulb check at START only.
-console.log('\n── 9. cluster lamps by key position (FEAT-364) ─')
+console.log('\n── 9. cluster lamps by key position (FEAT-364) + the gear (DEC-862) ─')
 {
   // The lamp senders are plain fields, so a canvas that swallows every call is enough to build the cluster.
   const ctx = new Proxy(function () {}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 8 }) : ctx), apply: () => ctx, set: () => true })
@@ -251,7 +251,40 @@ console.log('\n── 9. cluster lamps by key position (FEAT-364) ─')
     check(lamps().join() === [false, false, bulb, bulb, false].join(), `${pos}: no fault, ${bulb ? 'BRAKE+CE bulb check only' : 'all dark'}`)
     cl.setLowFuel(true); cl.setFlat(true); cl.setParkBrake(true); cl.setCheckEngine(true); cl.setOverheat(true)
     check(lamps().every(Boolean), `${pos}: every fault lights its lamp`)
+    const drawn = []   // DEC-862: the gear is drawn in every key position, a manual's and an automatic's
+    const rec = new Proxy({}, { get: (_, k) => k === 'fillText' ? (s) => drawn.push(s) : () => {}, set: () => true })
+    for (const g of ['R', 'N', '5', 'D3']) { cl.setGear(g); cl._drawGear(rec) }
+    check(drawn.join() === 'R,N,5,D3', `${pos}: the gear shows (${drawn.join(' ')})`)
   }
+}
+
+// 10. DEC-864: what of the cluster glows on the cockpit's dash. Every solid color the cluster paints, through the shader's own
+// thresholds: the markings, needles, gear and lit lamps glow, the plastic and the unlit lenses do not.
+console.log('\n── 10. the dash cluster at night (DEC-864) ─')
+{
+  const { GaugeCluster, DASH_GLOW, DASH_METAL, dashGlowShader } = await import('../src/cluster.js')
+  const used = new Set()
+  const ctx = new Proxy(function () {}, { apply: () => ctx, get: (t, k) => (k === 'measureText' ? () => ({ width: 8 }) : ctx),
+    set: (t, k, v) => { if ((k === 'fillStyle' || k === 'strokeStyle') && typeof v === 'string' && v[0] === '#') used.add(v); return true } })
+  const canvas = () => ({ style: {}, getContext: () => ctx, addEventListener () {} })
+  globalThis.document = { createElement: canvas }
+  const cl = new GaugeCluster(canvas())
+  for (const on of [false, true]) {
+    cl.setLowFuel(on); cl.setFlat(on); cl.setParkBrake(on); cl.setCheckEngine(on); cl.setOverheat(on)
+    for (const [mode, dead] of [[0, false], [1, false], [2, false], [1, true]]) for (const g of ['R', '3']) { cl.setHeadlights(mode, dead); cl.setGear(g); cl.update(0.02, 9, 2000) }
+  }
+  const glow = (hex) => {
+    const L = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+    const t = Math.max(0, Math.min(1, (Math.max(...L) - DASH_GLOW[0]) / (DASH_GLOW[1] - DASH_GLOW[0])))
+    return t * t * (3 - 2 * t)
+  }
+  const lit = [...used].filter((c) => glow(c) === 1).sort(), dark = [...used].filter((c) => glow(c) === 0)
+  check(lit.join() === ['#3d84ff', '#3fd45e', '#d8402c', '#e8e6e0', '#e8e8e0', '#f2f0ea', '#ff3a26', '#ff9a1f'].join(), `glow: the white, the red, needles, gear, lit lamps (${lit.join(' ')})`)
+  check(lit.length + dark.length === used.size && dark.includes('#575049') && dark.includes('#1a1613'), `${dark.length} plastic, face and unlit-lens colors do not, none in between`)
+  const { ShaderLib } = await import('three')
+  const fs = dashGlowShader(ShaderLib.standard.fragmentShader)
+  check(fs.includes('float dashK') && fs.indexOf('mix(gl_FragColor.rgb, dashLit') > fs.indexOf('<tonemapping_fragment>'), 'the shader hooks are in place')
+  check(DASH_METAL.u > 0.5 && DASH_METAL.u < 1 && DASH_METAL.v > 0 && DASH_METAL.v < 0.5, 'the key metal cut-out sits bottom right')
 }
 
 console.log(`\n${'═'.repeat(64)}`)

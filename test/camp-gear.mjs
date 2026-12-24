@@ -117,7 +117,7 @@ check('the fire and its kit clear the bed, the tent and the shade', hits.length 
   katie.traverse(o => { if (o.isMesh) { tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; paints.add(o.material.color.toArray().map(v => v.toFixed(3)).join()) } })
   const m = mergeFigure(katie), geo = m.children[0].geometry, c = geo.attributes.color, got = new Set()
   for (let i = 0; i < c.count; i++) got.add([c.getX(i), c.getY(i), c.getZ(i)].map(v => v.toFixed(3)).join())
-  check('a figure is one mesh, every triangle and color kept', m.children.length === 1 && geo.attributes.position.count / 3 === tris && got.size === paints.size,
+  check('a figure is one mesh from afar, every triangle and color kept', m.children.filter(o => o.isMesh).length === 1 && geo.attributes.position.count / 3 === tris && got.size === paints.size,
     `${m.children.length} meshes, ${geo.attributes.position.count / 3} of ${tris} triangles, ${got.size} of ${paints.size} colors`)
 }
 // The bed lies inside the tent (the tent's own box, not its guy lines).

@@ -15,10 +15,10 @@ export const freePort = () => new Promise(r => { const s = createServer().listen
 export const until = async (fn, ms, every = 200) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await fn().catch(() => null); if (v) return v; await sleep(every) } return null }
 export const git = (dir, ...a) => { try { return execFileSync('git', ['-C', dir, ...a]).toString().trim() } catch { return '?' } }
 
-/** Vite on `dir` at a free port; resolves { port, proc } once it serves, null if it never does (20 s). */
-export async function startVite (dir) {
+/** Vite on `dir` at a free port (`preview`: its built dist/ instead of the dev server); resolves { port, proc } once it serves, null if it never does (20 s). */
+export async function startVite (dir, preview = false) {
   const port = await freePort()
-  const proc = spawn(process.execPath, [join(dir, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort'], { cwd: dir, stdio: 'ignore' })
+  const proc = spawn(process.execPath, [join(dir, 'node_modules/vite/bin/vite.js'), ...(preview ? ['preview'] : []), '--port', String(port), '--strictPort'], { cwd: dir, stdio: 'ignore' })
   if (!await until(() => fetch(`http://localhost:${port}/`).then(r => r.ok), 20000)) { try { proc.kill() } catch {} return null }
   return { port, proc }
 }

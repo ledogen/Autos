@@ -562,7 +562,7 @@ heavy-duty spring is not "+10 suspension", it is a spring that takes longer to s
 **Tires.** Wear = slip velocity × time (**dominant**) + cornering force × time (minor). Effect is a
 straight reduction of that tire's friction coefficient, which requires **per-tire μ** — the physics
 today reads one global `frictionCoeff` (`src/tire.js`), so the per-wheel scale chain has to be
-introduced. The friction loss is **larger on dirt than on pavement**. Punctures become possible
+introduced. The friction loss is **larger on dirt than on pavement** (DEC-880, 2026-12-24: the other way round on gravel and dirt roads). Punctures become possible
 below ~30–50% condition and are triggered by the **same high suspension displacement rate signal
 the dampers read** — one signal, two consumers. Existing DESIGN.md rules on puncture probability
 and roadside self-change are unchanged.

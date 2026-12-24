@@ -1,6 +1,6 @@
 ---
 id: DEC-650
-status: standing
+status: superseded
 decided: 2026-12-07
 area: ui
 governs: FEAT-342, src/job-card.js, accepted stamp

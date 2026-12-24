@@ -160,10 +160,10 @@ const fragileOf = (thing) => thing.family === 'fragile'
 
 /** DEC-848: under a fragile job's tier on the offer card, when the job offers a deed at all. [DEFAULT] */
 export const DEED_CARE = '+ care counts toward the deed'
-/** DEC-821 (owner's sketch): what moves the pay, under the range. */
-export const PAY_UP = '+ + speed', PAY_DOWN = '− − damage'
-/** FEAT-400: a demolition's own lines (DEC-403): the base is a share a target; the tip's clock runs from the first target down to the last (DEC-827). PLACEHOLDER words. */
-export const PAY_SITE = ['+ base per target', '+ + speed: clock starts at first hit']
+/** DEC-872 (owner: "the pay range and then to the right it says plus speed tip"; fragile "plus speed tip minus damage in line with the cost"): what moves the pay, right of the range. */
+export const PAY_UP = '+ speed tip', PAY_DOWN = '− damage'
+/** FEAT-400: a demolition's own line under its range (DEC-403): the base is a share a target; the tip's clock runs from the first target down to the last (DEC-827). PLACEHOLDER words. */
+export const PAY_SITE = '+ base per target, clock starts at first hit'
 
 /** "S only" / "A or better" — how a card states a rank gate. */
 export function gateText (gate) { return gate === 'S' ? 'S only' : `${gate} or better` }
@@ -1125,28 +1125,31 @@ export class OfferBoard {
         const tipMult = (sp.load && !sp.fragile ? FREIGHT_TIP_MULT : 1) * (sp.tipMult ?? 1)   // FEAT-142 Big tipper
         const range = sp.pay ? { base: sp.pay.D, min: sp.pay.D, max: sp.pay.S } : par > 0 ? payRange(par, payTier, sp.payMult, tipMult, lines) : null   // FEAT-395: the tutorial's fixed pay
         const money = (v) => `$${formatMoney(v)}`
-        // R-20 (owner, 2026-10-24): the range and what moves it. DEC-821 (owner, 2026-12-22): "show the pay range, then say
-        // plus plus speed and a minus minus damage underneath the range" — `effects`, one line each. A haul reads as a trade: "Bundle costs $0.25 · sells for $0.50 – $1.00 by speed".
+        // R-20 (owner, 2026-10-24): the range and what moves it, on its line (DEC-872) — `moves`; `effects` go under a row, one line
+        // each. A haul reads as a trade: "Bundle costs $0.25 · sells for $0.50 – $1.00 + speed tip".
         const payRow = !range ? null
-            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed`,
+            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)}`, moves: [PAY_UP],
                 live: `${money(range.base)} – ${money(range.max)} a bundle` }   // the job block's one line (main.js _updateJobBlock)
-            : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}`, effects: PAY_SITE }
-            : { label: 'Pays', value: `${money(range.min)} – ${money(range.max)}`, effects: lines ? [PAY_UP, PAY_DOWN] : [PAY_UP] }
+            : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}`, moves: [PAY_UP], effects: [PAY_SITE] }
+            : { label: 'Pays', value: `${money(range.min)} – ${money(range.max)}`, moves: lines ? [PAY_UP, PAY_DOWN] : [PAY_UP] }
         // FEAT-359 (owner, 2026-12-03): the map card's body is four lines in one order — distance (set larger),
         // the facts (haul: bundles, cost, profit; the rest: what is carried and what it pays), the clocks, the deed.
         // `dist` / `facts` / `times` / `deed` are those lines; a haul's money is per bundle (the load is picked at the yard).
         const dist = route?.distance > 0 ? formatDistance(route.distance) : null
         const facts = []
-        const payRng = range && `${money(range.min)}-${money(range.max)}`
+        const plus = payRow ? ` ${payRow.moves.join(' ')}` : ''
+        const payRng = range && `${money(range.min)}-${money(range.max)}${plus}`   // DEC-872: on its own line, a line holds ~46 characters
         if (sp.stock) {
             const cost = stockPrice(par, payTier, sp.payMult)
-            facts.push([`${sp.stock} bundles`, `cost: ${money(cost)}`, range && `profit: ${money(range.base - cost)}-${money(range.max - cost)}`].filter(Boolean).join(' · '))
+            facts.push(`${sp.stock} bundles · cost: ${money(cost)}`)
+            if (range) facts.push(`profit: ${money(range.base - cost)}-${money(range.max - cost)}${plus}`)
         } else {
             // FEAT-65: a demolition job carries nothing; the count rides the sentence (FEAT-256) and this line.
             facts.push([sp.fragile?.tierName,
-                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : formatMass(sp.massKg),
-                payRng ? `pays: ${payRng}` : sp.family === 'papers' ? 'planning the route…' : null].filter(Boolean).join(' · '))
-            if (payRow?.effects) facts.push(sp.targets ? PAY_SITE[1] : payRow.effects.join(' · '))   // DEC-821: the same words under the map card's range (a line holds ~46 characters: a site's clock alone)
+                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : formatMass(sp.massKg)].filter(Boolean).join(' · '))
+            if (payRng) facts.push(`pays: ${payRng}`)
+            else if (sp.family === 'papers') facts.push('planning the route…')
+            if (sp.targets && range) facts.push(PAY_SITE.slice(2))
         }
         // The clocks ride their OWN line (BUG-162: a haul shows both). A never-expiring offer (Larry's) shows no
         // board timer (owner, 2026-10-07). R-10: the board clock is how long the offer stays POSTED; the other is the

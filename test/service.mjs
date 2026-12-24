@@ -493,11 +493,13 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     svc.discard(); keyed.grant('emergencyGas')
     check('…and works again once the cart is empty', keyed.useQuick(runInventory.quick.indexOf('emergencyGas')) && gal === 2)
     // F7: the condition screen's roadside work is not offered over a cart, whose discard would undo it and keep its hours.
-    const shown = (cart) => {
-        const el = {}, fake = { _tabs: [], parts: [], onSwap: () => {}, spare: () => true, workOk: () => !cart, _job: null, screen: { querySelector: (q) => (el[q] ??= { style: {} }) } }
+    const shown = (cart, flat = false) => {
+        const el = {}, fake = { model: { flat: [flat] }, _urge: DamageScreen.prototype._urge, _tabs: [], parts: [], onSwap: () => {}, spare: () => true, workOk: () => !cart, _job: null, screen: { querySelector: (q) => (el[q] ??= { style: {}, on: [], classList: { toggle: (c, on) => { el[q].on = on ? [c] : [] } }, toggleAttribute (a, on) { this[a] = on } }) } }
         DamageScreen.prototype._setTab.call(fake, 0, false)
+        if (flat) return el['.ds-spare'].on.join() + '|' + el['.ds-spare']['data-primary']
         return el['.ds-swap'].style.display + '|' + el['.ds-spare'].style.display
     }
+    check('FEAT-424 (DEC-858): a flat and a spare aboard: "Fit the spare" stands out and takes the cursor; not over a cart', shown(false, true) === 'ds-urge|true' && shown(true, true) === '|false')
     check('F7: "Swap two wheels" and "Fit the spare" hide over an unpaid cart', shown(false) === '|' && shown(true) === 'none|none'
         && main.includes('damageScreen.workOk = () => !serviceCenter.cart.length'))
 }
@@ -553,6 +555,9 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('fit row: a part already fitted, with no wear to compare: you have this', text('camsMod', 0.65) === 'You have this.', text('camsMod', 0.65))
     check('fit row: the same springs, less worn than the fitted: a replacement', text('springsSport', 0.9).includes('You have this. This one is less worn.'), text('springsSport', 0.9))
     check('fit row: the same springs, more worn: you have this', /You have this\.(?! This)/.test(text('springsSport', 0.4)), text('springsSport', 0.4))
+    v.service.cart = [{ fits: ['springsFront', 'springsRear'] }]
+    check('fit row: in the cart, not paid for: it says so, and nothing of the truck', text('springsSport', 0.9) === 'This is in your cart.', text('springsSport', 0.9))
+    v.service.cart = []
     fitted.springsRear = 'springsHD'
     check('fit row: on one axle only, it names the axle', text('springsSport', 0.4).includes('You have this on the front.'), text('springsSport', 0.4))
     check('fit row: a part that is not on the truck says nothing of it', !text('dampersHD', 1).includes('You have') && haveLine(['a'], [], () => true) === '')

@@ -348,8 +348,8 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('a demolition card names its count in the sentence, no smash line (FEAT-256), states no deed line (DEC-822) and the gate as a time letter (FEAT-267), its time limit is par × 2.25, and its pay line says the base is paid per target, the tip on time (DEC-403)',
         /needs \d+ /.test(card?.sentence.map(x => x.t).join('')) && !/\{n\}/.test(card?.sentence.map(x => x.t).join(''))
             && !card.facts.some(t => /smash/.test(t)) && card.deed === null   // DEC-822: the bar draws the rule
-            && /^\$[\d.]+ – \$[\d.]+$/.test(card.rows.find(r => r.label === 'Pays')?.value) && card.rows.find(r => r.label === 'Pays').effects === PAY_SITE   // DEC-403
-            && /^\d+ targets · pays: \$[\d.]+-\$[\d.]+$/.test(card.facts[0])   // FEAT-359
+            && /^\$[\d.]+ – \$[\d.]+$/.test(card.rows.find(r => r.label === 'Pays')?.value) && card.rows.find(r => r.label === 'Pays').effects.join() === PAY_SITE   // DEC-403
+            && /^\d+ targets$/.test(card.facts[0]) && /^pays: \$[\d.]+-\$[\d.]+ \+ speed tip$/.test(card.facts[1]) && card.facts[2] === PAY_SITE.slice(2)   // FEAT-359
             && gateLine('B', 'demolition', 1) === 'if B or better' && DEADLINE_SLACK.demolition === 1.25,
         JSON.stringify(card && { facts: card.facts, deed: card.deed, rows: card.rows }))
 }
@@ -436,10 +436,10 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     }
     const cp = b.card(plain.o, { nowH: plain.t, payTier: 1.52, route })
     const pr = payRange(360, 1.52)
-    check('a plain offer quotes the whole line, "+ + speed" under it, and no damage line (R-03, DEC-821)',
+    check('a plain offer quotes the whole line, "+ speed tip" right of it, and no damage (R-03, DEC-872)',
         cp.rows.find(r => r.label === 'Pays')?.value === `$${formatMoney(pr.base)} – $${formatMoney(pr.max)}`
-        && cp.rows.find(r => r.label === 'Pays').effects.join() === PAY_UP && cp.facts[1] === PAY_UP
-        && cp.facts[0].endsWith(`pays: $${formatMoney(pr.base)}-$${formatMoney(pr.max)}`), JSON.stringify([cp.rows, cp.facts]))   // FEAT-359: the map card's line
+        && cp.rows.find(r => r.label === 'Pays').moves.join() === PAY_UP
+        && cp.facts[1] === `pays: $${formatMoney(pr.base)}-$${formatMoney(pr.max)} ${PAY_UP}`, JSON.stringify([cp.rows, cp.facts]))   // FEAT-359: the map card's line
     check('DEC-822: a courier card has no deed line, sentence or chip', cp.deed === null && cp.deedChip === null && !JSON.stringify(cp).includes('or better'), cp.deed)
     // FEAT-342 (DEC-554): the Roamer card's table — additive rows, the same words as the old fields.
     const rl = Object.fromEntries(cp.rows.map(r => [r.label, r.value]))
@@ -458,17 +458,17 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             if (sp.family !== 'fragile') continue
             frag++
             const p = payRange(360, 1, sp.payMult, sp.tipMult ?? 1, dockLines(sp.fragile.tier, 2.4)), pays = c.rows.find(x => x.label === 'Pays')
-            if (pays.value !== `$${formatMoney(p.min)} – $${formatMoney(p.max)}` || pays.effects.join() !== `${PAY_UP},${PAY_DOWN}` || c.facts[1] !== `${PAY_UP} · ${PAY_DOWN}` || !(p.min < p.base) || /docks the base/.test(text)) bad ||= `pay: ${text}`
+            if (pays.value !== `$${formatMoney(p.min)} – $${formatMoney(p.max)}` || pays.moves.join() !== `${PAY_UP},${PAY_DOWN}` || c.facts[1] !== `pays: $${formatMoney(p.min)}-$${formatMoney(p.max)} + speed tip − damage` || c.facts[1].length > 46 || !(p.min < p.base) || /docks the base/.test(text)) bad ||= `pay: ${text}`
             if (c.bonus && /intact/.test(c.bonus)) bad ||= c.bonus
             if ((c.rows[0].effects?.join() === DEED_CARE) !== (sp.deeds !== 'none')) bad ||= `care line: ${JSON.stringify(c.rows[0])}`   // DEC-848
-            eg ||= `${pays.value} | ${pays.effects.join(' | ')}`
+            eg ||= `${pays.value} | ${pays.moves.join(' ')}`
         }
-        check('DEC-821..823: a fragile card prints the true range with "+ + speed" and "− − damage" under it; a letter job\'s deed is only its exception chip', frag > 0 && chips > 0 && !bad, bad || `${frag} fragile, ${chips} chips; e.g. ${eg}`)
+        check('DEC-821..823: a fragile card prints the true range with "+ speed tip − damage" right of it (DEC-872); a letter job\'s deed is only its exception chip', frag > 0 && chips > 0 && !bad, bad || `${frag} fragile, ${chips} chips; e.g. ${eg}`)
         console.log(`       ${eg}`)
     }
     const cb = b.card(bonused.o, { nowH: bonused.t, payTier: 1.52, route })
     check('a bonus offer quotes the same whole line as a plain one (FEAT-199: its item is optional, off the cash)',
-        cb.rows.find(r => r.label === 'Pays').value === rl.Pays && cb.facts[0].split(' · ').pop() === cp.facts[0].split(' · ').pop(), cb.facts[0])
+        cb.rows.find(r => r.label === 'Pays').value === rl.Pays && cb.facts[1] === cp.facts[1], cb.facts[1])
     const bw = b.spec(bonused.o).bonus
     check('FEAT-199: the card says "Optional item: <item> (−$N) — <gate>", N = itemCost = the item\'s value × ITEM_COST_FRAC',
         cb.bonus === `Optional item: ${bw.name} (−$${formatMoney(itemCost(bw.rewardId))}) — if ${gateText(bw.gate)}`
@@ -492,7 +492,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
         && (setUnits('metric'), formatMass(100) === '100 kg' && formatSpeed(20) === '72 km/h' && formatVolume(1) === '3.8 L' && formatDistance(2400) === '2.4 km' && formatDistance(50) === '50 m')
         && (setUnits('imperial'), formatDistance(2400) === '1.5 mi'))
     check('the card states distance, then weight and pay, then "available for:" and "mission timer:" on their own row (R-10; FEAT-359)',
-        cp.dist === '1.5 mi' && /^[\d.]+ lb · pays: /.test(cp.facts[0]) && cp.times.length === 2
+        cp.dist === '1.5 mi' && /^[\d.]+ lb$/.test(cp.facts[0]) && /^pays: /.test(cp.facts[1]) && cp.times.length === 2
         && cp.times[0] === `available for: ${formatGameDuration(plain.o.expiresH - plain.t)}`
         && cp.times[1] === `mission timer: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [cp.dist, ...cp.facts, ...cp.times].join(' | '))
     check('a roadside drop names its rolled place', cp.sentence.some(r => r.t === b.spec(plain.o).placeName))
@@ -723,7 +723,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             const pr = payRange(300, 1, want, sp.tipMult ?? 1)
             // R-20: a haul reads as a trade — what a bundle costs, what it sells for.
             const cost = stockPrice(300, 1, want)
-            const wantFacts = `${sp.stock} bundles · cost: $${formatMoney(cost)} · profit: $${formatMoney(pr.base - cost)}-$${formatMoney(pr.max - cost)}`   // FEAT-359; FEAT-199: a bonus haul quotes the range too
+            const wantFacts = `${sp.stock} bundles · cost: $${formatMoney(cost)}|profit: $${formatMoney(pr.base - cost)}-$${formatMoney(pr.max - cost)} ${PAY_UP}`   // FEAT-359; FEAT-199: a bonus haul quotes the range too
             if (Math.abs(sp.payMult - want) > 1e-12
                 || card.facts.join('|') !== wantFacts
                 || card.dist !== '1.9 mi'

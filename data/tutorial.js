@@ -1,3 +1,5 @@
+import { RANGER_PARAMS } from './ranger.js'
+
 // ── FEAT-184: the tutorial seed ─────────────────────────────────────────────────────────────
 // THE SEED IS THE WHOLE WORLD (as data/scenarios.js). The owner's pick 2026-12-10 (DEC-676) from BUG-315's search of 120
 // random seeds, after the set-back search (DEC-673) re-picked the POIs and moved 2557780911's places: the lowest ground
@@ -18,10 +20,17 @@ export const TUTORIAL = {
     ],
 }
 
-// FEAT-184 (DEC-238): where mom's toss lands Larry's old pack — model-local m on her trailer-home-a (it faces −Z: the door
-// spans x 0.6–1.5, the stoop runs out to z −2.8), out in the yard (FEAT-288, owner 11-20: it used to land 1.6 m off the siding; now ~3 m once settled (the fresh item is set 0.6 m toward the house of where it is dropped), 0.1 m inside the pad's road-side edge at z −5.7), dropped from y m so it falls to the ground.
-// Measured off the GLB; test/tutorial-seed.mjs holds it in reach of the road. dropZoneWorld's box shape (src/poi.js).
-export const PACK_TOSS = { x: 2.2, z: -5.6, y: 1.2 }
+// FEAT-184 (DEC-238), FEAT-424 (DEC-850, owner: "close enough that you can almost definitely pick it up from anywhere in the
+// box"): where mom sets Larry's old pack down, model-local m, from her parking spot `park` (a strip along the road): beside the
+// middle of its long side toward her door, on the flank of a truck parked on the very edge of what the spot accepts (camp.js
+// MOMS_SLACK over the line, half its width over that). A fresh item is set down its own bounding circle past its mark (main.js
+// _updateWorldItems, ~0.6 m), so it never lands on the truck. test/tutorial-seed.mjs holds the reach (world-items.js REACH_M)
+// from every truck inside the box. y: dropped from this high.
+const SPOT_SLACK = 0.3
+export function packToss (park) {
+    const out = park.halfZ + SPOT_SLACK + RANGER_PARAMS.bodyWidth / 2, a = park.dyaw ?? 0
+    return { x: park.x + out * Math.sin(a), z: park.z + out * Math.cos(a), y: 1.2 }
+}
 
 // FEAT-395 part 1 (DEC-713): the tutorial's first job, Larry's pack from mom's to his. Forced (the tutorial gate locks the
 // abandon; a decline re-opens the card) and no-fail (`pay` makes it noFail: it never expires), it pays by its rank on time.
@@ -47,27 +56,14 @@ export const TUT_JOB = {
 }
 
 // FEAT-288 P4 (DEC-422: "Move the flat to be a little bit earlier in the sequence before you go into the tunnel"; DEC-426
-// Q5: about 250 m into the drive home, "depending on the seed"): the flat goes off once the truck is closer to mom's, by
-// crow, than the point alongM meters along the drive home's own line (the plan _homeGuide draws, the camping area's door to
-// hers). A pure distance, no height: BUG-216's deck moves near the tunnel cannot shift it. Measured on 1872706826
-// (test/tutorial-seed.mjs, 2026-11-18): the line is 0.78 km and its tunnel starts 457 m along it; the flat goes off at the
-// line's first vertex past 250 m, 264 m along, 193 m short of the portal (the gate holds ≥ 150 m), and the tow to the same
-// auto shop shrinks 0.75 → 0.66 km. The old half-the-crow-distance rule set it off at 433 m, 24 m short of the portal.
-export const FLAT = { alongM: 250 }
-/** The crow radius round `home` inside which the flat goes off: `home` to the point `alongM` along the line `poly`
- *  ({x, z}[]); null with no line, or a line shorter than that. */
-export function flatRadius (poly, home, alongM = FLAT.alongM) {
-    let s = 0
-    for (let i = 1; i < (poly?.length ?? 0); i++) {
-        const a = poly[i - 1], b = poly[i], d = Math.hypot(b.x - a.x, b.z - a.z)
-        if (s + d >= alongM) {
-            const t = d ? (alongM - s) / d : 0
-            return Math.hypot(a.x + (b.x - a.x) * t - home.x, a.z + (b.z - a.z) * t - home.z)
-        }
-        s += d
-    }
-    return null
-}
+// Q5: about 250 m into the drive home, "depending on the seed"): the flat goes off alongM meters along the GPS's line home
+// from where the truck set off, rolling on the road, clear of the camping area. FEAT-424: it was a crow radius round mom's,
+// measured from the area's door, and a camp on the near side of the area stood inside it (37 of the 253 spots that offer
+// one): the tire blew at Katie's fire. test/tutorial-seed.mjs drives home from every spot and holds the tunnel >= 150 m on.
+export const FLAT = { alongM: 250, rollMs: 3 }   // rollMs [DEFAULT]: slower than this the truck is pulling in or out, not driving
+/** Does the flat go off now? `fromM` / `leftM`: the line's meters left at the set-off and now. */
+export const flatDue = ({ fromM, leftM, speed, onRoad, atCamp }) =>
+    fromM - leftM >= FLAT.alongM && speed >= FLAT.rollMs && onRoad && !atCamp
 
 // FEAT-147 / FEAT-288 P6 (DEC-422: "I like the slow rotation in the opening sequence, but you should also be able to rotate
 // with the right stick freely, and if you stop then it will start slowly rotating again"): the firing's orbit of the burger

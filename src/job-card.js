@@ -29,6 +29,8 @@ export function _familyDiamond (family, badge) {
 export const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><span class="jc-type">${_familyDiamond(family, badge)}${family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[family] ?? family.toUpperCase()}</span>`
 /** An item with more to say: a dotted underline, a small + box, its detail opening on hover or a controller's rest (menu-nav.js). */
 export const _expand = (html, detail, glyph = '+') => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">${glyph}</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
+/** DEC-872: what moves a pay row, right of its range: "+ speed tip", "− damage". */
+export const _moves = (r) => (r.moves ?? []).map(t => ` <i class="jc-mv${t[0] === '+' ? '' : ' jc-fx-bad'}">${_esc(t)}</i>`).join('')
 /** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */
 export function _jobCardHtml (card, notes = '') {
   const mods = (card.traits ?? []).map(t => _expand(`<b class="jc-mod-name">${_esc(t.split(':')[0].toUpperCase())}</b>`, t, '?'))   // FEAT-405 (row 4): a modifier tag wears '?' and a dotted underline — the hover is invited, not hidden
@@ -37,26 +39,20 @@ export function _jobCardHtml (card, notes = '') {
     + (card.flavor != null ? `<div class="jc-flavor">&ldquo;${_esc(card.flavor)}&rdquo;</div>` : '')
     + `<div class="jc-sentence">${card.sentence.map(r => r.b ? `<b>${_esc(r.t)}</b>` : _esc(r.t)).join('')}</div>`
     + `<div class="jc-table">${card.rows.map(r => `<div class="jc-row${r.lead ? ' jc-lead' : ''}"><span class="jc-l">${_esc(r.label)}</span>`
-      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}${(r.effects ?? []).map(t => `<i class="jc-fx${t[0] === '+' ? '' : ' jc-fx-bad'}">${_esc(t)}</i>`).join('')}</span></div>`).join('')}</div>`
+      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}${_moves(r)}${(r.effects ?? []).map(t => `<i class="jc-fx${t[0] === '+' ? '' : ' jc-fx-bad'}">${_esc(t)}</i>`).join('')}</span></div>`).join('')}</div>`
     + notes
     + (mods.length ? `<div class="jc-mod"><span class="jc-l">Modifier</span> ${mods.join(' ')}</div>` : '')
 }
 
-/** FEAT-342 (DEC-554): the ACCEPTED rubber stamp, inked for a moment on the JOB CARD that the accept just put up (#job-block, top
- *  left; owner 2026-12-07: "put the accepted stamp on the left so it goes on the job card instead of on the dash cluster"). It
- *  waits two frames for the block to lay out; where the block stays hidden (a shop still open over it) it falls back to `r`,
- *  the offer card's rect from before it hid. */
-export function _stampAccepted (r) {
+/** FEAT-342 (DEC-554), FEAT-424 (DEC-851): the ACCEPTED rubber stamp, inked for a moment on the JOB CARD at the bottom left. It is
+ *  a child of that card, so it can never stand on screen without it: accepted on the open map or in a shop, it waits (index.html:
+ *  not drawn, so its animation has not begun) and is inked when the card shows. */
+export function _stampAccepted () {
   const el = document.getElementById('accept-stamp')
   if (!el) return
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const b = document.getElementById('job-block')?.getBoundingClientRect()
-    const at = b && b.width > 0 && b.height > 0 ? { x: b.left + b.width * 0.35, y: b.top + Math.min(b.height * 0.4, 60) } : { x: r.left + r.width * 0.55, y: r.top + 80 }
-    el.style.left = `${at.x}px`; el.style.top = `${at.y}px`
-    el.classList.remove('on'); void el.offsetWidth   // restart the animation if a second accept follows at once
-    el.classList.add('on')
-    setTimeout(() => el.classList.remove('on'), 1500)
-  }))
+  el.classList.remove('on'); void el.offsetWidth   // restart the animation if a second accept follows at once
+  el.classList.add('on')
+  el.onanimationend = () => el.classList.remove('on')
 }
 
 /** FEAT-103: a requisition line's result rows — the load, then whether the camp counted it. PLACEHOLDER words. */

@@ -476,6 +476,9 @@ check(await js('!document.querySelector("#mm-setup-panel [data-key=steerAssist]"
 check(await navText() === 'start', `the setup page opens on start, its default (${await navText()})`)
 await press(DOWN, 2); await press(RIGHT, 2)   // past back to the mode row: story → scenarios → free roam
 check((await selVal('gameMode')).includes('free roam'), `mode ▸▸ → free roam (${await selVal('gameMode')})`)
+await press(DOWN)
+// FEAT-424 / DEC-856: every row is a stop, the seed field too (the old mover stepped over it on the way down only).
+check(await js('document.querySelector(".nav-focus")?.id') === 'su-seed', 'down from the mode row is the seed field')
 await press(DOWN); await press(LEFT)
 check((await selVal('worldPreset')).includes('casual'), `difficulty ◂ → casual (${await selVal('worldPreset')})`)
 const codeLine = () => js('document.getElementById("su-code").textContent')
@@ -490,7 +493,7 @@ await press(DOWN, 2); await press(RIGHT)   // past road steepness to the gearbox
 check((await selVal('gearbox')).includes('manual'), `gearbox ▸ → manual (${await selVal('gearbox')})`)
 check(await codeLine() === 'share this world: 6/C', `code line follows (${await codeLine()})`)
 await js('document.getElementById("su-seed").value = ""')
-await press(UP, 7)   // back up past the knobs, the mode row and back (up meets one more stop than down)
+await press(UP, 7)   // back up past the knobs, the seed, the mode row and back (the same stops as down)
 check(await navText() === 'start', `D-pad up returns to start at the top (${await navText()})`)
 await press(A)
 let live = false

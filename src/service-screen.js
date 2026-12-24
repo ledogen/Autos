@@ -328,20 +328,15 @@ export class ServiceScreen {
     this.screen.addEventListener('click', (e) => this._onClick(e))
     // FEAT-212: ↑ / ↓ walk the items in list order (menu-nav's navStep). The tree's indents sent the spatial nearest
     // from the map button straight to the back button, past every row. The tabs are LB / RB's (and ← / →).
-    // FEAT-384: the cart is a column beside the list. ← / → hop between the two columns (the last list stop is remembered);
-    // ↑ / ↓ walk one column at a time, linearly (DEC-246). A tab's ← / → stay the spatial nearest (the other tab).
+    // FEAT-384: the cart is a column beside the list: ↑ / ↓ walk one column at a time, linearly (DEC-246). ← / → are menu-nav's
+    // own, across the screen (FEAT-424: a hop of this card's own went from back to the cart's top ×, not to check out).
     this.screen.navStep = (el, dx, dy) => {
       const vis = (r) => [...r.querySelectorAll('button:not(.sv-tab)')].filter(b => b.offsetParent !== null)
       if (this.choosing) { const b = vis(this.card), j = b.indexOf(el); return dy ? b[j + dy] ?? el : null }   // BUG-339: the chooser has no columns (.sv-main / .sv-side are null: the press threw and nothing moved)
+      if (!dy) return null
       const main = this.card.querySelector('.sv-main'), side = this.card.querySelector('.sv-side')
-      const inSide = side.contains(el), items = vis(inSide ? side : main), i = items.indexOf(el)
-      if (!inSide && i >= 0) this._mainIdx = i
-      if (dx) {
-        if (el.classList.contains('sv-tab') || inSide === (dx > 0)) return null
-        const to = vis(inSide ? main : side)
-        return inSide ? to[Math.min(this._mainIdx ?? 0, to.length - 1)] ?? el : to[0] ?? el
-      }
-      return dy ? items[i + dy] ?? (i < 0 ? null : el) : null   // the ends hold (owner, 2026-11-15): ↑ at the top never wraps to the bottom
+      const items = vis(side.contains(el) ? side : main), i = items.indexOf(el)
+      return items[i + dy] ?? (i < 0 ? null : el)   // the ends hold (owner, 2026-11-15): ↑ at the top never wraps to the bottom
     }
     // isTrusted: menu-nav's highlight sends the item a synthetic mousemove (BUG-109) — that is the pad, not the pointer.
     this.screen.addEventListener('mousemove', (e) => { if (e.isTrusted) this._mouse = true })
@@ -633,7 +628,7 @@ export class ServiceScreen {
       + (warn ? `<div class="sv-flat">${warn}</div>` : '')
       + (short > 0 ? `<div class="sv-flat">$${formatMoney(short)} short</div>` : '')
       + (this.leaving && this.msg ? `<div class="sv-desc">Check out or discard before you leave.</div>` : '')
-      + `<div class="sv-row"><span class="sv-acts">${btn('discard', 'discard', true, '', ' bad')}${btn('checkout', 'check out', short <= 0, '', ' ok')}</span></div></div>`]
+      + `<div class="sv-row"><span class="sv-acts">${btn('checkout', 'check out', short <= 0, '', ' ok')}${btn('discard', 'discard', true, '', ' bad')}</span></div></div>`]
   }
 
   /** FEAT-400: the part a cart line takes off goes in the inventory (owner 11-04: no prompt): the cart says so, and sells it in one press. */
@@ -821,8 +816,11 @@ export class ServiceScreen {
 
   /** FEAT-400: what fitting shelf entry `e` takes off, condition against condition ("On the truck: front 62% rear 71% · this
    *  one 41%"), then the part it replaces when that is not the stock one. An untracked socket has no wear to compare. */
-  _against (e, sockets) {
-    const s = this.service, d = s.damage, many = sockets.length > 1
+  _against (e, all) {
+    const s = this.service, d = s.damage, many = all.length > 1
+    // a cart line is on the truck already, unpaid: those sockets say nothing of the truck
+    const sockets = all.filter(k => !(s.parts.fitted(k) === e.id && s.cart?.some(l => l.fits?.includes(k))))
+    if (all.length && !sockets.length) return `<div class="sv-row"><span class="sv-name sv-desc">This is in your cart.</span></div>`
     const worn = sockets.filter(k => SLOTS[k].tracks.length)
     const have = haveLine(sockets, sockets.filter(k => s.parts.fitted(k) === e.id), k => SLOTS[k].tracks.length > 0 && (e.cond ?? 1) > s.condNow(k))
     const spare = s.betterTire(e.id, e.cond), swaps = this._replaces(e.id), less = worn.filter(k => (e.cond ?? 1) < s.condNow(k))

@@ -433,6 +433,9 @@ html[data-ui-scale=big] #dmg-screen .ds-fig .ds-legend { margin-top: 4px; }
 /* The cursor's part on the drawing wears the cursor ring too (the list leads, the drawing shows where). */
 #dmg-screen .ds-part.hot { outline: 2px solid var(--r-ink); outline-offset: 2px; }
 #dmg-screen :is(.ds-swap, .ds-spare) { order: -1; margin: 0 0 6px; }
+/* FEAT-424 (DEC-858): with a flat on the truck the spare is the thing to do: the affirmative button, over the list. */
+#dmg-screen .ds-spare.ds-urge { order: -2; font-size: 16px; text-align: center; padding: 10px 7px; border: 1px solid var(--accept); background: var(--accept); color: var(--r-white); }
+#dmg-screen .ds-spare.ds-urge:hover { background: var(--accept); border-color: var(--r-ink); }
 #dmg-screen.picking .ds-tabs { display: none; }
 #dmg-screen .ds-tabs { grid-area: tabs; display: flex; gap: 4px; margin-bottom: 2px; }   /* its own grid row: across both columns at Big UI, so the list keeps the drawing's full height */
 #dmg-screen .ds-tab { flex: 1; font: 12px var(--font); text-align: center; color: var(--text-body); border: 1px solid var(--line-control);
@@ -507,8 +510,8 @@ export class DamageScreen {
       + `<div class="ds-pane"></div><div class="ds-tabs" role="tablist">`
       + SYSTEMS.map(([n], i) => `<div class="ds-tab" role="tab" data-act="dtab" data-i="${i}">${n}</div>`).join('')   // not a button: not a cursor stop, ◂ ▸ change it
       + `</div><div class="ds-side"><div class="ds-list"></div><div class="ds-pick"></div>`
-      + `<button class="ds-pbtn ds-swap" data-act="swap">Swap two wheels</button>`   // FEAT-177: shown while onSwap is set
       + `<button class="ds-pbtn ds-spare" data-act="spare">Fit the spare</button>`   // FEAT-403 (DEC-781): shown while spare() has one [DEFAULT] words
+      + `<button class="ds-pbtn ds-swap" data-act="swap">Swap two wheels</button>`   // FEAT-177: shown while onSwap is set
       + `</div></div>`
       + BACK_BUTTON
       + `</div>`
@@ -577,8 +580,10 @@ export class DamageScreen {
     this.isOpen = true
     this.titleEl.textContent = this._job?.title ?? 'Vehicle condition'
     // FEAT-336: every open starts on the worst part (its row is data-primary: menu-nav's wake lands on it), in its tab.
-    this._start = worstPart(this.model)
-    this._setTab(tabOf(this._start), false)
+    // FEAT-424: with a flat and a spare it starts on "Fit the spare" instead.
+    const worst = worstPart(this.model)
+    this._start = this._urge() ? null : worst
+    this._setTab(this._urge() ? 0 : tabOf(worst), false)
     this._listKey = ''
     this.keysEl.textContent = this._job ? PICK_HINT : NAV_HINT
     if (this._job) this._setHover(null)   // the job's own line (the spare's condition) fills the pane until a corner is pointed at
@@ -800,6 +805,9 @@ export class DamageScreen {
     }).join('')
   }
 
+  /** A flat on the truck and a spare to put on it. */
+  _urge () { return !!this.spare?.() && this.workOk() && !this._job && this.model.flat.some(Boolean) }
+
   /** Show tab t (a click, or ◂ ▸); the drawing dims every part outside it, and Swap shows on Wheels only. */
   _setTab (t, render = true) {
     this._tab = t
@@ -807,7 +815,9 @@ export class DamageScreen {
     const [, a, b] = SYSTEMS[t], ids = ORDER.slice(a, b)
     for (const el of this.parts) el.classList.toggle('ds-off', !ids.includes(el.dataset.track))
     this.screen.querySelector('.ds-swap').style.display = this.onSwap && this.workOk() && !this._job && t === 0 ? '' : 'none'
-    this.screen.querySelector('.ds-spare').style.display = this.spare?.() && this.workOk() && !this._job && t === 0 ? '' : 'none'
+    const spare = this.screen.querySelector('.ds-spare')
+    spare.style.display = this.spare?.() && this.workOk() && !this._job && t === 0 ? '' : 'none'
+    spare.classList.toggle('ds-urge', this._urge()); spare.toggleAttribute('data-primary', this._urge())
     if (render) { this._listKey = ''; this._renderList(); this.listEl.scrollTop = 0; this._cue() }
   }
 

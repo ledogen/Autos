@@ -3,6 +3,9 @@
 // The player is BILLY (DEC-343). He has just been fired from the burger joint (opening.md, ratified 2026-08-05)
 // and has gone to his uncle Larry, who runs the delivery service, for a source of income.
 //
+// `pose` (FEAT-427, optional): how the speaker stands while the card is up, a data/people.js GESTURES name, where they are there
+// in person to be seen. No `pose` = as they were.
+//
 // `text` is TRUSTED AUTHORED MARKUP: <span class="dlg-key">…</span> colors a control glyph. Never
 // put player input or a formatted number through this field — the renderer sets innerHTML.
 // A line that differs by input says it once per input: <span class="kc-kb">…</span><span class="kc-pad">…</span>,
@@ -31,8 +34,8 @@ export const PAPER_ROUTE_INTRO = [
 /**
  * FEAT-403 (DEC-805: "Larry tells you how to upgrade and buy stuff and Katie tells you how to get to the expedition camp and
  * beat the game ... redisplay that information briefly for players who skip"): one voice per purpose. A played run hears
- * the camp from Katie in person (TUT 'tut-katie') and Larry's call (LARRY_CALL) after the paycheck; a skip (after the
- * manager's check) and a run with no opening hear both as two short calls: Katie's (below), then the same LARRY_CALL.
+ * the camp from Katie in person (TUT 'tut-katie') and Larry's call (LARRY_CALL) after the paycheck; a skip (after
+ * mom's two cards, SKIP_HOME) and a run with no opening hear both as two short calls: Katie's (below), then the same LARRY_CALL.
  * [DEFAULT] words, condensed from the owner's own (DEC-236's four Larry cards, tut-katie): the owner's to change. Two fills,
  * both from the game, never typed (main.js _fillCamp): {dir} is the expedition camp's true compass direction from the spawn
  * (COMPASS below), {deeds} the camp's gate, ECONOMY_PARAMS.campDeeds. Both are words or digits of our own, so they are safe
@@ -75,7 +78,7 @@ export const PHONE = { ring: { speaker: 'Phone', text: `Ring ring ring` }, click
 /** The firing: played over the camera's slow move round the burger joint (owner, 2026-11-05), at 07:00 (DEC-299). The boss
  *  fires him (DEC-320); DEC-800 dropped Katie's wrap-up call before it. DEC-307 → DEC-324: not a word about the paycheck. */
 export const FIRING = [   // FEAT-403 (DEC-800): the manager's line alone — Katie speaks in the tutorial only
-    { speaker: 'The manager', text: `Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore.` },
+    { speaker: 'The manager', pose: 'hips', text: `Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore.` },
 ]
 
 /** Mom's call, once the player chose the tutorial at the intro's card (FEAT-184). FEAT-403 (DEC-775): Billy calls her once
@@ -94,13 +97,14 @@ export const MOM_CALL = [
 /** DEC-835: the played tutorial's last act, at mom's breakfast table: she hands over the last paycheck (the drive back to the
  *  burger joint for it is gone), at 07:00, 24 h after the firing (DEC-159, DEC-299). "run the grill again" is the owner's (DEC-277). */
 export const PAYCHECK = [
-    { speaker: 'Mom', text: `Your last paycheck came, too. Your boss says don't come back asking to run the grill again. Drive safe, honey.` },
+    { speaker: 'Mom', pose: 'hips', text: `Your last paycheck came, too. Your boss says don't come back asking to run the grill again. Drive safe, honey.` },
 ]
 
-/** FEAT-184 (DEC-152, DEC-150): a skip lands outside the burger joint, and the manager hands over the last check. The
- *  line is the owner's words (FEAT-184 dive, 2026-11-14). */
-export const BOSS_CHECK = [
-    { speaker: 'The manager', text: `And just so you have no excuse to come back, here's your last check.` },
+/** DEC-874: a skip lands where the played tutorial ends, parked at mom's at 07:00: one line that says how you got there, then her
+ *  own last card, the paycheck from her hand. [DEFAULT] words on the first (after the owner's "then you went home", DEC-299). */
+export const SKIP_HOME = [
+    { speaker: 'Mom', text: `Morning, honey. After he fired you, you came home to my place and slept on it. I packed you some lunches.` },
+    ...PAYCHECK,
 ]
 
 /** FEAT-184 (DEC-305, DEC-322 -> DEC-470 -> DEC-835): parked at Larry's with his old pack — the first time Billy speaks with
@@ -109,19 +113,23 @@ export const BOSS_CHECK = [
  *  its Shopping page, a waypoint on the ranch, where Katie's call then sends you (FEAT-400: main.js getNextStop puts it first on
  *  the list; the tutorial's own pin on it takes over once the map is shut). [DEFAULT] words. */
 export const LARRY_PACK = [
-    { speaker: 'Uncle Larry', text: `Hey sport, I heard ol' <i>greasebeard</i> let you go. It's too bad you got fired.` },
-    { speaker: 'Uncle Larry', text: `What's that? You brought my old pack? Thanks, kiddo. Hang onto it. There's a bedroll in there and everything.` },
+    { speaker: 'Uncle Larry', pose: 'crossed', text: `Hey sport, I heard ol' <i>greasebeard</i> let you go. It's too bad you got fired.` },
+    { speaker: 'Uncle Larry', pose: 'point', text: `What's that? You brought my old pack? Thanks, kiddo. Hang onto it. There's a bedroll in there and everything.` },
     { speaker: 'Uncle Larry', until: 'map', allow: [], text: `There's always work around here. Some of it's a rush, some of it's fragile, some of it's heavy, and some folks just want old junk knocked down. `
         + `Open up your map and you'll see who's asking: <span class="dlg-key">M</span>.` },
     { speaker: 'Uncle Larry', until: 'shoptab', allow: [], hi: ['#map-list-head [data-tab="shopping"]'],
         text: `That list on the side is everybody with work. The other page is the shops: `
         + `<span class="kc-kb"><span class="dlg-key">Q</span></span><span class="kc-pad"><span class="dlg-key">X</span></span>.` },
-    { speaker: 'Uncle Larry', until: 'mapshut', allow: ['map: drop / clear the waypoint'], hi: ['#map-list .ml-shop:first-child'],
+    { speaker: 'Uncle Larry', pose: 'point', until: 'mapshut', allow: ['map: drop / clear the waypoint'], hi: ['#map-list .ml-shop:first-child'],
         text: `Your friend Katie's been going on about the old McGill ranch. It's first on the list. Pick it with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
         + `<span class="kc-pad">the <span class="dlg-key">D-pad</span></span> and drop a waypoint on it: `
         + `<span class="kc-kb"><span class="dlg-key">N</span></span><span class="kc-pad"><span class="dlg-key">Y</span></span>. `
         + `Then close the map: <span class="dlg-key">M</span>.` },
 ]
+
+/** FEAT-424 (DEC-854): the map shut before he was through (main.js _lessonShut): the lesson goes on from the same card once it is
+ *  open again. [DEFAULT] words. */
+export const MAP_AGAIN = { speaker: 'Uncle Larry', until: 'map', allow: [], text: `Hold on, sport, I wasn't done. Open your map back up: <span class="dlg-key">M</span>.` }
 
 /**
  * The tutorial's cards: each plays once, the first time the player meets the thing, and only while the tutorial is on
@@ -159,19 +167,22 @@ export const TUT = {
     // item"): V (or the B menu's vehicle condition) and only that; then the screen to look at, its swap locked, until you
     // back out; then the inventory and the spare only, onto a corner in the picker; then the recovery menu's tow to the shop
     // (main.js _TUT_TOW). The pad's halves name hold B (kc-pad, FEAT-174).
-    'tut-flat': [{ speaker: 'Mom', until: 'damage', allow: ['damage screen'], hi: ['#hud-b-hint', '#dmg-icon'], text: `Was that a bang? That's a flat, honey. Pull over, come to a full stop, set the handbrake, `
+    // FEAT-424: every card of the flat leaves the camp card free. In a camp the pad has no B menu (B is the card's back), so with
+    // "break camp" locked it had no way to the damage screen at all.
+    'tut-flat': [{ speaker: 'Mom', until: 'damage', allow: ['damage screen', '#camp-panel'], hi: ['#hud-b-hint', '#dmg-icon'], text: `Was that a bang? That's a flat, honey. Pull over, come to a full stop, set the handbrake, `
         + `and <span class="kc-kb">press <span class="dlg-key">V</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick Truck</span> to look at it.` }],
     // {tire} / {corner}: the corner that went flat, the most worn one (main.js _fillTire).
     // FEAT-403 (DEC-781: "swap from the condition screen"): one screen, the fix beside the trouble — its "Fit the spare", then
     // the flat corner (DEC-422's route out through Esc and the inventory is gone). The first sentence is the old card's; the
     // second is [DEFAULT] words (the owner's to change).
     'tut-damage': [
-        { speaker: 'Mom', until: 'spare', allow: ['damage screen', '.ds-row', '.ds-part', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking'],
-            hi: ['#dmg-screen .ds-row[data-track="tire{tire}"]', '#dmg-screen .ds-part[data-track="tire{tire}"]', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking .ds-pbtn[data-track="tire{tire}"]'],
+        { speaker: 'Mom', until: 'spare', allow: ['damage screen', '#camp-panel', '.ds-row', '.ds-part', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking',
+            'inventory', '.inv-slot[data-id="spareTire"]', '#inv-screen:has(.inv-slot.sel[data-id="spareTire"]) [data-act="use"]'],   // FEAT-424: the way he went works too
+            hi: ['#dmg-screen .ds-row[data-track="tire{tire}"]', '#dmg-screen .ds-part[data-track="tire{tire}"]', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking .ds-pbtn[data-track="tire{tire}"]', '.inv-slot[data-id="spareTire"]', '#inv-screen:has(.inv-slot.sel[data-id="spareTire"]) [data-act="use"]'],
             text: `That's your truck, part by part: green is fine, red is trouble. Your {corner} tire was worn past half, and a worn tire pops a lot easier. `
-            + `Put your spare on right here: <span class="dlg-key">Fit the spare</span>, then the {corner}.` },
+            + `Your spare goes on from this screen: <span class="dlg-key">Fit the spare</span>, up top, then the {corner}. It's in your inventory too.` },
     ],
-    'tut-spareflat': [{ speaker: 'Mom', until: 'recovery', allow: ['recovery'], hi: ['#hud-b-hint', '#recovery-icon'], text: `The spare's flat too? Of course it is. Call a tow, it's on me: `
+    'tut-spareflat': [{ speaker: 'Mom', until: 'recovery', allow: ['recovery', '#camp-panel'], hi: ['#hud-b-hint', '#recovery-icon'], text: `The spare's flat too? Of course it is. Call a tow, it's on me: `
         + `<span class="kc-kb"><span class="dlg-key">X</span> is the tow truck</span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick Tow truck</span>.` }],
     // FEAT-184 (DEC-151): the fix is on mom — the patch, or a mounted tire and its fitting — paid at the cart's check out
     // (FEAT-212). FEAT-305 (owner: "It should show you what buttons to click like any other menu. It should direct you to fix
@@ -188,26 +199,26 @@ export const TUT = {
                 '#svc-screen:not(:has([data-act="checkout"])) .sv-line[data-id="{tire}"].on + .sv-kids > .sv-line[data-id="tire"]:not(.on)',
                 '#svc-screen:not(:has([data-act="checkout"])) [data-act="patch"][data-track="tire{tire}"]',
                 '#svc-screen [data-act="checkout"]'],
-            text: `The shop fixes what you broke, and every repair has a price. This one's on me, honey. Patch that {corner} tire: <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span> and <span class="dlg-key">Enter</span></span>`
-            + `<span class="kc-pad">the <span class="dlg-key">D-pad</span> and <span class="dlg-key">A</span></span> down the list, then check out at the counter.` },
+            text: `The shop fixes what you broke, and every repair has a price. This one's on me, honey. Patch that {corner} tire: `
+            + `open <span class="dlg-key">Tires, Wheels, Brakes and Suspension</span>, then <span class="dlg-key">Tires and Wheels</span>, the {corner}, its <span class="dlg-key">Tire</span>, and <span class="dlg-key">patch</span>. `
+            + `The next one to press is always ringed. Then check out.` },
         { speaker: 'Mom', until: 'svcshop', allow: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="tab"]'], hi: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="tab"][data-tab="shop"]'],
             text: `A patch won't last forever. The shop has tire plugs, and even new tires. `
             + `<span class="kc-kb"><span class="dlg-key">E</span></span><span class="kc-pad"><span class="dlg-key">RB</span></span> shows you what's on the shelf. Then come home, it's late.` },
     ],
     // Stage 5: the night drive home after the shop. It speaks over the open shop, whose free tire it must not gray out.
-    'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: ['#svc-screen'], text: `It's pitch dark out there. `
-        + `<span class="kc-kb"><span class="dlg-key">L</span> turns</span><span class="kc-pad">the <span class="dlg-key">left stick</span> click turns</span> `
+    'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: ['#svc-screen'], text: `<span class="kc-kb"><span class="dlg-key">L</span> turns</span><span class="kc-pad">the <span class="dlg-key">left stick</span> click turns</span> `
         + `the headlights on. Follow the line home.` },
-        { speaker: 'Mom', live: true, allow: ['#svc-screen'], text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325; FEAT-403 (DEC-804): read on the move
+        { speaker: 'Mom', live: true, allow: ['#svc-screen'], text: `It's dark out there. Take your time and make sure you get home safe.` }],   // the owner's words (DEC-859); FEAT-403 (DEC-804): read on the move
     'tut-park': [{ speaker: 'Mom', until: 'park', allow: [], hi: ['#poi-prompt'], text: `Pull over and park out front, in the marked spot. Come to a full stop, then `
         + `<span class="kc-kb">tap <span class="dlg-key">Space</span></span><span class="kc-pad">tap <span class="dlg-key" data-pad="brake">RB</span></span> to set the handbrake.` }],
     // At hers that night, when her sleep card opens: glad you're home safe (DEC-325), then hunger and energy (DEC-315: the
     // owner's words; true of day.js — past the last meal's hold energy drains faster than an hour per hour, and low energy
     // is sleepy, tired, exhausted), then her bed.
-    'tut-home': [{ speaker: 'Mom', text: `There you are! I'm so happy you're home, and safe. You must be hungry by now. When you get hungry you run out of energy really quickly.` }],
+    'tut-home': [{ speaker: 'Mom', pose: 'hips', text: `There you are! I'm so happy you're home, and safe. You must be hungry by now. When you get hungry you run out of energy really quickly.` }],
     'tut-moms': [
         // FEAT-339 (DEC-024; owner 2026-11-17): the parked clock. PLACEHOLDER words (the owner writes them).
-        { speaker: 'Mom', text: `Here's a secret, honey: while you're parked with the handbrake up, time doesn't pass, unless you've got a job going.` },
+        { speaker: 'Mom', pose: 'crossed', text: `Here's a secret, honey: while you're parked with the handbrake up, time doesn't pass, unless you've got a job going.` },
         // DEC-357 / DEC-426 (Q1): the last card, as it waits for the night: sleep, the slider and its Sleep only (grayed
         // until the slider reads the alarm, main.js _syncSleepRow); "leave" is locked.
         { speaker: 'Mom', until: 'slept', allow: ['#cp-sleep', '#cp-hours', '#cp-sleep-go'], hi: ['#cp-sleep', '#cp-hours', '#cp-sleep-go:not(:disabled)'],
@@ -217,7 +228,7 @@ export const TUT = {
     // FEAT-184 stage 5: breakfast is yours to eat — one of her packed lunches, from the inventory. DEC-422/426 (Q4): she hands
     // them over here (main.js grants four as you wake at hers), you eat one and leave with three; nothing else in the bag. Her
     // spending money (DEC-713, DEC-802) lands as this card, which names it, comes up (`pays`, main.js _pumpTut).
-    'tut-breakfast': [{ speaker: 'Mom', pays: 'topup', until: 'lunch', allow: ['inventory', '.inv-slot[data-id="packedLunch"]', '#inv-screen:has(.inv-slot.sel[data-id="packedLunch"]) [data-act="use"]'],
+    'tut-breakfast': [{ speaker: 'Mom', pose: 'hips', pays: 'topup', until: 'lunch', allow: ['inventory', '.inv-slot[data-id="packedLunch"]', '#inv-screen:has(.inv-slot.sel[data-id="packedLunch"]) [data-act="use"]'],
         hi: ['#hud-b-hint', '#inv-icon', '#cp-item', '.inv-slot[data-id="packedLunch"]'], text: `Morning! I packed you some lunches, and here's a little extra spending money. Eat one before you go: open your inventory, `
         + `<span class="kc-kb"><span class="dlg-key">Tab</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick the inventory</span>, then a packed lunch.` }],   // FEAT-403 (DEC-782) [DEFAULT]: the page's key named
     // FEAT-229 (DEC-305): parked at her door on the firing day, her hand-over — she tosses Larry's old pack out her front
@@ -225,10 +236,10 @@ export const TUT = {
     // money for food came with her call (MOM_CALL, DEC-835). The pick-up lesson is a
     // PLACEHOLDER; its keys are the game's (D-pad ↓ / G).
     // FEAT-395 (DEC-713): the errand is her job now, and she dangles the reward (the owner's words, in full sentences; DEC-714).
-    'tut-handover': [{ speaker: 'Mom', text: `Your uncle Larry left his pack here. I'll give you some spending money if you take it over to him.` }],
+    'tut-handover': [{ speaker: 'Mom', pose: 'point', text: `Your uncle Larry left his pack here. I'll give you some spending money if you take it over to him.` }],
     // FEAT-395 part 1 (DEC-713, DEC-705): her job's card is up (main.js _openTutJob) — the clock and the rank (the owner's
     // words), then take it; only accept acts (DEC-443), and a decline just opens it again.
-    'tut-joboffer': [{ speaker: 'Mom', until: 'accepted', allow: ['#mp-accept'], hi: ['#mp-accept'],
+    'tut-joboffer': [{ speaker: 'Mom', pose: 'hips', until: 'accepted', allow: ['#mp-accept'], hi: ['#mp-accept'],
         text: `If you want to maximize your reward, watch the clock. The rank shows you what kind of tip you'll get. `
         + `Take the job with <span class="kc-kb"><span class="dlg-key">Enter</span></span><span class="kc-pad"><span class="dlg-key">A</span></span>.` }],
     // …under way (data/tutorial.js DRIVE_CALLS says when): dropping a job, one line, never a forced step (DEC-705; the owner's words). The keys are the game's
@@ -236,6 +247,8 @@ export const TUT = {
     // DEC-835: her call on the way there, read on the move; she stays on the line for the next one.
     'tut-abandon': [{ speaker: 'Mom', phone: true, live: true, holds: true, hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
         + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job, then <span class="dlg-key">A</span>.</span>` }],
+    // FEAT-424 (DEC-853): …and THIS one is not for dropping (main.js, on the gate's refusal). The owner's words.
+    'tut-nodrop': [{ speaker: 'Mom', phone: true, answered: true, holds: true, live: true, text: `No, not this one, honey.` }],
     // …and further on, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
     'tut-details': [{ speaker: 'Mom', phone: true, answered: true, until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
         text: `Forget where you're going? <span class="kc-kb">Press <span class="dlg-key">N</span></span><span class="kc-pad">Hold <span class="dlg-key" data-pad="menu">B</span> and pick job details</span> to see the job again.` }],
@@ -270,7 +283,7 @@ export const TUT = {
         { speaker: KATIE, text: `So what are you gonna do now that you don't have a job? I hear there's an expedition camp up at the old {dir} road. `
             + `Supplies are drying up around here, so they're looking to make a new supply route.` },
         { speaker: KATIE, text: `It won't be easy if you join up with them, but it might be the best way to get connected back up with the outside world.` },
-        { speaker: KATIE, text: `They'd take anyone with {deeds} good deeds to their name. That's all it takes, and you're in! Wow, we talked until five. `
+        { speaker: KATIE, pose: 'point', text: `They'd take anyone with {deeds} good deeds to their name. That's all it takes, and you're in! Wow, we talked until five. `
             + `I better get going. Break camp whenever you're ready, and head on home.` },   // DEC-422: the paycheck is mom's
     ],
 
@@ -280,8 +293,8 @@ export const TUT = {
     // The pump to mom's: mom, what the clock on a job means, before the first one starts.
     'tut-callrank': [
         { speaker: 'Mom', phone: true, live: true, text: `It's me again. I've got a little job for you when you get here, honey, and it pays.` },
-        { speaker: 'Mom', phone: true, live: true, text: `It works like every job around here: there's a clock. You start out on an S, and an S gets you the whole tip.` },
-        { speaker: 'Mom', phone: true, live: true, text: `Every time it drops a letter, some of that money is gone.` },
+        { speaker: 'Mom', phone: true, live: true, text: `It works like every job around here: there's a clock, and you'll get your score in the form of a rank. S rank is the best, and it gets you the whole tip.` },
+        { speaker: 'Mom', phone: true, live: true, text: `You start out with an S. Every time it drops a letter, some of that money is gone.` },
         { speaker: 'Mom', phone: true, live: true, text: `But don't you go flying off the road over it.` },
     ],
     // …and further along the same drive, Katie: what a good deed is and what counts as one, minutes in instead of a job later.
@@ -453,10 +466,9 @@ export const DLG = {
     firing: 'firing',         // FEAT-147 — also how main.js knows the run opened on the firing
     momCall: 'mom-call',
     skipped: 'opening-skipped',   // FEAT-170: the opening was held-to-skip — no first-use cards this run
-    bossCheck: 'boss-check',   // FEAT-184: the skip's last check
     played: 'tutorial-played',   // FEAT-184: "play the tutorial" chosen at the intro's card
     tutJob: 'tut-job',           // DEC-835: mom's job was taken — the day goes on to Larry's
     morning: 'morning',          // FEAT-184 (DEC-153): the firing day is over; breakfast at mom's
-    paycheck: 'paycheck',        // FEAT-184: the tutorial's last act heard — free will from here
+    paycheck: 'paycheck',        // FEAT-184: the tutorial's last act heard — free will from here (DEC-874: a skip hears it too, SKIP_HOME)
     larryPack: 'larry-pack',     // FEAT-184 (DEC-305): the errand's end — Larry gave you his old pack; the day goes on to the picnic
 }
