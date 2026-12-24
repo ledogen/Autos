@@ -4,19 +4,20 @@
 // not frames). Average fps = frames / their summed periods. "1 % low" = the mean fps of the slowest 1 % of frames: 1000 / (mean period
 // of the ceil(1 % × n) longest). 0.1 % low the same. p99 and worst are periods in ms. Only live play counts: no title, no loading screen.
 // Two readings of each: `all` (every frame of the valid minutes) and `player` (without the frames the harness made slow: more than
-// HARNESS_MS of its own script inside the frame, or within SEAT_MS of a teleport it made, which builds the ground cold).
+// HARNESS_MS of its own script inside the frame, or within SEAT_MS of a teleport it made, which builds the ground cold) and without the
+// first LIVE_MS after a loading screen lifts (the last of the load).
 // A minute is INVALID (left out) when the page was hidden in it, or its median period is over THROTTLED × the display's: a browser
 // throttling a window nobody can see is not the game. `beat` counts frames of 1.5–2.5 display periods apart from the long ones: a 60 fps
 // cap against a 59.94 Hz display may drop one now and then.
 //
 // The build is the PRODUCTION one (vite build into dist/, served by vite preview). Two things are added while bundling, never in src/:
 // the modules the bot imports are put on window.__mods, and the quality tier's name can be read. ?prof's user-timing marks are left out.
-import { writeFileSync, appendFileSync, mkdirSync, cpSync } from 'node:fs'
-import { join, dirname } from 'node:path'
-import { cpus } from 'node:os'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { writeFileSync, appendFileSync, mkdirSync, cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { cpus, tmpdir } from 'node:os'
+import { pathToFileURL } from 'node:url'
 
-export const HARNESS_MS = 4, SEAT_MS = 10000, THROTTLED = 4, SLOW_MS = 100
+export const HARNESS_MS = 4, SEAT_MS = 10000, LIVE_MS = 3000, THROTTLED = 4, SLOW_MS = 100
 const MODS = ['/data/ranger.js', '/src/capture.js', '/src/seed.js', '/src/day-params.js', '/src/camera.js', '/src/throw.js', '/src/sky.js', '/src/gps.js', '/data/items.js', '/data/parts.js', '/data/prop-models.js']
 
 /** The production build of `root` with the bot's handles on it. */
@@ -50,7 +51,7 @@ const page = (SLOW) => {
   const wrap = (n, f) => { const o = GL[n]; GL[n] = function (...a) { const t = performance.now(), r = o.apply(this, a); f(performance.now() - t, a); return r } }
   const kb = a => { let b = 0; for (const x of a) if (x && typeof x === 'object') b += x.byteLength ?? (x.width * x.height * 4 || 0); return b / 1024 }
   for (const n of ['linkProgram', 'compileShader']) wrap(n, dt => { if (n === 'linkProgram') g.link++; g.waitMs += dt })
-  for (const n of ['getProgramParameter', 'getProgramInfoLog', 'getShaderParameter', 'getShaderInfoLog', 'getActiveUniform', 'getUniformLocation', 'readPixels', 'getError', 'checkFramebufferStatus']) wrap(n, dt => { g.waitMs += dt })
+  for (const n of ['getProgramParameter', 'getProgramInfoLog', 'getShaderParameter', 'getShaderInfoLog', 'getActiveUniform', 'getUniformLocation', 'readPixels', 'clientWaitSync', 'getSyncParameter', 'getBufferSubData', 'getError', 'checkFramebufferStatus']) wrap(n, dt => { g.waitMs += dt })
   for (const n of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D']) wrap(n, (dt, a) => { g.texKB += kb(a) })
   for (const n of ['bufferData', 'bufferSubData']) wrap(n, (dt, a) => { g.bufKB += typeof a[1] === 'number' ? a[1] / 1024 : kb(a) })
   /** A harness function with its synchronous time booked to the frame it ran in. */
@@ -96,11 +97,12 @@ const page = (SLOW) => {
       const on = live && !document.body.classList.contains('stage-on')
       if (drawn !== null && on && was) {
         const ms = +(tPrev - drawn).toFixed(2), seat = Date.now() - (window.__ptSeatAt ?? 0) < SEAT_LIMIT
-        const flag = (g.harness > HARNESS_LIMIT ? 1 : 0) | (seat ? 2 : 0)
+        const flag = (g.harness > HARNESS_LIMIT ? 1 : 0) | (seat ? 2 : 0) | (performance.now() - liveAt < LIVE_LIMIT ? 4 : 0)
         L.fr.push([Math.round(Date.now() - (performance.now() - tPrev)), ms, phase === 'tutorial' ? 0 : phase === 'free play' ? 1 : 2, flag])
-        if (ms >= SLOW) L.slow.push({ k: 'slow', T: Date.now(), at: tPrev, from: drawn, ms: Math.round(ms), phase, sinceSeatS: window.__ptSeatAt ? Math.round((Date.now() - window.__ptSeatAt) / 1000) : null, ...where(), heapMB: [heap, Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576)],
+        if (ms >= SLOW) L.slow.push({ k: 'slow', T: Date.now(), at: tPrev, from: drawn, ms: Math.round(ms), phase, sinceLiveS: Math.round((performance.now() - liveAt) / 1000), sinceSeatS: window.__ptSeatAt ? Math.round((Date.now() - window.__ptSeatAt) / 1000) : null, ...where(), heapMB: [heap, Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576)],
           gl: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, Math.round(v)])), newPrograms: fresh })
       }
+      if (on && !was) liveAt = performance.now()
       was = on; drawn = tPrev; count = n; g = zero()
     }
     tPrev = t
@@ -137,7 +139,7 @@ const page = (SLOW) => {
     try { const w = await navigator.wakeLock.request('screen'); L.wake = true; w.addEventListener('release', () => { L.wake = false }); return true } catch (e) { L.wakeWhy = String(e.message ?? e); return false }
   }
 }
-export const LOWS_PRE = `(${page.toString().replaceAll('SEAT_LIMIT', SEAT_MS).replaceAll('HARNESS_LIMIT', HARNESS_MS)})(${SLOW_MS})`
+export const LOWS_PRE = `(${page.toString().replaceAll('SEAT_LIMIT', SEAT_MS).replaceAll('LIVE_LIMIT', LIVE_MS).replaceAll('HARNESS_LIMIT', HARNESS_MS)})(${SLOW_MS})`
 
 // ── the numbers (pure) ──
 const median = a => a.length ? [...a].sort((x, y) => x - y)[a.length >> 1] : null
@@ -174,7 +176,7 @@ export function createLows (dir, meta) {
     for (const m of s.minutes) Object.assign(m, per.get(m.minute))
     // per frame, by phase: the game's own buckets (ms of main thread; frame.* are the parts of the loop, the rest nest in them) and the size of the scene
     s.perFrame = Object.fromEntries(Object.entries(work).map(([p, w]) => [p, { frames: w.n, loopMs: +(Object.entries(w.ms).reduce((a, [k, v]) => a + (k.startsWith('frame.') ? v : 0), 0) / w.n).toFixed(2), ...Object.fromEntries(['calls', 'tris', 'geoms', 'texs', 'programs', 'heapMB', 'kmh'].map(k => [k, Math.round(w[k] / w.takes)])), ms: Object.fromEntries(Object.entries(w.ms).map(([k, v]) => [k, +(v / w.n).toFixed(3)]).filter(e => e[1] >= 0.01).sort((a, b) => b[1] - a[1])) }]))
-    writeFileSync(join(dir, 'lows.json'), JSON.stringify({ definition: '1 % low = mean fps of the slowest 1 % of drawn frames, 1000 / mean(their periods); 0.1 % low the same; player = without the frames the harness itself slowed (header of test/lib/lows.mjs); minutes.hist bins start at [ms]: ' + HIST.join(', '), ...meta, ...s }, null, 1))
+    writeFileSync(join(dir, 'lows.json'), JSON.stringify({ definition: '1 % low = mean fps of the slowest 1 % of drawn frames, 1000 / mean(their periods); 0.1 % low the same; player = without the frames the harness itself slowed or the tail of a loading screen (header of test/lib/lows.mjs); minutes.hist bins start at [ms]: ' + HIST.join(', '), ...meta, ...s }, null, 1))
     writeFileSync(join(dir, 'slow-frames.json'), '[\n' + slow.map(x => JSON.stringify(x)).join(',\n') + '\n]\n')
     return s
   }
@@ -182,7 +184,7 @@ export function createLows (dir, meta) {
     meta, write,
     add (d) {
       t0 ??= d.now; const m = Math.floor((d.now - t0) / 60000)
-      if (d.fr.length) appendFileSync(join(dir, 'frames.jsonl'), JSON.stringify({ T: d.fr[0][0], cols: 'period ms, phase (0 tutorial, 1 story free play, 2 free roam), flag (1 harness, 2 after a seat)', f: d.fr.map(f => f.slice(1)) }) + '\n')
+      if (d.fr.length) appendFileSync(join(dir, 'frames.jsonl'), JSON.stringify({ T: d.fr[0][0], cols: 'period ms, phase (0 tutorial, 1 story free play, 2 free roam), flag (1 harness, 2 after a seat, 4 just out of a loading screen)', f: d.fr.map(f => f.slice(1)) }) + '\n')
       for (const f of d.fr) frames.push(f); for (const r of d.raf) raf.push(r)
       for (const s of d.slow) slow.push({ minute: Math.floor((s.T - t0) / 60000), ...s })
       if (d.hid) hidden.add(m)
@@ -211,5 +213,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   ok('a throttled and a hidden minute are left out', r.validMinutes === 2 && r.invalidMinutes === 2 && r.overall.all.worstMs === 300)
   ok('a seat\'s frame is not the player\'s', r['free play'].player.worstMs === 17 && r['free play'].all.worstMs === 300)
   ok('the page script parses', !!new Function(LOWS_PRE))
-  console.log('PASS lows'); void fileURLToPath; void dirname
+  ok('the beat bucket holds 1.5 to 2.5 refreshes and no more', stats([16.7, 25.1, 33.4, 41.7, 41.8, 60], 16.7).beat === 3)
+  ok('a machine that is merely slow stays valid', summarize(Array.from({ length: 600 }, (_, i) => [i, 50, 0, 0]), Array(1000).fill(16.7), new Set(), 0).validMinutes === 1)
+  const dir = mkdtempSync(join(tmpdir(), 'lows-')), L = createLows(dir, { quality: 'Normal', frameCap: 0, viewport: 'v' })
+  for (let i = 0; i < 40; i++) L.add({ now: 1e6 + i * 5000, fr: Array.from({ length: 300 }, (_, k) => [1e6 + i * 5000 + k, k ? 16.7 : i === 20 ? 2500 : 33.4, i < 25 ? 0 : 2, 0]), raf: Array(300).fill(16.7), hid: i === 30 ? 1 : 0, wake: true,
+    slow: i === 20 ? [{ T: 1e6 + 100000, ms: 2500 }] : [], cpu: { phase: i < 25 ? 'tutorial' : 'free roam', n: 300, calls: 100, tris: 1, geoms: 1, texs: 1, programs: 1, heapMB: 1, kmh: 50, ms: { 'frame.render': 900, 'ribbon.x': 30 } } })
+  const out = L.lines().join('\n'), j = JSON.parse(readFileSync(join(dir, 'lows.json'), 'utf8')), sl = JSON.parse(readFileSync(join(dir, 'slow-frames.json'), 'utf8')); rmSync(dir, { recursive: true })
+  ok('the files: phases side by side, the hidden minute out, the freeze kept', j.tutorial.player.worstMs === 2500 && j['free roam'].player.over100 === 0 && j.invalidMinutes === 1 && !j.minutes[2].valid && sl.length === 1 && sl[0].minute === 1 && j.perFrame.tutorial.loopMs === 3 && /free roam \(player\)/.test(out) && /frame\.render +3 +3/.test(out))
+  console.log('PASS lows')
 }

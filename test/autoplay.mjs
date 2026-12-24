@@ -40,7 +40,8 @@
 //   node test/autoplay.mjs --lows                              the same hour as the owner sees it, for the 1 % lows (test/lib/lows.mjs): a real window (2560 x 1440,
 //                                                              scale 1, vsync on, the game's own frame cap), quality Normal checked, a production build, muted (the sound graph
 //                                                              runs whole; on the Mac add --fake-audio), nothing filmed (--film brings the pictures back); lows/ in the package. --cap=0 (the frame rate setting: 0 = display rate, what the
-//                                                              owner plays at), then --roam=15 minutes of FREE ROAM on a random seed in the same window, side by side (0 = none)
+//                                                              owner plays at), then --roam=<a quarter of --minutes> minutes of FREE ROAM on a random seed in the same window, side by side (0 = none);
+//                                                              --minutes=3 is a pre-flight; the last line is LOWS OK or LOWS STOPPED and why. --headless = no window (a check of the mode, or a machine somebody is using)
 //   node test/autoplay.mjs --playtest --minutes=60 --jobs --needs --fake-audio   FEAT-400: a new player's first hour, captured (below)
 // Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --fastjob=<preset>|none [--fastjob-n=2] (the first plain job, courier or fragile, and every N-th after it is driven by that preset; touge by default under --playtest) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33) --needs (FEAT-393 stage 2: fuel, food and sleep are real; off until proven) --jobs (stage 3: take and deliver board jobs; wants --needs, else the wallet is granted)
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
@@ -61,7 +62,7 @@ import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const has = k => process.argv.includes(`--${k}`)
-const CAP = +arg('cap', 0), ROAM = +arg('roam', 15)   // --lows only
+const CAP = +arg('cap', 0), ROAM = +arg('roam', arg('minutes', 60) / 4)   // --lows only
 const LOWS = has('lows'), FILM = !LOWS || has('film')
 const PLAYTEST = has('playtest') || LOWS
 const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', LOWS ? 1 : 8) * 3600
@@ -85,26 +86,26 @@ const SEAT_PERF_MS = 10000, DISARM_WAIT_MS = 3000, NAP_JUMP_MS = 30000, RUNLOG_E
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const OUT = resolve(arg('out', PLAYTEST ? join(ROOT, 'wip', 'playtest', stamp) : join(ROOT, 'perf-runs', `autoplay-${stamp}`)))
 const BIN = arg('chrome', CHROME)
-if (!existsSync(BIN)) { console.error(`no Chrome at ${BIN}: pass --chrome=<path to chrome(.exe)>`); process.exit(1) }
+if (!existsSync(BIN)) { console.error(`${LOWS ? 'LOWS STOPPED: ' : ''}no Chrome at ${BIN}: pass --chrome=<path to chrome(.exe)>`); process.exit(1) }
 const WIN = process.platform === 'win32'
 
 // Vite, restarted if it stops serving (a night is long). Spawned as node + vite's own script: no shell, so cmd, PowerShell
 // and zsh start it the same way.
-if (LOWS) { console.log('building dist/ …'); await buildLows(ROOT) }
+if (LOWS) { console.log('building dist/ …'); await buildLows(ROOT).catch(e => { console.log(`LOWS STOPPED: the build failed: ${e.message.slice(0, 300)}`); process.exit(1) }) }
 let vite = await startVite(ROOT, LOWS)
-if (!vite) { console.error('vite never served this checkout'); process.exit(1) }
+if (!vite) { console.error(`${LOWS ? 'LOWS STOPPED: ' : ''}vite never served this checkout`); process.exit(1) }
 const viteUp = async () => {
   if (await fetch(`http://localhost:${vite.port}/`).then(r => r.ok, () => false)) return true
   try { vite.proc.kill() } catch {}
   vite = await startVite(ROOT, LOWS) ?? vite
   return !!vite.proc && vite.proc.exitCode === null
 }
-let chromeCleanup = null
-const shutdown = () => { try { chromeCleanup?.() } catch {} try { vite.proc.kill() } catch {} }
+let chromeCleanup = null, lowsNow = null, lowsWhy = null   // lowsWhy: why a --lows run stopped early
+const shutdown = () => { try { lowsNow?.write() } catch {} try { chromeCleanup?.() } catch {} try { vite.proc.kill() } catch {} }
 // An unattended night must not die of one stray rejection (a CDP reply after its socket closed, say): log it and go on.
 process.on('unhandledRejection', e => console.log(`   (unhandled rejection, ignored: ${String(e?.message ?? e).slice(0, 200)})`))
 process.on('exit', shutdown)
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { shutdown(); process.exit(1) })
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { if (LOWS) console.log(`LOWS STOPPED: ${sig} from outside${lowsNow ? ` (what it had is in ${join(OUT, 'lows')})` : ', before anything was recorded'}`); shutdown(); process.exit(1) })
 const build = { commit: git(ROOT, 'rev-parse', '--short', 'HEAD'), branch: git(ROOT, 'rev-parse', '--abbrev-ref', 'HEAD'), dirty: git(ROOT, 'status', '--porcelain', '--', 'src', 'data') !== '' }
 
 // Another autoplay or bench on this machine makes the perf numbers shared, not solo (the event data stays good).
@@ -1789,7 +1790,7 @@ async function world (seed, seconds) {
     let why = 'time'; const nap0 = napped.n
     try {
       const cdp = await freePort()
-      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed') || LOWS, windowSize: WINDOW, extraArgs: [...(LOWS ? LOWS_FLAGS : []), `--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
+      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed') || (LOWS && !has('headless')), windowSize: WINDOW, extraArgs: [...(LOWS ? LOWS_FLAGS : []), `--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
       chromeCleanup = cleanup
       client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
       const ctl = pageCtl(client); js = ctl.js
@@ -1815,7 +1816,7 @@ async function world (seed, seconds) {
           const lock = async () => (await client.cmd('Runtime.evaluate', { expression: 'window.__lows.lock()', awaitPromise: true, returnByValue: true, userGesture: true })).result?.result?.value
           const gpu = await js('(() => { const g = window.__renderer().getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e && g.getParameter(e.UNMASKED_RENDERER_WEBGL) })()')
           const drew = await js('(() => { const c = window.__renderer().domElement; return c.width + "x" + c.height })()')
-          lows = createLows(join(OUT, 'lows'), { build, startedAt: new Date().toISOString(), platform: process.platform, gpu, viewport: lowsView, canvas: drew, quality: q, frameCap: await js('window.__settings.frameCap'), sound: has('fake-audio') ? 'on, into a fake output device (--fake-audio)' : 'on, the browser muted', wakeLock: await lock() ? 'granted' : `refused (${await js('window.__lows.wakeLost ?? window.__lows.wakeWhy ?? "?"')})` })
+          lows = lowsNow = createLows(join(OUT, 'lows'), { build, startedAt: new Date().toISOString(), platform: process.platform, gpu, viewport: lowsView, canvas: drew, quality: q, frameCap: await js('window.__settings.frameCap'), sound: has('fake-audio') ? 'on, into a fake output device (--fake-audio)' : 'on, the browser muted', wakeLock: await lock() ? 'granted' : `refused (${await js('window.__lows.wakeLost ?? window.__lows.wakeWhy ?? "?"')})` })
           console.log(`   lows: ${gpu} · ${lowsView}, canvas ${drew} · quality ${q} · cap ${lows.meta.frameCap} · wake lock ${lows.meta.wakeLock}`)
           let busy = false
           lowsPoll = async () => { if (busy) return; busy = true; try { const d = await js('window.__lows.take()'); if (d) lows.add(d); if (d && !d.wake) await lock() } catch {} finally { busy = false } }
@@ -1880,7 +1881,7 @@ async function world (seed, seconds) {
         const last = d.s.at(-1)
         mach.loadMax = Math.max(mach.loadMax, m.load ?? 0); mach.harnessMax = Math.max(mach.harnessMax, m.harness ?? 0); mach.chromeMax = Math.max(mach.chromeMax, m.chrome ?? 0); mach.nodeMax = Math.max(mach.nodeMax, m.node ?? 0)
         const sorted = [...fr].sort((a, b) => a - b)
-        appendFileSync(join(dir, 'perf.jsonl'), JSON.stringify({ t: new Date().toISOString(), fps: +(fr.length / span).toFixed(1), span: +span.toFixed(1), load: m.load, harness: m.harness, chrome: m.chrome, node: m.node, p95: sorted[Math.floor(sorted.length * 0.95)] ?? null, worst: sorted.at(-1) ?? null,
+        appendFileSync(join(dir, 'perf.jsonl'), JSON.stringify({ t: new Date().toISOString(), fps: +(fr.length / span).toFixed(1), span: +span.toFixed(1), load: m.load, harness: m.harness, chrome: m.chrome, node: m.node, p95: sorted[Math.floor(sorted.length * 0.95)] ?? null, worst: Math.max(0, sorted.at(-1) ?? 0, ...p.hitches.map(h => h.ms)) || null,   // the game's own dt is clamped at 250 ms (main.js MAX_FRAME_TIME), its hitch log is not
           cpu: p.cpu, postSeat: p.postSeat || undefined, hitches: p.hitches.length, hitchEv: p.hitches.length ? p.hitches.map(h => [h.ms, h.prog, h.ev]) : undefined, heapMB: p.heapMB, chunks: p.chunks, pending: p.pending, tris: p.tris, calls: p.calls, x: last && Math.round(last.x), z: last && Math.round(last.z), v: last && +(last.v * 3.6).toFixed(0), mode: d.mode }) + '\n')
         for (const h of p.hitches) {   // at its own time: the sample nearest it places it on the route
           if (h.ms < 100 || !d.s.length) continue
@@ -1920,13 +1921,16 @@ async function world (seed, seconds) {
       checkNap(); const slept = napped.n > nap0
       if (!slept) status.hung++
       failed++
+      if (LOWS) { over = true; lowsWhy = e.message }   // a failure is cheap and says so
       if (PLAYTEST && (slept || pt.tl.frames > 0)) over = true   // run 5j item 4
       if (client && /CDP timeout/.test(e.message)) console.log('   ' + await freezeProbe(client).catch(() => 'no probe'))
       writeEvent({ t: Date.now(), rec: 'run', kind: 'bootFailed', why: e.message.slice(0, 300), ...(slept ? { machineSlept: true } : {}), capture: null })
       if (PLAYTEST) pt.tl.line({ ev: 'harness', why: slept ? `the recording stopped here (the machine went to sleep for ${Math.round(napped.s / 60)} min): not the game's doing` : `the recording stopped here (the machine or the browser went away: ${e.message.slice(0, 160)}): not the game's doing` })   // run 5e fix 2: the readers' copy shows the cut
     }
     // the run log of this boot, whole (src/run-log.js saveNow, its download caught)
-    if (lows && ROAM > 0) await freeRoam(client, js, vite.port).catch(e => console.log(`   free roam failed: ${e.message.slice(0, 200)}`))
+    if (LOWS) { over = true; if (!/^time/.test(why) && !lowsWhy) console.log(`   lows: the story part ended early after ${Math.round((Date.now() - t0) / 60000)} min: ${why}`) }   // one boot: a second would write over the first
+    if (lows) await saveRunLog()   // the story's, before the page goes to free roam
+    if (lows && !lowsWhy && ROAM > 0) await freeRoam(client, js, vite.port).catch(e => { lowsWhy = `free roam: ${e.message.slice(0, 200)}` })
     if (lows) { clearInterval(lowsTimer); await sleep(1600); await lowsPoll(); for (const l of lows.lines()) console.log(l) }
     await saveRunLog()
     console.log(`   boot ${boots} over (${why}) · ${(rec.m / 1000).toFixed(1)} km so far · ${evLines.length} events${errors.length ? ` · ${errors.length} page errors, first: ${String(errors[0]).slice(0, 160)}` : ''}`)
@@ -1969,6 +1973,11 @@ while (Date.now() < tEnd - 120000) {
   // a world that throws outside its boots (a full disk, say) is reported, and the night goes on with the next one
   try { const sm = await world(seed, Math.min(WORLD_S, (tEnd - Date.now()) / 1000)); kmAll += (+(sm?.total?.km ?? sm?.km ?? sm?.driver?.km ?? 0) || 0) } catch (e) { console.log(`world ${seed} FAILED: ${e.stack ?? e}`); await sleep(30000) }
   if (PLAYTEST) break   // one run
+}
+if (LOWS) {
+  const v = lowsNow?.write().validMinutes ?? 0
+  console.log(!lowsWhy && v > 0 ? `LOWS OK: ${v} valid minutes in ${join(OUT, 'lows')}` : `LOWS STOPPED: ${lowsWhy ?? (lowsNow ? 'no valid minute (the page was hidden or throttled: is the display on and unlocked?)' : 'nothing was recorded')}`)
+  process.exit(!lowsWhy && v > 0 ? 0 : 1)
 }
 // a night where no boot ever drove (every boot failed) exits 1, so the failure is not hidden behind exit 0
 if (!(kmAll > 0)) { console.log('FAILED: 0 km driven in the whole run'); process.exit(1) }
