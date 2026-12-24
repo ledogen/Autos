@@ -4340,7 +4340,7 @@ function _updateFigures () {
   }
   if (_hostSeen && !_figures.includes(_hostSeen)) _hostSeen = null   // the markers were rebuilt
   if (!vehicleState.parked) {
-    if (_hostSeen && !_inPoiSpot(_hostSeen.q)) { _greet(_hostSeen); _hostSeen = null }
+    if (_hostSeen && Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) > 1) { _greet(_hostSeen); _hostSeen = null }   // as it sets off, while the driver can still see it
   } else if (!_hostSeen || !_inPoiSpot(_hostSeen.q)) {
     _hostSeen = _figures.find(f => f.pup && f.p === f.q.people[0] && !f.q.hidden && _inPoiSpot(f.q)) ?? null
     if (_hostSeen) { _hostSeen.met = true; _greet(_hostSeen) }

@@ -16,7 +16,7 @@ const BLEND_S = 0.3        // s — from one pose to the next
 const RAISE_S = 0.45       // s — an arm up for a wave, and down again
 export const WAVE_S = 2.2  // s — one wave, the arm's way up and down included
 const HAIL_S = 7           // s — somebody hailing the truck waves this often
-const SWAY = 0.016         // rad — the weight shift: the whole figure over one foot, the chest a little back the other way
+const SWAY = 0.022         // rad — the weight shift: the whole figure over one foot, the chest a little back the other way
 const HEAD_MAX = 0.75      // rad — how far a head turns off the chest
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -158,7 +158,7 @@ export function idleAt (phase, t, out = {}) {
   const s = c(9 + 3 * phase, 5)
   out.breath = c(3.6 + 0.8 * phase, 1)
   out.shift = s * (1.5 - 0.5 * s * s)   // stands on one foot, then goes over to the other
-  out.yaw = 0.10 * c(13 + 4 * phase, 3) + 0.07 * c(7.3, 7)
+  out.yaw = 0.18 * c(13 + 4 * phase, 3) + 0.10 * c(7.3, 7)
   out.nod = 0.025 * c(5.7, 11)
   return out
 }
@@ -259,7 +259,7 @@ export class Puppet {
     const sway = seated ? 0 : SWAY * i.shift
     this.rig.rotation.z = sway
     this.chest.rotation.set(0.006 * i.breath, 0, -1.5 * sway)
-    this.skin.scale.set(1 + 0.006 * i.breath, 1, 1 + 0.022 * i.breath)
+    this.skin.scale.set(1 + 0.006 * i.breath, 1, 1 + 0.03 * i.breath)
     for (let n = 0; n < 4; n += 2) this.limbs[n].quaternion.premultiply(_q.setFromAxisAngle(FRONT, (n ? -1 : 1) * 0.012 * (1 + i.breath)))
     const aim = this.lookTo ?? i.yaw
     this.look += (aim - this.look) * (1 - Math.exp(-dt / 0.25))

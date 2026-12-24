@@ -78,7 +78,7 @@ export const PHONE = { ring: { speaker: 'Phone', text: `Ring ring ring` }, click
 /** The firing: played over the camera's slow move round the burger joint (owner, 2026-11-05), at 07:00 (DEC-299). The boss
  *  fires him (DEC-320); DEC-800 dropped Katie's wrap-up call before it. DEC-307 → DEC-324: not a word about the paycheck. */
 export const FIRING = [   // FEAT-403 (DEC-800): the manager's line alone — Katie speaks in the tutorial only
-    { speaker: 'The manager', pose: 'point', text: `Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore.` },
+    { speaker: 'The manager', pose: 'hips', text: `Billy, I've had it! This is the last time you'll be coming to work late, because you're fired. I don't want to see you in my kitchen anymore.` },
 ]
 
 /** Mom's call, once the player chose the tutorial at the intro's card (FEAT-184). FEAT-403 (DEC-775): Billy calls her once

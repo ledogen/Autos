@@ -74,11 +74,11 @@ try {
   await seat(poi('momsHouse')); await unpark(); await sleep(3500)
   await strip('04-mom-wave-arrival', at('momsHouse'), { n: 10, every: 330, during: park }); await shot('04-mom-game')
   await closeDialogues(ctl); await sleep(500)
-  await strip('05-mom-idle', at('momsHouse'), { n: 10 }); await strip('05-mom-idle-side', at('momsHouse'), { n: 4, side: 1.4, every: 1000 })
+  await strip('05-mom-idle', at('momsHouse'), { n: 10 }); await strip('05-mom-idle-side', at('momsHouse'), { n: 4, side: -1.3, every: 1000 })
   const turn = async () => { await sleep(900); await tap('Enter'); await sleep(150); await tap('Enter') }   // the words whole, then the next card
   await play(posed('tut-handover', 'tut-moms', 'tut-joboffer')); await sleep(200)
   await strip('06-mom-cards', at('momsHouse'), { n: 10, every: 330, during: turn }); await shot('06-mom-card-game')
-  await strip('07-mom-card-2-side', at('momsHouse'), { n: 3, side: 1.3 })
+  await strip('07-mom-card-2-side', at('momsHouse'), { n: 3, side: -1.3 })
   for (let i = 0; i < 4 && await js('window.__dlg.current()?.pose === "crossed"'); i++) { await tap('Enter'); await sleep(200) }
   await sleep(700); await strip('08-mom-card-3', at('momsHouse'), { n: 4 }); await closeDialogues(ctl)
   await strip('09-mom-wave-leaving', at('momsHouse'), { n: 10, every: 450, during: async () => { await unpark()
@@ -105,15 +105,18 @@ try {
   // The cost. The busiest place: the most people within 60 m of one of them.
   const busy = await js(`(() => { const P = window.__people().filter(f => f.q && !f.q.hidden && f.at), n = f => P.filter(o => o.at.distanceTo(f.at) < 60).length
     const b = P.sort((a, b) => n(b) - n(a))[0]; window.__busy = b.q; return b.q.type + ', ' + n(b) + ' people within 60 m, ' + P.length + ' in the world' })()`)
-  await seat('window.__busy'); await park(); await sleep(4000)
+  await seat('window.__busy'); await park(); await sleep(4000); await closeDialogues(ctl)
+  await js(`(() => { const P = window.__people().filter(f => f.q === window.__busy), a = P[0].yaw, c = P[0].at
+    window.__view(c.x - Math.sin(a) * 9, c.y + 2, c.z - Math.cos(a) * 9, a + Math.PI, -0.15) })()`); await sleep(1500)
   console.log('busiest:', busy); await shot('14-busiest')
   const sample = (on) => js(`(async () => { const raf = () => new Promise(r => requestAnimationFrame(r)); let ms = 0, n = 0
     for (const f of window.__people()) { if (!f.pup?.rig) continue; const p = f.pup, C = p.constructor.prototype
       p.show = ${on} ? C.show : function () { C.show.call(this, false) }; p.show(f.near)
       p.update = ${on} ? function (t, dt) { const a = performance.now(); C.update.call(this, t, dt); ms += performance.now() - a; n++ } : () => {} }
     for (let i = 0; i < 30; i++) await raf()
-    ms = n = 0; const R = window.__renderer(), calls = [], gaps = []; let last = performance.now()
-    for (let i = 0; i < 240; i++) { await raf(); const t = performance.now(); gaps.push(t - last); last = t; calls.push(R.info.render.calls) }
+    const R = window.__renderer(), info = R.info; info.autoReset = false; ms = n = 0; info.reset(); const calls = [], gaps = []; let last = performance.now()
+    for (let i = 0; i < 240; i++) { await raf(); const t = performance.now(); gaps.push(t - last); last = t; calls.push(info.render.calls); info.reset() }
+    info.autoReset = true
     calls.sort((a, b) => a - b); gaps.sort((a, b) => a - b)
     return { moving: n / 240, usEach: n ? +(ms / n * 1000).toFixed(1) : 0, calls: calls[120], msMedian: +gaps[120].toFixed(2), ms99: +gaps[237].toFixed(2) } })()`)
   for (let i = 0; i < 3; i++) for (const on of [false, true]) console.log(on ? 'moving' : 'still ', JSON.stringify(await sample(on)))
