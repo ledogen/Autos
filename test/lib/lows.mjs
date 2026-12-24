@@ -119,7 +119,8 @@ const page = (SLOW) => {
     const from = state; state = s
     return { from, to: s, on: [...names].filter(x => !was.has(x)), off: [...was].filter(x => !names.has(x)) }
   }
-  let prev = { g, fresh: [] }   // the work of the frame BEFORE this one: a frame that takes 3 s starts the next one 3 s late, so the long period holds its work
+  let prev = { g, fresh: [], before: 0 }   // (`before`: the harness's ms one frame further back, as the browser may stamp a held-up frame with the time it was due)
+  // the work of the frame BEFORE this one: a frame that takes 3 s starts the next one 3 s late, so the long period holds its work
   const loop = t => {
     requestAnimationFrame(loop)
     if (tPrev !== null) L.raf.push(+(t - tPrev).toFixed(2))
@@ -133,14 +134,14 @@ const page = (SLOW) => {
       if (on && was && (fresh.length || g.waited.length)) L.built.push({ T: Date.now(), sinceLiveS: Math.round((performance.now() - liveAt) / 1000), made: fresh.length, waited: g.waited.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }), by: g.by, state })
       if (drawn !== null && on && was) {
         const ms = +(tPrev - drawn).toFixed(2), seat = Date.now() - (window.__ptSeatAt ?? 0) < SEAT_LIMIT
-        const flag = (Math.max(g.harness, prev.g.harness) > HARNESS_LIMIT ? 1 : 0) | (seat ? 2 : 0) | (performance.now() - liveAt < LIVE_LIMIT ? 4 : 0)
+        const flag = (Math.max(g.harness, prev.g.harness, prev.before) > HARNESS_LIMIT ? 1 : 0) | (seat ? 2 : 0) | (performance.now() - liveAt < LIVE_LIMIT ? 4 : 0)
         L.fr.push([Math.round(Date.now() - (performance.now() - tPrev)), ms, phase === 'tutorial' ? 0 : phase === 'free play' ? 1 : 2, flag])
         if (ms >= SLOW) L.slow.push({ k: 'slow', T: Date.now(), at: tPrev, from: drawn, ms: Math.round(ms), phase, sinceLiveS: Math.round((performance.now() - liveAt) / 1000), sinceSeatS: window.__ptSeatAt ? Math.round((Date.now() - window.__ptSeatAt) / 1000) : null, ...where(), heapMB: [heap, Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576)],
           gl: Object.fromEntries(Object.entries(prev.g).map(([k, v]) => [k, Array.isArray(v) ? v.length : Math.round(v)])), newPrograms: prev.fresh,
           firstDrawn: prev.g.first.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }) })
       }
       if (on && !was) liveAt = performance.now()
-      was = on; drawn = tPrev; count = n; prev = { g, fresh }; g = zero()
+      was = on; drawn = tPrev; count = n; prev = { g, fresh, before: prev.g.harness }; g = zero()
     }
     tPrev = t
     if (++tick % 15 === 0) context()
