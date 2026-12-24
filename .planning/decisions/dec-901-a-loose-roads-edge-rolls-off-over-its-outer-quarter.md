@@ -15,7 +15,17 @@ supersedes: DEC-881
 
 As built (the agent's numbers, decided under DEC-810): over the outer quarter of each side (1.25 m of the 5 m half width) the deck comes down 0.12 m in a straight line and meets the verge 0.03 m above it. The inner 3.75 m of each side is whole. The tires ride the same shape (DEC-069). The last 8 m before a junction's mouth, and before a driveway, come back up to the full deck. Dirt roads get it too. Asphalt keeps its raised edge.
 
-**Why.** The owner's words. The roll-off first began at half width (DEC-881): a truck in its lane, 2.5 m off the line, then had its outer wheels on a side slope, and at full throttle from rest on gravel the spinning rear walked down it. Measured in the page on the tutorial-free story world of seed 6, a straight gravel exit: the truck yawed 18 degrees toward the middle and crossed 2.5 m in 5 s from the lane's middle (1 to 3 degrees on the centerline), and spun 57 degrees from 3.56 m out, where it ran dead straight before the roll-off existed. A lane that pulls under throttle works against the owner's note of the same night that gravel must not feel like ice. Begun at three quarters, a lane's wheels (out to about 3.3 m) stay on the flat.
+**Why.** The owner's words. The roll-off first began at half width (DEC-881), which put a lane's outer wheels on a side slope, where a spinning rear walks downhill. Measured in the page, a straight gravel exit on seed 6's story world, the run's starting truck, full throttle from rest, no steering, yaw after 5 s (the sign is the side it turned to; both lanes turn toward the middle):
+
+| Start, m off the centerline | Before any roll-off | DEC-881 (from half width) | This record (outer quarter) |
+|---|---|---|---|
+| 0 | 2 | 1 to 3 | 2 |
+| 2.5, one lane's middle | 11 | 18 | 13 to 15 |
+| 2.5, the other lane's | 4 | 6 | 2 |
+| 3.56, wheels on the roll-off | 17 | 57 | 60 |
+| 3.56, the other side | 7 | not measured | 47 |
+
+So a lane already yaws on gravel under a hard launch (the road's crown and the starting truck's worn tires, at the assist's 0.42 slip, DEC-863); DEC-881 added to that in the lane, and this record does not. The edge itself is where the truck now spins, which a square edge did not do. That is what a rolled edge costs, and it is the owner's to feel.
 
 **Replaces.** DEC-881 (the same ruling; its roll-off began at half width).
 

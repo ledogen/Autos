@@ -196,7 +196,7 @@ export function crownProfile(uLat, halfWidth, crownHeight) {
  * DEC-901: how far down a loose road's edge has rolled off, 0..1, at `lat` m from the centerline: nothing over the inner three
  * quarters, all of it at the edge, straight between: that is the ribbon's own outermost column (road-mesh.js CROSS_SEGS), so the
  * drawn edge and the one the tires read are the same. The roll-off began at half width at first (DEC-881), which put a lane's
- * outer wheels on a side slope: at full throttle from rest the rear walked down it and the truck yawed 18 degrees in 5 s.
+ * outer wheels on a side slope: a hard launch from a lane's middle yawed 18 degrees in 5 s where it had yawed 11 on the flat deck.
  */
 export function looseEdge(lat, halfWidth) {
     const t = 4 * Math.abs(lat) / halfWidth - 3   // 0 a column in from the road's edge, 1 at the edge
