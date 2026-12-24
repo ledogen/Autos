@@ -156,6 +156,6 @@ export const PLACE_NOUNS = [
 export const LANDMARKS = [
     'Mile # pullout', 'the rendezvous', 'the drop point', 'the marker', 'marker post #',
     "Jim's spot", 'the rest stop', 'the pullout', 'the gravel pit', 'the county line',
-    'the wide spot', 'the turnaround', 'the halfway point', 'the usual spot', 'the meet-up',
+    'the wide spot', 'the turnaround', 'the halfway point', 'the usual spot', 'the wide shoulder',
     'the bend', 'the flats', 'the switchback',
 ]
