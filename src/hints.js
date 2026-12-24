@@ -32,7 +32,7 @@ const _html = (h) => {
 }
 
 /** Anchored hint: ABOVE the element (left-aligned), else right, else below; the first spot that is on screen and clear of the dash
- *  (#cluster) and the job block. An anchor inside the job block is placed against the block's edge (the hint never covers its rows).
+ *  (#cluster), the job block and the place's prompt. An anchor inside the job block is placed against the block's edge (the hint never covers its rows).
  *  No box (hidden / not built) → null. Rects are viewport px; the toast lives in the --ui-zoom layer, so left/top divide by z. */
 const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 function _place (sel) {
@@ -41,10 +41,12 @@ function _place (sel) {
   if (!box || !box.width || !me.width) return null
   const z = me.width / _el.offsetWidth, w = me.width, hh = me.height, g = 8
   const dlg = document.getElementById('dialogue-panel')?.getBoundingClientRect()
-  const avoid = [document.getElementById('cluster'), jb, { getBoundingClientRect: () => dlg }].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
+  const prompt = document.getElementById('poi-prompt'), pp = prompt?.getBoundingClientRect()
+  const avoid = [document.getElementById('cluster'), jb, { getBoundingClientRect: () => dlg }, prompt].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
   const x0 = Math.min(Math.max(g, box.left), innerWidth - w - g)
   const spots = [[x0, box.top - hh - g], [box.right + g, box.top], [x0, box.bottom + g]]
   if (dlg?.width) spots.push([x0, dlg.top - hh - g])   // over the card that is up
+  if (pp?.width) spots.push([x0, pp.top - hh - g])      // …or the place's prompt, beside an open job block
   const ok = ([x, y]) => x >= 0 && y >= 0 && x + w <= innerWidth && y + hh <= innerHeight &&
     !avoid.some(r => _hit({ left: x, right: x + w, top: y, bottom: y + hh }, r))
   const at = spots.find(ok)
@@ -94,7 +96,7 @@ export function initHints (el, enabled) {
   // corner, and the block then came up under it. The block changing size (shown, details open or shut) places it again.
   if (!globalThis.ResizeObserver) return
   const ro = new ResizeObserver(again)
-  for (const id of ['job-block', 'camp-panel']) ro.observe(document.getElementById(id))
+  for (const id of ['job-block', 'camp-panel', 'poi-prompt']) ro.observe(document.getElementById(id))
 }
 
 /** Count a run (called when a story run starts): the clock the "comes back once" rule runs on. */
