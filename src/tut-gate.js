@@ -88,8 +88,8 @@ const cardOwnsKeys = () => { const dp = document.getElementById('dialogue-panel'
 const typing = (t) => (t?.tagName === 'INPUT' && t.type !== 'range') || t?.tagName === 'TEXTAREA'
 
 let painted = false
-/** Mark .tut-hi / .tut-locked to match the step; clears them when the step goes. */
-function paint () {
+/** Mark .tut-hi / .tut-locked to match the step; clears them when the step goes. dialogue-view.js also calls it as a card comes up. */
+export function paintGate () {
   const s = stepOf()
   if (!s && !painted) { placeCard(null, []); return }   // FEAT-400: every card is placed, after the tutorial too
   painted = !!s
@@ -129,15 +129,16 @@ function placeCard (s, hi) {
     .map(e => e.getBoundingClientRect())
   // FEAT-400: nor any open screen it is not about (the camp card), nor the status block at the top right.
   const open = [...document.querySelectorAll(SCREEN)].filter(e => e.checkVisibility() && !fills(e)).map(e => e.getBoundingClientRect())
-  // In free play the job box and the gauges too: a call is read at the wheel, and on a narrow screen the default spot lies over both.
-  const prot = teach.concat(open, ['skip-hint', 'hint-toast', 'run-hud', ...(s ? [] : ['jb-panel', 'cluster'])].map(id => document.getElementById(id)).filter(e => e?.checkVisibility() && getComputedStyle(e).opacity > 0.1).map(e => e.getBoundingClientRect()))
+  // In free play the job box, the gauges and the place's prompt too: a call is read at the wheel, and on a narrow screen the default spot lies over them.
+  const prot = teach.concat(open, ['skip-hint', 'hint-toast', 'run-hud', ...(s ? [] : ['jb-panel', 'cluster', 'poi-prompt'])].map(id => document.getElementById(id)).filter(e => e?.checkVisibility() && getComputedStyle(e).opacity > 0.1).map(e => e.getBoundingClientRect()))
   const g = 8, gap = 12, w = home.right - home.left, h = home.bottom - home.top   // g: gutter to the viewport edge, gap: to anything it must not cover
   const clamp = ([dx, dy]) => [Math.min(Math.max(dx, g - home.left), innerWidth - g - w - home.left), Math.min(Math.max(dy, g - home.top), innerHeight - g - h - home.top)]
   const cost = ([dx, dy]) => prot.reduce((n, p) => n + Math.max(0, Math.min(home.right + dx, p.right + gap) - Math.max(home.left + dx, p.left - gap)) * Math.max(0, Math.min(home.bottom + dy, p.bottom + gap) - Math.max(home.top + dy, p.top - gap)), 0)
   // Every candidate lies fully in view; the least-overlap one wins, the earlier on a tie (the default spot first). The top
   // spot also comes slid clear of the skip badge (centred at the top) and under it.
   let to = [[0, 0]]
-  if (prot.length) {
+  if (prot.length) {   // free play: a card already clear stays put (a prompt that comes and goes on the way past a place must not make it hop)
+    if (!s && _shift.every((v, i) => v === clamp(_shift)[i]) && !cost(_shift)) return
     const by = teach.length ? teach : open.length ? open : prot
     const L = Math.min(...by.map(p => p.left)), R = Math.max(...by.map(p => p.right)), B = document.getElementById('skip-hint')?.getBoundingClientRect()
     to = [[0, 0], [L - gap - home.right, 0], [R + gap - home.left, 0], [0, g - home.top]]
@@ -171,5 +172,5 @@ export function initTutGate (getStep, onRefuse = () => {}) {
     e.preventDefault(); e.stopImmediatePropagation()
     if (ICON_ACT[el.id]) onRefuse(ICON_ACT[el.id])
   }, true)
-  setInterval(paint, 100)   // ponytail: a poll, like menu-nav's; a card that re-renders its rows is re-marked within 100 ms
+  setInterval(paintGate, 100)   // ponytail: a poll, like menu-nav's; a card that re-renders its rows is re-marked within 100 ms
 }

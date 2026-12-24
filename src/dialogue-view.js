@@ -8,6 +8,7 @@ import { cardSlide, soundCue, DLG_WORD_MS } from './dialogue.js'
 import { keycap } from './park-badge.js'
 import { padRoleName } from './gamepad.js'
 import { portraitUrl } from './portraits.js'
+import { paintGate } from './tut-gate.js'
 import { playBlip } from './result-audio.js'
 import { playRing, stopRing, playPhoneShut } from './phone-audio.js'
 
@@ -34,24 +35,28 @@ const _dlg = { card: null, words: null, n: 0, t0: 0, timer: 0, anims: [], delay:
 // A press mid-slide lands it at once, filled, and is spent (_dlgFill): no card is ever turned unread, none is lost.
 // prefers-reduced-motion (the browser's "avoid motion" accessibility setting): an instant swap.
 const DLG_OUT_MS = 150, DLG_IN_MS = 200   // [DEFAULT] short: 350 ms door to door on a change of speaker, 200 ms for a first card
-const _dlgOff = (s) => s < 0 ? 'calc(-100vw - 100%)' : 'calc(100vw + 100%)'   // past the screen's edge from anywhere on it
+const _dlgOff = (s, el) => `${s < 0 ? 'calc(-100vw - 100%)' : 'calc(100vw + 100%)'} ${el.style.translate.split(' ')[1] ?? '0px'}`   // past the screen's edge from anywhere on it, level with the card's place
+/** The way out and the stream's delay; returns the way in, to run once the card is filled and placed: it lands where tut-gate.js placeCard put it (no
+ *  end keyframe), instead of over the gauges with a jump to its place a moment later. */
 function _dlgSlide (panel, prev, next) {
   for (const a of _dlg.anims) a.finish()   // a slide still running lands first
   const m = cardSlide(prev, next)
   _dlg.anims = []; _dlg.delay = 0
-  if (!m.out && !m.in || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!m.out && !m.in || matchMedia('(prefers-reduced-motion: reduce)').matches) return null
   if (m.out) {
     const g = panel.cloneNode(true)
     for (const n of [g, ...g.querySelectorAll('[id]')]) n.removeAttribute('id')
     g.classList.add('dlg-ghost')
     panel.after(g)
-    const a = g.animate([{ translate: '0px' }, { translate: _dlgOff(m.out) }], { id: 'dlg-out', duration: DLG_OUT_MS, easing: 'cubic-bezier(.5, 0, 1, 1)', fill: 'forwards' })
+    const a = g.animate([{ translate: _dlgOff(m.out, g) }], { id: 'dlg-out', duration: DLG_OUT_MS, easing: 'cubic-bezier(.5, 0, 1, 1)', fill: 'forwards' })
     a.onfinish = () => g.remove()
     _dlg.anims.push(a)
   }
-  if (m.in) {
-    _dlg.delay = m.out ? DLG_OUT_MS : 0
-    _dlg.anims.push(panel.animate([{ translate: _dlgOff(m.in) }, { translate: '0px' }], { id: 'dlg-in', duration: DLG_IN_MS, delay: _dlg.delay, easing: 'cubic-bezier(0, 0, .2, 1)', fill: 'backwards' }))
+  if (!m.in) return null
+  _dlg.delay = m.out ? DLG_OUT_MS : 0
+  return () => {
+    paintGate()
+    _dlg.anims.push(panel.animate([{ translate: _dlgOff(m.in, panel), offset: 0 }], { id: 'dlg-in', duration: DLG_IN_MS, delay: _dlg.delay, easing: 'cubic-bezier(0, 0, .2, 1)', fill: 'backwards' }))
   }
 }
 /** Wrap every word of `el` (text nodes, inside .dlg-key spans too) in a hidden span; returns them in order.
@@ -104,7 +109,7 @@ export function _renderDialogue () {
   // shuts the screens under it first — nothing can work them while it is up (Katie's talk, after the peanuts; mom's
   // send-off, after breakfast).
   if (card && card !== _dlg.card && !card.until && !card.live) { damageScreen.close(); inventoryScreen.close() }   // this order: a pick's close goes back to the inventory
-  if (card !== _dlg.card) _dlgSlide(panel, _dlg.card, card)   // before the paint: the copy that leaves carries the card that was up
+  const slideIn = card !== _dlg.card ? _dlgSlide(panel, _dlg.card, card) : null   // before the paint: the copy that leaves carries the card that was up
   panel.style.display = card ? 'block' : 'none'
   panel.classList.toggle('dlg-waits', !!(card?.until || card?.live))   // DEC-359: menu-nav.js lets the pad work the card under a waiting one (FEAT-403: or a live one)
   if (card !== _dlg.card && _dlg.card?.hangs) playPhoneShut()   // DEC-835: the caller hangs up as her last card goes
@@ -136,4 +141,5 @@ export function _renderDialogue () {
   // A live card's press is optional (DEC-804), and its Enter is the shop's while one is open (index.html hides it there). A card
   // that waits for an action says the action itself.
   if (mo) mo.innerHTML = p ? `<span>${p.n} / ${p.of}</span>${card.until ? '' : `<span class="dlg-next">${card.live ? `${keycap('Enter', 'B')}next` : `press ${keycap('any key', 'A')}to continue`}</span>`}` : ''
+  slideIn?.()
 }

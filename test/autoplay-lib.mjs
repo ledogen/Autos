@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { check, done } from './lib/check.mjs'
 
-for (const f of ['playtest', 'autoplay-needs', 'autoplay-jobs', 'autoplay-halt', 'autoplay-rec']) {
+for (const f of ['playtest', 'autoplay-needs', 'autoplay-jobs', 'autoplay-halt', 'autoplay-rec', 'lows']) {
   const r = spawnSync(process.execPath, [fileURLToPath(new URL(`lib/${f}.mjs`, import.meta.url))], { encoding: 'utf8' })
   check(`test/lib/${f}.mjs self-check${r.status ? `: ${(r.stdout + r.stderr).slice(0, 1500)}` : ''}`, r.status === 0 && /PASS/.test(r.stdout))
 }
