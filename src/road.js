@@ -1026,7 +1026,7 @@ const TIE_PROM_M       = 0.1     // m
 const BEND_FILL_R    = 0.65
 const BEND_FILL_CORE = 0.4
 const BEND_FILL_N    = 24
-const BEND_FILL_EDGE = 2     // m past ANY road's shoulder over which the fill eases in: no deck or shoulder ever moves
+const BEND_FILL_EDGE = 3     // m past ANY road's shoulder over which the fill eases in: no deck or shoulder ever moves
 const _rivalSmooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 let _passD = new Float64Array(256), _passT = new Float64Array(256)   // _runPassMinima scratch (grown as needed)
 let _legSeq = new Float64Array(256)   // _projectLegNearNode scratch: the window's stationary distances² (grown as needed)
@@ -9721,7 +9721,7 @@ export class RoadSystem {
             // there is NO run (the bend-outside void) does the connector's own edge stand in for it.
             if (!nr) { latDist = co.lat; arcSEff = co.arcS; runKey = '' }
         }
-        cs = this._bendFill(cs, nr, co, latDist, rawAmp, wx, wz)   // BUG-343
+        cs = this._bendFill(cs, nr, co, latDist, wx, wz)   // BUG-343
 
         // FEAT-46: the POI lay-by bench, composed the same way as the connector above (dominance +
         // feather), NOT via _mergeCarve — see _poiPadCarve for why the pad must dominate its own
@@ -12932,27 +12932,27 @@ export class RoadSystem {
     // BUG-343: the graded face inside a bend (BEND_FILL_R), laid over the runs' + the connector's carve `cs`. nr, co: the
     // resolve and the connector there (either may be null); latDist: the point's lateral on nr. Shared by _sampleCarve and
     // the terrain mesh (_buildCarveTable): mesh == collision.
-    _bendFill(cs, nr, co, latDist, rawAmp, wx, wz) {
+    _bendFill(cs, nr, co, latDist, wx, wz) {
         const discs = this._bendDiscsAt(wx, wz)
         if (!discs) return cs
         const lat = Math.min(co ? co.lat : Infinity, nr?.endRadial !== undefined ? Math.hypot(wx - nr.point.x, wz - nr.point.z) : latDist)
         const edge = lat - this._params.roadHalfWidth - this._params.roadShoulderWidth
         if (!(edge > 0)) return cs
-        let w = cs ? cs.blendW : 0, d = cs ? w * (cs.gradeY - rawAmp) : 0, hit = false
+        let w = cs ? cs.blendW : 0, y = cs ? w * cs.gradeY : 0, hit = false   // both blend linearly: h = raw + (y − w · raw)
         for (const q of discs) {
             const dx = wx - q.x, dz = wz - q.z, rho = Math.hypot(dx, dz) / q.r
             if (rho >= 1 || !(q.ring === undefined ? this._bendRing(q) : q.ring)) continue
             const k = Math.min(1, 0.8 / rho) * 2 / q.r, c = 1 + Math.min(rho, 0.8) ** 2   // the kernel sharpens toward the rim: held at 0.8, where the fill is almost faded out
-            let sum = 0, gw = 0, gd = 0
+            let sum = 0, gw = 0, gy = 0
             for (let i = 0, o = q.ring; i < o.length; i += 4) {
                 const p = 1 / (c - k * (dx * o[i] + dz * o[i + 1]))
-                sum += p; gw += p * o[i + 2]; gd += p * o[i + 3]
+                sum += p; gw += p * o[i + 2]; gy += p * o[i + 3]
             }
             const m = _rivalSmooth((1 - rho) / (1 - BEND_FILL_CORE)) * _rivalSmooth(edge / BEND_FILL_EDGE)
-            w += (gw / sum - w) * m; d += (gd / sum - d) * m; hit = true
+            w += (gw / sum - w) * m; y += (gy / sum - y) * m; hit = true
         }
         if (!hit) return cs
-        return w > 1e-4 ? { blendW: w, gradeY: rawAmp + d / w } : null
+        return w > 1e-4 ? { blendW: w, gradeY: y / w } : null
     }
 
     // BUG-343: the bend circles that can hold (wx, wz), from an index over the network's arcs (one build per network revision).
@@ -12983,7 +12983,7 @@ export class RoadSystem {
     }
 
     // The carve before the fill at BEND_FILL_N points round circle q, on the first sample inside it: [cos, sin, blendW,
-    // blendW · (gradeY − raw)] each. Null (no fill) where a bore is in it: the hill over a tube is no bank.
+    // blendW · gradeY] each. Null (no fill) where a bore is in it: the hill over a tube is no bank.
     _bendRing(q) {
         const ring = new Float64Array(4 * BEND_FILL_N), patch = this._patch
         this._patch = undefined   // the circle is every caller's: it must not read one wheel's context
@@ -13000,7 +13000,7 @@ export class RoadSystem {
                 cs = this._carveCrossSectionBlended(nr, dx * nr.tangent.z - dz * nr.tangent.x, arc, raw, undefined, x, z)
             }
             if (co) cs = this._withConnector(cs, co)
-            if (cs) { ring[o + 2] = cs.blendW; ring[o + 3] = cs.blendW * (cs.gradeY - raw) }
+            if (cs) { ring[o + 2] = cs.blendW; ring[o + 3] = cs.blendW * cs.gradeY }
         }
         this._patch = patch
         return q.ring

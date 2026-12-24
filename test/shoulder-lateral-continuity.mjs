@@ -66,6 +66,7 @@ const PLAZA_RAMP_TOL = 4.0     // m — outer inter-leg ruled-ramp step (lat > d
 // corridor), the cross-section deliberately cross-fades to the rival's field — a graded bank
 // (C0; steps scale with DLAT) that REPLACED the vertical ownership-flip cliff. Allow bank-grade
 // slope there; the flat-core tolerance still applies wherever no rival is in range.
+// BUG-343: the same holds past the shoulder inside a bend's circle, where the section eases into one face graded across the bend.
 const BANK_TOL = 0.5
 
 const hw = RANGER_PARAMS.roadHalfWidth ?? 5
@@ -152,7 +153,7 @@ for (const seed of SEEDS) {
                     // FEAT-40 bank detection, judged from the PINNED resolve the sweep actually uses:
                     // the rival earthwork union (road.js _carveCrossSectionBlended) is active when the station's
                     // rival is within the blend band of this sample's lateral offset.
-                    const bank = neckNear || nr0.rivals?.some((r) => Math.abs(r.lat) - lat < 14)
+                    const bank = neckNear || (lat > DRIVE_FOOT && road._inBendCircle(sx, sz)) || nr0.rivals?.some((r) => Math.abs(r.lat) - lat < 14)
                     if (prev !== null) {
                         const step = Math.abs(c.gradeY - prev)
                         // The lone intended discontinuity is the road-edge dropoff where the march crosses
