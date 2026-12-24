@@ -31,6 +31,11 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - **dl35**: "After delivering the pack to Larry's, the bottom left objective should be 'Park at Larry's'. You don't know that you're taking the pack yet."
 - **m4ab**: "Larry was giving me the map tutorial lecture and I closed it too early and totally lost anything he was about to say. Specifically, I closed it at the switch between shopping and missions mode."
 - **fazv**: "If you open the camping menu and pick a camp when Katie is giving you the talk about how to pick a campsite, you just get stuck in the dialog box and have to wait. Katie's card's out, you can't even skip them with B. It's doubly unintuitive because the make camp and break camp buttons are grayed out while she's talking So you're just like what do I do? It's probably not a good idea to have the buttons grayed out if the player does exactly what the npc Says to do when they do it"
+- **arve**: "Mom's tutorial card about checking on your truck never mentions the inventory screen, even though she tells you to fit the spare, which has to be done through the inventory screen."
+- **w0qu**: "The fit the spare button in vehicle condition is too easy to miss. Hence my earlier comment about mom's card."
+- **uoy3**: "The tutorial needs to guide you to what buttons to select when you're patching the tire at the service center."
+- **26bc**: "The three figures staring at you in the service shop in the dark with the one overhead light is legit a horror scene. Let's move them to more natural positions and there's no reason that there'd be three people there at 1am when you end up there after getting towed so maybe just reduce to one NPC or put the others out of sight of the camera."
+- **klqs**: "Instead of saying slowing down is the best way to prevent crashing, mom should say it more naturally like it's dark out there. Take your time and make sure you get home safe."
 
 ## Tracker
 - [ ] Tutorial, first arrival at the gas station: only the pumps' halo is lit; the shop spot's halo is hidden until it is the goal (uc7d)
@@ -46,6 +51,11 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - [ ] After the pack is delivered the objective reads "Park at Larry's", since the player does not yet know about the next job (dl35)
 - [ ] Larry's map lesson cannot be lost by closing the map early: what he had left to say is kept and said (m4ab)
 - [ ] During Katie's campsite talk the camp buttons work when the player does what she says, and her cards can be advanced; no dead end with greyed buttons (fazv)
+- [ ] Mom's card about checking the truck says where the spare is fitted (the inventory screen), since she tells you to fit it (arve)
+- [ ] The "fit the spare" button in the truck's condition screen is made hard to miss, and ringed while her card asks for it (w0qu)
+- [ ] At the service center the tutorial rings the buttons to press to patch the tire, in order (uoy3)
+- [ ] The service shop at night: one person in a natural spot, not three figures facing the camera under one light (26bc)
+- [ ] Mom's line about slowing down becomes yours: "It's dark out there. Take your time and make sure you get home safe." (klqs)
 
 ## Log
 - 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
