@@ -125,7 +125,7 @@ after 02:00. A catch-up file and a build went to the PC by Taildrop at 20:35 (`R
 suite, the 300-seed sweep, then playtests back to back. A one-shot check-in at 01:42 sends the final build. Reviews of that
 batch may carry four readers (`tools/extra-readers.mjs` in the session scratchpad adds a racing fan and a casual player).
 
-## 1e. The playtest loop's branch (DEC-834), 12-23 (state at 16:30)
+## 1e. The playtest loop's branch (DEC-834), 12-23 (state at 23:15)
 
 Since the night of 12-22 every playtest fix lands on the branch `loop/playtest-fixes` (its own checkout, a sibling folder
 `CarGame-loop`), NOT on main. The PC plays that branch. The owner is shown its diff, finding by finding, before main takes it.
@@ -207,10 +207,35 @@ On the branch, in order:
 - Empty roads: traffic and animals are post-alpha by the owner's word (DEC-821, DEC-043: traffic, if ever, is simulated);
   a traffic lane started on 12-23 in error and was stopped before any code. Inside the alpha: calls on drives, a line at
   the barricade, a reason to stop at roadside scenes.
-- In flight (from review E): Q4 a fourth batch (the wrong-way toast at a demolition job, praise and the wear alert on a
-  worn part, the tomatoes' B, a toast for the eyelids, a deed line on every offer, the tip over the rank clock, rest time
-  on the camp card); DL voices and loads (a line at each hand-over, Dan Black's lines, calls on long free-play drives, a
-  parcel in the bed). All new text is a draft; DL's lines collect in `wip/polish/dl/LINES.md`.
+- Landed on the branch after 16:30, in order (each: clean merge, build, affected gates serial and green unless said):
+  `7fd77f63c` Q4 (wrong-way alert needs 15 m against the line and is off at a demolition site; praise and the wear
+  alert skip a worn part; "You're falling asleep. Find a place to camp."; rest hours on the camp card). `e183aecfc` Q5
+  (deed mark only under its own band; cart and full-inventory wording; a `feel` line per part in `data/parts.js`,
+  drafts; the camp score's four parts). `6f4026731` DL (a line at the door on the result card and the next-stop
+  message, the passenger's three lines, small loads drawn in the bed; 71 draft lines in `wip/polish/dl/LINES.md`).
+  `8de9a97a1` WW (test only: the bot's paper-route line no longer runs past the next porch). `e7e1edb48` Q6 (a toast
+  and a result line for a hard knock to a load; the re-park prompt; a call waits under an open card). `4c3a8209f` Q7
+  (an offered camp site holds within 1.5 m of where it was graded; a call card shown in full is not shown again;
+  Larry's price call without the pay clause; no door line twice in a run; the bot films say-toasts). `de26994e4` SV
+  (BUG-286: a resumed truck stays where it was saved beside a standing sign, it slid up to 1.9 m since 12-01; a
+  dropped item with no model lies as a bag or crate, not a pink cube). `604363e6c` EX (the crew's list on every camp
+  visit as advice, kept in the corner box after the sixth deed, a tag on what is on it, "You have this." in the shop,
+  sleep and camp only at rest). Skipped on a standing record: a deed line on every offer (DEC-822), seconds beside the
+  rank strip (DEC-567), calls on free-play drives (DEC-826), Mom at her door (DEC-714), a figure in the passenger
+  seat (DEC-716), "break camp" before a camp exists (DEC-747).
+- Checks after 16:30: the PC on `7fd77f63` smoke 51 steps and pad green; the PC on `e7e1edb4` smoke RED at step "save"
+  (resumed 0.91 m off; BUG-286 above, older than every merge of the day) and pad green; the Mac on `604363e6c` pad
+  green, smoke RED at the REWRITTEN save step ("the truck never came to rest", 49 steps green before it; the test's
+  placement beside the sign, back with lane SV at 23:10). The owner's play copy stays on `7fd77f63c` until a full
+  smoke is green.
+- Reviews after E (four readers each; keys `playtest-run-1223f` to `-1223i`): F 2 up 2 down; G 1 up 3 down (three
+  stopped at a paper route the bot broke); H 1 up 3 down (first run to reach the camp: "the goal is hidden, then
+  moved, then taken away", hence EX); I 1 up 3 down on `e7e1edb4` (door lines and loads in the bed are listed as
+  delights; six C grades in a row). Ten reviews, one pattern: batches of small fixes do not move a verdict; the two
+  standing complaints are that a job is a clock and that nothing happens on the road. PC playtests 12 to 14 ended
+  their tutorials at 921 to 924 s; the sleep fix held 5 of 5; 14 had 0 tows and 0 reseats.
+- Hardware from 19:00 on 12-23 (owner): the Mac mostly to the other project's session, CarGame at two lanes with
+  serial gates and one Chrome; the PC ran smoke, pad and playtests back to back until 21:46.
 - Waiting on the owner, none of it blocking: DEC-847's 36; freight pay (recommended: at least takeout's rate a mile);
   whether a pothole may cost a tire; steer on roadside calls and stops; the damper retune; the cast's style (reference
   sheet, key `cast-reference-sheet`).
