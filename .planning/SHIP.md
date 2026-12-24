@@ -125,7 +125,7 @@ after 02:00. A catch-up file and a build went to the PC by Taildrop at 20:35 (`R
 suite, the 300-seed sweep, then playtests back to back. A one-shot check-in at 01:42 sends the final build. Reviews of that
 batch may carry four readers (`tools/extra-readers.mjs` in the session scratchpad adds a racing fan and a casual player).
 
-## 1e. The playtest loop's branch (DEC-834), 12-23 (state at 23:15)
+## 1e. The playtest loop's branch (DEC-834), 12-23 (state at 23:50)
 
 Since the night of 12-22 every playtest fix lands on the branch `loop/playtest-fixes` (its own checkout, a sibling folder
 `CarGame-loop`), NOT on main. The PC plays that branch. The owner is shown its diff, finding by finding, before main takes it.
@@ -225,9 +225,9 @@ On the branch, in order:
   seat (DEC-716), "break camp" before a camp exists (DEC-747).
 - Checks after 16:30: the PC on `7fd77f63` smoke 51 steps and pad green; the PC on `e7e1edb4` smoke RED at step "save"
   (resumed 0.91 m off; BUG-286 above, older than every merge of the day) and pad green; the Mac on `604363e6c` pad
-  green, smoke RED at the REWRITTEN save step ("the truck never came to rest", 49 steps green before it; the test's
-  placement beside the sign, back with lane SV at 23:10). The owner's play copy stays on `7fd77f63c` until a full
-  smoke is green.
+  green, smoke RED at the REWRITTEN save step (the test set the truck's pose by hand and threw it off the road); with the
+  step using the game's own teleport, `0bf3a7515`: full smoke PASS 51 steps, zero console errors, resumed at 0.00 m;
+  39 affected gates green. The owner's play copy moved to `0bf3a7515` at 23:49; that bundle is queued for the PC.
 - Reviews after E (four readers each; keys `playtest-run-1223f` to `-1223i`): F 2 up 2 down; G 1 up 3 down (three
   stopped at a paper route the bot broke); H 1 up 3 down (first run to reach the camp: "the goal is hidden, then
   moved, then taken away", hence EX); I 1 up 3 down on `e7e1edb4` (door lines and loads in the bed are listed as
