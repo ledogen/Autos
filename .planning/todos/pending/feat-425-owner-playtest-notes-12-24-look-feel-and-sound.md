@@ -27,6 +27,8 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - **0w7n**: "The dashboard glows too much in the dark. I think only essentially the white and red parts of the gauges as well as the needles should glow in the dark. And of course the warning lights."
 - **9ltp**: "Maybe we want to raise the friction on gravel roads a little bit. They shouldn't feel more slippery than dirt. It feels almost like ice out there, especially if you have really worn out old tires."
 - **v9yy**: "Can we radius the shoulder of the gravel roads so it blends into the shoulder better? I don't like how it has raised square edges like the asphalt road. Also, I think we need to work on that texture a little bit for the gravel roads. Reusing something similar to the bump mapped gravel like driveway or fill cut texture would probably look better than what we have now. I don't mind the tire ruts though"
+- **9hfp**: "We should probably take into account the bumpiness of old asphalt roads for par times for fragile missions especially if you have no springs the bumpiness of an old asphalt road the waviness could definitely start damaging your cargo if you're traveling quickly enough i think we should soften fragile delivery times accordingly"
+- **yil8**: "I'm not a fan of how your camera orbits differently when you're lining up a throw for Larry's delivery mission. It didn't always used to be this way. In fact, I feel like the camera is just different for Larry's mission in general. Even if you're not actively throwing."
 
 ## Tracker
 - [ ] Tunnel: the dithered fade at the draw distance fills dark inside a bore, so no bright sky shows down the tunnel (pl57)
@@ -38,6 +40,8 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - [ ] In the dark only the gauges' white and red markings, the needles and the warning lights glow; the rest of the dashboard does not (0w7n)
 - [ ] Gravel roads grip a little more: never more slippery than dirt, and not like ice on worn tires (9ltp)
 - [ ] Gravel roads get a rounded shoulder that blends into the verge (no raised square edge like asphalt) and a better surface texture, like the bump-mapped driveway or cut-and-fill gravel; the tire ruts stay (v9yy)
+- [ ] Fragile par times soften on old, wavy asphalt, since a truck with tired springs cannot carry fragile cargo over it quickly (9hfp)
+- [x] The chase camera no longer rides up over the roof for a throw: the 12-23 aim lift is taken back out (yil8)
 
 ## Log
 - 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
