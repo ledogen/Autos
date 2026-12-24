@@ -1810,6 +1810,7 @@ if (_noMenu) {
 // which lives after it — keeps running, and terrain/roads keep streaming. That is the whole trick
 // behind "the load animates".
 let _simHeld = !_noMenu
+let _loadSweep = false   // BUG-343: a load's shader sweep is on (or done), until the loading screen goes (_shadersWarm)
 
 // THE MENU IS WIRED HERE, not at the bottom of this module with every other listener. main.js's
 // remaining body is a long run of top-level awaits, so a listener registered down there does not
@@ -4740,6 +4741,7 @@ const POI_LIGHT = {
 const POI_LIGHT_CUTOFF_M = 200
 const _poiLight = new THREE.PointLight(0xffffff, 0, 1, 2)
 _poiLight.visible = false
+_poiLight.name = 'station'
 scene.add(_poiLight)
 /** The light's settings at POI `q`, or undefined where it has none. DEC-844: mom's porch is one more place it goes, while her lamp is lit. */
 const _poiLightAt = (q) => _homeLamps.get(q.id)?.porchLit ? PORCH : POI_LIGHT[q.modelKey]
@@ -10411,7 +10413,7 @@ const storySystem = new StorySystem({
   // FEAT-41: the entry load is now WATCHED, not waited out behind a black panel. This is the one
   // signal that covers every story entry (main menu, pause button, a rejected-seed retry), so the
   // stage is raised and dropped from here rather than at each call site.
-  isGroundReady: () => !terrainSystem || terrainSystem.isRingSettled(),
+  isGroundReady: () => (!terrainSystem || terrainSystem.isRingSettled()) && _shadersWarm(),
   setLoading: (visible, text) => { if (visible) _enterStageLoad(text, true); else _exitStageLoad() },
   getVehiclePosition: () => ({ x: vehicleState.position.x, z: vehicleState.position.z }),
   isMissionActive: () => !!missionSystem?.isActive(),
@@ -10787,6 +10789,7 @@ function _exitStageLoad () {
   if (cap) cap.style.display = 'none'
   _hideMainMenu()
   menuStage.setActive(false)
+  _loadSweep = false
   _simHeld = false
   document.body.classList.remove('stage-on')
   map2d.preload()   // PERF-52: the map's first-open work, in the same task as the loading screen's last frame
@@ -10810,6 +10813,7 @@ async function _startFreeRoam (seedStr) {
   try {
     if (!_isWorldLoaded(seedStr)) await applyWorldSeed(seedStr)
     else await _reseatTruckAtSpawn()
+    for (const t = performance.now(); !_shadersWarm() && performance.now() - t < 15000;) await new Promise(requestAnimationFrame)   // BUG-343
   } finally {
     _exitStageLoad()   // a failed reseat must not leave the loading stage up with the sim held
   }
@@ -12879,7 +12883,7 @@ function loop (t) {
   // +N on the hitch record rather than as unexplained time outside every bucket.
   perfFrameEnd(renderer.info.programs?.length ?? -1)
   _menuSettle()   // PERF-58: after the render, so the menu world shows from the NEXT frame, whole
-  if (_worldInit && !menuStage.isActive()) _lampSweepStep()
+  if (_worldInit && (_loadSweep || !menuStage.isActive())) _lampSweepStep()
 
   // FEAT-63: THE SPARE-TIME PUMP. Dead last in the frame, on purpose — by here everything that
   // owes the player a picture has been done, so what is left before the next vsync is genuinely
@@ -12910,24 +12914,28 @@ function loop (t) {
 // "first headlights lag". So: if a render compiled anything new (the program count moved since our
 // own last compile), sweep every light state again, ONE per frame, each a 1-pixel draw (BUG-175).
 // A render that compiles something mid-sweep restarts it, so nothing that arrived during it is missed.
-// BUG-186: each state is COMPILED first (renderer.compile: issued, never waited on) and DRAWN only once its new
+// BUG-186: every state is COMPILED first, one a frame (renderer.compile: issued, never waited on), and DRAWN only once the
 // programs report ready (KHR_parallel_shader_compile, a poll that never blocks). Drawing a just-issued program
 // waits on the driver's compile on the main thread: one late material is ~14 variants, and where a compile is slow
 // (D3D's shader compiler on Windows) that wait landed in 14 consecutive frames — the owner's ~5 fps burst.
-// Ready is checked over EVERY program, not just this step's: a restart abandons a step's compile mid-flight, and the
-// restarted sweep's compile then finds those programs already issued (none new) while they may still be compiling.
-// isReady() latches true, so the loop is a cheap read after the first pass.
-let _lampSweepI = -1, _lampSweepProgs = -1, _lampSweepIssued = false
+// isReady() latches true, so the loop over every program is a cheap read after the first pass.
+// BUG-343: a load runs one whole sweep BEHIND the loading screen (_shadersWarm holds the hand-over), so a light that switches
+// in the first seconds of play finds its programs built.
+let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATE_COUNT issue, the next as many draw; -1 = done
+/** Behind a loading screen: starts the sweep, then true once it is through. */
+function _shadersWarm () {
+  if (!_loadSweep) { _loadSweep = true; _lampSweepI = 0 }
+  return _lampSweepI < 0
+}
 function _lampSweepStep () {
   const progs = renderer.info.programs
-  if (progs.length !== _lampSweepProgs) { _lampSweepI = 0; _lampSweepIssued = false }
+  if (progs.length !== _lampSweepProgs) _lampSweepI = 0
   if (_lampSweepI < 0) return
   const pts = [campfire.light, _poiLight]
-  if (!_lampSweepIssued) { compileLightState(_lampSweepI, renderer, scene, camera, pts, false); _lampSweepIssued = true }
-  if (progs.every(p => p.isReady())) {
-    compileLightState(_lampSweepI, renderer, scene, camera, pts)
-    _lampSweepIssued = false
-    _lampSweepI = _lampSweepI + 1 < LIGHT_STATE_COUNT ? _lampSweepI + 1 : -1
+  if (_lampSweepI < LIGHT_STATE_COUNT) compileLightState(_lampSweepI++, renderer, scene, camera, pts, false)
+  else if (progs.every(p => p.isReady())) {
+    compileLightState(_lampSweepI - LIGHT_STATE_COUNT, renderer, scene, camera, pts)
+    if (++_lampSweepI === 2 * LIGHT_STATE_COUNT) _lampSweepI = -1
   }
   _lampSweepProgs = progs.length
 }

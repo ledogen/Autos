@@ -107,6 +107,8 @@ export const GATES = [
     desc: 'BUG-210: no hard bright edge on the ground by the bumper from the headlamps' },
   { file: 'vehicle-lamps.mjs', subsystem: 'infra', cost: 'fast', extraDeps: ['assets/models/ranger.glb'],
     desc: 'BUG-143: vehicle-model.js lights every face of the reverse material behind rearZ in reverse' },
+  { file: 'light-states.mjs', subsystem: 'infra', cost: 'fast', extraDeps: ['src/main.js', 'src/campfire.js'],
+    desc: 'BUG-343: every light count a drive can reach (lamps, tunnel, station, fire) is a shader state compiled at load' },
   { file: 'model-variant.mjs', subsystem: 'infra', cost: 'fast',
     extraDeps: ['assets/models/trailer-home-a.glb'],
     desc: 'BUG-43: instances on different palette variants get distinct materials and colours with no bleed' },

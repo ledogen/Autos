@@ -163,6 +163,7 @@ export class CampfireFx {
 
     this.light = new THREE.PointLight(LIGHT_COLOR, 0, CAMPFIRE_PARAMS.lightDistance, CAMPFIRE_PARAMS.lightDecay)
     this.light.castShadow = false
+    this.light.name = 'campfire'
     this.light.visible = false
     this._rig.add(this.light)
 
