@@ -1,8 +1,9 @@
 // FEAT-425 browser look (rainy-day script, not a gate). From a checkout's root:
-//   tools/chrome-slot.sh node test/feat425-look.mjs --out=<dir> [--root=<other checkout>] [--tag=after] [--only=tunnel,dash,cockpit]
+//   tools/chrome-slot.sh node test/feat425-look.mjs --out=<dir> [--root=<other checkout>] [--tag=after] [--only=tunnel,dash,cockpit,truck]
 // tunnel: a long straight bore by day at Normal, seen from outside its portal, just inside and 60 m inside. --root=<a checkout without
 //   the change> --tag=before gives the other half of the pair.
 // dash: the parked cockpit view at noon, 20:00 and midnight (DEC-864: in the dark only the markings, needles and lit lamps glow).
+// truck: the parked truck from its right side and from behind, by day (not in the default set).
 // cockpit: the driving AI from the same spot in the cockpit view, printing the eye's offset from its mark (cm: right, up, back) each second.
 import { join, dirname, resolve } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -55,6 +56,15 @@ try {
       const e = pose(s)
       await js(`window.__view(${e.x}, ${e.y}, ${e.z}, ${e.yaw}, 0)`); await sleep(9000)   // the exposure opens on a 6 s time constant (DEC-262)
       await screenshot(client, join(OUT, `${TAG}-tunnel-${name}.png`)); console.log('wrote', name)
+    }
+    await js('window.__chase()')
+  }
+  if (ONLY.includes('truck')) {
+    const v = JSON.parse(await js('JSON.stringify(window.__vs.position)')), fx = -Math.sin(out.yaw), fz = -Math.cos(out.yaw)
+    for (const [name, side, back] of [['side', 5, 0], ['behind', 4, 4]]) {   // m right of the truck, m behind it
+      const x = v.x - fz * side - fx * back, z = v.z + fx * side - fz * back
+      await js(`window.__view(${x}, ${v.y + 1}, ${z}, ${Math.atan2(x - v.x, z - v.z)}, ${-0.8 / Math.hypot(side, back)})`); await sleep(5000)
+      await screenshot(client, join(OUT, `${TAG}-truck-${name}.png`)); console.log('wrote truck', name)
     }
     await js('window.__chase()')
   }
