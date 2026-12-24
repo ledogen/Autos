@@ -185,7 +185,9 @@ export class ServiceCenter {
         this.unpreview()
         this._snap ??= this._capture()
         const r = READS[m] ?? {}, named = r.shelf ? this.stock()[args[r.shelf[0]]]?.id : r.inv ? this.inventory.list()[args[r.inv[0]]]?.id : null
-        const line = { m, id: named, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
+        // FEAT-400: the least worn tire already carried, when it beats the one being bought (the cart says so)
+        const spare = r.shelf ? this.betterTire(named, this.stock()[args[r.shelf[0]]]?.cond) : null
+        const line = { spare, m, id: named, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
         const socks = PARTS[named] ? socketsFor(named) : [], was = socks.map(k => this.condNow(k))
         this._line = line
         let ok = false
@@ -199,6 +201,13 @@ export class ServiceCenter {
         else if (!this.cart.length) this._snap = null
         this.onChange()
         return ok
+    }
+
+    /** FEAT-400: the least worn tire in the inventory (loose or mounted, holding air) when it beats a tire `id` at `cond`, or null. */
+    betterTire (id, cond) {
+        const tire = (r) => PARTS[r.id]?.slot === 'tire'
+        if (!tire({ id })) return null
+        return this.inventory.list().filter(r => tire(r) && !r.flat && (r.cond ?? 1) > (cond ?? 1) + 0.005).sort((a, b) => (b.cond ?? 1) - (a.cond ?? 1))[0] ?? null
     }
 
     /** FEAT-400: where the part line `l` took off is now: its inventory row, 'full' while it waits for room (the swap prompt at

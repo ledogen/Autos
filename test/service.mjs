@@ -533,8 +533,9 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
 {
     const fitted = { springsFront: 'springsOEM', springsRear: 'springsHD', exhaust: 'exhaustRace', tireFL: 'tireOld', tireFR: 'tireOld', tireRL: 'tireOld', tireRR: 'tireOld' }
     const cond = { springsFront: 0.62, springsRear: 0.71, tireFL: 0.5, tireFR: 0.6, tireRL: 0.7, tireRR: 0.8 }
+    let bag = []
     const v = Object.create(ServiceScreen.prototype)
-    v.service = { damage: { flat: [true, false, false, false] }, parts: { fitted: (k) => fitted[k], condOf: (k) => cond[k] ?? 1 }, condNow: ServiceCenter.prototype.condNow }
+    v.service = { damage: { flat: [true, false, false, false] }, parts: { fitted: (k) => fitted[k], condOf: (k) => cond[k] ?? 1 }, condNow: ServiceCenter.prototype.condNow, betterTire: ServiceCenter.prototype.betterTire, inventory: { list: () => bag } }
     const text = (id, c) => v._against({ id, cond: c }, socketsFor(id)).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
     check('fit row: springs, both axles against this one, and the heavy-duty pair it would replace', text('springsSport', 0.41) === 'On the truck: front 62% rear 71% · this one 41% More worn than the one on the truck. Replaces the heavy-duty springs.', text('springsSport', 0.41))
     check('fit row: worse than the rear pair alone says so', text('springsSport', 0.65).includes('More worn than your rear.'), text('springsSport', 0.65))
@@ -542,6 +543,11 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('fit row: open headers over a race exhaust say what goes (no wear to compare)', text('exhaustHeaders', 1) === 'Replaces the race exhaust.', text('exhaustHeaders', 1))
     fitted.exhaust = 'exhaustStock'
     check('fit row: over the stock exhaust there is nothing to say', text('exhaustHeaders', 1) === '')
+    // FEAT-400: the review's 43 % tire bought with a 72 % spare aboard
+    bag = [{ id: 'tireOld', name: 'Old tire', cond: 0.5 }, { id: 'spareTire', name: 'Mounted tire', cond: 0.72 }, { id: 'tireSport', cond: 0.9, flat: true }]
+    check('fit row: a carried tire less worn than this one is named, a flat one never', text('tireStandard', 0.43).endsWith('Your spare is less worn: 72%.') && !/less worn/.test(text('tireStandard', 0.8)) && !/less worn/.test(text('springsSport', 0.1)), text('tireStandard', 0.43))
+    bag = bag.slice(0, 1)
+    check('fit row: a loose one by its name', text('tireStandard', 0.43).endsWith('The Old tire in your inventory is less worn: 50%.'), text('tireStandard', 0.43))
 }
 
 // FEAT-400: the cart says where the part it takes off goes and sells it from there
