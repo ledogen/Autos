@@ -636,10 +636,12 @@
     }
     .dlg-more {
       margin-top: 12px;
-      text-align: right;
+      display: flex; justify-content: flex-end; align-items: center; gap: 14px;
       color: var(--text-dim);
       font-size: 12px;
     }
+    .dlg-next { color: var(--text-body); }   /* FEAT-424: how the card turns; its key wears the "press this" color */
+    .dlg-next .keycap { color: var(--key); border-color: var(--key); }
     #mission-panel .mp-title, #camp-panel .mp-title, #paper-panel .mp-title, #scenario-panel .mp-title, #run-end .mp-title {
       color: var(--accent-story);
       font-size: 12px;
@@ -960,11 +962,11 @@
     /* FEAT-288 P2: the tutorial's gate (src/tut-gate.js). .tut-hi marks what the card on screen is about — the quest
        element. DEC-443 / FEAT-305 (owner: "difficult to differentiate the selector outline from the quest UI element
        outline … tone down the quest UI element a little"): its own outline, quieter than the highlight's 2 px solid
-       (.nav-focus): 1 px dashed "press this" yellow at 70%, set 4 px out, breathing slowly. Where the highlight lands on
+       (.nav-focus): dashed "press this" yellow, breathing slowly (FEAT-424, DEC-858: 2 px, as he missed the 1 px one twice). Where the highlight lands on
        it, the highlight wins. .tut-locked dims what the lesson does not use; it still takes the pointer and the
        highlight (the whole UI is walkable), and a press on it does nothing (tut-gate.js). A slider takes no drag. */
-    .tut-hi { outline: 1px dashed color-mix(in srgb, var(--key) 70%, transparent); outline-offset: 4px; animation: tut-hi 2s ease-in-out infinite; }
-    @keyframes tut-hi { 50% { outline-color: color-mix(in srgb, var(--key) 30%, transparent); } }
+    .tut-hi { outline: 2px dashed var(--key); outline-offset: 3px; animation: tut-hi 2s ease-in-out infinite; }
+    @keyframes tut-hi { 50% { outline-color: color-mix(in srgb, var(--key) 55%, transparent); } }
     .tut-locked { opacity: 0.35 !important; }
     input.tut-locked { pointer-events: none !important; }
 
@@ -1470,9 +1472,9 @@
     .cp-trees { color: var(--r-olive); }
     .cp-water { color: var(--r-blue); }
     /* The accepted stamp: inked, a little crooked, for a moment (main.js _stampAccepted). */
-    #accept-stamp { display: none; position: fixed; z-index: 96; pointer-events: none; padding: 2px 12px; border: 3px double var(--r-red); background: var(--r-paper);
+    #accept-stamp { display: none; position: absolute; left: 116px; top: 26px; z-index: 1; pointer-events: none; padding: 2px 12px; border: 3px double var(--r-red); background: var(--r-paper);
       color: var(--r-red); font: 700 22px var(--font); letter-spacing: 3px; transform: rotate(-8deg); }
-    #accept-stamp.on { display: block; animation: stamp-in 1.5s ease-out forwards; }
+    body:not(.map-open) #job-block.has-job #accept-stamp.on { display: block; animation: stamp-in 1.5s ease-out forwards; }
     @keyframes stamp-in { 0% { opacity: 0; scale: 1.6; } 10% { opacity: 1; scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 
     /* FEAT-342 (DEC-567 W6): the inventory screen on the Roamer palette: a paper card with an ink border, an olive band for the
@@ -1515,7 +1517,7 @@
     /* DEC-568 + FEAT-356: #job-block is a bare row, bottom left, holding the job panel (#jb-panel); the symbol column is not in it any more (top right). */
     #job-block { display: flex; align-items: flex-end; position: fixed; left: 14px; bottom: 14px; z-index: 88; padding: 0;
       font-family: var(--font); color: var(--r-ink); pointer-events: none; }
-    #jb-panel { width: 332px; box-sizing: border-box; pointer-events: none; }
+    #jb-panel { position: relative; width: 332px; box-sizing: border-box; pointer-events: none; }
     #job-block:not(.has-job, .objective) #jb-panel { display: none; }
     #job-block.details #jb-panel { width: 418px; }
     #jb-band { display: none; justify-content: space-between; padding: 6px 12px; background: var(--r-olive); color: var(--r-white);
@@ -1981,7 +1983,6 @@
   <!-- Story-mode beta: mission offer panel (shown over the 2D map before the start countdown)
        and the in-run / result HUD. Wired in main.js from src/mission.js state.
        SM-INV-3: par is NEVER shown while driving — only in the result card. -->
-  <div id="accept-stamp">ACCEPTED</div>   <!-- FEAT-342 -->
   <div id="mission-panel">
     <div class="mp-title">story mode</div>
     <div id="mp-body">rolling a job&hellip;</div>
@@ -2157,6 +2158,7 @@
       <div id="jb-band"><span>JOB</span><span id="jb-giver"></span></div>
       <div id="jb-main"><div id="jb-rows"><span class="jb-l">Due in</span><b id="jb-due"></b><span class="jb-l">Pays</span><b id="jb-pays"></b></div></div>
       <div id="jb-sheet"></div>
+      <div id="accept-stamp">ACCEPTED</div>   <!-- FEAT-342, FEAT-424: on the card, so never without it -->
     </div>
   </div>
 

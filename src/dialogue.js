@@ -94,8 +94,8 @@ export class DialogueSystem {
 
     /**
      * FEAT-403 (DEC-775): a `live: true` card is read while driving — it holds neither the sim nor the keys (like `until`)
-     * and turns by itself once its reading time (liveS) has run on `nowS`, a clock that stops when the game pauses
-     * (main.js _playedS). Call on the HUD poll; true when it turned a card. No advance key: whether to add one is open.
+     * and turns by itself once its reading time (liveS) has run on `nowS`, a clock that stops when the sim is held but
+     * not under the pause menu (main.js _cardS, BUG-342). Call on the HUD poll; true when it turned a card. No advance key: whether to add one is open.
      */
     tickLive (nowS) {
         const c = this.current()
@@ -178,6 +178,13 @@ export class DialogueSystem {
             done?.()          // last, so a callback that starts another sequence isn't clobbered
         }
     }
+
+    /** FEAT-424: `card` first, then the sequence goes on from the card that was up. */
+    cutIn (card) { this._queue = [...this._queue.slice(0, this._i), card, ...this._queue.slice(this._i)] }
+    /** FEAT-424: drop the sequence as if it had never been heard, so its cue plays it again from the start. */
+    putBack () { this._seen.delete(this._key); this.abort() }
+    /** The key of the sequence playing, or null. */
+    get key () { return this.active ? this._key : null }
 
     /**
      * Drop the sequence WITHOUT firing onDone — leaving story mode, not finishing a briefing.
