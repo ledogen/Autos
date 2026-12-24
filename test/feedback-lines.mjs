@@ -1,12 +1,15 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { damageLine, rankGapLine, rankAxisLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText, closedRoadLine } from '../src/feedback-lines.js'
+import { damageLine, knockLine, rankGapLine, rankAxisLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText, closedRoadLine } from '../src/feedback-lines.js'
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
 import { gradeRun } from '../src/par.js'
 import { bearingWord } from '../src/units.js'
 
 check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is none without a dock', damageLine(20, 2.48).join(' · ') === '−20 % damage · −$2.48' && damageLine(0, 0) === null)
+{ const k = { from: 0.945, to: 0.495, mps: 26.8, landing: false }, l = [knockLine("grandma's vase", k), knockLine('a crate of eggs', { ...k, landing: true, mps: 0 }), knockLine('a framed painting, crated', { ...k, to: 0 }), damageLine(30, 2.5, k)[0]].join('|')
+  check('FEAT-400: a hard knock names the load, the speed and the loss, on the toast and on the result card',
+    l === "Grandma's vase took a hard knock at 60 mph: 94% → 49%.|The crate of eggs took a hard landing: 94% → 49%.|The framed painting took a hard knock at 60 mph and broke.|−30 % damage (worst knock: 94% → 49% at 60 mph)", l) }
 {
   check('FEAT-400: a letter earned by weight or count says so when the clock says another; silent when they agree or the job ranks on time',
     rankAxisLine('freight', 'B', 'C') === 'B for the weight, C on time' && rankAxisLine('haul', 'A', 'B') === 'A for the bundles delivered, B on time'

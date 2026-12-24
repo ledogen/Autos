@@ -136,7 +136,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, knockLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -160,7 +160,7 @@ import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's r
 import { stepRockSlideAudio, playRockBlast } from './rockslide-audio.js'   // FEAT-379: the slides' beds, impacts and the recorded blast
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
-import { makeFragile, makePianoRing, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
+import { makeFragile, makeKnock, makePianoRing, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
 import { loadMenuBake, decodeMenuBake, menuBakeFits } from './menu-bake.js'   // PERF-58: the menu seat's baked road network
@@ -3505,6 +3505,7 @@ async function _loadFreight (key, massKg, mission = null, health = null) {
   const joint = physicsEngine.createWeldJoint(vehicleChassis, body, _fP)
   _freight = { body, joint, key, massKg, mission, blink: 0, sound: fragile?.sound ?? null,
                ring: fragile?.sound === 'piano' ? makePianoRing(fragile) : null,   // DEC-820
+               knock: makeKnock(),
                health: fragile ? (health ?? makeFragile(fragile, mission?.fragileRed ?? 0)) : null }
 }
 /**
@@ -3644,6 +3645,12 @@ function _fragileStep () {
   const note = f.ring?.step(g)
   if (note) playPianoHit(note)
   const ev = f.health.step(g)
+  const k = f.knock.step(PHYSICS_DT, ev, f.health.health, vehicleState.velocity.length(), vehicleState.wheelDebug.every(w => !(w.fn > 0)))
+  if (k && f.mission) {   // FEAT-400: the blow that cost it, said as it happens; the worst one is kept for the result card
+    _say(knockLine(f.mission.phrase, k))
+    const w = f.mission.worstKnock
+    if (!w || k.from - k.to > w.from - w.to) f.mission.worstKnock = k
+  }
   if (!ev) return
   if (!f.ring) playCargoHit(f.sound, ev.cost)
   f.blink = Math.max(f.blink, Math.min(1, 0.4 + 2 * ev.cost))
@@ -6580,6 +6587,7 @@ function _planOne (o, exclude) {
     m.load = s.load
     m.cargoKg = s.load ? s.massKg : null
     m.fragile = s.fragile   // FEAT-97: tolerance + sound, or null
+    m.phrase = s.phrase     // FEAT-400: its name, for knockLine
     m.loose = s.loose ? { kind: s.loose, massKg: s.massKg } : null   // the bed's one loose body
     m.atPickup = s.atPickup   // a fetch's wait at the pickup (the tire change), or null
     // FEAT-65: a demolition job's site — its targets on the shoulder of the route's last km. Placed here,
@@ -8843,7 +8851,7 @@ function _renderMissionUI () {
           : paid
           ? _payRows({ base: r.base, tip: r.tip, total: r.payout, points: r.points, bonus: m.mission?.bonus, award: r.award,
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
-                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), care: careLine(r.health, r.care), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
+                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0, m.mission?.worstKnock), care: careLine(r.health, r.care), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
                        deedNeed: deedRule(m.mission?.fragile ? 'fragile' : _missionKind(m.mission), m.mission?.deeds, m.mission?.terms?.region),
                        deedWhy: deedMoveLine(r.letter, r.health, r.deedMove), letter: r.letter, offBooks: m.mission?.deeds === 'none' })
