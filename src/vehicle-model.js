@@ -1154,7 +1154,8 @@ float rsBakedShade () {
   function _bedSolid (boxes, color, name) {
     const geom = mergeGeometries(boxes.map(([x0, x1, y0, y1, z0, z1]) =>
       new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)).map((g) => g.toNonIndexed()))
-    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, flatShading: true }))
+    geom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geom.attributes.position.array.length).fill(1), 3))   // white: with vertex colors it wears the parcels' shader program (BUG-344)
+    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }))
     mesh.name = name; mesh.receiveShadow = true
     shadeInBore(mesh)
     carGroup.add(mesh)
@@ -1185,6 +1186,9 @@ float rsBakedShade () {
   // FEAT-400 (finding 2): a small job's parcels, a picture in the bed (data/freight.js PARCELS). A drawn one is a single merged box
   // mesh with its colors on the vertices: a kraft box with a tape line under a strap that runs down to the floor, or a paper bag with a folded top.
   let parcels = null, parcelKey = ''
+  // BUG-344: one material for every drawn parcel, kept: a new one per job, disposed with it, built its shader again at each job
+  const parcelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })
+  shadeInBore(new THREE.Mesh(undefined, parcelMat))
   const KRAFT = 0xb98d5a, KRAFT_DARK = 0x8f6a40, TAPE = 0xd8c08a, STRAP = 0xc4551f
   function _parcelGeom ({ size: [w, h, d], bag }) {
     const box = (x0, x1, y0, y1, z0, z1, hex) => {
@@ -1203,15 +1207,14 @@ float rsBakedShade () {
     const key = kind && n > 0 ? `${kind}:${n}` : ''
     if (key === parcelKey || !spec.bed) return
     parcelKey = key
-    if (parcels) { carGroup.remove(parcels); parcels.traverse(o => { if (o.userData.drawn) { o.geometry.dispose(); o.material.dispose() } }); parcels = null }
+    if (parcels) { carGroup.remove(parcels); parcels.traverse(o => { if (o.userData.drawn) { o.geometry.dispose() } }); parcels = null }
     if (!key) return
     const p = PARCELS[kind], at = parcelSpots(spec.bed, p.size, n)
     if (p.model) {
       parcels = new THREE.Group()
       for (const s of at) { const m = spawnModel(p.model, { receiveShadow: true }); m.position.set(...s); parcels.add(m) }
     } else {
-      parcels = new THREE.Mesh(mergeGeometries(at.map(s => _parcelGeom(p).translate(...s))),
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }))
+      parcels = new THREE.Mesh(mergeGeometries(at.map(s => _parcelGeom(p).translate(...s))), parcelMat)
       parcels.castShadow = true; parcels.userData.drawn = true
       shadeInBore(parcels)
     }
@@ -1304,5 +1307,5 @@ float rsBakedShade () {
 
   shadeInBore(carGroup)   // BUG-112: the procedural parts (the wheels)
   return { carGroup, syncDashCluster, wheelMeshes, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
-    compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels }   // BUG-133: the billboards read the head spots
+    compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels, parcelMat }   // BUG-133: the billboards read the head spots
 }

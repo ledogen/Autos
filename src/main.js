@@ -180,7 +180,7 @@ import { installShadowEdgeFade, installNearShadowCoupling } from './shadow-fade.
 import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuning folder (self-contained)
 import { lampsOn, homeLamps, shopLamps, setGlow, PORCH, porchOn, addPorchLamp } from './poi-night.js'   // FEAT-214: POI night lights; DEC-844: mom's porch
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
-import { loadedModels, modelsPending, spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
+import { loadedModels, modelsPending, kindMaterials, spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
 import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf, restoodInside, TRUCK_TOP_M } from './landing.js'   // BUG-286: put-downs land clear
 import { siteTargets, siteStops, sitePar, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
@@ -2467,7 +2467,7 @@ const dirtSpraySystem = new DirtSpraySystem(scene, RANGER_PARAMS)
 // Vehicle visual model (body, wheels, lights) + per-frame mesh sync now live in
 // src/vehicle-model.js. syncMeshesToState(state) is called once per render frame below.
 const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
-  compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels } = createVehicleModel(scene, RANGER_PARAMS)
+  compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels, parcelMat } = createVehicleModel(scene, RANGER_PARAMS)
 FAR_SHADOW_HIDE.push(carGroup)   // BUG-78: the truck never casts into the far shadow cascade
 
 // ── FEAT-16: 2D top-down map (dev/validation overlay, toggle M) ──────────────────
@@ -13014,8 +13014,8 @@ function _menuWarm () {
 /** Moves while a load gets anywhere, the ground and the models first, then the sweep: a slow machine is waited for, a stuck one is not (story.js _pumpHandoff, _startFreeRoam). */
 const _loadProgress = () => _loadSweep ? 1000 + renderer.info.programs.reduce((n, p) => n + p.isReady(), 0) + _lampSweepI : -(terrainSystem?.ringReady() ?? 0) - loadedModels().length
 /**
- * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded and the
- * water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
+ * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded, every kind
+ * of model not loaded yet and the water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
  * and gone when it is through, so the first road sign, mailbox or stream beside the road builds no shader.
  */
 let _standInGroup = null
@@ -13051,6 +13051,8 @@ function _standIns (on) {
   })
   // made with their system, drawn only when the first stream, bore or driveway comes in (the bore floor's program is the driveway's too)
   for (const material of [waterRenderer?.material, waterRenderer?.bedMaterial, terrainSystem?.boreFloorMaterial]) if (material) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
+  // a job's cargo loads, or is drawn, when the job is taken: one of every kind of model material, and the parcels in the bed
+  for (const material of [...kindMaterials(), parcelMat]) add({ geometry: new THREE.PlaneGeometry(), material }, true, true)
   scene.add(_standInGroup = group)
 }
 /** What pass 1 looks up: one object per program the scene can need, and one per depth program the shadow passes can. */
