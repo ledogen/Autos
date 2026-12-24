@@ -1812,7 +1812,7 @@ if (_noMenu) {
 // which lives after it — keeps running, and terrain/roads keep streaming. That is the whole trick
 // behind "the load animates".
 let _simHeld = !_noMenu
-let _loadSweep = false   // BUG-343: a load's shader sweep is on (or done), until the loading screen goes (_shadersWarm)
+let _loadSweep = false   // BUG-344: a load's shader sweep is on (or done), until the loading screen goes (_shadersWarm)
 
 // THE MENU IS WIRED HERE, not at the bottom of this module with every other listener. main.js's
 // remaining body is a long run of top-level awaits, so a listener registered down there does not
@@ -10884,7 +10884,7 @@ async function _startFreeRoam (seedStr) {
   try {
     if (!_isWorldLoaded(seedStr)) await applyWorldSeed(seedStr)
     else await _reseatTruckAtSpawn()
-    for (const t = performance.now(); !_shadersWarm() && performance.now() - t < 15000;) await new Promise(requestAnimationFrame)   // BUG-343
+    for (const t = performance.now(); !_shadersWarm() && performance.now() - t < 15000;) await new Promise(requestAnimationFrame)   // BUG-344
   } finally {
     _exitStageLoad()   // a failed reseat must not leave the loading stage up with the sim held
   }
@@ -12992,7 +12992,7 @@ function loop (t) {
 // waits on the driver's compile on the main thread: one late material is ~14 variants, and where a compile is slow
 // (D3D's shader compiler on Windows) that wait landed in 14 consecutive frames — the owner's ~5 fps burst.
 // isReady() latches true, so the loop over every program is a cheap read after the first pass.
-// BUG-343: a load runs one whole sweep BEHIND the loading screen (_shadersWarm holds the hand-over), so a light that switches
+// BUG-344: a load runs one whole sweep BEHIND the loading screen (_shadersWarm holds the hand-over), so a light that switches
 // in the first seconds of play finds its programs built.
 let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATE_COUNT issue, the next as many draw; -1 = done
 /** Behind a loading screen: starts the sweep, then true once it is through. */

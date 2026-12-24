@@ -132,7 +132,7 @@ function _fallbackTemplate () {
   return group
 }
 
-export const loadedModels = () => [..._loaded.values()]   // the records loaded so far (BUG-343: main.js warms their shaders)
+export const loadedModels = () => [..._loaded.values()]   // the records loaded so far (BUG-344: main.js warms their shaders)
 export const modelsPending = () => _loaded.size < _records.size
 
 /**

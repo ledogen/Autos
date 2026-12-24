@@ -1,4 +1,4 @@
-// GATE (BUG-343): every light state a drive can reach is one the loading screen compiled.
+// GATE (BUG-344): every light state a drive can reach is one the loading screen compiled.
 //
 // three.js keys a lit material's shader program on the NUMBER of lights of each kind in the scene. A count that was not
 // compiled at load recompiles every material in view inside one frame: 3.5 to 3.8 s on Windows, "right as I exit the tunnel"

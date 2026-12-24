@@ -265,7 +265,7 @@ export function createAntenna (a, material) {
   return { mesh, step }
 }
 
-// ── The light states (BUG-343) ────────────────────────────────────────────────────────────────────
+// ── The light states (BUG-344) ────────────────────────────────────────────────────────────────────
 // A lit material's shader program is keyed on how MANY lights are in the scene, so every count the lamps can reach must be
 // one of these, compiled at load. One that is not recompiles every material in view inside one frame: 27 programs, 3.5 to
 // 3.8 s on Windows (Direct3D's compiler), leaving a tunnel with the headlights on. Pinned by test/light-states.mjs.
@@ -1230,7 +1230,7 @@ float rsBakedShade () {
   ;[['headlight', headlightSpots], ['tail', tailSpots], ['reverse', reverseSpots]].forEach(([n, a]) => a.forEach((s, k) => { s.name = n + 'LR'[k] }))
   const MAX_POINTS = 2   // the campfire + the POI light; a program is keyed on the count, not on which
   const LIGHT_STATE_COUNT = LAMP_STATES.length * (MAX_POINTS + 1)
-  // BUG-343: the warmed states count these, not the real point lights: the campfire's hangs in a hidden group until a camp is
+  // BUG-344: the warmed states count these, not the real point lights: the campfire's hangs in a hidden group until a camp is
   // up, so a state that "showed" it had one light too few, and a fire near a station (two) was never compiled.
   const warmPoints = Array.from({ length: MAX_POINTS }, () => { const p = new THREE.PointLight(0xffffff, 0); p.visible = false; scene.add(p); return p })
 

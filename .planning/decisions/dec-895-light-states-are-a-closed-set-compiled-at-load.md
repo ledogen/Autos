@@ -3,7 +3,7 @@ id: DEC-895
 status: draft
 decided: 2026-12-24
 area: perf
-governs: BUG-343, BUG-175, BUG-186, FEAT-227, FEAT-75, src/vehicle-model.js, src/main.js, headlights, taillights, station light, light states, shaders
+governs: BUG-344, BUG-175, BUG-186, FEAT-227, FEAT-75, src/vehicle-model.js, src/main.js, headlights, taillights, station light, light states, shaders
 supersedes:
 ---
 
@@ -15,4 +15,4 @@ supersedes:
 
 **Replaces.** Nothing.
 
-**Source.** The PC's `--lows` pre-flight of 2026-12-24 and BUG-343.
+**Source.** The PC's `--lows` pre-flight of 2026-12-24 and BUG-344.

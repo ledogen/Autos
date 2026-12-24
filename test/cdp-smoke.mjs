@@ -354,6 +354,7 @@ const STEPS = [
     check(ready, `__rsReady never set in ${s.toFixed(0)} s (${TOO_SLOW}× an idle boot, load ${(loadavg()[0] / cpus().length).toFixed(1)}/core): `
       + 'a hang, or a box too loaded to judge the code — rerun alone')
     bootX = s / BOOT_IDLE_S
+    console.log('  page ' + await js('innerWidth + "x" + innerHeight + " at device scale " + devicePixelRatio'))   // INFRA-07: a wrapped card or a short page shows here first
     home = await car()
     check(fin(home.x, home.y, home.z), `truck position not finite: ${JSON.stringify(home)}`)
   }],

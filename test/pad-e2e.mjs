@@ -33,6 +33,7 @@ let fails = 0
 const check = (ok, msg) => { console.log(ok ? '  ok  ' : '  FAIL', msg); if (!ok) fails++ }
 await c.cmd('Page.navigate', { url: `http://localhost:${PORT}/index.html?nomenu=1&seed=6` })
 for (let t = 0; t < 120 && !(await js('window.__rsReady === true')); t++) await sleep(250)
+console.log('  page ' + await js('innerWidth + "x" + innerHeight + " at device scale " + devicePixelRatio'))   // INFRA-07: a wrapped card or a short page shows here first
 await js(`window.__fp = { on: true, axes: [0, 0, 0, 0], b: new Array(17).fill(0) }
   navigator.getGamepads = () => __fp.on ? [{ index: 0, id: 'fake', mapping: 'standard', axes: __fp.axes,
     buttons: __fp.b.map(v => ({ value: v, pressed: v > 0.5, touched: v > 0 })) }] : [null]`)

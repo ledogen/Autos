@@ -1,5 +1,5 @@
 ---
-id: BUG-343
+id: BUG-344
 type: bug
 status: open
 severity: major
@@ -9,7 +9,7 @@ relates: BUG-98, BUG-175, BUG-186, FEAT-75, FEAT-227, FEAT-400, src/vehicle-mode
 ---
 lane: HX
 
-# BUG-343: Windows: a 2 to 4 s freeze leaving a tunnel by day with the headlights on
+# BUG-344: Windows: a 2 to 4 s freeze leaving a tunnel by day with the headlights on
 
 ## Next steps
 Orchestrator: land the branch and bundle it for the PC. The PC runs `node test/autoplay.mjs --lows` and compares the frames over 100 ms.
