@@ -183,21 +183,21 @@ On the branch, in order:
 - Q3 a third batch from review D (0baf83ff): a line at the barricade, the deed pips, Larry's call on why prices rise, the
   hand-over message before a shop opens, "game time" on the deadline, the freight "Deed:" line. New lines are drafts.
 - MF the map's one-frame rebuild (e318a846): a resize keeps the old sheet while the new one builds in slices; 185 ms to
-  11 ms at a job giver on the Mac. The PC's 1768 ms is ten times the Mac's, not explained; recheck on a PC playtest that
-  has the fix.
+  11 ms at a job giver on the Mac. The PC's 1768 ms is ten times the Mac's, not explained; rechecked on PC playtest 12, which
+  has the fix: no hitch of 100 ms or more at the first job giver.
 - PH potholes (db332b2a, DEC-846): two kinds stamped locally on worn asphalt, old roads about one per 21 m, none on the
   tutorial's drives; felt only, no tire pop from 30 to 120 km/h; tile build 0.26 to 0.34 ms mean.
 - Checks: full `cdp-smoke` PASS, 51 steps, on a8f99d3d and on 349ac506 (the Mac; fe562d47 ran only boot and opening: a
   filtered run still prints "51 steps", the size of the list); the PC's first full smoke
   and pad pass was on 416aed5d. Since then full smoke and pad PASS on 0baf83ff and on db332b2a (the Mac) and on d9ad65c3
-  (the PC); e318a846 ran the map steps only. The tip is db332b2a, and the owner's play copy (port 3950) is on it.
+  (the PC); e318a846 ran the map steps only. At 16:30 the tip was db332b2a; later tips are below.
 - The PC's 300-seed sweep on 2052df61: 208 clean, 92 failed; triage `wip/audit/ws1-sweep-triage.md`. WS2 and SG took the
   real ones they could; a rerun of the sweep is owed after the PC's playtests.
 - Playtests (FEAT-400 log; page keys in `local-links.md`): PC hours 1 to 5 on eeb25e9e and 0b150cd7 (tutorial about
   1570 s); 6 on 9d076a08 (916 s); 7 on a8f99d3d (912 s); 8 on 416aed5d STALLED at Mom's sleep card and was skipped; 9 on
   416aed5d stalled the same way; 10 and 11 on d9ad65c3 (10: 924 s, ended on its own). Reviewed, four readers each:
   `playtest-run-1223a` (hour 1), `-1223b` (the Mac's hour), `-1223c` (hour 6), `-1223d` (hour 7), `-1223e` (hour 10).
-  A to D: 1 up (the sim fan, "just") and 3 down. E: 2 up (sim and sandbox), 2 down; the marble statue, a whole deed for
+  A: 2 up (sim and sandbox), 2 down. B to D: 1 up (the sim fan, "just") and 3 down. E: 2 up (sim and sandbox), 2 down; the marble statue, a whole deed for
   care on a C time, is the most praised job. The readers are subagents of this repo and see its instruction file: blind
   to what changed, not to what the game is; a cleaner setup runs them from an empty folder. Since Step B all
   four readers call the first fifteen minutes good; the people, the porch light and the cockpit are noticed. Standing top
@@ -229,13 +229,17 @@ On the branch, in order:
   step using the game's own teleport, `0bf3a7515`: full smoke PASS 51 steps, zero console errors, resumed at 0.00 m;
   39 affected gates green. The owner's play copy moved to `0bf3a7515` at 23:49; that bundle is queued for the PC.
 - Reviews after E (four readers each; keys `playtest-run-1223f` to `-1223i`): F 2 up 2 down; G 1 up 3 down (three
-  stopped at a paper route the bot broke); H 1 up 3 down (first run to reach the camp: "the goal is hidden, then
-  moved, then taken away", hence EX); I 1 up 3 down on `e7e1edb4` (door lines and loads in the bed are listed as
-  delights; six C grades in a row). Ten reviews, one pattern: batches of small fixes do not move a verdict; the two
+  stopped at a paper route the bot broke); H 1 up 3 down (first run to reach the camp with six deeds: "the goal is hidden, then
+  moved, then taken away", hence EX); I 1 up 3 down on `e7e1edb4` (door lines are listed as delights; the small
+  loads in the bed are on film but no reader noticed them, the praise was for the vase and the drum, drawn before;
+  six C grades in a row). Ten reviews, one pattern: batches of small fixes do not move a verdict; the two
   standing complaints are that a job is a clock and that nothing happens on the road. PC playtests 12 to 14 ended
   their tutorials at 921 to 924 s; the sleep fix held 5 of 5; 14 had 0 tows and 0 reseats.
 - Hardware from 19:00 on 12-23 (owner): the Mac mostly to the other project's session, CarGame at two lanes with
   serial gates and one Chrome; the PC ran smoke, pad and playtests back to back until 21:46.
+- The owner's page for this branch (DEC-834): key `playtest-branch-changes` in `local-links.md`, built at tip
+  `0bf3a7515`: 13 big changes, 41 small rows, 253 draft lines of text, the open questions. A trial merge into main
+  conflicts in one file, the FEAT-400 ticket's log, and in no code. Main takes the branch after the owner's look.
 - Waiting on the owner, none of it blocking: DEC-847's 36; freight pay (recommended: at least takeout's rate a mile);
   whether a pothole may cost a tire; steer on roadside calls and stops; the damper retune; the cast's style (reference
   sheet, key `cast-reference-sheet`).
