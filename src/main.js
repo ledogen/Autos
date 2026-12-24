@@ -13051,8 +13051,8 @@ function _standIns (on) {
     if (/SignFace/.test(o.material.name)) _retroSignFace(o.material)   // FEAT-72: its own program, patched on the first sign's spawn until now
     for (const receive of [false, true]) add(o, true, receive)
   })
-  // made with their system, drawn only when the first stream, bore or driveway comes in (the bore floor's program is the driveway's too)
-  for (const material of [waterRenderer?.material, waterRenderer?.bedMaterial, terrainSystem?.boreFloorMaterial]) if (material) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
+  // made with their system, drawn only when the first stream, bore or driveway comes in (the bore floor's program is the driveway's too), or the truck moves within its chunk
+  for (const material of [waterRenderer?.material, waterRenderer?.bedMaterial, terrainSystem?.boreFloorMaterial, ...(terrainBake?.chunkMaterials() ?? [])]) if (material) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
   scene.add(_standInGroup = group)
 }
 /** What pass 1 looks up: one object per program the scene can need, and one per depth program the shadow passes can. */

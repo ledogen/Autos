@@ -42,7 +42,7 @@ check('the sweep keeps at most 16 programs at the driver behind a loading screen
 check('...and every program it issues counts against that', main.includes('flying < most && _sweepIssue(_lampSweepI, pts, most - flying, ms)') && main.includes('progs.length - n0 < most') && !/compileAsync|renderer\.compile\(/.test(files.filter(f => !['vehicle-model.js', 'exposure.js'].includes(f))   /* the meter's own one program, at boot */
   .map(src).join('').replace(/\/\/.*/g, '')))
 check('...and a state is drawn only when none is still at the driver', /else if \(!flying && /.test(main))
-check('a load asks for the first stream, bore and driveway too', ['waterRenderer?.material', 'waterRenderer?.bedMaterial', 'terrainSystem?.boreFloorMaterial'].every(m => main.slice(main.indexOf('function _standIns')).split('scene.add(_standInGroup')[0].includes(m)))
+check('a load asks for the first stream, bore and driveway too, and for all three faces of a terrain chunk', ['waterRenderer?.material', 'waterRenderer?.bedMaterial', 'terrainSystem?.boreFloorMaterial', 'terrainBake?.chunkMaterials()'].every(m => main.slice(main.indexOf('function _standIns')).split('scene.add(_standInGroup')[0].includes(m)))
 
 // Every kind of material in the shipped .glbs has a stand-in at the load, so a job's cargo, which loads in play, builds no shader there.
 const { MODEL_KINDS, kindMaterials } = await import('../src/model-service.js')

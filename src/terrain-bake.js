@@ -96,6 +96,9 @@ export class TerrainBake {
         this._state.clear()
     }
 
+    /** The three a chunk can wear. Which of them are on the ground hangs on where the truck stands in its chunk, so a load's shader sweep asks here (BUG-344). */
+    chunkMaterials() { return this.enabled && this._live ? [this._live, this._blend, this._baked] : [] }
+
     _makeMaterials(live) {
         this._live = live
         this._state.clear()
