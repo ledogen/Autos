@@ -2366,8 +2366,13 @@ export class RoadSystem {
         const { drop, wide } = this._degreeDrops(mx0, mx1, mz0, mz1)
         const _mband = this._params.roadMergeBand, _mband2 = _mband * _mband
         // Wave 0 — BUG-341: the pass-1 lines _v2WindowEdges reads to find roads that only pass through.
-        const s0 = this._warmPass1(g, drop, this._v2ReachCandidates(g, drop, mx0, mx1, mz0, mz1), false)
-        if (s0.jobs.length || s0.deferred) return s0
+        // First its reach candidates, then the legs at its edges' nodes (the T forecast reads those).
+        if (this._proto.radius <= ROAD_REACH_MAX_R) {
+            const s0 = this._warmPass1(g, drop, this._v2ReachCandidates(g, drop, mx0, mx1, mz0, mz1), false)
+            if (s0.jobs.length || s0.deferred) return s0
+            const s01 = this._warmPass1(g, drop, this._v2IncidentEdges(g, drop, this._v2BandEdges(g, drop, mx0, mx1, mz0, mz1)), false)
+            if (s01.jobs.length || s01.deferred) return s01
+        }
         // Wave 1 — the settle set (the same selection _v2SettleDeletions settles).
         const settleEdges = this._v2SettleEdges(g, drop, mx0, mx1, mz0, mz1)
         const s1 = this._warmScan(g, drop, settleEdges)
@@ -6279,22 +6284,39 @@ export class RoadSystem {
     // the road between them runs through the middle: a route leaves its chord by up to ~560 m (1677 routes, 6 seeds), more
     // than the box's reach past the disc. Seed 2251607914: sites at z −101 and −275, the road at z 349, 4 m from the window
     // center — driving down it moved the box off its sites and the road went from under the truck.
-    // Read on the PASS-1 line (_v2RunSample1: pure per edge), and frozen per (rev, box), because once the settle pass has
-    // frozen its deletes the same call would answer with pass-2 pins. Pure fn of the box, so D-16 stands.
+    // A road that ends on another at a T also brings that TRUNK, wherever it lies: with no trunk the T is declined and the
+    // side road goes back to its site, a different line and a different grade (9 cm, 131 m from the truck, seed 3310045521).
+    // Read on the PASS-1 lines and plans (pure per edge), and frozen per (rev, box), because once the settle pass has
+    // frozen its deletes the same calls would answer with pass-2 pins. Pure fn of the box, so D-16 stands.
     _v2WindowEdges(g, drop, mx0, mx1, mz0, mz1) {
         const sig = `${mx0}:${mx1}:${mz0}:${mz1}`
         if (this._v2WindowMemo?.rev !== this._networkRev) this._v2WindowMemo = { rev: this._networkRev, map: new Map() }
         const hit = this._v2WindowMemo.map.get(sig)
         if (hit) return hit
+        const edges = this._v2BandEdges(g, drop, mx0, mx1, mz0, mz1)
         const out = new Set()
         const add = (c1, c2) => { const a = g.key(c1), b = g.key(c2); out.add(a + '|' + b); out.add(b + '|' + a) }
-        const inBand = this._nodeInBand(mx0, mx1, mz0, mz1)
-        for (const [c1, c2] of g.edges) if (inBand(c1) || inBand(c2)) add(c1, c2)
-        for (const [c1, c2] of this._v2ReachCandidates(g, drop, mx0, mx1, mz0, mz1)) {
-            const S = this._v2RunSample1(g, drop, c1, c2)
-            if (S && this._entersBand(S.pts, mx0, mx1, mz0, mz1)) add(c1, c2)
+        for (const [c1, c2] of edges) add(c1, c2)
+        if (this._proto.radius <= ROAD_REACH_MAX_R) {
+            for (const [c1, c2] of edges) {   // grows as it goes: a trunk may itself end on another
+                for (const { winner: [w1, w2] } of this._v2MergeFor(g, drop, c1, c2, true) || []) {
+                    if (out.has(g.key(w1) + '|' + g.key(w2))) continue
+                    add(w1, w2); edges.push([w1, w2])
+                }
+            }
         }
         this._v2WindowMemo.map.set(sig, out)
+        return out
+    }
+
+    // The undropped edges with a node in the box, or a road that enters it.
+    _v2BandEdges(g, drop, mx0, mx1, mz0, mz1) {
+        const inBand = this._nodeInBand(mx0, mx1, mz0, mz1)
+        const out = g.edges.filter(([c1, c2]) => !drop.has(g.key(c1) + '|' + g.key(c2)) && (inBand(c1) || inBand(c2)))
+        for (const [c1, c2] of this._v2ReachCandidates(g, drop, mx0, mx1, mz0, mz1)) {
+            const S = this._v2RunSample1(g, drop, c1, c2)
+            if (S && this._entersBand(S.pts, mx0, mx1, mz0, mz1)) out.push([c1, c2])
+        }
         return out
     }
 
@@ -6327,14 +6349,14 @@ export class RoadSystem {
     // stubs (≤ roadMergeBand chord). ONE selection for the build (_v2SettleDeletions) and the
     // pre-warm (_warmPlanJobs), so the warm can never miss a route the settle pass demands.
     _v2SettleEdges(g, drop, mx0, mx1, mz0, mz1) {
-        const _mband = this._params.roadMergeBand, _mband2 = _mband * _mband
         const inWindow = this._v2WindowEdges(g, drop, mx0, mx1, mz0, mz1)
+        return this._v2IncidentEdges(g, drop, g.edges.filter(([c1, c2]) => inWindow.has(g.key(c1) + '|' + g.key(c2))))
+    }
+
+    _v2IncidentEdges(g, drop, edges) {
+        const _mband = this._params.roadMergeBand, _mband2 = _mband * _mband
         const coreNodes = new Set()
-        for (const [c1, c2] of g.edges) {
-            if (drop.has(g.key(c1) + '|' + g.key(c2))) continue
-            if (!inWindow.has(g.key(c1) + '|' + g.key(c2))) continue
-            coreNodes.add(g.key(c1)); coreNodes.add(g.key(c2))
-        }
+        for (const [c1, c2] of edges) { coreNodes.add(g.key(c1)); coreNodes.add(g.key(c2)) }
         const out = []
         for (const [c1, c2] of g.edges) {
             if (drop.has(g.key(c1) + '|' + g.key(c2))) continue
