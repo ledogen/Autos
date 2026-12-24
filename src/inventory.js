@@ -29,6 +29,7 @@
 // catalog, so the headless gate runs it in pure node.
 
 import { ITEMS, STACKING_KINDS, itemIdNow } from '../data/items.js'
+import { PARTS } from '../data/parts.js'
 import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
 
 export const QUICK_SLOTS = 4
@@ -189,6 +190,14 @@ export class InventorySystem {
         return Math.ceil((have.reduce((k, e) => k + e.n, 0) + n) / _cap(id)) - have.length
     }
     fits (id, n = 1) { return this.slotsUsed() + this._need(id, n) <= this.slotCap() }
+
+    /** FEAT-400: the part to put down so one `id` fits: the cheapest carried (its price x its condition), as a list row. Null when it fits
+     *  already, when one slot is not enough, or when no part is carried (the rest is dropped from the inventory screen). */
+    dropFor (id) {
+        if (this.fits(id) || this.slotsUsed() - 1 + this._need(id, 1) > this.slotCap()) return null
+        const worth = (r) => (PARTS[r.id]?.price ?? 0) * (r.cond ?? 1)
+        return this.list().filter(r => r.kind === 'part').sort((a, b) => worth(a) - worth(b))[0] ?? null
+    }
 
     /**
      * THE grant path. Returns 'taken', 'pending' (no room — the swap prompt), or null for an id the

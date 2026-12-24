@@ -1431,6 +1431,7 @@
     .jc-x:hover > .jc-detail, .jc-x.nav-rest > .jc-detail { display: inline-block; min-width: 100%; vertical-align: top; }   /* inline-block: the dotted underline is not inherited into it; min-width: it opens on its own line */
     .jc-mod .jc-x > .jc-detail { min-width: 0; }
     :is(#mp-actions, #pp-actions) { margin-top: 0; padding: 14px 18px 18px; gap: 10px; flex-wrap: nowrap; align-items: center; justify-content: stretch; }
+    .mp-full { padding: 8px 18px 0; font-size: 14px; line-height: 1.5; } .mp-full button { display: block; margin-top: 8px; padding: 0 14px; }
     :is(#mission-panel, #paper-panel) button { min-height: 44px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper);
       color: var(--r-ink); font-size: 16px; font-weight: 700; }
     :is(#mission-panel, #paper-panel) button:is(:hover, .nav-focus):not(:disabled) { outline: 3px solid var(--r-ink); outline-offset: 3px; background: var(--r-paper); }
@@ -2001,6 +2002,7 @@
          story mode with no job, not out of the mode — leaving story mode is the pause menu's job.
          (The seed control that used to sit under here is gone: you chose the world when you entered
          story mode, and offering it again mid-run invited a world rebuild under a live planner.) -->
+    <div class="mp-full" id="mp-full" style="display:none"></div>   <!-- FEAT-400: no room for the earned item (main.js _syncItemChoice) -->
     <div id="mp-actions">
       <!-- FEAT-67: step through the POI's live offers (also Q / E). Hidden when there is one. -->
       <button id="mp-prev" title="previous offer">&lsaquo; <span class="kc-kb">Q</span><span class="kc-pad">LB</span></button>
@@ -2215,6 +2217,7 @@
     <div class="mp-title" id="pp-title">the paper route</div>
     <div id="pp-body"></div>
     <div id="pp-sizes"></div>   <!-- FEAT-141: the route sizes the player may drive (any unlocked rung) -->
+    <div class="mp-full" id="pp-full" style="display:none"></div>
     <div id="pp-actions">
       <button id="pp-item" style="display:none">take the item</button>   <!-- DEC-291: Larry's item, main.js _syncItemChoice -->
       <button id="pp-accept" data-primary>start the route</button>

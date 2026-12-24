@@ -471,6 +471,7 @@ export class ServiceScreen {
         if (q('swapCorners', [+b.dataset.a, +b.dataset.b], `Swap corners ${a} ↔ ${c}`)) this.path = this.path.map(id => id === a ? c : id)
         break
       }
+      case 'sellOff': q('sellOwned', [+b.dataset.index], `Sell ${inv(b.dataset.index)}`); break   // FEAT-400: from the cart; the list's open row stays
       case 'sellOwned': q('sellOwned', [+b.dataset.index], `Sell ${inv(b.dataset.index)}`); this.path = []; break
       case 'split': q('split', [+b.dataset.index], `Split ${inv(b.dataset.index)}`); this.path = []; break
       case 'combine': q('combine', [+b.dataset.index, +b.dataset.with], `Mount ${inv(b.dataset.index)} + ${inv(b.dataset.with)}`); this.path = []; break
@@ -488,7 +489,7 @@ export class ServiceScreen {
     const out = new Map()
     this.service.cart.forEach((l, j) => {
       const k = `${l.label}|${l.price - l.earn}|${l.hours}`, g = out.get(k) ?? { label: l.label, name: l.label.replace(/^Buy (?!.* · )/, ''), worse: l.worse, n: 0, price: 0, hours: 0 }
-      g.n++; g.price += l.price - l.earn; g.hours += l.hours; g.last = j
+      g.n++; g.price += l.price - l.earn; g.hours += l.hours; g.last = j; g.off = this.service.offRow(l) ?? g.off
       out.set(k, g)
     })
     return [...out.values()]
@@ -584,13 +585,22 @@ export class ServiceScreen {
       + this._cartGroups().map(g => `<div class="sv-row"><span class="sv-name sv-clip" title="${g.label}">${g.name}${g.n > 1 ? ` ×${g.n}` : ''}</span>`
         + `<span class="sv-cost">${cost(g.price, g.hours)}</span>`
         + btn('unqueue', '×', true, `data-line="${g.last}" title="${g.n > 1 ? 'take one out' : 'take it out'}"`) + `</div>`
-        + (g.worse ? `<div class="sv-row"><span class="sv-name sv-warn">more worn than the one it replaces</span></div>` : '')).join('')
+        + (g.worse ? `<div class="sv-row"><span class="sv-name sv-warn">more worn than the one it replaces</span></div>` : '')
+        + this._offHtml(g.off)).join('')
       + (this.note ? dim(`${this.note} more came out with it: ${this.note > 1 ? 'they' : 'it'} needed it.`) : '') + `</div>`,
       `<div class="sv-foot"><div class="sv-row"><span class="sv-name">Subtotal</span><span class="sv-cost sv-total">${cost(t.price, t.hours)}</span></div>`
       + (warn ? `<div class="sv-flat">${warn}</div>` : '')
       + (short > 0 ? `<div class="sv-flat">$${formatMoney(short)} short</div>` : '')
       + (this.leaving && this.msg ? `<div class="sv-desc">Check out or discard before you leave.</div>` : '')
       + `<div class="sv-row"><span class="sv-acts">${btn('discard', 'discard', true, '', ' bad')}${btn('checkout', 'check out', short <= 0, '', ' ok')}</span></div></div>`]
+  }
+
+  /** FEAT-400: the part a cart line takes off goes in the inventory (owner 11-04: no prompt): the cart says so, and sells it in one press. */
+  _offHtml (r) {
+    if (!r) return ''
+    if (r === 'full') return `<div class="sv-row"><span class="sv-name sv-warn">no room in your inventory for the old one</span></div>`
+    return `<div class="sv-row"><span class="sv-name sv-desc">goes in your inventory: ${r.name}${r.flat ? ', flat' : `, ${Math.round((r.cond ?? 1) * 100)}%`}</span>`
+      + (this.store ? '' : btn('sellOff', `sell $${formatMoney(this.service.ownedValue(r))}`, true, `data-index="${r.index}"`)) + `</div>`
   }
 
   // ── Maintenance (FEAT-212) ─────────────────────────────────────────────────────────────────────

@@ -201,6 +201,17 @@ export class ServiceCenter {
         return ok
     }
 
+    /** FEAT-400: where the part line `l` took off is now: its inventory row, 'full' while it waits for room (the swap prompt at
+     *  checkout), or null (nothing came off, or it is sold already). */
+    offRow (l) {
+        const o = l.off, same = (r) => r.id === o.id && (r.cond ?? 1) === o.cond && !!r.flat === !!o.flat
+        if (!o) return null
+        const row = this.inventory.list().findLast(same)
+        if (row) return row
+        for (let p = this.inventory.pending(); p; p = p.next) if (same({ id: p.id, ...p.extra })) return 'full'
+        return null
+    }
+
     /** What is on `socket`, 0..1: its condition, and 0 for a flat tire (any tire that holds air is better). */
     condNow (socket) { return this.damage.flat[TIRE_IDS.indexOf(socket)] ? 0 : this.parts.condOf(socket) }
 
@@ -625,7 +636,9 @@ export class ServiceCenter {
         const q = this.fitLabour(r.id, TIRE_IDS[corner]), labour = this._mom(r.id, 'labour')
         if (!this.spend(q.price)) return false
         this._usedMom(r.id, 'labour', labour)
-        this.inventory.amend(index, this.parts.fitMounted(r, corner))
+        const off = this.parts.fitMounted(r, corner)
+        this.inventory.amend(index, off)
+        this._fitted([TIRE_IDS[corner], WHEEL_IDS[corner]], { ...off, id: r.id })
         this.advanceHours(q.hours)
         this.onChange()
         return true
@@ -652,8 +665,12 @@ export class ServiceCenter {
         runLog.on && runLog.event('fit', { act: 'service', id, socket, cond, off: off.id, offCond: off.cond })   // FEAT-324: the part taken off, as it was
         this.advanceHours(q.hours)
         if (PARTS[off.id].massKg > 0) this.inventory.grant(off.id, 1, { cond: off.cond, flat: off.flat }, 'service:swap')
+        this._fitted([socket], PARTS[off.id].massKg > 0 ? off : null)
         this.onChange()
     }
+
+    /** FEAT-400: the cart line remembers the sockets it fitted and the part it took off. */
+    _fitted (sockets, off) { if (this._line) Object.assign(this._line, { fits: sockets, off }) }
 
     /** The screen closed. The screen asks for checkout or discard before it lets the player go; a close it cannot ask
      *  about (the truck towed away) discards. */

@@ -544,6 +544,25 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('fit row: over the stock exhaust there is nothing to say', text('exhaustHeaders', 1) === '')
 }
 
+// FEAT-400: the cart says where the part it takes off goes and sells it from there
+{
+    const dm = new DamageModel({ params: { ...RANGER_PARAMS } }), ps = new PartsSystem({ params: { ...RANGER_PARAMS }, damage: dm })
+    let slots = 8, w = 200
+    const inv = new InventorySystem({ slotCap: () => slots }); inv.start(); ps.start()
+    const c = new ServiceCenter({ ...svc, damage: dm, parts: ps, inventory: inv, money: () => w, spend: ($) => { w -= $; return true }, earn: ($) => { w += $ }, onChange: null })
+    ps.fit('tireOld', 0.39, 'tireFL')
+    const base = inv.slotsUsed()
+    stock(['tireStandard', 0.72])
+    c.queue('buyAndFit', [0, 'tireFL'], 'tire')
+    const row = c.offRow(c.cart[0])
+    check('FEAT-400: the cart line knows the tire it took off is in the inventory', row?.id === 'tireOld' && row.cond === 0.39 && inv.slotsUsed() === base + 1, JSON.stringify(row))
+    c.queue('sellOwned', [row.index], 'sell')
+    check('FEAT-400: sold from the cart, the line has nothing left to say and the slot is free', c.offRow(c.cart[0]) === null && inv.slotsUsed() === base && c.cart[1].earn > 0)
+    c.discard(); slots = base
+    stock(['tireStandard', 0.72]); c.queue('buyAndFit', [0, 'tireFL'], 'tire')
+    check('FEAT-400: with no room the cart says so', c.offRow(c.cart[0]) === 'full')
+}
+
 // FEAT-400: mom's tire says it is free and from her on the closed row; every other row keeps its price
 {
     const v = Object.create(ServiceScreen.prototype)

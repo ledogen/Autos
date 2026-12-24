@@ -136,7 +136,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -8675,6 +8675,7 @@ function _renderMissionUI () {
 
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
   btn('mp-map', false)   // DEC-573: the offer shows it (below)
+  document.getElementById('mp-full').style.display = 'none'
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
   // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _hudHtml).
   if (m.state !== 'offer') { body._html = null; _hudHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
@@ -9067,7 +9068,7 @@ function _renderPaperUI () {
   const earned = p.state === 'done' && p.result?.award && !p.result.award.stowed   // DEC-291: Larry's item, taken or not on this card
   if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'start the route'
   const pi = document.getElementById('pp-item')
-  if (pi) { pi.style.display = earned ? '' : 'none'; _syncItemChoice() }
+  if (pi) { pi.style.display = earned ? '' : 'none'; document.getElementById('pp-full').style.display = 'none'; _syncItemChoice() }
   const pm = document.getElementById('pp-map')
   if (pm) pm.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // DEC-573
   if (dec) { _hudHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
@@ -9427,8 +9428,19 @@ function _syncItemChoice () {
     const room = inventorySystem.fits(aw.rewardId)
     b.innerHTML = room ? `take ${aw.name} + $${formatMoney(r.payout - aw.cost)}` : `no room for the ${aw.name} ${keycap('Tab', false)}`
     b.disabled = !room
+    // FEAT-400: what the bag is full of, and its cheapest part put down behind the truck in one press (the take button then opens)
+    const el = document.getElementById(id.replace('item', 'full')), off = room ? null : inventorySystem.dropFor(aw.rewardId)
+    el.style.display = room ? 'none' : 'block'
+    if (!room) el.innerHTML = `<span>Inventory full: ${heldNames(inventorySystem.list())}.</span>`
+      + (off ? `<button data-drop="${off.index}">drop the ${off.name}${off.cond == null ? '' : ` (${off.flat ? 'flat' : `${Math.round(off.cond * 100)}%`})`}</button>` : '')
   }
 }
+for (const id of ['mp-full', 'pp-full']) document.getElementById(id)?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-drop]')
+  if (!b) return
+  if (!vehicleState.parked) { hintPark(); return }   // as the inventory's own drop
+  inventorySystem.drop(+b.dataset.drop)
+})
 /** DEC-291: the item option on a result card — charged at once and in full (the cost, capped at the pay), exactly as on any job. */
 function _takeItem (sys, done) {
   const aw = sys.state === 'done' ? sys.result?.award : null
