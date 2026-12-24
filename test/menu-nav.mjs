@@ -32,6 +32,9 @@ walks(menu({ s1: [0, 0, 60, 60], s2: [64, 0, 60, 60], s3: [0, 64, 60, 60], s4: [
 walks(menu({ start: [60, 100, 260, 34], back: [60, 160, 260, 34], mode: [60, 196, 380, 34], seed: [78, 262, 300, 32], difficulty: [60, 296, 380, 34], hills: [60, 332, 380, 34] }), 'the new-game page', [
   ['start', 'down', 'back'], ['back', 'down', 'mode'], ['mode', 'down', 'seed'], ['seed', 'down', 'difficulty'], ['difficulty', 'down', 'hills'],
   ['difficulty', 'up', 'seed'], ['seed', 'up', 'mode'], ['mode', 'up', 'back'], ['back', 'up', 'start']])
+// Mom's card in a narrow window (the PC smoke's 684 px): the row wraps, open map under the rest. Sleep is right of leave; down is open map.
+walks(menu({ leave: [199, 223, 96, 40], sleep: [303, 223, 70, 40], inventory: [381, 223, 104, 40], map: [294, 271, 96, 40] }), "mom's card, wrapped", [
+  ['leave', 'right', 'sleep'], ['sleep', 'right', 'inventory'], ['leave', 'down', 'map'], ['sleep', 'down', 'map'], ['map', 'up', 'sleep']])
 // One mover: the shop hands every sideways step to it, and check out stands on back's side of discard.
 const svc = readFileSync(new URL('../src/service-screen.js', import.meta.url), 'utf8')
 ok(svc.includes('if (!dy) return null') && !svc.includes('_mainIdx') && svc.indexOf("btn('checkout'") < svc.indexOf("btn('discard'"), 'the shop has no sideways hop of its own; check out comes before discard')
