@@ -964,11 +964,11 @@
     /* FEAT-288 P2: the tutorial's gate (src/tut-gate.js). .tut-hi marks what the card on screen is about — the quest
        element. DEC-443 / FEAT-305 (owner: "difficult to differentiate the selector outline from the quest UI element
        outline … tone down the quest UI element a little"): its own outline, quieter than the highlight's 2 px solid
-       (.nav-focus): 1 px dashed "press this" yellow at 70%, set 4 px out, breathing slowly. Where the highlight lands on
+       (.nav-focus): dashed "press this" yellow, breathing slowly (FEAT-424, DEC-858: 2 px, as he missed the 1 px one twice). Where the highlight lands on
        it, the highlight wins. .tut-locked dims what the lesson does not use; it still takes the pointer and the
        highlight (the whole UI is walkable), and a press on it does nothing (tut-gate.js). A slider takes no drag. */
-    .tut-hi { outline: 1px dashed color-mix(in srgb, var(--key) 70%, transparent); outline-offset: 4px; animation: tut-hi 2s ease-in-out infinite; }
-    @keyframes tut-hi { 50% { outline-color: color-mix(in srgb, var(--key) 30%, transparent); } }
+    .tut-hi { outline: 2px dashed var(--key); outline-offset: 3px; animation: tut-hi 2s ease-in-out infinite; }
+    @keyframes tut-hi { 50% { outline-color: color-mix(in srgb, var(--key) 55%, transparent); } }
     .tut-locked { opacity: 0.35 !important; }
     input.tut-locked { pointer-events: none !important; }
 

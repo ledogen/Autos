@@ -225,6 +225,7 @@ for (const s of SEEDS) {
     const spec = PROP_MODELS[q.modelKey], used = [['its parking spot', q.park], ['its drop zone', q.drop], ['its lot', spec?.lot], ...(q.pumpZones ?? []).map(b => ['a pump lane', b])]
       .filter(([, b]) => b).map(([what, b]) => [what, at(b)]).concat([['the tow', truck(towSeat(q))]])
     const boxes = got.length ? boxesOf(q, POI_PARAMS.poiCubeSize).slice(-got.length) : [], bad = []
+    if (['autoShop', 'gasStation', 'generalStore', 'tackleShop'].includes(q.type) && got.length > 1) bad.push('more than one person on duty')   // FEAT-424 (DEC-857)
     if (got.length !== want.length) bad.push(`${got.length} of ${want.length} people stand there`)
     got.forEach((p, i) => {
       const w = at({ x: p.x, z: p.z, halfX: 0, halfZ: 0 }), b = boxes[i]

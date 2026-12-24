@@ -87,7 +87,7 @@ export function allowsEl (el, s = stepOf()) {
 const cardOwnsKeys = () => { const dp = document.getElementById('dialogue-panel'); return dp?.style.display === 'block' && !dp.classList.contains('dlg-waits') }
 const typing = (t) => (t?.tagName === 'INPUT' && t.type !== 'range') || t?.tagName === 'TEXTAREA'
 
-let painted = false
+let painted = false, ringed = ''
 /** Mark .tut-hi / .tut-locked to match the step; clears them when the step goes. dialogue-view.js also calls it as a card comes up. */
 export function paintGate () {
   const s = stepOf()
@@ -99,6 +99,9 @@ export function paintGate () {
     for (const el of document.querySelectorAll('.' + cls)) if (!want.has(el)) el.classList.remove(cls)
     for (const el of want) el.classList.add(cls)
   }
+  // FEAT-424: a ring below the fold of the shop's list or the condition screen's is brought into view, once as it moves on.
+  const rows = [...hi].filter(e => e.closest('#svc-screen, #dmg-screen') && e.checkVisibility()), sig = rows.map(e => Object.values(e.dataset).join(':')).join()
+  if (sig !== ringed) { ringed = sig; rows.at(-1)?.scrollIntoView({ block: 'nearest' }) }
   placeCard(s, hi)
 }
 

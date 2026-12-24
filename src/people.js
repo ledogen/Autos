@@ -4,7 +4,7 @@
 // the chassis and the landing scan meet a person as they meet a wall. A person therefore never stands where the truck is
 // put or driven: not in a park box, a pump lane, a drop zone, a lot or a driveway. test/story-start-clear.mjs holds that.
 
-import { AT_POI, STAND_AT, UNDERFOOT, PEOPLE } from '../data/people.js'
+import { AT_POI, ONE_ON_DUTY, STAND_AT, UNDERFOOT, PEOPLE } from '../data/people.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { personLabel } from './offer-board.js'
 import { withStanding, satReach, POI_PARAMS } from './poi.js'
@@ -22,7 +22,7 @@ const CHASE_M = 6.5     // m — the chase camera behind the parked truck
  *  posts work. [{ name, sex, pose }]: name and sex are the card's own, so the face is the card's (src/portraits.js). */
 export function whoAt (q, people) {
   return [...(AT_POI[q.type] ?? []).map(p => ({ sex: null, pose: 'stand', ...p })),
-    ...(q.jobs ? people : []).map(person => ({ name: personLabel(person), sex: person.sex, pose: 'stand' }))]
+    ...(!q.jobs ? [] : ONE_ON_DUTY.includes(q.type) ? people.slice(0, 1) : people).map(person => ({ name: personLabel(person), sex: person.sex, pose: 'stand' }))]
 }
 
 /** The model key of person `p` (a whoAt row) in `pose`. */

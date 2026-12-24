@@ -36,6 +36,10 @@ export const AT_POI = {
   expeditionCamp: [{ name: 'The camp foreman' }],
 }
 
+/** FEAT-424 (DEC-857): a business that has ONE person standing there, day and night: its first, who speaks for it. The others it
+ *  names still post work on the board. */
+export const ONE_ON_DUTY = ['autoShop', 'gasStation', 'generalStore', 'tackleShop']
+
 /** Where the first person stands at a model whose own front says so: [x, z] in the model's frame, or the nearest free spot to
  *  it (src/people.js). A third number is a post of their own: the way they face (0 = the model's front, the road) in place of
  *  the parked cab, and the spot need not be in view of it. Any other model's people stand at the front of the pad, ahead of the parked truck. */
@@ -43,7 +47,7 @@ export const STAND_AT = {
   trailerHomeA:     [4.0, -3.2],    // out from the stoop (the door is at x 1.05), ahead of the truck in the spot
   burgerJoint:      [3.3, -3.8],    // in front of the menu board: above the card in the firing's orbit, ahead of the parked truck
   gasStation:       [2.1, 0.6, 0],   // FEAT-424: on the step between the doors and the ice chest, minding the pumps (she read as Mom, alone on the grass past the stall)
-  serviceStation:   [-1.7, -1.0],   // between the two lifts, behind the door pillar: in the service screen's fixed view
+  serviceStation:   [-1.9, -2.65, 0],   // FEAT-424 (DEC-857): at the lift's controls beside your truck, back to the service screen's camera
   generalStore:     [0.9, -3.5],    // on the store's step, between the stalls and the wall
   constructionSite: [0.9, -1.4],    // on the slab, behind the doorway's low wall
   splittingYard:    [0.3, 0.75],    // off the end of the lane the drop zone lies in

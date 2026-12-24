@@ -3556,12 +3556,12 @@ const STEPS = [
     // corner's row and "Fit the spare" are ringed.
     { const r = await js('(() => { const b = document.querySelector("#dmg-screen .ds-swap").getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } })()')
       for (const type of ['mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: r.x, y: r.y, button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
-      await tap('Tab'); await sleep(300)
+      await sleep(300)   // FEAT-424: Tab opens the inventory here now, where the spare can be fitted too
       const g = await js(`({ picking: document.getElementById("dmg-screen").classList.contains("picking"), open: document.getElementById("dmg-screen").classList.contains("open"),
         inv: document.getElementById("inv-screen").classList.contains("open"), swapLocked: document.querySelector("#dmg-screen .ds-swap").classList.contains("tut-locked"),
         hi: [...document.querySelectorAll("#dmg-screen .tut-hi")].map(e => e.dataset.track ?? e.dataset.act) })`)
       check(!g.picking && g.open && !g.inv && g.swapLocked && g.hi.includes('tire' + C) && g.hi.includes('spare'),
-        `FEAT-403: the condition screen is not locked to the lesson (swap refused, Tab refused, the ${word} and "Fit the spare" ringed): ${JSON.stringify(g)}`)
+        `FEAT-403: the condition screen is not locked to the lesson (swap refused, the ${word} and "Fit the spare" ringed): ${JSON.stringify(g)}`)
       check(await js(`document.getElementById("dlg-text").textContent.includes("${word}")`), `DEC-835: the card does not name the ${word}`) }
     await gateShot('1-diagnostics')
     { const r = await js('(() => { const b = document.querySelector("#dmg-screen [data-act=spare]").getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } })()')

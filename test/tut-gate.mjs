@@ -84,11 +84,14 @@ ok(!allowsEl(el('camp-icon', ['#hud-icons']), flat) && !allowsEl(el('inv-icon', 
 ok(allowsEl(el('', ['#svc-screen'], ['button']), BASE), 'a step without allow leaves the cards free (the shop)')
 
 // ── 3b. P3a's lessons ──
-// FEAT-403 (DEC-781): one card — the condition screen's own "Fit the spare", then the flat corner; no route out.
+// FEAT-403 (DEC-781): one card — the condition screen's own "Fit the spare", then the flat corner.
 const [diag] = DLG.TUT['tut-damage'], spare = diag
 const swap = el('', ['#dmg-screen'], ['button', '.ds-swap']), fit = el('', ['#dmg-screen'], ['button', '#dmg-screen [data-act="spare"]'])
 ok(DLG.TUT['tut-damage'].length === 1 && diag.until === 'spare', 'DEC-781: the damage card waits for the spare, on the condition screen')
-ok(allows('damage screen', diag) && !allows('inventory', diag) && !allows('recovery', diag), 'diagnostics card: V only, the inventory locked')
+// FEAT-424 (DEC-858): the inventory's own way to the same picker works too, and her card names both; nothing else in the bag does.
+ok(allows('damage screen', diag) && allows('inventory', diag) && !allows('recovery', diag) && allowsEl(el('', ['#inv-screen'], ['.inv-slot', '.inv-slot[data-id="spareTire"]']), diag) && !allowsEl(el('', ['#inv-screen'], ['.inv-slot', '.inv-slot[data-id="bagOfPeanuts"]']), diag)
+  && /Fit the spare/.test(diag.text) && /inventory/.test(diag.text), 'diagnostics card: the condition screen and the inventory, the spare only, and it says so')
+ok(DLG.TUT['tut-lights'][1].text === "It's dark out there. Take your time and make sure you get home safe.", "DEC-859: the night drive's line is the owner's")
 ok(allowsEl(el('', ['#dmg-screen'], ['.ds-row']), diag) && allowsEl(el('', ['#dmg-screen'], ['.ds-part']), diag), 'diagnostics card: the rows and the diagram stay live (hover)')
 ok(!allowsEl(swap, diag) && allowsEl(fit, diag), 'diagnostics card: "Swap two wheels" is locked, "Fit the spare" is live')
 ok(allowsEl(el('', ['#dmg-screen'], ['[data-act="close"]']), diag), 'diagnostics card: back is live')
