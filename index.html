@@ -1197,6 +1197,7 @@
       opacity: 0;
       transition: opacity 1s ease;
     }
+    #say-toast { white-space: normal; width: max-content; max-width: min(92vw, 780px); text-align: center; text-wrap: balance; }   /* FEAT-400: two parts fitted on the way out are two sentences each */
     /* BUG-204: the strip's rows never sit on the job stack (rank bar and tile, promise lines, a fragile load's bars,
        "Wrong way" under the tile; BUG-297: and under the top-right dock, --dock-b): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
        writes it from a ResizeObserver; unset with no job, so the 8 % / 14 % / 20 % rows stand). px rides FEAT-248's
