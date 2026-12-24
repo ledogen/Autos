@@ -9,16 +9,24 @@ relates: BUG-341, PERF-43, DEC-069, src/suspension.js, src/road.js, test/hint-re
 ---
 lane: unplaced
 
-# BUG-343: the wheel's ground patch disagrees with a fresh height sample on the shoulder and bank of a tight bend
+# BUG-343: the road carve leaves a near-vertical wall on the inside bank of a tight bend, where physics is metres below the drawn ground
 
 ## Next steps
 A fresh physics lane, from lane RV's final report: find which side is wrong against the drawn mesh, fix it at the root,
 then turn the gate's bank ceiling and the named points into strict assertions.
 
 ## Summary
-The fast patch of ground height kept under each wheel (PERF-43) and a fresh height sample at the same point do not
-agree off the deck on the inside of a tight bend. On the deck they agree. The fault predates BUG-341's fix: the
-pre-fix code gives identical numbers. The gate had been passing by luck of where it sampled.
+One probe (lane RV) changed the reading. There are two faults, and the bigger one is not the wheel patch.
+
+1. **A wall in the carve.** On the inside bank of a 12 m bend the analytic ground height falls from 168.05 m to
+   162.30 m within 15 cm of ground: a wall of about 6 m, where the weights of the bend's two arms swap. The drawn
+   terrain mesh (1 m cells) spans it at 166.08 to 166.56 m. So physics is 3.4 to 3.9 m BELOW the drawn ground there:
+   MESH == PHYSICS (DEC-069) fails at that spot.
+2. **The wheel patch's reuse.** The patch (PERF-43) reuses the hub's frame from 5 cm away, so on that wall it reads
+   164.46 against a fresh 162.68: the 1.79 m. On any ordinary slope the 5 cm reuse is harmless; it shows only where
+   the surface is that steep. The shoulder's 11.6 mm is the same effect on a milder slope.
+
+Both predate BUG-341's fix. The deck is clean.
 
 ## Description
 Dense scan along one bend, seed 1768572700, run `g:0,1,0:1,2,1`, pre-fix code:
@@ -36,7 +44,9 @@ What a wheel does with 1.8 m of wrong ground is the open risk: a truck that runs
 may be thrown or dropped. Not yet tied to any report from play.
 
 ## Tracker
-- [ ] Which side is wrong against the drawn road mesh at the worst point (DEC-069: the mesh is the truth)
+- [x] Which side is wrong against the drawn mesh: both sit below it; the fresh sample by 3.4 to 3.9 m, the patch by 1.6 to 2.1 m (lane RV's probe)
+- [ ] The carve's blend on the inside of a tight bend has no wall: the two arms' weights cross smoothly, and physics matches the drawn ground within the terrain cell's own error
+- [ ] How many such walls a world holds: a census over 5 random seeds (bends under about 20 m radius), with the worst drop per metre
 - [ ] Root cause, with the reason it appears only inside tight bends
 - [ ] Fixed; deck, shoulder and bank all within the deck tolerance on the dense scan, 5 seeds
 - [ ] `hint-reuse`: the bank ceiling drops to the deck tolerance and the named points become assertions
@@ -45,3 +55,4 @@ may be thrown or dropped. Not yet tied to any report from play.
 ## Log
 - 2026-12-24: minted from lane RV's finding. The gate now samples per road, is strict on deck and shoulder, and holds
   the bank to a 150 mm ceiling on its own sampled points with the worst printed every run.
+- 2026-12-24: lane RV's probe at (512.63, 1297.17): see Summary. Dense scan: `node test/bug343-patch-scan.mjs 1768572700 g:0,1,0:1,2,1 --from=157 --to=207` (on the BUG-341 branch).
