@@ -2466,7 +2466,7 @@ const dirtSpraySystem = new DirtSpraySystem(scene, RANGER_PARAMS)
 
 // Vehicle visual model (body, wheels, lights) + per-frame mesh sync now live in
 // src/vehicle-model.js. syncMeshesToState(state) is called once per render frame below.
-const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode, prewarmLightPrograms,
+const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
   compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels } = createVehicleModel(scene, RANGER_PARAMS)
 FAR_SHADOW_HIDE.push(carGroup)   // BUG-78: the truck never casts into the far shadow cascade
 
@@ -3286,8 +3286,8 @@ const rockslides = new RockslideDirector({ debris: debrisSystem, road: () => roa
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0, hasGround: (x, z) => terrainPhysics.hasChunkAt(x, z),
   clockH: () => daySystem.clockH(), freeze: (bodies, on) => debrisSystem.setEnabled(bodies, !on) })
 // PERF-50: materials whose first mesh enters the scene mid-play (a rock slide, the first tunnel) are warmed at boot, in
-// every light state, by the light prewarm below (prewarmLightPrograms). Each rides in as one mesh scaled to zero: drawn,
-// so compiled, but no pixel. In the scene only until the prewarm ends. Lazily, the slide's fade shader was one 267 ms
+// every light state, by the shader sweep below (_lampSweepStep). Each rides in as one mesh scaled to zero: drawn,
+// so compiled, but no pixel. Lazily, the slide's fade shader was one 267 ms
 // frame at the spawn, and the bore lining + portal ring the 44–53 ms "prog 2" frames when the first tunnel streamed in.
 const _bootWarm = new THREE.Group()
 for (const [geo, mat] of [[rockslides._geos[0], rockslides.fadeMaterial()], ...boreMaterials().map(m => [new THREE.PlaneGeometry(), m])]) {
@@ -4790,7 +4790,7 @@ const POI_LIGHT = {
 // the light leaves the light loop (visible=false) while no lit place is within POI_LIGHT_CUTOFF_M of the truck. three.js
 // compiles the point-light COUNT into every lit material's shader, so with it out the world runs the zero-point-light
 // programs: measured -3.1 to -4.1 % GPU active cycles away from any station. Each switch changes that count, which is a
-// shader variant (BUG-175): prewarmLightPrograms / the late sweep compile and draw 0, 1 and 2 point lights (this light
+// shader variant (BUG-175): the shader sweep (_lampSweepStep) compiles and draws 0, 1 and 2 point lights (this light
 // and the campfire's) for every lamp state, so a switch never compiles mid-drive.
 const POI_LIGHT_CUTOFF_M = 200
 const _poiLight = new THREE.PointLight(0xffffff, 0, 1, 2)
@@ -10485,6 +10485,7 @@ const storySystem = new StorySystem({
   // signal that covers every story entry (main menu, pause button, a rejected-seed retry), so the
   // stage is raised and dropped from here rather than at each call site.
   isGroundReady: () => (!terrainSystem || terrainSystem.isRingSettled()) && _shadersWarm(),
+  loadProgress: () => _sweepProgress(),
   setLoading: (visible, text) => { if (visible) _enterStageLoad(text, true); else _exitStageLoad() },
   getVehiclePosition: () => ({ x: vehicleState.position.x, z: vehicleState.position.z }),
   isMissionActive: () => !!missionSystem?.isActive(),
@@ -10860,7 +10861,7 @@ function _exitStageLoad () {
   if (cap) cap.style.display = 'none'
   _hideMainMenu()
   menuStage.setActive(false)
-  if (_loadSweep) { _loadSweep = false; _standIns(false) }
+  _loadSweep = false
   _simHeld = false
   document.body.classList.remove('stage-on')
   map2d.preload()   // PERF-52: the map's first-open work, in the same task as the loading screen's last frame
@@ -10884,7 +10885,10 @@ async function _startFreeRoam (seedStr) {
   try {
     if (!_isWorldLoaded(seedStr)) await applyWorldSeed(seedStr)
     else await _reseatTruckAtSpawn()
-    for (const t = performance.now(); !_shadersWarm() && performance.now() - t < 15000;) await new Promise(requestAnimationFrame)   // BUG-344
+    for (let t0 = performance.now(), t = t0, was = -1; !_shadersWarm() && performance.now() - t < SWEEP_IDLE_MS && t - t0 < SWEEP_MAX_MS;) {   // BUG-344
+      const at = _sweepProgress(); if (at !== was) { was = at; t = performance.now() }
+      await new Promise(requestAnimationFrame)
+    }
   } finally {
     _exitStageLoad()   // a failed reseat must not leave the loading stage up with the sim held
   }
@@ -12956,7 +12960,7 @@ function loop (t) {
   // +N on the hitch record rather than as unexplained time outside every bucket.
   perfFrameEnd(renderer.info.programs?.length ?? -1)
   _menuSettle()   // PERF-58: after the render, so the menu world shows from the NEXT frame, whole
-  if (_worldInit && (_loadSweep || !menuStage.isActive())) _lampSweepStep()
+  if (_worldInit) _lampSweepStep()
 
   // FEAT-63: THE SPARE-TIME PUMP. Dead last in the frame, on purpose — by here everything that
   // owes the player a picture has been done, so what is left before the next vsync is genuinely
@@ -12981,33 +12985,33 @@ function loop (t) {
   if (missionSystem?.drops.it) missionSystem.drops.pump(tourBudget())
 }
 
-// PERF-21 for late arrivals: the boot prewarm compiled every light state's variant of every material
-// that EXISTED at boot. Streamed terrain, road tiles, props and the truck's .glb arrive later, and
-// each would otherwise compile one variant per lamp state the first time that state appears — the
-// "first headlights lag". So: if a render compiled anything new (the program count moved since our
-// own last compile), sweep every light state again, ONE per frame, each a 1-pixel draw (BUG-175).
-// A render that compiles something mid-sweep restarts it, so nothing that arrived during it is missed.
-// BUG-186: every state is COMPILED first, one a frame (renderer.compile: issued, never waited on), and DRAWN only once the
-// programs report ready (KHR_parallel_shader_compile, a poll that never blocks). Drawing a just-issued program
-// waits on the driver's compile on the main thread: one late material is ~14 variants, and where a compile is slow
-// (D3D's shader compiler on Windows) that wait landed in 14 consecutive frames — the owner's ~5 fps burst.
-// isReady() latches true, so the loop over every program is a cheap read after the first pass.
-// BUG-344: a load runs one whole sweep BEHIND the loading screen (_shadersWarm holds the hand-over), so a light that switches
-// in the first seconds of play finds its programs built.
+// THE SHADER SWEEP (PERF-21, BUG-175, BUG-186, BUG-344): every material's program in every light state, built before a light or a
+// new object asks for it. Two passes over the LIGHT_STATE_COUNT states:
+//   1. ISSUE (renderer.compile: never waits on the driver), a few programs a frame. At most `flying` programs are out at the driver
+//      at once, and a frame spends at most `ms` looking materials up. Without that bound one frame issued a whole state (~50
+//      programs): on Direct3D the translation of each runs before the next frame can, and a button pressed then was lost.
+//   2. DRAW each state once into one pixel, when every program reports ready (KHR_parallel_shader_compile, a poll that never blocks):
+//      three reads a program's log and link status at its first draw, and both wait for a program that is not ready.
+// It runs on the menu (pass 1 only, one program at a time, a head start), in play when a render built something new, and whole
+// BEHIND every loading screen (_shadersWarm holds the hand-over), so nothing a drive meets is built in play.
+const SWEEP_LOAD = { flying: 16, ms: 16 }, SWEEP_PLAY = { flying: 1, ms: 2 }   // [DEFAULT]
+const SWEEP_IDLE_MS = 15000, SWEEP_MAX_MS = 120000   // a load gives up on the sweep after this long with nothing new ready, or this long in all [DEFAULT]
 let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATE_COUNT issue, the next as many draw; -1 = done
 /** Behind a loading screen: starts the sweep, then true once it is through. */
 function _shadersWarm () {
   if (!_loadSweep) {
     if (modelsPending()) return false   // the roadside models asked for while the world was placed
     syncDashCluster(_clusterCanvas, true, gaugeCluster.paints)   // the cockpit's cluster exists before the first look at it; the next frame hides it
-    _loadSweep = true; _lampSweepI = 0; _standIns(true)
+    _loadSweep = true; _lampSweepI = _sweepAt = 0; _standIns(true)
   }
   return _lampSweepI < 0
 }
+/** Moves while a load's sweep gets anywhere: a slow driver is waited for, a stuck one is not (story.js _pumpHandoff, _startFreeRoam). */
+const _sweepProgress = () => _loadSweep ? renderer.info.programs.reduce((n, p) => n + p.isReady(), 0) + Math.max(0, _lampSweepI - LIGHT_STATE_COUNT) : 0
 /**
  * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded and the
  * water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
- * and gone with the loading screen, so the first road sign, mailbox or stream beside the road builds no shader.
+ * and gone when it is through, so the first road sign, mailbox or stream beside the road builds no shader.
  */
 let _standInGroup = null
 const _standInWhite = new THREE.Color(1, 1, 1)
@@ -13015,11 +13019,10 @@ const _standInWhite = new THREE.Color(1, 1, 1)
 // which program a light state got hung on the draw order: a mailbox beside a tunnel exit was the first to ask for its own. Ask for every one.
 const _freshDepth = (r, o, c, sc, g, depthMaterial) => { depthMaterial.needsUpdate = true }
 function _standIns (on) {
-  if (!on) {
-    _standInGroup?.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.() } })
-    if (_standInGroup) scene.remove(_standInGroup)
-    _standInGroup = null; return
-  }
+  _standInGroup?.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.() } })
+  if (_standInGroup) scene.remove(_standInGroup)
+  _standInGroup = null
+  if (!on) return
   const seen = new Set(), geos = new Map(), group = new THREE.Group()
   const add = (o, cast, receive) => {
     const at = o.geometry.attributes, sig = Object.keys(at).map(k => k + at[k].itemSize).join(), inst = o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0   // what a program's key reads off a mesh
@@ -13044,16 +13047,54 @@ function _standIns (on) {
   if (waterRenderer) for (const material of [waterRenderer.material, waterRenderer.bedMaterial]) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
   scene.add(_standInGroup = group)
 }
+/** What pass 1 looks up: one object per program the scene can need, and one per depth program the shadow passes can. */
+let _sweepLit = [], _sweepDepth = [], _sweepAt = 0
+const _sweepRT = new THREE.WebGLRenderTarget(1, 1)   // a depth program is keyed as drawn into a target, not the canvas
+const _depthLook = new Map(), _depthSide = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }   // as WebGLShadowMap
+function _sweepCollect () {
+  _sweepLit = []; _sweepDepth = []; _sweepAt = 0
+  const seen = new Set(), once = (list, key, o) => { if (!seen.has(key)) { seen.add(key); list.push(o) } }
+  scene.traverse(o => {
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return
+    const at = o.geometry.attributes, sig = [Object.keys(at).map(k => k + at[k].itemSize), !!o.isInstancedMesh, !!o.instanceColor, !!o.isBatchedMesh, !!o.isSkinnedMesh].join()
+    for (const mat of [].concat(o.material)) {
+      once(_sweepLit, [mat.uuid, sig, o.receiveShadow].join(), Object.create(o, { material: { value: mat } }))
+      if (!o.castShadow) continue
+      const side = mat.shadowSide ?? _depthSide[mat.side], cut = mat.alphaTest > 0 || mat.alphaToCoverage, look = [side, cut, !!mat.map, !!mat.alphaMap].join()
+      let d = o.customDepthMaterial
+      if (d) d.side = side
+      else if (!(d = _depthLook.get(look))) _depthLook.set(look, d = new THREE.MeshDepthMaterial({ side, map: mat.map, alphaMap: mat.alphaMap, alphaTest: cut ? 0.5 : 0 }))
+      once(_sweepDepth, [d.uuid, sig].join(), Object.create(o, { material: { value: d } }))
+    }
+  })
+}
+/** Pass 1's frame: up to `most` new programs of light state i, or `ms` of lookups. True when the state is through. */
+function _sweepIssue (i, pts, most, ms) {
+  const progs = renderer.info.programs, n0 = progs.length, t0 = performance.now()
+  const some = (list, from) => ({ traverseVisible () {}, traverse (f) { while (_sweepAt < from + list.length && progs.length - n0 < most && performance.now() - t0 < ms) f(list[_sweepAt++ - from]) } })
+  if (!_sweepAt) _sweepCollect()
+  compileLightState(i, renderer, scene, camera, pts, some(_sweepLit, 0))
+  if (_sweepAt >= _sweepLit.length) {
+    const was = renderer.getRenderTarget()
+    renderer.setRenderTarget(_sweepRT)
+    compileLightState(i, renderer, scene, camera, pts, some(_sweepDepth, _sweepLit.length))
+    renderer.setRenderTarget(was)
+  }
+  if (_sweepAt < _sweepLit.length + _sweepDepth.length) return false
+  _sweepAt = 0
+  return true
+}
 function _lampSweepStep () {
   const progs = renderer.info.programs
-  if (progs.length !== _lampSweepProgs) _lampSweepI = 0
-  if (_lampSweepI < 0) return
-  const pts = [campfire.light, _poiLight]
-  if (_lampSweepI < LIGHT_STATE_COUNT) compileLightState(_lampSweepI++, renderer, scene, camera, pts, false)
-  else if (progs.every(p => p.isReady())) {
-    if (_loadSweep) renderer.shadowMap.needsUpdate = _farShadowPending = true   // both shadow passes draw in every state too (their depth programs)
+  if (progs.length !== _lampSweepProgs) _lampSweepI = _sweepAt = 0
+  if (_lampSweepI < 0 || (!_loadSweep && menuStage.isActive() && !_menuOpen)) return   // not under a loading screen that is still building the world
+  const pts = [campfire.light, _poiLight], flying = progs.reduce((n, p) => n + !p.isReady(), 0), { flying: most, ms } = _loadSweep ? SWEEP_LOAD : SWEEP_PLAY
+  if (_lampSweepI < LIGHT_STATE_COUNT) {
+    if (flying < most && _sweepIssue(_lampSweepI, pts, most - flying, ms)) _lampSweepI++
+  } else if (!flying && (_loadSweep || !menuStage.isActive())) {
+    if (_standInGroup) renderer.shadowMap.needsUpdate = _farShadowPending = true   // both shadow passes draw in every state too (their depth programs)
     compileLightState(_lampSweepI - LIGHT_STATE_COUNT, renderer, scene, camera, pts)
-    if (++_lampSweepI === 2 * LIGHT_STATE_COUNT) _lampSweepI = -1
+    if (++_lampSweepI === 2 * LIGHT_STATE_COUNT) { _lampSweepI = -1; _standIns(false); scene.remove(_bootWarm) }
   }
   _lampSweepProgs = progs.length
 }
@@ -13064,23 +13105,9 @@ perfMark('init: synchronous bootstrap done, requesting first frame')  // D-arc
 if (_noMenu) map2d.preload()   // PERF-52: ?nomenu boots straight into the world; a menu boot preloads at its own load's end (_exitStageLoad)
 window.__rsReady = true
 requestAnimationFrame(loop)
-// PERF-21: precompile the light-count shader variants (lamps off/brake/night/reverse) off the
-// critical path so the first brake or headlight toggle doesn't compile shaders mid-drive.
-//
-// _worldReady resolves AFTER this settles, not before. A menu pick made during init now runs the
-// moment it can, and a reseed racing an in-flight compileAsync disposes materials out from under
-// three's checkMaterialsReady poll ("Cannot read properties of undefined (reading 'isReady')").
-// It is also the honest meaning of ready: shaders warmed, so the first frame of driving is clean.
-// .finally, not .then — a failed prewarm is a best-effort miss, never a reason to strand the menu.
-// The campfire's point-light variant rides the same chain (see campfire.js header) — compiled with the
-// lamps in their final all-off prewarm state, which is how the truck sits at camp.
-prewarmLightPrograms(renderer, scene, camera, [campfire.light, _poiLight])
-  .then(() => campfire.prewarm(renderer, scene, camera))
-  .finally(() => {
-    scene.remove(_bootWarm)   // PERF-50: its materials stay alive, so their programs do too
-    _worldInit = true
-    _resolveWorldReady()   // release any menu pick the player made while this was still building
-  })
+// The menu's picks open here: the shader sweep (_lampSweepStep) has a head start while the menu is up and is finished behind the load.
+_worldInit = true
+_resolveWorldReady()   // release any menu pick the player made while this was still building
 
 // ── Resize handler ───────────────────────────────────────────────────────────
 window.addEventListener('resize', () => {
