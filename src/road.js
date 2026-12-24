@@ -1019,14 +1019,14 @@ const TIE_PROM_M       = 0.1     // m
 // the bank swings with it between the two ends' grades (7.0 m apart on a 143° bend of 12 m radius at 24 %: a wall of
 // 5.4 m in 0.15 m). No weight on the two passes can repair it (they must weigh the same at the flip and one must be 0
 // where it is born, and both happen at that one point). So inside BEND_FILL_R × radius of an arc's center the earthwork is
-// one graded face spanning the bend: the carve read once at BEND_FILL_N points round that circle, filled across it by the
-// circle's mean-value (Poisson) weights. Whole within BEND_FILL_CORE of the circle's radius, eased back to the passes' own
+// one graded face spanning the bend: the carve read once at BEND_FILL_N stations round that circle (on a road's shoulder edge
+// where one is inside it), filled across it by the outline's mean-value weights. Whole within BEND_FILL_CORE of the circle's radius, eased back to the passes' own
 // banks at its edge. Census of 233 arcs under 36 m radius, 2 random story regions, arcs whose bank still drops over 0.3 m in
 // 0.1 m: 43 at 0.375, 33 at 0.5, 22 at 0.65 (core 0.4), 26 at 0.8: too small a circle leaves the two arms' tie fade outside it.
 const BEND_FILL_R    = 0.65
 const BEND_FILL_CORE = 0.4
 const BEND_FILL_N    = 24
-const BEND_FILL_EDGE = 3     // m past ANY road's shoulder over which the fill eases in: no deck or shoulder ever moves
+const BEND_FILL_EDGE = 1     // m past ANY road's shoulder over which the fill eases in: no deck or shoulder ever moves
 const _rivalSmooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 let _passD = new Float64Array(256), _passT = new Float64Array(256)   // _runPassMinima scratch (grown as needed)
 let _legSeq = new Float64Array(256)   // _projectLegNearNode scratch: the window's stationary distances² (grown as needed)
@@ -12966,11 +12966,15 @@ export class RoadSystem {
         for (const q of discs) {
             const dx = wx - q.x, dz = wz - q.z, rho = Math.hypot(dx, dz) / q.r
             if (rho >= 1 || !(q.ring === undefined ? this._bendRing(q) : q.ring)) continue
-            const k = Math.min(1, 0.8 / rho) * 2 / q.r, c = 1 + Math.min(rho, 0.8) ** 2   // the kernel sharpens toward the rim: held at 0.8, where the fill is almost faded out
-            let sum = 0, gw = 0, gy = 0
-            for (let i = 0, o = q.ring; i < o.length; i += 4) {
-                const p = 1 / (c - k * (dx * o[i] + dz * o[i + 1]))
-                sum += p; gw += p * o[i + 2]; gy += p * o[i + 3]
+            // Mean-value weights (Floater): station i weighs (tan(a/2) + tan(b/2)) / distance, a and b the angles its two sides
+            // of the outline span as seen from here. Summed side by side: each side gives its tan(angle/2) to both its ends.
+            const o = q.ring, n = o.length
+            let sum = 0, gw = 0, gy = 0, ax = o[n - 4] - dx, az = o[n - 3] - dz, la = Math.hypot(ax, az) + 1e-9
+            for (let i = 0, j = n - 4; i < n; j = i, i += 4) {
+                const bx = o[i] - dx, bz = o[i + 1] - dz, lb = Math.hypot(bx, bz) + 1e-9
+                const t = (la * lb - ax * bx - az * bz) / (ax * bz - az * bx || 1e-12), pa = t / la, pb = t / lb
+                sum += pa + pb; gw += pa * o[j + 2] + pb * o[i + 2]; gy += pa * o[j + 3] + pb * o[i + 3]
+                ax = bx; az = bz; la = lb
             }
             const m = _rivalSmooth((1 - rho) / (1 - BEND_FILL_CORE)) * _rivalSmooth(edge / BEND_FILL_EDGE)
             w += (gw / sum - w) * m; y += (gy / sum - y) * m; hit = true
@@ -13006,25 +13010,32 @@ export class RoadSystem {
         return false
     }
 
-    // The carve before the fill at BEND_FILL_N points round circle q, on the first sample inside it: [cos, sin, blendW,
-    // blendW · gradeY] each. Null (no fill) where a bore is in it: the hill over a tube is no bank.
+    // The outline the face spans: the carve before the fill at BEND_FILL_N stations round circle q, built on the first sample
+    // inside it: [x, z from the center, blendW, blendW · gradeY] each. A station that lands on a road is walked in to its
+    // shoulder's edge, the line the face has to meet: read out on the deck, the face came to the low arm's shoulder 1.5 m
+    // too high and fell the rest at 47° (seed 11 (238, -283)). Null (no fill) where a bore is in it: the hill over a tube is no bank.
     _bendRing(q) {
-        const ring = new Float64Array(4 * BEND_FILL_N), patch = this._patch
+        const ring = new Float64Array(4 * BEND_FILL_N), patch = this._patch, shoulder = this._params.roadHalfWidth + this._params.roadShoulderWidth
         this._patch = undefined   // the circle is every caller's: it must not read one wheel's context
         q.ring = ring
-        for (let i = 0; i < BEND_FILL_N; i++) {
-            const c = Math.cos(2 * Math.PI * i / BEND_FILL_N), s = Math.sin(2 * Math.PI * i / BEND_FILL_N)
-            const x = q.x + c * q.r, z = q.z + s * q.r, nr = this._resolveRoadSurface(x, z), o = 4 * i
-            ring[o] = c; ring[o + 1] = s
-            const raw = this._rawH(x, z), co = this._connectorCarve(x, z, raw)
-            let cs = null
-            if (nr) {
-                const dx = x - nr.point.x, dz = z - nr.point.z, arc = nr.arcS + dx * nr.tangent.x + dz * nr.tangent.z
-                if (this.boreSpanAt(nr.runKey, arc)) { q.ring = null; break }
-                cs = this._carveCrossSectionBlended(nr, dx * nr.tangent.z - dz * nr.tangent.x, arc, raw, undefined, x, z)
+        for (let i = 0; i < BEND_FILL_N && q.ring; i++) {
+            const c = Math.cos(2 * Math.PI * i / BEND_FILL_N), s = Math.sin(2 * Math.PI * i / BEND_FILL_N), o = 4 * i
+            for (let d = q.r, n = 0; ; n++) {
+                const x = q.x + c * d, z = q.z + s * d, nr = this._resolveRoadSurface(x, z), raw = this._rawH(x, z), co = this._connectorCarve(x, z, raw)
+                let cs = null, lat = co ? co.lat : Infinity
+                if (nr) {
+                    const dx = x - nr.point.x, dz = z - nr.point.z, arc = nr.arcS + dx * nr.tangent.x + dz * nr.tangent.z, v = dx * nr.tangent.z - dz * nr.tangent.x
+                    if (this.boreSpanAt(nr.runKey, arc)) { q.ring = null; break }
+                    lat = Math.min(lat, nr.endRadial !== undefined ? Math.hypot(dx, dz) : Math.abs(v))
+                    cs = this._carveCrossSectionBlended(nr, v, arc, raw, undefined, x, z)
+                }
+                const over = shoulder - lat
+                if (over > 0.01 && n < 6 && d > 0.2 * q.r) { d = Math.max(0.2 * q.r, d - over); continue }
+                if (co) cs = this._withConnector(cs, co)
+                ring[o] = c * d; ring[o + 1] = s * d
+                if (cs) { ring[o + 2] = cs.blendW; ring[o + 3] = cs.blendW * cs.gradeY }
+                break
             }
-            if (co) cs = this._withConnector(cs, co)
-            if (cs) { ring[o + 2] = cs.blendW; ring[o + 3] = cs.blendW * cs.gradeY }
         }
         this._patch = patch
         return q.ring
