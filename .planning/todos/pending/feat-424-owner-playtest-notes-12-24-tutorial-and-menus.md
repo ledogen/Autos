@@ -36,6 +36,7 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - **uoy3**: "The tutorial needs to guide you to what buttons to select when you're patching the tire at the service center."
 - **26bc**: "The three figures staring at you in the service shop in the dark with the one overhead light is legit a horror scene. Let's move them to more natural positions and there's no reason that there'd be three people there at 1am when you end up there after getting towed so maybe just reduce to one NPC or put the others out of sight of the camera."
 - **klqs**: "Instead of saying slowing down is the best way to prevent crashing, mom should say it more naturally like it's dark out there. Take your time and make sure you get home safe."
+- **q2uv**: "We need to print the dialogue skip button somewhere on the card. It's probably fine and automatic if A can skip cards, since that's naturally what I press, but for manual transmission, since A is reserved, we should say 'Press B to advance card' or 'Press B to skip'."
 
 ## Tracker
 - [ ] Tutorial, first arrival at the gas station: only the pumps' halo is lit; the shop spot's halo is hidden until it is the goal (uc7d)
@@ -56,6 +57,7 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - [ ] At the service center the tutorial rings the buttons to press to patch the tire, in order (uoy3)
 - [ ] The service shop at night: one person in a natural spot, not three figures facing the camera under one light (26bc)
 - [ ] Mom's line about slowing down becomes yours: "It's dark out there. Take your time and make sure you get home safe." (klqs)
+- [ ] The dialogue card prints the button that advances it; A advances where A is free, and with a manual gearbox, where A is taken, the card says B (q2uv)
 
 ## Log
 - 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
