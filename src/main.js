@@ -933,7 +933,8 @@ async function _rebuildFullNow () {
         (x, z) => terrainSystem.rawHeightWorld(x, z),  // CR-04 / BUG-74: raw, like the boot-time construction below
         RANGER_PARAMS,
         worldSeed,  // D-03: roadQuality determinism
-        terrainSystem.boreFloorMaterial   // BUG-112: the bore floor wears the terrain's gravel
+        terrainSystem.boreFloorMaterial,   // BUG-112: the bore floor wears the terrain's gravel
+        terrainSystem.groundUniforms   // DEC-882: and so do the gravel roads
       )
       terrainSystem.farRoadMaterial = roadMeshSystem.material   // PERF-59: the road past the last tile
       if (!_labActive) roadMeshSystem.setPhysicsHook(roadPhysics)   // FEAT-48: re-attach after the seed-rebuild swap (exitLab does it in the lab, S-65)
@@ -9664,7 +9665,8 @@ roadMeshSystem = new RoadMeshSystem(
   (x, z) => terrainSystem.rawHeightWorld(x, z),  // CR-04: carve-free — no crown/camber/pothole baked into design-grade window
   RANGER_PARAMS,
   worldSeed,  // D-03: roadQuality determinism requires the world seed
-  terrainSystem.boreFloorMaterial   // BUG-112: the bore floor wears the terrain's gravel
+  terrainSystem.boreFloorMaterial,   // BUG-112: the bore floor wears the terrain's gravel
+  terrainSystem.groundUniforms   // DEC-882: and so do the gravel roads
 )
 terrainSystem.farRoadMaterial = roadMeshSystem.material   // PERF-59: the road past the last tile
 roadMeshSystem.setPhysicsHook(roadPhysics)   // FEAT-48: asphalt is a collider, not just a decal

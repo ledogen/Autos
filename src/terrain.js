@@ -268,6 +268,7 @@ export class TerrainSystem {
             uGroundBands:     { value: 0 },
             uGroundNear:      { value: new THREE.Vector3(0, params.terrainNearFadeLo ?? 3, params.terrainNearFadeHi ?? 10) },
         }
+        this.groundUniforms = this._terrainUniforms   // DEC-882: a gravel road wears these maps (road-mesh.js rsGravel)
         this._applyGroundLookUniforms()
         this._syncSurfacePalette()
         this._material.onBeforeCompile = (shader) => {

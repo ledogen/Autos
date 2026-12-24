@@ -8,12 +8,63 @@ import { markRoadSurfaces } from '../src/road-surface.js'
 import { computePar } from '../src/par.js'
 import { REGION_RADIUS_M } from '../src/story.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
-import { LOOSE_MAX_GRADE, LOOSE_SHARE, LOOSE_MIN_M, PAVED_POIS, SURFACES } from '../data/road-surface.js'
+import { LOOSE_EDGE_LIP, LOOSE_MAX_GRADE, LOOSE_SHARE, LOOSE_MIN_M, PAVED_POIS, SURFACES } from '../data/road-surface.js'
 import { buildStoryRegion, addBossWorld, STORY_SEEDS } from './lib/story-region.mjs'
+import { RoadMeshSystem } from '../src/road-mesh.js'
+import { CHUNK_SIZE, GRID_SAMPLES } from '../src/terrain-height.js'
+import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { check, done } from './lib/check.mjs'
 
 const seeds = process.argv.find(a => a.startsWith('--seeds='))?.slice(8).split(',') ?? [STORY_SEEDS[0]]
 const rows = []
+
+// DEC-881: the edge of a loose road, off the ribbons as the tiles build them, against the tires' own surface and the drawn dirt.
+function edges ({ seed, road }, marked, at) {
+  const keys = new Set(marked.map(m => m.key)), terr = makeTerrainHeadless(seed, P, road), hw = P.roadHalfWidth
+  const mesh = new RoadMeshSystem({ add () {}, remove () {} }, road, null, P, seed), sweep = mesh.sweepRibbon, got = []
+  mesh._getTunnelMaterial = mesh._getPortalMaterial = () => null
+  mesh.sweepRibbon = function (pts, params, key, a0, a1) { const g = sweep.apply(this, arguments); if (g && keys.has(key)) got.push({ g, key, cs: a1 < a0 ? -1 : 1 }); return g }
+  const tiles = [...road._tiles.keys()].filter(k => road._tiles.get(k)?.some(q => keys.has(q.runKey))).sort()
+  for (const k of tiles) mesh._buildRoadTile(...k.split(',').map(Number), k)
+  const S = CHUNK_SIZE, D = S / (GRID_SAMPLES - 1), memo = new Map()
+  const dirt = (x, z) => {   // a vertex of the drawn ground: the carve, without the road on it
+    const k = `${x},${z}`; if (memo.has(k)) return memo.get(k)
+    const raw = terr.rawHeightWorld(x, z), nr = road._resolveRoadSurface(x, z); let y = raw
+    if (nr) {
+      const dx = x - nr.point.x, dz = z - nr.point.z
+      const cs = road._carveCrossSectionBlended(nr, dx * nr.tangent.z - dz * nr.tangent.x, nr.arcS + dx * nr.tangent.x + dz * nr.tangent.z, raw, undefined, x, z)
+      if (cs) y = raw + (cs.gradeY - raw) * cs.blendW
+    }
+    memo.set(k, y); return y
+  }
+  const ground = (x, z) => {
+    const i = Math.floor(x / D), j = Math.floor(z / D), u = x / D - i, v = z / D - j, a = dirt(i * D, j * D), b = dirt(i * D, (j + 1) * D), c = dirt((i + 1) * D, (j + 1) * D), e = dirt((i + 1) * D, j * D)
+    return u + v <= 1 ? a + (e - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (e - c) * (1 - v)
+  }
+  const COLS = 9, W = COLS + 2, gap = [], lip = [], off = []
+  let whole = 0, ends = 0, worst = 0, worstAt = ''
+  for (const { g, key, cs } of got) {
+    const p = g.attributes.position.array, m = g.attributes.aMark.array, n = p.length / 3 / W
+    for (let i = 0; i < n; i++) for (let j = 0; j < COLS; j++) {
+      const v = i * W + j, x = p[3 * v], y = p[3 * v + 1], z = p[3 * v + 2], lat = m[4 * v] * cs, arc = m[4 * v + 1], drop = road.edgeDrop(key, arc, lat, x, z)
+      if (j === 0 && drop === 0) whole++
+      if (j === 0 && (road._junctionCarveArcs?.get(key) ?? []).some(q => Math.abs(arc - q.arc) - (q.mouth ?? q.cutback ?? road.junctionCutbackDist()) < 0.01)) { ends++; if (Math.abs(drop) > 1e-4) ends = NaN }
+      if (road._junctionPadCarve(x, z, 0, -Infinity)?.padTopY != null) continue
+      const over = y - ground(x, z)
+      if (j === 0 || j === 8) (drop < -0.11 ? lip : off).push(over); else gap.push(over)
+      if (j === 0 || j === 8 || road._resolveRoadSurface(x, z)?.runKey !== key) continue   // (another road's deck over or under this one)
+      const ph = road._sampleCarveWorld(x, z, terr.rawHeightWorld(x, z), undefined, y + 0.3)?.gradeY
+      if (Math.abs(ph - y) > worst) { worst = Math.abs(ph - y); worstAt = `${key} ${x.toFixed(1)}, ${z.toFixed(1)}` }
+    }
+  }
+  const q = (a, f) => { a.sort((x, y) => x - y); return (100 * a[Math.min(a.length - 1, Math.floor(f * a.length))]).toFixed(1) }
+  console.log(`  the edge over the drawn ground, rolled off (${lip.length}): 5 % ${q(lip, 0.05)}, median ${q(lip, 0.5)}, 95 % ${q(lip, 0.95)} cm · by a junction or a driveway (${off.length}): median ${off.length ? q(off, 0.5) : '-'} cm`)
+  console.log(`  inside the edge (${gap.length}): lowest ${q(gap, 0)}, 0.1 % ${q(gap, 0.001)}, median ${q(gap, 0.5)} cm; edge vertices whole at a mouth ${whole}`)
+  check(`${at} the ribbon and the tires agree on the rolled-off edge (worst ${(1000 * worst).toFixed(1)} mm)`, worst < 0.01, worstAt)
+  check(`${at} the road is whole at every one of the ${ends} mouth sections`, ends > 0)
+  check(`${at} the edge stands about ${100 * LOOSE_EDGE_LIP} cm over the ground beside it, where asphalt stands 15`, Math.abs(+q(lip, 0.5) - 100 * LOOSE_EDGE_LIP) < 1)
+  check(`${at} the ground never shows through inside the edge`, +q(gap, 0.001) > 0, q(gap, 0))
+}
 for (const s of seeds) {
   const reg = buildStoryRegion(s), { seed, C, road, poi } = reg
   addBossWorld(reg)
@@ -67,6 +118,7 @@ for (const s of seeds) {
     asIs += t; paved += tp; slower += t > tp
   }
   check(`${at} par on its ${N} loose roads: ${paved.toFixed(0)} s if paved, ${asIs.toFixed(0)} s as they are; ${slower} slower, the rest too straight for grip to bind`, right === N && asIs > paved)
+  edges(reg, r.marked, at)
   const g1 = r.marked.filter(m => m.surface === 'gravel').length
   rows.push({ seed: s, 'share %': +(r.share * 100).toFixed(1), gravel: g1, dirt: N - g1, 'longest m': Math.round(Math.max(...r.marked.map(m => m.len))), 'steepest 20 m %': +(100 * Math.max(...r.marked.map(m => m.grade))).toFixed(1), 'must-reach joined by pavement': `${must.filter(q => pav.has(g.key(q.aId))).length}/${must.length}`, 'other places on or past a loose road': `${pois.filter(q => q.aId && q.bId && (loose.has(road.edgeParData(q.aId, q.bId).key) || !pav.has(g.key(q.aId)))).length}/${pois.length - must.length}` })
 }
