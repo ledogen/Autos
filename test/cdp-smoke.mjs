@@ -2439,16 +2439,30 @@ const STEPS = [
     check(job0.id && job0.state === 'running', `the offer step left no running board job: ${JSON.stringify(job0)}`)
     // BUG-286: saved beside a standing road sign, 0.15 m of air to its post: the resume once slid the truck 1.9 m off it. A slow
     // machine's offer step stopped there by chance, so every run stands there now.
-    check(await js(`(() => { const v = window.__vs, p = v.position, f = p.clone().set(0, 0, -1).applyQuaternion(v.quaternion).setY(0).normalize()
-      const n = window.__roadSigns().filter(s => s.key === 'signTee').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
-      if (!n || Math.hypot(n.x - p.x, n.z - p.z) > 60) return false
-      p.set(n.x - f.x + f.z * 1.09, p.y, n.z - f.z - f.x * 1.09)
-      p.y = window.__terrain().analyticHeight(p.x, p.z) + 1
-      return true })()`), 'no T sign within 60 m of where the offer step stopped')
-    await simFor(2)
+    // The game's own seat puts it on the deck along the road (a sign's yaw is the road's tangent), slid clear of the board; the rest
+    // is a slide of a meter or two in the truck's own ground plane, which stays on the deck.
+    const tee = await js(`(() => { const p = window.__vs.position, d = s => Math.hypot(s.x - p.x, s.z - p.z)
+      const n = window.__roadSigns().filter(s => s.key === 'signTee').sort((a, b) => d(a) - d(b))[0]
+      return n && d(n) < 200 ? { x: n.x, z: n.z, yaw: n.yaw, fx: Math.sin(n.yaw), fz: Math.cos(n.yaw) } : null })()`)
+    check(tee, 'no T sign within 200 m of where the offer step stopped')
+    await seat(tee.x - tee.fx + tee.fz * 1.09, tee.z - tee.fz - tee.fx * 1.09, tee.yaw + Math.PI)
+    // Where the post stands from the truck, along its nose and to its right (m).
+    const post = () => js(`(() => { const v = window.__vs, f = v.position.clone().set(0, 0, -1).applyQuaternion(v.quaternion), l = Math.hypot(f.x, f.z), fx = f.x / l, fz = f.z / l
+      const dx = ${tee.x} - v.position.x, dz = ${tee.z} - v.position.z
+      return { ahead: dx * fx + dz * fz, right: dz * fx - dx * fz, v: v.velocity.length(), parked: v.parked } })()`)
+    const off = await post()
+    check(Math.hypot(off.ahead - 1, off.right - 1.09) < 4, `the seat landed too far from the T sign to slide beside it: ${JSON.stringify(off)}`)
+    await js(`(() => { const v = window.__vs, p = v.position, ax = (x, z) => p.clone().set(x, 0, z).applyQuaternion(v.quaternion)
+      const f = ax(0, -1), r = ax(1, 0)
+      p.addScaledVector(f, ${off.ahead - 1}).addScaledVector(r, ${off.right - 1.09}); p.y += 0.1 })()`)
+    await simFor(1)
     await park()   // the offer step parks it now (BUG-248); this re-latches
     check(await until(() => js('window.__vs.velocity.length() < 0.2'), 8000),
-      `the truck never came to rest (${(await js('window.__vs.velocity.length()')).toFixed(2)} m/s, parked ${await js('window.__vs.parked')})`)
+      `the truck never came to rest beside the T sign: ${JSON.stringify(await post())}`)
+    const by = await post()
+    check(by.parked && Math.abs(by.ahead - 1) < 0.3 && by.right > 0.92 && by.right < 1.3, `the truck is not parked beside the T sign: ${JSON.stringify(by)}`)
+    check(JSON.stringify(await jobNow()) === JSON.stringify(job0), `the job changed on the way to the T sign: ${JSON.stringify(job0)} → ${JSON.stringify(await jobNow())}`)
+    console.log(`  save: parked with the T sign's post ${by.ahead.toFixed(2)} m ahead, ${by.right.toFixed(2)} m to the right`)
     await js('window.__econ.money = 123.45')
     const cost = await js(`(() => { let ok = 0; const t = performance.now(); for (let i = 0; i < 20; i++) ok += window.__autosave()
       return { ok, ms: (performance.now() - t) / 20, kb: localStorage.getItem("autos-run/1").length / 1024 } })()`)
