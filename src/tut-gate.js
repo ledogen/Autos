@@ -46,7 +46,7 @@ let stepOf = () => null
 export const BETWEEN = { allow: ['#svc-screen', '#camp-panel', '#mission-panel', '#recovery-card'] }
 /** While the worst day's flat waits for its tow: recovery stays open, or a recovery card closed by mistake would strand the
  *  truck — and of its options only the tow to the shop (P3a: the gas station's or the tire service's would skip the shop's lesson). */
-export const TUT_TOW = { allow: ['recovery', '#recovery-card [data-act="towShop"]', '#recovery-card [data-act="towGo"]', '#recovery-card [data-act="towBack"]'],
+export const TUT_TOW = { allow: ['recovery', '#camp-panel', '#recovery-card [data-act="towShop"]', '#recovery-card [data-act="towGo"]', '#recovery-card [data-act="towBack"]'],
   hi: ['#recovery-card [data-act="towShop"]', '#recovery-card [data-act="towGo"]'] }   // FEAT-307: the confirm is part of the lesson
 /** P5: while the pack is the stop (tossed, or fallen off on the way to Larry's) it wears the quest mark between cards too. */
 export const TUT_PACK = { ...BETWEEN, quest: 'pack' }
