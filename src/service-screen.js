@@ -266,6 +266,14 @@ export function fitNotes (d, manual) {
 }
 /** The light flywheel's inertia is only in the manual gearbox's engine-speed state (drivetrain.js stepManual). */
 const AUTO_NOTHING = 'It does nothing with your automatic gearbox, only with a manual.'
+/** BUG-347: which tire a mounted one is, dim after its name on a closed row as the corner lines do (DEC-384), less the word "tire" (the row clips); '' for any other part. */
+const mountedTire = (r) => { const m = PARTS[r.id]?.mounted; return m ? ` <span class="sv-desc">${PARTS[r.tire ?? m.tire].name.replace(/ tire$/, '')}</span>` : '' }
+/** A mounted tire's two parts, each with its own wear (owner, 2026-10-23): a shelf's or My items' (a shelf's wheel is new). */
+const pairRows = (r) => {
+  const m = PARTS[r.id].mounted
+  return `<div class="sv-row"><span class="sv-name sv-desc">Tire · ${PARTS[r.tire ?? m.tire].name}</span>${r.flat ? '<span class="sv-flat">flat</span>' : ''}${bar(r.cond ?? 1, r.flat)}</div>`
+    + `<div class="sv-row"><span class="sv-name sv-desc">Wheel · ${PARTS[r.wheel ?? m.wheel].name}</span>${bar(r.wheelCond ?? 1)}</div>`
+}
 const isFlat = (d, track) => TRACKS[track]?.cls === 'tire' && d.flat[TRACKS[track].wheel]
 
 const CORNERS = [['FL', 'Front left'], ['FR', 'Front right'], ['RL', 'Rear left'], ['RR', 'Rear right']]
@@ -281,6 +289,13 @@ export const worstUnder = (own, kids) => {
 const node = (id, label, kids, info = '', c) => ({ id, label, kids, info, c: worstUnder(c, kids) })
 /** "T 80%" in its band's colour: the corner line's two conditions (owner: "W:xx% T:xx%, stay minimal"). */
 const pctIn = (label, c, flat = false) => `<span class="sv-desc" style="color:${bandColor(flat ? 0 : c)}">${label} ${Math.round(c * 100)}%</span>`
+
+/** BUG-346: the next line's button for ↑ / ↓ (`dy`), or undefined off the end. Buttons side by side in one row (FL FR RL RR; check
+ *  out, discard) are ONE line: ← / → walk them (menu-nav), ↑ / ↓ pass over the rest of them. */
+export const lineStep = (items, el, dy) => {
+  const row = (b) => b.closest('.sv-row') ?? b, i = items.indexOf(el), at = row(el)
+  return i < 0 ? undefined : dy > 0 ? items.slice(i + 1).find(b => row(b) !== at) : items.slice(0, i).findLast(b => row(b) !== at)
+}
 
 export class ServiceScreen {
   /**
@@ -326,7 +341,7 @@ export class ServiceScreen {
     // mousedown preventDefault keeps focus off the buttons: Space is the parking brake.
     this.screen.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault() })
     this.screen.addEventListener('click', (e) => this._onClick(e))
-    // FEAT-212: ↑ / ↓ walk the items in list order (menu-nav's navStep). The tree's indents sent the spatial nearest
+    // FEAT-212: ↑ / ↓ walk the lines in list order (menu-nav's navStep; BUG-346: a row of buttons is one line). The tree's indents sent the spatial nearest
     // from the map button straight to the back button, past every row. The tabs are LB / RB's (and ← / →).
     // FEAT-384: the cart is a column beside the list: ↑ / ↓ walk one column at a time, linearly (DEC-246). ← / → are menu-nav's
     // own, across the screen (FEAT-424: a hop of this card's own went from back to the cart's top ×, not to check out).
@@ -335,8 +350,8 @@ export class ServiceScreen {
       if (this.choosing) { const b = vis(this.card), j = b.indexOf(el); return dy ? b[j + dy] ?? el : null }   // BUG-339: the chooser has no columns (.sv-main / .sv-side are null: the press threw and nothing moved)
       if (!dy) return null
       const main = this.card.querySelector('.sv-main'), side = this.card.querySelector('.sv-side')
-      const items = vis(side.contains(el) ? side : main), i = items.indexOf(el)
-      return items[i + dy] ?? (i < 0 ? null : el)   // the ends hold (owner, 2026-11-15): ↑ at the top never wraps to the bottom
+      const items = vis(side.contains(el) ? side : main)
+      return lineStep(items, el, dy) ?? (items.includes(el) ? el : null)   // the ends hold (owner, 2026-11-15): ↑ at the top never wraps to the bottom
     }
     // isTrusted: menu-nav's highlight sends the item a synthetic mousemove (BUG-109) — that is the pad, not the pointer.
     this.screen.addEventListener('mousemove', (e) => { if (e.isTrusted) this._mouse = true })
@@ -428,9 +443,10 @@ export class ServiceScreen {
     return { slot: +row.dataset.slot, socket: el.closest('[data-socket]')?.dataset.socket ?? this._worst(sockets) }
   }
 
-  /** The socket in the worst shape (a flat reads as nothing left). */
+  /** The socket in the worst shape (a flat reads as nothing left). BUG-345: by condNow, the truck WITHOUT the previewed item. Read
+   *  off the previewed truck, the corner just fitted was no longer the worst, so the look jumped to the next one and back, every frame. */
   _worst (sockets) {
-    const d = this.service.damage, c = (s) => isFlat(d, SLOTS[s].tracks[0]) ? 0 : this.service.parts.condOf(s)
+    const c = (s) => this.service.condNow(s)
     return sockets.reduce((a, b) => c(b) < c(a) ? b : a)
   }
 
@@ -741,7 +757,7 @@ export class ServiceScreen {
     const opts = s.exchangeOptions(socket).filter(r => !loose || !PARTS[r.id]?.mounted)
     return node('swap', 'Swap with inventory', opts.length ? opts.map(r => {
       const q = s.fitLabour(r.id, socket)
-      return `<div class="sv-row">${chip(r.id)}<span class="sv-name">${r.name}</span>${bar(r.cond ?? 1)}<span class="sv-cost">${cost(q.price, q.hours)}</span>`
+      return `<div class="sv-row">${chip(r.id)}<span class="sv-name">${r.name}${mountedTire(r)}</span>${bar(r.cond ?? 1)}<span class="sv-cost">${cost(q.price, q.hours)}</span>`
         + btn('exchange', 'swap', true, `data-index="${r.index}" data-socket="${socket}"`) + `</div>`
     }) : [dim('No appropriate replacement in inventory.')])   // owner's words, 2026-11-13
   }
@@ -798,7 +814,7 @@ export class ServiceScreen {
     const nxt = s.nextStock?.()
     // "Just a list of parts" (owner, 2026-11-13): an empty slot is no row; the head says when the next item lands.
     const rows = s.stock().flatMap((e, i) => !e ? []
-      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}${this._replaces(e.id) ? `, replaces the ${this._replaces(e.id)}` : ''}</span>` : '') + '</span>'
+      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + mountedTire(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}${this._replaces(e.id) ? `, replaces the ${this._replaces(e.id)}` : ''}</span>` : '') + '</span>'
         + (this.service.wanted?.(e.id) ? `<span class="sv-sub sv-desc sv-free">${this.service.wanted(e.id)}</span>` : '') + '</span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
     return `<div class="sv-slot"><div class="sv-slothead">For sale${nxt ? ` <span class="sv-desc">· new stock in ${nxt}</span>` : ''}</div>`
       + this._level(rows, 0) + `</div>` + (this.store ? '' : this._myItems())
@@ -853,6 +869,7 @@ export class ServiceScreen {
     const meal = ITEMS[e.id]?.eatIn ? s.mealNote?.(ITEMS[e.id].satiety + s.cart.reduce((h, l) => h + l.eat, 0)) : null
     return `<div data-slot="${i}" data-item="${e.id}"><div class="sv-row"><span class="sv-name sv-desc sv-clamp">${PARTS[e.id]?.desc ?? ITEMS[e.id].desc}</span></div>`   // the row's padding: as My items' first line
       + (why ? `<div class="sv-row"><span class="sv-name sv-desc">${why}</span></div>` : '')
+      + (PARTS[e.id]?.mounted ? pairRows(e) : '')
       + this._against(e, sockets)
       + (sockets.length ? this._act('Fit on the truck', fitQ, sockets.length > 1   // a tire or wheel names its corner
         ? sockets.map(sk => btn('buy', where(sk), ok, `data-slot="${i}" data-socket="${sk}"`)).join(' ')
@@ -878,8 +895,7 @@ export class ServiceScreen {
       const partners = s.combineOptions(r.index)
       const kids = [
         // A mounted tire shows its two parts, each with its own wear (owner, 2026-10-23).
-        ...(m ? [`<div class="sv-row"><span class="sv-name sv-desc">Tire · ${PARTS[r.tire ?? m.tire].name}</span>${flat}${bar(cond, r.flat)}</div>`,
-          `<div class="sv-row"><span class="sv-name sv-desc">Wheel · ${PARTS[r.wheel ?? m.wheel].name}</span>${bar(wc)}</div>`] : []),
+        ...(m ? [pairRows(r)] : []),
         this._act('Sell it to the shop', { price: -s.ownedValue(r), hours: 0 }, btn('sellOwned', 'sell', true, `data-index="${r.index}"`)),
         ...(m ? [this._act('Split into tire and wheel', bq, btn('split', 'split', s.inventory.fits(r.wheel ?? m.wheel), `data-index="${r.index}"`, ' ok'))] : []),
         ...(partners.length ? [node('combine', 'Combine', partners.map(p => `<div class="sv-row">${chip(p.id)}<span class="sv-name">${p.name}</span>`
@@ -889,7 +905,7 @@ export class ServiceScreen {
         ...(m && this._targets(`w:${r.index}`).length ? [node('wheel', 'Repair the wheel', [this._repair(`w:${r.index}`, fromW, (t) => s.ownedQuote(r.index, t, true, fromW))])] : []),
         ...(r.flat ? [this._act('Patch the flat', s.patchQuote(), btn('patchOwned', 'patch', true, `data-index="${r.index}"`, ' ok'))] : []),
       ]
-      return node('i' + r.index, chip(r.id) + r.name, kids, m ? pctIn('T', cond, r.flat) + pctIn('W', wc) : flat + bar(cond, r.flat), Math.min(r.flat ? 0 : cond, m ? wc : 1))
+      return node('i' + r.index, chip(r.id) + r.name + mountedTire(r), kids, m ? pctIn('T', cond, r.flat) + pctIn('W', wc) : flat + bar(cond, r.flat), Math.min(r.flat ? 0 : cond, m ? wc : 1))
     })
     return head + this._level(rows, 0) + `</div>`
   }

@@ -594,6 +594,28 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('FEAT-400: a checkout pays and clears it', c.checkout() && c.cart.length === 0 && c.fitDiff() === null)
 }
 
+// BUG-347: a mounted tire says which tire it is, on the shelf's open row and in My items
+{
+    const v = Object.create(ServiceScreen.prototype), text = (h) => h.replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
+    v.paths = {}; v.tab = 'shop'; v.target = {}; v.nowH = () => 0; v.store = true; v.path = ['0']
+    v.service = { stock: () => [{ id: 'spareTire', cond: 0.7, expiresAt: Infinity }], shelfPrice: () => 12.69, buyQuote: () => ({ price: 12.69, hours: 0 }), betterTire: () => null, cart: [], parts: { fitted: () => null }, damage: { flat: [] } }
+    const row = text(v._shop())
+    check('shelf row: a mounted tire names its tire, and open its tire and its wheel', /Mounted tire Standard T 70% W 100%/.test(row) && /Tire · Standard tire 70% Wheel · Steel wheel 100%/.test(row), row)
+}
+
+// BUG-345: a shelf tire's look holds one corner. Judged off the previewed truck, the worst corner moved on every frame.
+{
+    const cond = { tireFL: 0.45, tireFR: 0.43, tireRL: 0.46, tireRR: 0.49 }, slot = { dataset: { slot: '0' } }
+    const s = Object.create(ServiceCenter.prototype)
+    Object.assign(s, { _preview: null, stock: () => [{ id: 'tireOffroad', cond: 1 }], damage: { flat: [false, false, false, false] }, parts: { condOf: (k) => cond[k],
+        snapshot: () => ({ condition: { ...cond }, flat: [false, false, false, false] }), restore: (p) => Object.assign(cond, p.condition), fit: (id, c, k) => { cond[k] = c } } })
+    const v = Object.create(ServiceScreen.prototype)
+    v.service = s; v._mouse = false; v.card = { querySelector: () => ({ closest: (q) => q === '[data-slot]' ? slot : null }) }
+    const seen = []
+    for (let f = 0; f < 6; f++) { const w = v._previewWant(); seen.push(w.socket); s.preview(w.slot, w.socket) }
+    check('a shelf tire highlighted: the look stays on the worst corner, frame after frame', seen.every(k => k === 'tireFR'), seen.join())
+}
+
 // FEAT-400: mom's tire says it is free and from her on the closed row; every other row keeps its price
 {
     const v = Object.create(ServiceScreen.prototype)

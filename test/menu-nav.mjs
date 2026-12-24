@@ -1,6 +1,7 @@
 // test/menu-nav.mjs — FEAT-424: the shared focus mover (src/menu-nav.js nearest) goes where the stick points, across the screen.
 // Rectangles only, no DOM: [x, y, w, h] in px, laid out as the cards are. The real shop, on the pad, is test/cdp-smoke.mjs's snack stop.
 import { nearest } from '../src/menu-nav.js'
+import { lineStep } from '../src/service-screen.js'
 import { readFileSync } from 'node:fs'
 
 let fails = 0
@@ -38,5 +39,13 @@ walks(menu({ leave: [199, 223, 96, 40], sleep: [303, 223, 70, 40], inventory: [3
 // One mover: the shop hands every sideways step to it, and check out stands on back's side of discard.
 const svc = readFileSync(new URL('../src/service-screen.js', import.meta.url), 'utf8')
 ok(svc.includes('if (!dy) return null') && !svc.includes('_mainIdx') && svc.indexOf("btn('checkout'") < svc.indexOf("btn('discard'"), 'the shop has no sideways hop of its own; check out comes before discard')
+// BUG-346: an open tire row in the shop. FL FR RL RR stand side by side: up / down pass them as one line, left / right walk them.
+{
+  const rowOf = { fit: {}, stow: {} }, b = (name, x, y, w, row) => ({ name, closest: () => row ?? null, getBoundingClientRect: () => ({ x, y, width: w, height: 20 }) })
+  const items = [b('tire', 20, 100, 420), b('FL', 280, 150, 34, rowOf.fit), b('FR', 320, 150, 34, rowOf.fit), b('RL', 360, 150, 34, rowOf.fit), b('RR', 400, 150, 34, rowOf.fit), b('stow', 340, 180, 94, rowOf.stow), b('next', 20, 220, 420)]
+  const go = (from, dir) => { const el = items.find(i => i.name === from), [dx, dy] = DIR[dir]; return (dy ? lineStep(items, el, dy) : nearest(items, el, dx, dy))?.name ?? null }
+  walks(go, 'the fit buttons', [['tire', 'down', 'FL'], ['FL', 'down', 'stow'], ['FR', 'down', 'stow'], ['RR', 'up', 'tire'], ['stow', 'up', 'RR'], ['stow', 'down', 'next'], ['tire', 'up', null], ['next', 'down', null],
+    ['FL', 'right', 'FR'], ['FR', 'right', 'RL'], ['RL', 'right', 'RR'], ['RR', 'right', null], ['RR', 'left', 'RL'], ['FR', 'left', 'FL']])
+}
 if (fails) { console.error(`${fails} FAILED`); process.exit(1) }
 console.log('menu-nav: all checks passed')
