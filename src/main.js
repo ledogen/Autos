@@ -180,7 +180,7 @@ import { installShadowEdgeFade, installNearShadowCoupling } from './shadow-fade.
 import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuning folder (self-contained)
 import { lampsOn, homeLamps, shopLamps, setGlow, PORCH, porchOn, addPorchLamp } from './poi-night.js'   // FEAT-214: POI night lights; DEC-844: mom's porch
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
-import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
+import { loadedModels, modelsPending, spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
 import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf, restoodInside, TRUCK_TOP_M } from './landing.js'   // BUG-286: put-downs land clear
 import { siteTargets, siteStops, sitePar, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
@@ -1812,6 +1812,7 @@ if (_noMenu) {
 // which lives after it — keeps running, and terrain/roads keep streaming. That is the whole trick
 // behind "the load animates".
 let _simHeld = !_noMenu
+let _loadSweep = false   // BUG-343: a load's shader sweep is on (or done), until the loading screen goes (_shadersWarm)
 
 // THE MENU IS WIRED HERE, not at the bottom of this module with every other listener. main.js's
 // remaining body is a long run of top-level awaits, so a listener registered down there does not
@@ -4794,6 +4795,7 @@ const POI_LIGHT = {
 const POI_LIGHT_CUTOFF_M = 200
 const _poiLight = new THREE.PointLight(0xffffff, 0, 1, 2)
 _poiLight.visible = false
+_poiLight.name = 'station'
 scene.add(_poiLight)
 /** The light's settings at POI `q`, or undefined where it has none. DEC-844: mom's porch is one more place it goes, while her lamp is lit. */
 const _poiLightAt = (q) => _homeLamps.get(q.id)?.porchLit ? PORCH : POI_LIGHT[q.modelKey]
@@ -10482,7 +10484,7 @@ const storySystem = new StorySystem({
   // FEAT-41: the entry load is now WATCHED, not waited out behind a black panel. This is the one
   // signal that covers every story entry (main menu, pause button, a rejected-seed retry), so the
   // stage is raised and dropped from here rather than at each call site.
-  isGroundReady: () => !terrainSystem || terrainSystem.isRingSettled(),
+  isGroundReady: () => (!terrainSystem || terrainSystem.isRingSettled()) && _shadersWarm(),
   setLoading: (visible, text) => { if (visible) _enterStageLoad(text, true); else _exitStageLoad() },
   getVehiclePosition: () => ({ x: vehicleState.position.x, z: vehicleState.position.z }),
   isMissionActive: () => !!missionSystem?.isActive(),
@@ -10858,6 +10860,7 @@ function _exitStageLoad () {
   if (cap) cap.style.display = 'none'
   _hideMainMenu()
   menuStage.setActive(false)
+  if (_loadSweep) { _loadSweep = false; _standIns(false) }
   _simHeld = false
   document.body.classList.remove('stage-on')
   map2d.preload()   // PERF-52: the map's first-open work, in the same task as the loading screen's last frame
@@ -10881,6 +10884,7 @@ async function _startFreeRoam (seedStr) {
   try {
     if (!_isWorldLoaded(seedStr)) await applyWorldSeed(seedStr)
     else await _reseatTruckAtSpawn()
+    for (const t = performance.now(); !_shadersWarm() && performance.now() - t < 15000;) await new Promise(requestAnimationFrame)   // BUG-343
   } finally {
     _exitStageLoad()   // a failed reseat must not leave the loading stage up with the sim held
   }
@@ -12952,7 +12956,7 @@ function loop (t) {
   // +N on the hitch record rather than as unexplained time outside every bucket.
   perfFrameEnd(renderer.info.programs?.length ?? -1)
   _menuSettle()   // PERF-58: after the render, so the menu world shows from the NEXT frame, whole
-  if (_worldInit && !menuStage.isActive()) _lampSweepStep()
+  if (_worldInit && (_loadSweep || !menuStage.isActive())) _lampSweepStep()
 
   // FEAT-63: THE SPARE-TIME PUMP. Dead last in the frame, on purpose — by here everything that
   // owes the player a picture has been done, so what is left before the next vsync is genuinely
@@ -12983,24 +12987,73 @@ function loop (t) {
 // "first headlights lag". So: if a render compiled anything new (the program count moved since our
 // own last compile), sweep every light state again, ONE per frame, each a 1-pixel draw (BUG-175).
 // A render that compiles something mid-sweep restarts it, so nothing that arrived during it is missed.
-// BUG-186: each state is COMPILED first (renderer.compile: issued, never waited on) and DRAWN only once its new
+// BUG-186: every state is COMPILED first, one a frame (renderer.compile: issued, never waited on), and DRAWN only once the
 // programs report ready (KHR_parallel_shader_compile, a poll that never blocks). Drawing a just-issued program
 // waits on the driver's compile on the main thread: one late material is ~14 variants, and where a compile is slow
 // (D3D's shader compiler on Windows) that wait landed in 14 consecutive frames — the owner's ~5 fps burst.
-// Ready is checked over EVERY program, not just this step's: a restart abandons a step's compile mid-flight, and the
-// restarted sweep's compile then finds those programs already issued (none new) while they may still be compiling.
-// isReady() latches true, so the loop is a cheap read after the first pass.
-let _lampSweepI = -1, _lampSweepProgs = -1, _lampSweepIssued = false
+// isReady() latches true, so the loop over every program is a cheap read after the first pass.
+// BUG-343: a load runs one whole sweep BEHIND the loading screen (_shadersWarm holds the hand-over), so a light that switches
+// in the first seconds of play finds its programs built.
+let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATE_COUNT issue, the next as many draw; -1 = done
+/** Behind a loading screen: starts the sweep, then true once it is through. */
+function _shadersWarm () {
+  if (!_loadSweep) {
+    if (modelsPending()) return false   // the roadside models asked for while the world was placed
+    syncDashCluster(_clusterCanvas, true, gaugeCluster.paints)   // the cockpit's cluster exists before the first look at it; the next frame hides it
+    _loadSweep = true; _lampSweepI = 0; _standIns(true)
+  }
+  return _lampSweepI < 0
+}
+/**
+ * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded and the
+ * water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
+ * and gone with the loading screen, so the first road sign, mailbox or stream beside the road builds no shader.
+ */
+let _standInGroup = null
+const _standInWhite = new THREE.Color(1, 1, 1)
+// three shares one depth material between all casters and looks its program up again only when a caster differs in kind from the one before, so
+// which program a light state got hung on the draw order: a mailbox beside a tunnel exit was the first to ask for its own. Ask for every one.
+const _freshDepth = (r, o, c, sc, g, depthMaterial) => { depthMaterial.needsUpdate = true }
+function _standIns (on) {
+  if (!on) {
+    _standInGroup?.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.() } })
+    if (_standInGroup) scene.remove(_standInGroup)
+    _standInGroup = null; return
+  }
+  const seen = new Set(), geos = new Map(), group = new THREE.Group()
+  const add = (o, cast, receive) => {
+    const at = o.geometry.attributes, sig = Object.keys(at).map(k => k + at[k].itemSize).join(), inst = o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0   // what a program's key reads off a mesh
+    for (const mat of [].concat(o.material)) {
+      const key = [mat.uuid, sig, inst, cast, receive].join()
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (!geos.has(sig)) { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * at[k].itemSize), at[k].itemSize)); geos.set(sig, g) }
+      const m = inst ? new THREE.InstancedMesh(geos.get(sig), mat, 1) : new THREE.Mesh(geos.get(sig), mat)
+      if (inst === 2) m.setColorAt(0, _standInWhite)
+      m.onBeforeShadow = _freshDepth
+      m.castShadow = cast; m.receiveShadow = receive; m.customDepthMaterial = o.customDepthMaterial; m.frustumCulled = false; m.scale.setScalar(0)
+      group.add(m)
+    }
+  }
+  scene.traverse(o => { if (o.isMesh && !o.isBatchedMesh && !o.isSkinnedMesh) add(o, o.castShadow, o.receiveShadow) })
+  for (const rec of loadedModels()) rec.template.traverse(o => {
+    if (!o.isMesh) return
+    if (/SignFace/.test(o.material.name)) _retroSignFace(o.material)   // FEAT-72: its own program, patched on the first sign's spawn until now
+    for (const receive of [false, true]) add(o, true, receive)
+  })
+  if (waterRenderer) for (const material of [waterRenderer.material, waterRenderer.bedMaterial]) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
+  scene.add(_standInGroup = group)
+}
 function _lampSweepStep () {
   const progs = renderer.info.programs
-  if (progs.length !== _lampSweepProgs) { _lampSweepI = 0; _lampSweepIssued = false }
+  if (progs.length !== _lampSweepProgs) _lampSweepI = 0
   if (_lampSweepI < 0) return
   const pts = [campfire.light, _poiLight]
-  if (!_lampSweepIssued) { compileLightState(_lampSweepI, renderer, scene, camera, pts, false); _lampSweepIssued = true }
-  if (progs.every(p => p.isReady())) {
-    compileLightState(_lampSweepI, renderer, scene, camera, pts)
-    _lampSweepIssued = false
-    _lampSweepI = _lampSweepI + 1 < LIGHT_STATE_COUNT ? _lampSweepI + 1 : -1
+  if (_lampSweepI < LIGHT_STATE_COUNT) compileLightState(_lampSweepI++, renderer, scene, camera, pts, false)
+  else if (progs.every(p => p.isReady())) {
+    if (_loadSweep) renderer.shadowMap.needsUpdate = _farShadowPending = true   // both shadow passes draw in every state too (their depth programs)
+    compileLightState(_lampSweepI - LIGHT_STATE_COUNT, renderer, scene, camera, pts)
+    if (++_lampSweepI === 2 * LIGHT_STATE_COUNT) _lampSweepI = -1
   }
   _lampSweepProgs = progs.length
 }

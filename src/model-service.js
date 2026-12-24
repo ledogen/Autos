@@ -132,6 +132,9 @@ function _fallbackTemplate () {
   return group
 }
 
+export const loadedModels = () => [..._loaded.values()]   // the records loaded so far (BUG-343: main.js warms their shaders)
+export const modelsPending = () => _loaded.size < _records.size
+
 /**
  * Resolve a registry key to a cached model record.
  * @param {string} key — a key of PROP_MODELS or PEOPLE

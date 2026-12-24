@@ -73,7 +73,7 @@ export class StorySystem {
    *   hidePauseMenu()            — close the pause menu
    *   setQuickJobVisible(v)      — show/hide the in-mode Quick Job button
    *   setLoading(visible, text)  — the mode-entry loading overlay
-   *   isGroundReady()            — true once the visible terrain ring is built + carved (go-live
+   *   isGroundReady()            — true once the visible terrain ring is built + carved and the shaders are compiled (go-live
    *                                holds the loading screen until then; optional ⇒ no hold)
    *   spawnCentre()              — BUG-152: promise of {x,z}, the SEED's spawn point (main.js
    *                                resolveSpawn, memoized) — the region-center source
@@ -325,7 +325,7 @@ export class StorySystem {
     this._handoffMs += dtMs
     const ready = !this._d.isGroundReady || this._d.isGroundReady()
     if (!ready && this._handoffMs < HANDOFF_MAX_MS) return
-    if (!ready) console.warn('[story] terrain ring not settled after', HANDOFF_MAX_MS, 'ms — handing over anyway')
+    if (!ready) console.warn('[story] ground or shaders not ready after', HANDOFF_MAX_MS, 'ms — handing over anyway')
     this._handoff = false
     this._d.setLoading(false)
     this._d.setQuickJobVisible(true)

@@ -265,6 +265,22 @@ export function createAntenna (a, material) {
   return { mesh, step }
 }
 
+// ── The light states (BUG-343) ────────────────────────────────────────────────────────────────────
+// A lit material's shader program is keyed on how MANY lights are in the scene, so every count the lamps can reach must be
+// one of these, compiled at load. One that is not recompiles every material in view inside one frame: 27 programs, 3.5 to
+// 3.8 s on Windows (Direct3D's compiler), leaving a tunnel with the headlights on. Pinned by test/light-states.mjs.
+/** The lamp pairs in the scene in each warmed state: [headlights, tails, reverse]. */
+export const WARM_LAMPS = [
+  [0, 0, 0],   // everything off (daytime coasting)
+  [0, 1, 0],   // braking after dark, lamps off (reverse alone by day is the same count)
+  [0, 1, 1],   // braking while reversing
+  [1, 0, 0],   // lamps on by day (the tails throw nothing: DEC-748's pool is a night thing), so leaving a tunnel
+  [1, 1, 0],   // lamps on after dark, or in a bore
+  [1, 1, 1],   // lamps on + reversing
+]
+/** Is a pair of lamps in the scene? A PAIR goes together: one dead or flickering headlight would be a count of its own. */
+export const pairLit = (a, b) => Math.max(a, b) > 1e-4
+
 /**
  * Build the vehicle model and attach it to `scene`.
  * @param {THREE.Scene} scene
@@ -849,9 +865,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     // the common lamps-off program has zero spotlights. The light-count program variants this
     // toggling switches between are precompiled at boot (prewarmLightPrograms) — after that a
     // toggle is just a cached-program bind, not the shader recompile the old design avoided.
-    for (const s of headlightSpots) s.visible = s.intensity > 1e-4
-    for (const s of tailSpots) s.visible = s.intensity > 1e-4
-    for (const s of reverseSpots) s.visible = s.intensity > 1e-4
+    for (const p of [headlightSpots, tailSpots, reverseSpots]) p[0].visible = p[1].visible = pairLit(p[0].intensity, p[1].intensity)
 
     // Imported model: drive the GLB rear-lamp material's emissive. Bright red on brake,
     // a dim glow as a running light when headlights are on, otherwise dark (the lens base
@@ -1211,25 +1225,24 @@ float rsBakedShade () {
   // Tails + reverse (braking while reversing by day: 4 spots, no maps) was missing until 2026-10-29
   // and compiled mid-drive. × 0, 1 or 2 point lights (the campfire, lit only at camp, where the lamps may
   // still be in any of these states; the POI light, in the scene only near a station: FEAT-227 light cull).
-  const LAMP_STATES = [
-    [],                                                       // everything off (daytime coasting)
-    tailSpots,                                                // braking, lamps off (daytime brake)
-    [...tailSpots, ...reverseSpots],                          // braking while reversing, by day
-    [...headlightSpots, ...tailSpots],                        // lamps on (night driving)
-    [...headlightSpots, ...tailSpots, ...reverseSpots],       // lamps on + reversing
-  ]
+  const LAMP_STATES = WARM_LAMPS.map((on) => [headlightSpots, tailSpots, reverseSpots].filter((_, k) => on[k]).flat())
   const LAMPS = [...headlightSpots, ...tailSpots, ...reverseSpots]
+  ;[['headlight', headlightSpots], ['tail', tailSpots], ['reverse', reverseSpots]].forEach(([n, a]) => a.forEach((s, k) => { s.name = n + 'LR'[k] }))
   const MAX_POINTS = 2   // the campfire + the POI light; a program is keyed on the count, not on which
   const LIGHT_STATE_COUNT = LAMP_STATES.length * (MAX_POINTS + 1)
+  // BUG-343: the warmed states count these, not the real point lights: the campfire's hangs in a hidden group until a camp is
+  // up, so a state that "showed" it had one light too few, and a fire near a station (two) was never compiled.
+  const warmPoints = Array.from({ length: MAX_POINTS }, () => { const p = new THREE.PointLight(0xffffff, 0); p.visible = false; scene.add(p); return p })
 
   /** Put the lights in state i (see LAMP_STATES), returning a function that puts them back. */
   function _lightState (i, points) {
-    const saved = [...LAMPS, ...points].map(l => l.visible)
+    const all = [...LAMPS, ...points, ...warmPoints], saved = all.map(l => l.visible)
     const on = LAMP_STATES[i % LAMP_STATES.length]
     for (const s of LAMPS) s.visible = on.includes(s)
     const n = Math.floor(i / LAMP_STATES.length)
-    points.forEach((p, k) => { p.visible = k < n })
-    return () => [...LAMPS, ...points].forEach((l, k) => { l.visible = saved[k] })
+    for (const p of points) p.visible = false
+    warmPoints.forEach((p, k) => { p.visible = k < n })
+    return () => all.forEach((l, k) => { l.visible = saved[k] })
   }
 
   /**
@@ -1254,6 +1267,7 @@ float rsBakedShade () {
    * so the same pipelines), which the next frame's render overwrites.
    */
   function _drawWarm (renderer, scene, camera) {
+    renderer.compile(scene, camera)   // sets this state's light counts BEFORE the shadow pass, whose depth programs are keyed on them too (three sets them after it)
     renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1)
     renderer.render(scene, camera)
     renderer.setScissorTest(false)

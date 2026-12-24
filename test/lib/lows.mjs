@@ -43,9 +43,9 @@ export const LOWS_FLAGS = ['--disable-backgrounding-occluded-windows', '--disabl
 // Runs before the page's scripts. Its rAF callback is registered before the game's, so each one sees what the callback before it drew.
 const page = (SLOW) => {
   if (window.__lows) return
-  const L = window.__lows = { fr: [], raf: [], slow: [], hid: 0, vis: document.visibilityState, wake: false }
+  const L = window.__lows = { fr: [], raf: [], slow: [], lights: [], built: [], hid: 0, vis: document.visibilityState, wake: false }
   // GL work a frame issued: programs linked, programs drawn for the first time, ms spent waiting on the driver in queries, bytes uploaded
-  const zero = () => ({ link: 0, first: [], waitMs: 0, texKB: 0, bufKB: 0, harness: 0 })
+  const zero = () => ({ link: 0, waited: [], by: [], first: [], waitMs: 0, texKB: 0, bufKB: 0, harness: 0 })
   let g = zero()
   const GL = WebGL2RenderingContext.prototype
   const wrap = (n, f) => { const o = GL[n]; GL[n] = function (...a) { const t = performance.now(), r = o.apply(this, a); f(performance.now() - t, a); return r } }
@@ -54,6 +54,12 @@ const page = (SLOW) => {
   for (const n of ['getProgramParameter', 'getProgramInfoLog', 'getShaderParameter', 'getShaderInfoLog', 'getActiveUniform', 'getUniformLocation', 'readPixels', 'clientWaitSync', 'getSyncParameter', 'getBufferSubData', 'getError', 'checkFramebufferStatus']) wrap(n, dt => { g.waitMs += dt })
   for (const n of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D']) wrap(n, (dt, a) => { g.texKB += kb(a) })
   for (const n of ['bufferData', 'bufferSubData']) wrap(n, (dt, a) => { g.bufKB += typeof a[1] === 'number' ? a[1] / 1024 : kb(a) })
+  // A program the game USED before the driver said it was built: the main thread stood still for its compile (BUG-186's blocking first use)
+  const unbuilt = new WeakSet()
+  { const link = GL.linkProgram, par = GL.getProgramParameter, log = GL.getProgramInfoLog, use = p => { if (unbuilt.has(p)) { unbuilt.delete(p); g.waited.push(p) } }
+    GL.linkProgram = function (p) { unbuilt.add(p); return link.call(this, p) }
+    GL.getProgramInfoLog = function (p) { use(p); return log.call(this, p) }
+    GL.getProgramParameter = function (p, n) { if (n !== 0x91B1) use(p); const v = par.call(this, p, n); if (n === 0x91B1 && v) unbuilt.delete(p); return v } }   // COMPLETION_STATUS_KHR never waits
   // A program's FIRST DRAW: the driver may build the pipeline there and then, with no program compiled (BUG-175)
   const drew = new WeakSet(); let cur = null
   { const o = GL.useProgram; GL.useProgram = function (p) { cur = p; return o.call(this, p) } }
@@ -91,6 +97,29 @@ const page = (SLOW) => {
     if (window.__hitchReset && !window.__hitchReset._lows) { const o = window.__hitchReset; window.__hitchReset = Object.assign(() => { takeHits(); return o() }, { _lows: true }) }
     t0 ??= window.__perfData ? performance.now() - window.__perfData().sinceLoadMs : null
   }
+  // THE LIGHT STATE a frame was drawn in (three.js keys every lit material's program on these counts): spots + spots with a map + points,
+  // read off each light and its parents each drawn frame. Its changes are kept with the lights that did it, by name.
+  // Which OBJECT a program was built for in a draw: three's own per-object hooks, on the prototype every mesh shares
+  const hookDraws = () => {
+    let P = window.__lowsScene(); while (P && !Object.hasOwn(P, 'onAfterShadow')) P = Object.getPrototypeOf(P)
+    if (!P || P._lows) return; P._lows = true
+    const list = window.__renderer().info, n = () => list.programs.length; let n0 = 0
+    const who = (o, m, pass) => { const up = []; for (let q = o; q && up.length < 4; q = q.parent) up.push(q.name || q.type); g.by.push(`${pass}: ${up.join(' < ')} [${m?.name || m?.type}${o.isInstancedMesh ? ' instanced' : ''} side ${m?.side}]`) }
+    P.onBeforeShadow = P.onBeforeRender = () => { n0 = n() }
+    P.onAfterShadow = function (r, o, c, sc, geo, m) { if (n() > n0) who(this, m, 'shadow') }
+    P.onAfterRender = function (r, sc, c, geo, m) { if (n() > n0) who(this, m, 'lit') }
+  }
+  let bulbs = [], state = null, onNow = new Set()
+  const lightState = () => {
+    if (tick % 15 === 0 || !bulbs.length) { hookDraws(); bulbs = []; window.__lowsScene().traverse(l => { if (l.isLight) bulbs.push(l) }) }
+    const on = bulbs.filter(l => { for (let o = l; o; o = o.parent) if (!o.visible) return false; return true }), n = f => on.filter(f).length
+    const s = `${n(l => l.isDirectionalLight)} dir (${n(l => l.isDirectionalLight && l.castShadow)} shadow) ${n(l => l.isHemisphereLight)} hemi ${n(l => l.isSpotLight)} spot (${n(l => l.isSpotLight && l.map)} map, ${n(l => l.isSpotLight && l.castShadow)} shadow) ${n(l => l.isPointLight)} point`
+    const names = new Set(on.map(l => l.name || l.type)), was = onNow; onNow = names
+    if (s === state) return null
+    const from = state; state = s
+    return { from, to: s, on: [...names].filter(x => !was.has(x)), off: [...was].filter(x => !names.has(x)) }
+  }
+  let prev = { g, fresh: [] }   // the work of the frame BEFORE this one: a frame that takes 3 s starts the next one 3 s late, so the long period holds its work
   const loop = t => {
     requestAnimationFrame(loop)
     if (tPrev !== null) L.raf.push(+(t - tPrev).toFixed(2))
@@ -100,16 +129,18 @@ const page = (SLOW) => {
     if (list && list.length !== progs.n) { progs.n = list.length; for (const p of list) if (!progs.has(p.id)) { progs.add(p.id); fresh.push(p.name || p.type) } }
     if (n !== count) {   // the callback before this one drew
       const on = live && !document.body.classList.contains('stage-on')
+      try { const c = lightState(), w = c && window.__vs; if (c && on) L.lights.push({ k: 'lights', T: Date.now(), phase, x: Math.round(w.position.x), z: Math.round(w.position.z), kmh: Math.round(Math.hypot(w.velocity.x, w.velocity.z) * 3.6), ...c, built: fresh.length }) } catch {}
+      if (on && was && (fresh.length || g.waited.length)) L.built.push({ T: Date.now(), sinceLiveS: Math.round((performance.now() - liveAt) / 1000), made: fresh.length, waited: g.waited.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }), by: g.by, state })
       if (drawn !== null && on && was) {
         const ms = +(tPrev - drawn).toFixed(2), seat = Date.now() - (window.__ptSeatAt ?? 0) < SEAT_LIMIT
         const flag = (g.harness > HARNESS_LIMIT ? 1 : 0) | (seat ? 2 : 0) | (performance.now() - liveAt < LIVE_LIMIT ? 4 : 0)
         L.fr.push([Math.round(Date.now() - (performance.now() - tPrev)), ms, phase === 'tutorial' ? 0 : phase === 'free play' ? 1 : 2, flag])
         if (ms >= SLOW) L.slow.push({ k: 'slow', T: Date.now(), at: tPrev, from: drawn, ms: Math.round(ms), phase, sinceLiveS: Math.round((performance.now() - liveAt) / 1000), sinceSeatS: window.__ptSeatAt ? Math.round((Date.now() - window.__ptSeatAt) / 1000) : null, ...where(), heapMB: [heap, Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576)],
-          gl: Object.fromEntries(Object.entries(g).map(([k, v]) => [k, k === 'first' ? v.length : Math.round(v)])), newPrograms: fresh,
-          firstDrawn: g.first.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }) })
+          gl: Object.fromEntries(Object.entries(prev.g).map(([k, v]) => [k, Array.isArray(v) ? v.length : Math.round(v)])), newPrograms: prev.fresh,
+          firstDrawn: prev.g.first.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }) })
       }
       if (on && !was) liveAt = performance.now()
-      was = on; drawn = tPrev; count = n; g = zero()
+      was = on; drawn = tPrev; count = n; prev = { g, fresh }; g = zero()
     }
     tPrev = t
     if (++tick % 15 === 0) context()
@@ -135,8 +166,8 @@ const page = (SLOW) => {
       if (work && work.phase === phase && live) { cpu = { phase, n: (b['frame.render']?.n ?? 0) - work.n, calls: ri.calls, tris: ri.triangles, geoms: ri.geometries, texs: ri.textures, programs: ri.programs, heapMB: heap, kmh: Math.round(Math.hypot(window.__vs.velocity.x, window.__vs.velocity.z) * 3.6), ms: {} }; for (const k in b) { const d = b[k].ms - (work.ms[k] ?? 0); if (d > 0) cpu.ms[k] = +d.toFixed(2) } }
       work = { phase, n: b['frame.render']?.n ?? 0, ms: Object.fromEntries(Object.entries(b).map(([k, v]) => [k, v.ms])) }
     } catch {}
-    const o = { cpu, now: Date.now(), fr: L.fr, raf: L.raf, slow: out, vis: L.vis, hid: L.hid || L.vis === 'hidden' ? 1 : 0, wake: L.wake }
-    L.fr = []; L.raf = []; L.hid = 0
+    const o = { cpu, now: Date.now(), fr: L.fr, raf: L.raf, slow: out, lights: L.lights, built: L.built, vis: L.vis, hid: L.hid || L.vis === 'hidden' ? 1 : 0, wake: L.wake }
+    L.fr = []; L.raf = []; L.lights = []; L.built = []; L.hid = 0
     return o
   }
   // The display is kept on while the page is visible (needs a user gesture: the harness evaluates it as one).
@@ -174,7 +205,7 @@ export function summarize (frames, raf, hidden, t0) {
 /** The recorder on the harness side: poll() every few seconds, the files rewritten as it goes (a cut run keeps what it had). */
 export function createLows (dir, meta) {
   mkdirSync(dir, { recursive: true })
-  const frames = [], raf = [], hidden = new Set(), per = new Map(), slow = [], work = {}; let t0 = null, last = 0
+  const frames = [], raf = [], hidden = new Set(), per = new Map(), slow = [], work = {}, lights = [], built = []; let t0 = null, last = 0
   const cpu = () => cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y, 0); return [a[0] + t - c.times.idle, a[1] + t] }, [0, 0])
   let c0 = cpu()
   const write = () => {
@@ -182,6 +213,10 @@ export function createLows (dir, meta) {
     for (const m of s.minutes) Object.assign(m, per.get(m.minute))
     // per frame, by phase: the game's own buckets (ms of main thread; frame.* are the parts of the loop, the rest nest in them) and the size of the scene
     s.perFrame = Object.fromEntries(Object.entries(work).map(([p, w]) => [p, { frames: w.n, loopMs: +(Object.entries(w.ms).reduce((a, [k, v]) => a + (k.startsWith('frame.') ? v : 0), 0) / w.n).toFixed(2), ...Object.fromEntries(['calls', 'tris', 'geoms', 'texs', 'programs', 'heapMB', 'kmh'].map(k => [k, Math.round(w[k] / w.takes)])), ms: Object.fromEntries(Object.entries(w.ms).map(([k, v]) => [k, +(v / w.n).toFixed(3)]).filter(e => e[1] >= 0.01).sort((a, b) => b[1] - a[1])) }]))
+    // what the light state did in play, and the programs the game had to wait for (more than a few in one frame is a freeze on Windows)
+    const worst = built.reduce((a, b) => b.waited.length > (a?.waited.length ?? 0) ? b : a, null)
+    s.shaders = { lightStates: [...new Set(lights.map(c => c.to))], lightChanges: lights.length, made: built.reduce((a, b) => a + b.made, 0), waited: built.reduce((a, b) => a + b.waited.length, 0), waitedMost: worst?.waited.length ?? 0, waitedMostAt: worst }
+    writeFileSync(join(dir, 'lights.json'), JSON.stringify({ lights, built }, null, 1))
     writeFileSync(join(dir, 'lows.json'), JSON.stringify({ definition: '1 % low = mean fps of the slowest 1 % of drawn frames, 1000 / mean(their periods); 0.1 % low the same; player = without the frames the harness itself slowed or the tail of a loading screen (header of test/lib/lows.mjs); minutes.hist bins start at [ms]: ' + HIST.join(', '), ...meta, ...s }, null, 1))
     writeFileSync(join(dir, 'slow-frames.json'), '[\n' + slow.map(x => JSON.stringify(x)).join(',\n') + '\n]\n')
     return s
@@ -194,6 +229,7 @@ export function createLows (dir, meta) {
       for (const f of d.fr) frames.push(f); for (const r of d.raf) raf.push(r)
       for (const s of d.slow) slow.push({ minute: Math.floor((s.T - t0) / 60000), ...s })
       if (d.hid) hidden.add(m)
+      lights.push(...d.lights ?? []); built.push(...d.built ?? [])
       if (d.cpu?.n > 0) { const w = work[d.cpu.phase] ??= { n: 0, takes: 0, ms: {} }; w.n += d.cpu.n; w.takes++; for (const k in d.cpu.ms) w.ms[k] = (w.ms[k] ?? 0) + d.cpu.ms[k]; for (const k of ['calls', 'tris', 'geoms', 'texs', 'programs', 'heapMB', 'kmh']) w[k] = (w[k] ?? 0) + d.cpu[k] }
       if (m !== last) { const c = cpu(); per.set(last, { cpuPct: Math.round(100 * (c[0] - c0[0]) / Math.max(1, c[1] - c0[1])), wakeLock: d.wake }); c0 = c; last = m; write() }
     },
@@ -201,6 +237,7 @@ export function createLows (dir, meta) {
       const s = write(), out = [], f = (n, x) => x && out.push(`   ${n.padEnd(20)} ${String(x.avgFps).padStart(5)} fps avg · 1 % low ${x.low1} · 0.1 % low ${x.low01} · p99 ${x.p99Ms} ms · worst ${x.worstMs} ms · ${x.beat} frames of ~2 refreshes · ${x.over100} over 100 ms (${x.over100LostS} s) · ${x.seconds} s`)
       out.push(`lows → ${dir}`, `   ${meta.gpu ?? ''} · ${meta.viewport} · quality ${meta.quality} · cap ${meta.frameCap} · display ${s.displayHz} Hz · valid minutes ${s.validMinutes} of ${s.validMinutes + s.invalidMinutes} · wake lock ${meta.wakeLock}`)
       for (const p of ['overall', 'tutorial', 'free play', 'free roam']) { f(p + ' (player)', s[p].player); f(p + ' (all)', s[p].all) }
+      out.push(`   light states seen: ${s.shaders.lightStates.length} (${s.shaders.lightChanges} changes) · programs built in play: ${s.shaders.made} · waited for: ${s.shaders.waited}, most in one frame ${s.shaders.waitedMost}`)
       const P = Object.keys(s.perFrame), keys = [...new Set(P.flatMap(p => Object.keys(s.perFrame[p].ms).filter(k => k.startsWith('frame.'))))]
       if (P.length) out.push(`   ${'main thread, ms a frame'.padEnd(26)}${P.map(p => p.padStart(11)).join('')}`, ...['loopMs', 'calls', 'tris', 'programs', 'heapMB', 'kmh'].map(k => `   ${k.padEnd(26)}${P.map(p => String(s.perFrame[p][k]).padStart(11)).join('')}`),
         ...keys.map(k => `   ${k.padEnd(26)}${P.map(p => String(s.perFrame[p].ms[k] ?? 0).padStart(11)).join('')}`))
@@ -222,9 +259,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   ok('the beat bucket holds 1.5 to 2.5 refreshes and no more', stats([16.7, 25.1, 33.4, 41.7, 41.8, 60], 16.7).beat === 3)
   ok('a machine that is merely slow stays valid', summarize(Array.from({ length: 600 }, (_, i) => [i, 50, 0, 0]), Array(1000).fill(16.7), new Set(), 0).validMinutes === 1)
   const dir = mkdtempSync(join(tmpdir(), 'lows-')), L = createLows(dir, { quality: 'Normal', frameCap: 0, viewport: 'v' })
-  for (let i = 0; i < 40; i++) L.add({ now: 1e6 + i * 5000, fr: Array.from({ length: 300 }, (_, k) => [1e6 + i * 5000 + k, k ? 16.7 : i === 20 ? 2500 : 33.4, i < 25 ? 0 : 2, 0]), raf: Array(300).fill(16.7), hid: i === 30 ? 1 : 0, wake: true,
+  for (let i = 0; i < 40; i++) L.add({ now: 1e6 + i * 5000, fr: Array.from({ length: 300 }, (_, k) => [1e6 + i * 5000 + k, k ? 16.7 : i === 20 ? 2500 : 33.4, i < 25 ? 0 : 2, 0]), raf: Array(300).fill(16.7), hid: i === 30 ? 1 : 0, wake: true, lights: i === 20 ? [{ from: 'a', to: 'b' }] : [], built: i === 20 ? [{ made: 3, waited: ['x', 'y'] }] : [],
     slow: i === 20 ? [{ T: 1e6 + 100000, ms: 2500 }] : [], cpu: { phase: i < 25 ? 'tutorial' : 'free roam', n: 300, calls: 100, tris: 1, geoms: 1, texs: 1, programs: 1, heapMB: 1, kmh: 50, ms: { 'frame.render': 900, 'ribbon.x': 30 } } })
   const out = L.lines().join('\n'), j = JSON.parse(readFileSync(join(dir, 'lows.json'), 'utf8')), sl = JSON.parse(readFileSync(join(dir, 'slow-frames.json'), 'utf8')); rmSync(dir, { recursive: true })
   ok('the files: phases side by side, the hidden minute out, the freeze kept', j.tutorial.player.worstMs === 2500 && j['free roam'].player.over100 === 0 && j.invalidMinutes === 1 && !j.minutes[2].valid && sl.length === 1 && sl[0].minute === 1 && j.perFrame.tutorial.loopMs === 3 && /free roam \(player\)/.test(out) && /frame\.render +3 +3/.test(out))
+  ok('the light states and the waited-for programs', /light states seen: 1 \(1 changes\) · programs built in play: 3 · waited for: 2, most in one frame 2/.test(out))
   console.log('PASS lows')
 }
