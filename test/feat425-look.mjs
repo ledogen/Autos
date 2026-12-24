@@ -1,7 +1,8 @@
 // FEAT-425 browser look (rainy-day script, not a gate). From a checkout's root:
-//   tools/chrome-slot.sh node test/feat425-look.mjs --out=<dir> [--root=<other checkout>] [--tag=after] [--only=tunnel,cockpit]
+//   tools/chrome-slot.sh node test/feat425-look.mjs --out=<dir> [--root=<other checkout>] [--tag=after] [--only=tunnel,dash,cockpit]
 // tunnel: a long straight bore by day at Normal, seen from outside its portal, just inside and 60 m inside. --root=<a checkout without
 //   the change> --tag=before gives the other half of the pair.
+// dash: the parked cockpit view at noon, 20:00 and midnight (DEC-864: in the dark only the markings, needles and lit lamps glow).
 // cockpit: the driving AI from the same spot in the cockpit view, printing the eye's offset from its mark (cm: right, up, back) each second.
 import { join, dirname, resolve } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -11,7 +12,7 @@ import { buildRoadRegion } from './lib/story-region.mjs'
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d
 const ROOT = resolve(arg('root', join(dirname(fileURLToPath(import.meta.url)), '..'))), OUT = arg('out', 'wip/feat-425'), TAG = arg('tag', 'after')
-const ONLY = arg('only', 'tunnel,cockpit').split(','), SEED = arg('seed', '675325687')
+const ONLY = arg('only', 'tunnel,dash,cockpit').split(','), SEED = arg('seed', '675325687')
 mkdirSync(OUT, { recursive: true })
 
 // The bore whose tube shows the most of itself down its own axis from the mouth: the longest reach before the centerline leaves an 8 m tube.
@@ -57,8 +58,17 @@ try {
     }
     await js('window.__chase()')
   }
-  if (ONLY.includes('cockpit')) {
+  if (ONLY.includes('dash') || ONLY.includes('cockpit')) {
     for (let i = 0; i < 2; i++) { await keyEvent(client, 'c', true); await keyEvent(client, 'c', false); await sleep(200) }
+  }
+  if (ONLY.includes('dash')) {
+    for (const h of [12, 20, 0]) {
+      await js(`window.sky.setTimeOfDay(${h}); true`); await sleep(9000)
+      await screenshot(client, join(OUT, `${TAG}-dash-${String(h).padStart(2, '0')}h.png`)); console.log('wrote dash', h)
+    }
+    await js('window.sky.setTimeOfDay(12); true')
+  }
+  if (ONLY.includes('cockpit')) {
     await js('window.__autoDrive.setOn(true)')
     for (let i = 0; i < 24; i++) {
       await sleep(1000)

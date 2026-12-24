@@ -294,7 +294,7 @@ export const GATES = [
     desc: 'FEAT-159: traction assists (src/traction.js) hold the rear slip near target' },
   { file: 'surface-grip.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-423 (DEC-838): grip, tire curve and rolling per road surface; new asphalt bit-identical; Old tires climb the steepest loose road; par and the bot agree' },
-  { file: 'ignition-starter.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['src/cluster.js'],
+  { file: 'ignition-starter.mjs', subsystem: 'physics', cost: 'fast', extraDeps: ['src/cluster.js', 'src/vehicle-model.js'],
     desc: 'FEAT-33: ignition/starter state machine (hold-to-crank, catch time, early-release abort)' },
   { file: 'fuel-map.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-50: the engine fuel map (Willans line, data/engines.js) matches real idle/BSFC/cruise-mpg' },
