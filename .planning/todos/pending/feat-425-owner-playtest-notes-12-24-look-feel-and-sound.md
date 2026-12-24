@@ -25,6 +25,8 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - **14w6**: "I think the throttle assist is a little too proactive. We should allow a little bit more slip."
 - **5974**: "Let me just see what gear I'm in even if the truck is off. It's annoying to restart the truck when you're in fifth gear or something because you can't even know what to shift to unless you're holding the clutch when you start it, so it actually starts so you can see the gear you're in."
 - **0w7n**: "The dashboard glows too much in the dark. I think only essentially the white and red parts of the gauges as well as the needles should glow in the dark. And of course the warning lights."
+- **9ltp**: "Maybe we want to raise the friction on gravel roads a little bit. They shouldn't feel more slippery than dirt. It feels almost like ice out there, especially if you have really worn out old tires."
+- **v9yy**: "Can we radius the shoulder of the gravel roads so it blends into the shoulder better? I don't like how it has raised square edges like the asphalt road. Also, I think we need to work on that texture a little bit for the gravel roads. Reusing something similar to the bump mapped gravel like driveway or fill cut texture would probably look better than what we have now. I don't mind the tire ruts though"
 
 ## Tracker
 - [ ] Tunnel: the dithered fade at the draw distance fills dark inside a bore, so no bright sky shows down the tunnel (pl57)
@@ -34,6 +36,8 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - [ ] Throttle assist allows a little more slip before it steps in (14w6)
 - [ ] The gear shows with the truck switched off (5974)
 - [ ] In the dark only the gauges' white and red markings, the needles and the warning lights glow; the rest of the dashboard does not (0w7n)
+- [ ] Gravel roads grip a little more: never more slippery than dirt, and not like ice on worn tires (9ltp)
+- [ ] Gravel roads get a rounded shoulder that blends into the verge (no raised square edge like asphalt) and a better surface texture, like the bump-mapped driveway or cut-and-fill gravel; the tire ruts stay (v9yy)
 
 ## Log
 - 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
