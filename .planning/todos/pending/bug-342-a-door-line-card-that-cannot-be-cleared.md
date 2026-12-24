@@ -27,10 +27,11 @@ kid. Come again." and could not be cleared. He does not know who she is or why s
   under that place's person, as a `live` card with nothing that clears it while parked.
 
 ## Tracker
-- [ ] Reproduced: which state shows the line with no result card under it
-- [ ] The card can always be cleared, by keyboard and by pad
-- [ ] A shopkeeper's line shows only beside that shop's screen, at the moment of the order, or not at all
-- [ ] A gate for both
+- [x] Reproduced: which state shows the line with no result card under it
+- [x] The card can always be cleared, by keyboard and by pad
+- [x] A shopkeeper's line shows only beside that shop's screen, at the moment of the order, or not at all
+- [x] A gate for both
 
 ## Log
 - 2026-12-24: minted from the inbox.
+- 2026-12-24: FIXED on `loop/playtest-fixes` (lane N1, eb340f492, DEC-871; merged at c0cbc6989). Cause reproduced headless: the run's second order at the joint queued the shopkeeper's thanks, the 12-23 rule that holds a call under an offer card held it too, and it played later under the shop person's name. A live card now clears with the button it prints (42 cases, gate `card-clear`), an in-person line is dropped when it cannot be said there and then, and a live card's timer runs under the pause menu. Not proven that the frozen timer is why the owner's card stayed. Not seen in a browser. Closes when the branch lands on main.

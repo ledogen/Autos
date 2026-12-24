@@ -32,11 +32,11 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 
 ## Tracker
 - [ ] Tunnel: the dithered fade at the draw distance fills dark inside a bore, so no bright sky shows down the tunnel (pl57)
-- [ ] Cockpit camera: a little inertia, and a small head drift under g that grows through a long corner and settles back in about a second (1v0b)
-- [ ] Tire noise starts at a higher slip velocity (h2n4)
+- [x] Cockpit camera: a little inertia, and a small head drift under g that grows through a long corner and settles back in about a second (1v0b)
+- [x] Tire noise starts at a higher slip velocity (h2n4)
 - [ ] The truck's side glass: check the model against the reference board for the rear quarter window; the B-pillar reads too wide (7zcz)
-- [ ] Throttle assist allows a little more slip before it steps in (14w6)
-- [ ] The gear shows with the truck switched off (5974)
+- [x] Throttle assist allows a little more slip before it steps in (14w6)
+- [x] The gear shows with the truck switched off (5974)
 - [ ] In the dark only the gauges' white and red markings, the needles and the warning lights glow; the rest of the dashboard does not (0w7n)
 - [ ] Gravel roads grip a little more: never more slippery than dirt, and not like ice on worn tires (9ltp)
 - [ ] Gravel roads get a rounded shoulder that blends into the verge (no raised square edge like asphalt) and a better surface texture, like the bump-mapped driveway or cut-and-fill gravel; the tire ruts stay (v9yy)
@@ -45,3 +45,4 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 
 ## Log
 - 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
+- 2026-12-24: built and merged on `loop/playtest-fixes` (lane N2): tire sound (DEC-860), cockpit head (DEC-861, judged from numbers only), gear readout (DEC-862), throttle assist 0.35 to 0.42 slip (DEC-863); the throw camera's aim lift taken back out (f26a65356). Held for a browser look: tunnel fill, dashboard glow (DEC-864). Side glass: the owner deleted the door line himself on 09-29 ("just get rid of the door seam entirely"); a recessed groove is built for him to see, not merged. Gravel grip, shoulder, texture and fragile par: lane GV.
