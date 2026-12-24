@@ -425,15 +425,20 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
     if (!doorLine({ id: 'x', type, family: t.family, thingId: t.id, passenger: t.passenger, fetch, mood })?.text) silent.push(`${t.id} ${mood} ${type}`)
   ok(!silent.length, `door: every job kind in data/offers.js has a line, however it went (${silent.slice(0, 3)})`)
   const job = { family: 'delivery', thingId: 'note', type: 'residence', mood: 'good' }
-  let last = null, twice = 0; const said = new Set()
-  for (let i = 0; i < 400; i++) { const o = { ...job, id: `p#0#${i}`, leg: i % 3, mood: i % 5 ? 'good' : 'late' }, d = doorLine(o, last)
-    if (d.text === last || doorLine(o, last).text !== d.text) twice++; last = d.text; said.add(last) }
+  let last = null, twice = 0; const said = new Set(), heard = new DialogueSystem(DLG.PHONE), doors = () => heard.seen().map(k => k.slice(5))
+  for (let i = 0; i < 400; i++) { const o = { ...job, id: `p#0#${i}`, leg: i % 3, mood: i % 5 ? 'good' : 'late' }, d = doorLine(o, doors())
+    if (d.text === last || doorLine(o, doors()).text !== d.text) twice++; last = d.text; said.add(last); heard.hear('door:' + last) }
   ok(!twice && said.size === 7, `door: the same hand-over says the same line, never the one before it, and all ${said.size} are heard`)
+  for (const mood of ['good', 'late']) { const run = [], pool = DLG.DOOR.kind.freight[mood]; for (let i = 0; i < 9; i++) run.push(doorLine({ family: 'freight', type: 'farm', id: `f#${i * 7}`, mood }, run).text)
+    ok(pool.length === 2 && run.every((t, i) => !run.slice(Math.max(0, i - pool.length + 1), i).includes(t)), `door: freight, ${mood}: no line twice until the pool is used up`) }
+  { const run = []; for (let i = 0; i < 5; i++) run.push(doorLine({ ...job, id: `q#${i}`, leg: 0 }, run).text)
+    ok(new Set(run.slice(0, 4)).size === 4 && run[4] === run[0], 'door: a pool of four says four lines, then the oldest again') }
+  ok(mainSrc.split('_doorSaid())').length === 3 && mainSrc.split("dialogueSystem.hear('door:'").length === 3, 'main.js: what was said at the doors is kept for the run, in the save')
   ok(doorLine({ ...job, type: 'momsHouse' }) === null, "door: nobody speaks at mom's (DEC-714)")
   for (const [type, c] of Object.entries(DLG.DOOR.cast)) ok(c.good && c.late && c.rough && (type === 'larrysHouse' || AT_POI[type][0].name === c.who), `door: ${c.who} answers at his own place, every way it can go`)
   const lines = [...Object.values(DLG.DOOR.cast), ...Object.values(DLG.DOOR.kind)].flatMap(r => ['good', 'late', 'rough'].flatMap(m => r[m] ?? [])).concat(Object.values(DLG.DOOR.place))
   ok(new Set(lines).size === lines.length && lines.every(l => /[.!?]$/.test(l) && l.split(' ').length <= 14 && !/[<&]/.test(l)), `door: ${lines.length} lines, no two the same, one breath each`)
-  ok(doorMood('delivery', { letter: 'B' }) === 'good' && doorMood('delivery', { letter: 'C' }) === 'late' && doorMood('freight', { letter: 'D' }) === 'good'
+  ok(doorMood('delivery', { letter: 'B' }) === 'good' && doorMood('delivery', { letter: 'C' }) === 'late' && doorMood('freight', { letter: 'C' }) === 'late' && doorMood('freight', { letter: 'B' }) === 'good'
     && doorMood('fragile', { letter: 'S', dockPct: 10 }) === 'rough' && doorMood('haul', { letter: 'A', aboard: 11, loaded: 12 }) === 'rough' && doorMood('haul', { letter: 'D', aboard: 12, loaded: 12 }) === 'good'
     && doorMood('papers', { letter: 'S', meanAccuracy: 0.3 }) === 'rough' && doorMood('delivery', { letter: 'D', line: { delivered: false } }) === 'late', 'door: late is the clock, rough is the load')
   // a ride driven at 10 Hz, at two paces: three lines, in order, spaced, over before the stop; a resume repeats none; a short one says less
