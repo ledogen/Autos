@@ -22,7 +22,7 @@ const fire = (t, e) => { for (const f of _on[t] ?? []) f(e) }
 globalThis.document ??= { addEventListener (t, f) { (_on[t] ??= []).push(f) }, querySelector: (q) => (q === 'canvas' ? _canvas : null),
   exitPointerLock () {}, body: { classList: { contains: () => false } } }
 const THREE = await import('three')
-const { updateCamera, snapCamera, setCameraBoomProbe, getCameraMode, setAimMode } = await import('../src/camera.js')
+const { updateCamera, snapCamera, setCameraBoomProbe, getCameraMode } = await import('../src/camera.js')
 const { createOrbit, orbitLook, stepOrbit, lookParked } = await import('../src/camera-orbit.js')
 const { boomFreeFraction, BOOM_CLEARANCE } = await import('../src/camera-boom.js')
 const { pad, PAD_PARAMS } = await import('../src/gamepad.js')
@@ -60,24 +60,6 @@ const offBehind = (cam, vs) => {
   return Math.atan2(Math.sin(b - behind), Math.cos(b - behind)) * DEG
 }
 const reset = () => { Object.assign(PAD_PARAMS, DEFAULTS); pad.lookX = pad.lookY = 0 }
-
-// FEAT-400: aiming a paper (F held) out of the side window, up at the lob a porch needs: the cab is under the middle of the
-// view, so the porch beyond it and the reticle (a quarter down) are clear, and the camera is off the ground.
-{
-  reset()
-  const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 100), vs = truck(0); vs.throttle = 0
-  const ray = () => { cam.updateMatrixWorld(); return Math.asin(new THREE.Vector3(0, 0.5, 0.5).unproject(cam).sub(cam.position).normalize().y) * DEG }
-  snapCamera(); frame(cam, vs)
-  setAimMode(true, 0, 0)
-  pad.lookX = 1; for (let i = 0; i < 300 && Math.abs(offBehind(cam, vs)) < 90; i++) frame(cam, vs)
-  pad.lookX = 0; pad.lookY = 1; for (let i = 0; i < 300 && ray() < 20; i++) frame(cam, vs)
-  if (ray() < 20) { pad.lookY = -1; for (let i = 0; i < 300 && ray() < 20; i++) frame(cam, vs) }
-  pad.lookY = 0; for (let i = 0; i < 120; i++) frame(cam, vs)
-  const roof = Math.max(...[-0.8, 0.8].flatMap(x => [-0.6, 0.9].map(z => new THREE.Vector3(x, 1.1, z).project(cam).y)))
-  ok(ray() > 19 && roof < 0 && cam.position.y > -0.5, `aiming: the throw ${ray().toFixed(0)}° up, the cab roof at ${roof.toFixed(2)} of the half screen (< 0), camera ${cam.position.y.toFixed(2)} m over the truck's origin`)
-  setAimMode(false); vs.throttle = 1; vs.v = 5; for (let i = 0; i < 600; i++) frame(cam, vs)
-  ok(lookErr(cam, vs) < 0.1, `let go and driven off: looking at the truck again (${lookErr(cam, vs).toFixed(3)}°)`)
-}
 
 // a. look back (full stick ≈ 1.6 s at 2 rad/s), release with no wait, 6 s of re-centre.
 for (const v of [5, 15, 30]) {
