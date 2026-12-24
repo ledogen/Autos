@@ -3246,7 +3246,7 @@ export class Map2D {
             const by = y + H - 1.5 * k
             this._cardFrame(ctx, x, by, W, B.BONUS * k + 1.5 * k, k, '#d4a017')
             ctx.font = fS; ctx.fillStyle = CARD_INK
-            ctx.fillText('OPTIONAL ITEM', inL, by + 9 * k)
+            ctx.fillText('OPTIONAL ITEM' + (c.bonusTag ? ` · ${c.bonusTag.toUpperCase()}` : ''), inL, by + 9 * k)
             ctx.font = fB; ctx.fillStyle = CARD_INK
             ctx.fillText(c.bonus.replace(/^Optional item:\s*/, ''), inL, by + 23 * k)
         }

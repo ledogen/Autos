@@ -44,7 +44,7 @@ import { PARTS, SLOTS, socketsFor, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZ
 import { repairTargets, goalOf, nextPart } from '../src/service.js'
 import { runShelves } from '../src/shop-stock.js'
 import { readFileSync } from 'node:fs'
-import { worstUnder, ServiceScreen, where, fitNotes } from '../src/service-screen.js'
+import { worstUnder, ServiceScreen, where, fitNotes, haveLine } from '../src/service-screen.js'
 import { DamageScreen } from '../src/damage-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
@@ -548,6 +548,14 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('fit row: a carried tire less worn than this one is named, a flat one never', text('tireStandard', 0.43).endsWith('Your spare is less worn: 72%.') && !/less worn/.test(text('tireStandard', 0.8)) && !/less worn/.test(text('springsSport', 0.1)), text('tireStandard', 0.43))
     bag = bag.slice(0, 1)
     check('fit row: a loose one by its name', text('tireStandard', 0.43).endsWith('The Old tire in your inventory is less worn: 50%.'), text('tireStandard', 0.43))
+    // a shop row for the part already on the truck (cams bought twice at "±0 hp")
+    Object.assign(fitted, { cams: 'camsMod', springsFront: 'springsSport', springsRear: 'springsSport' })
+    check('fit row: a part already fitted, with no wear to compare: you have this', text('camsMod', 0.65) === 'You have this.', text('camsMod', 0.65))
+    check('fit row: the same springs, less worn than the fitted: a replacement', text('springsSport', 0.9).includes('You have this. This one is less worn.'), text('springsSport', 0.9))
+    check('fit row: the same springs, more worn: you have this', /You have this\.(?! This)/.test(text('springsSport', 0.4)), text('springsSport', 0.4))
+    fitted.springsRear = 'springsHD'
+    check('fit row: on one axle only, it names the axle', text('springsSport', 0.4).includes('You have this on the front.'), text('springsSport', 0.4))
+    check('fit row: a part that is not on the truck says nothing of it', !text('dampersHD', 1).includes('You have') && haveLine(['a'], [], () => true) === '')
     check('fit row: the light flywheel says it does nothing on an automatic, nothing on a manual', text('flywheelLight', 1) === 'It does nothing with your automatic gearbox, only with a manual.'
       && (v.service.damage.manualBox = true, text('flywheelLight', 1) === ''), text('flywheelLight', 1))
 }

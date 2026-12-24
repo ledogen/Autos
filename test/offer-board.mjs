@@ -1075,6 +1075,15 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             }
         }
     }
+    // the crew's-list tag: on the item the caller says is wanted, on both cards' fields, and nowhere else
+    let tags = 0, miss = 0
+    { const b = make(3)
+      for (let t = T0; t < T0 + 24 * 5; t += 6) for (const id of b.sources()) for (const o of b.offers(id, t)) for (const want of [true, false]) {
+          const sp = b.spec(o), c = b.card(o, { nowH: t, route: { par: 90, distance: 2000 }, wanted: (x) => want && x === sp.bonus?.rewardId ? 'tag' : null }), row = c.rows.find(r => r.label === 'Optional item')
+          const on = !!(sp.bonus && want); tags += on
+          if (!!c.bonusTag !== on || !!row?.effects !== on) miss++
+      } }
+    check(`the offer card tags an optional item on the crew's list, and only that (${tags} tagged)`, tags > 5 && !miss, `${miss} wrong`)
     const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
     check(`FEAT-400: the offer prints one price for its item, never more than the least a drive that wins it is paid, and says the other choice (${n} cards)`, n > 50 && !off && !over && choice === n, `${off} off, ${over} over, ${eg}`)
     check('FEAT-400: the result card charges that same figure', main.includes('m.bonus = s.bonus && { ...s.bonus, cost: itemPrice(s, m.par, ') && main.includes('s.award.cost = Math.min(s.payout, mission.bonus.cost ?? '))

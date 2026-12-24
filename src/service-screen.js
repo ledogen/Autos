@@ -237,6 +237,12 @@ const dim = (t) => `<div class="sv-empty">${t}</div>`
 /** Maintenance node id → COMPONENT_INFO key (depth ≥ 1; the 'engine' section at depth 0 is not the part). */
 const NODE_INFO = { tire: 'tires', wheel: 'wheels', brakes: 'brakes', springs: 'springs', dampers: 'dampers', filter: 'filter',
   radiator: 'radiator', engine: 'engine', trans: 'transmission', lights: 'lights', panels: 'panels' }
+/** A shelf part the truck already wears: "You have this.", naming the sockets when it is not on all of them; where the fitted one is more worn it is
+ *  a real replacement and says so. `same`: the sockets that hold it now; `better(socket)`: this one is in better condition. '' when none does. */
+export function haveLine (sockets, same, better) {
+  const up = same.filter(better), at = up.length ? up : same
+  return !at.length ? '' : `You have this${at.length < sockets.length ? ` on the ${at.map(where).join(', ')}` : ''}.${up.length ? ' This one is less worn.' : ''}`
+}
 /** FEAT-400: a carried tire less worn than the one on sale, in one line. `r`: ServiceCenter.betterTire's row. */
 export const spareLine = (r) => `${PARTS[r.id].mounted ? 'Your spare is' : `The ${r.name} in your inventory is`} less worn: ${Math.round((r.cond ?? 1) * 100)}%.`
 /**
@@ -797,7 +803,8 @@ export class ServiceScreen {
     const nxt = s.nextStock?.()
     // "Just a list of parts" (owner, 2026-11-13): an empty slot is no row; the head says when the next item lands.
     const rows = s.stock().flatMap((e, i) => !e ? []
-      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}${this._replaces(e.id) ? `, replaces the ${this._replaces(e.id)}` : ''}</span>` : '') + '</span></span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
+      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}${this._replaces(e.id) ? `, replaces the ${this._replaces(e.id)}` : ''}</span>` : '') + '</span>'
+        + (this.service.wanted?.(e.id) ? `<span class="sv-sub sv-desc sv-free">${this.service.wanted(e.id)}</span>` : '') + '</span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
     return `<div class="sv-slot"><div class="sv-slothead">For sale${nxt ? ` <span class="sv-desc">· new stock in ${nxt}</span>` : ''}</div>`
       + this._level(rows, 0) + `</div>` + (this.store ? '' : this._myItems())
   }
@@ -817,10 +824,12 @@ export class ServiceScreen {
   _against (e, sockets) {
     const s = this.service, d = s.damage, many = sockets.length > 1
     const worn = sockets.filter(k => SLOTS[k].tracks.length)
+    const have = haveLine(sockets, sockets.filter(k => s.parts.fitted(k) === e.id), k => SLOTS[k].tracks.length > 0 && (e.cond ?? 1) > s.condNow(k))
     const spare = s.betterTire(e.id, e.cond), swaps = this._replaces(e.id), less = worn.filter(k => (e.cond ?? 1) < s.condNow(k))
     return (worn.length ? `<div class="sv-row"><span class="sv-name sv-desc">On the truck: ${worn.map(k => { const t = SLOTS[k].tracks[0], n = many ? where(k) : ''
       return isFlat(d, t) ? `<span class="sv-flat">${n} flat</span>` : pctIn(n, s.parts.condOf(k)) }).join(' ')} · ${pctIn('this one', e.cond ?? 1)}</span></div>` : '')
       + (less.length ? `<div class="sv-row"><span class="sv-name sv-warn">${less.length < worn.length ? `More worn than your ${less.map(where).join(', ')}.` : 'More worn than the one on the truck.'}</span></div>` : '')   // FEAT-400
+      + (have ? `<div class="sv-row"><span class="sv-name sv-warn">${have}</span></div>` : '')
       + (spare ? `<div class="sv-row"><span class="sv-name sv-warn">${spareLine(spare)}</span></div>` : '')
       + (PARTS[e.id]?.manualOnly && !d.manualBox ? `<div class="sv-row"><span class="sv-name sv-warn">${AUTO_NOTHING}</span></div>` : '')
       + (swaps ? `<div class="sv-row"><span class="sv-name sv-desc">Replaces the ${swaps}.</span></div>` : '')
