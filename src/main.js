@@ -9332,7 +9332,7 @@ function _goalsHtml (goal) {
   const now = daySystem.clockH(), tier = economySystem.tierNow(), day1 = dayTier(econDayOf(1))
   const cost = (p) => Math.round(p * tier * 100) / 100
   // FEAT-400: the truck line does not end at the first part: the next one, by name and price
-  const part = runEconomy.goals?.truck ? nextPart(runParts.fitted, inventorySystem.list().map(r => r.id), now) : null
+  const part = runEconomy.goals?.truck ? nextPart(runParts.fitted, inventorySystem.list().map(r => r.id), now, k => partsSystem.condOf(k)) : null
   const next = part && `${economySystem.money() >= cost(shelfPrice(part)) ? 'you can buy' : 'save for'} the ${shelfName(part)}, $${formatMoney(cost(shelfPrice(part)))}`
   return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}</span>`).join('')}`
     + (next ? `<span>\u00b7 ${next}</span>` : '')

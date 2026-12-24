@@ -534,9 +534,10 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     const fitted = { springsFront: 'springsOEM', springsRear: 'springsHD', exhaust: 'exhaustRace', tireFL: 'tireOld', tireFR: 'tireOld', tireRL: 'tireOld', tireRR: 'tireOld' }
     const cond = { springsFront: 0.62, springsRear: 0.71, tireFL: 0.5, tireFR: 0.6, tireRL: 0.7, tireRR: 0.8 }
     const v = Object.create(ServiceScreen.prototype)
-    v.service = { damage: { flat: [true, false, false, false] }, parts: { fitted: (k) => fitted[k], condOf: (k) => cond[k] ?? 1 } }
+    v.service = { damage: { flat: [true, false, false, false] }, parts: { fitted: (k) => fitted[k], condOf: (k) => cond[k] ?? 1 }, condNow: ServiceCenter.prototype.condNow }
     const text = (id, c) => v._against({ id, cond: c }, socketsFor(id)).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
-    check('fit row: springs, both axles against this one, and the heavy-duty pair it would replace', text('springsSport', 0.41) === 'On the truck: front 62% rear 71% · this one 41% Replaces the heavy-duty springs.', text('springsSport', 0.41))
+    check('fit row: springs, both axles against this one, and the heavy-duty pair it would replace', text('springsSport', 0.41) === 'On the truck: front 62% rear 71% · this one 41% More worn than the one on the truck. Replaces the heavy-duty springs.', text('springsSport', 0.41))
+    check('fit row: worse than the rear pair alone says so', text('springsSport', 0.65).includes('More worn than your rear.'), text('springsSport', 0.65))
     check('fit row: a tire, four corners, a flat one says so', text('tireSport', 0.8) === 'On the truck: FL flat FR 60% RL 70% RR 80% · this one 80%', text('tireSport', 0.8))
     check('fit row: open headers over a race exhaust say what goes (no wear to compare)', text('exhaustHeaders', 1) === 'Replaces the race exhaust.', text('exhaustHeaders', 1))
     fitted.exhaust = 'exhaustStock'
@@ -578,6 +579,10 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     stock(['bagOfPeanuts'], ['tireSport'], ['blanket'])
     g.queue('buyToInventory', [0], 'peanuts'); g.queue('buyAndFit', [1, 'tireFL'], 'tire'); g.queue('buyToInventory', [2], 'bed')
     check('goals: checkout ticks each paid line\'s goal', g.checkout() && ticks.join() === 'eat,tires,camp', ticks.join())
+    // FEAT-400: the review's springs (sport at 45 % over 63 %): no tick, the line says so; from 80 % the same part ticks
+    { const line = (cond, was) => { for (const t of SLOTS.springsFront.tracks) g.damage.set(t, was); stock(['springsSport', cond]); g.queue('buyAndFit', [0, 'springsFront'], 'springs'); const l = g.cart[0]; g.discard(); return l }
+      const bad = line(0.45, 0.63), good = line(0.8, 0.63)
+      check('goals: a better kind in worse condition ticks nothing and is marked; in better condition it ticks', bad?.worse === true && bad.goal === null && good?.worse === false && good.goal === 'truck', JSON.stringify([bad, good])) }
     check('FEAT-396: the shopkeeper hears one paid cart: what was in it and what it cost', said.length === 1 && said[0][0] === 'bagOfPeanuts+tireSport+blanket' && near(said[0][1], 100 - w), JSON.stringify(said))
 }
 
