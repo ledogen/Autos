@@ -42,7 +42,7 @@ import { parkPrompt, leavePrompt, endJobPrompt, keycap, hintPark } from './park-
 import { updateVehicle, setLaunchHold, setParkLock, setThrottleCut, setControlAttenuation, setSteerRateScale } from './vehicle.js'
 import { PARK_SPEED, atRest } from './park-brake.js'
 import { makeIgnitionState, keyPosition, seized, catchTime, OFF as IGN_OFF, RUNNING as IGN_RUNNING, CRANKING as IGN_CRANKING } from './ignition.js'
-import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles, getDrawnView } from './camera.js'
+import { updateCamera, stepCockpitHead, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles, getDrawnView } from './camera.js'
 // Dev handle (mirrors window.terrain / window.sky): jump the freecam to a spot for visual troubleshooting.
 // window.__view(x, y, z, yaw, pitch) — used by test/screenshot.mjs (headless CDP) and the browser console.
 window.__view = placeFreecam
@@ -12033,6 +12033,7 @@ function loop (t) {
     const _galBefore = vehicleState.fuel.gal   // FEAT-184: the evening burns none (put back after the damage step)
     _fragilePre()    // BUG-166: the fragile load's velocity before the step, for its felt g
     stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, queryContacts, engineCtx)
+    stepCockpitHead(vehicleState, PHYSICS_DT)   // FEAT-425: the driver's head, reading the step only
     _paperStep()     // FEAT-277: thrown papers settle and score on the step that stopped them
     _haulStep()   // FEAT-88: the haul load drops on the fixed step, like everything that touches physics
     _fragileStep()   // FEAT-97: the fragile load's shocks, on the step that produced them
@@ -12665,7 +12666,7 @@ function loop (t) {
   // BUG-102: the chase follows the DRAWN truck's clock — the sim time its render pose advanced. Equal to frameTime at
   // a healthy rate; behind it in PERF-32 slow motion, nothing in a hold (and the hold's snap to the physics pose counts).
   const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
-  updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)))
+  updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)), _renderAlpha)
   _cameraDrawnT = drawnT
   film.update(vehicleState, frameTime, drawnT)   // FEAT-399: no-op unless filming; takes the camera over from updateCamera. FEAT-391: records a take
   flushPadRumble(pad.active && getCameraMode() !== 'freecam')   // FEAT-247: one mixed vibration effect per frame
