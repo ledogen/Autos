@@ -110,9 +110,12 @@ All 188 models and every parcel, by day and by night, spawned in a live game: 16
 
 ### The slow frames with 2 ms of main thread
 Not the game, and not the GPU: a timer task of 70 to 213 ms holds the main thread between two frames. It is the test driver's search for a flat campsite, 20 samples
-a turn (autoplay.mjs `chSleepIn`). Every cluster in both runs ends in the driver's own teleport, 0 to 6 s after its last slow frame. No job was running in any of them.
+a turn (autoplay.mjs `chSleepIn`). Every cluster in runs 3, 4 and 5 ends in the driver's own teleport, 0 to 7 s after its last slow frame. No job was running in any of them.
 `--lows` books that time to the harness now, so those frames no longer count as the player's. Two spots more are the taillights: they cast no shadow, so
-they redraw no shadow map.
+they redraw no shadow map. Checked on the Mac at 6x: 41 of 41 long frames of such a search marked, 0 of 41 unbooked.
+
+Left over, one place in five runs (run 5, minute 26): parked with the map and the offers open, four frames of 122 to 189 ms of real work, `frame.postStream` 61 to 67 ms and
+`frame.physics` 53 to 60 ms (one: `frame.ribbon.sync` 55 ms), 10 s after a teleport, no program built. Not looked into; a performance ticket if it comes back.
 
 ### Why the counts are not fixed instead
 One fixed count (lights parked at intensity 0) would need the station light in the scene everywhere. That costs 3.1 to 4.1 % GPU per point light
