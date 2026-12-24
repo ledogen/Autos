@@ -27,6 +27,10 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
   check('FEAT-400: both result cards print the gap, a haul or freight card does not',
     main.includes("_missionKind(m.mission) ? '' : _rankGap(r.next)") && main.split('_rankGap(r.next)').length === 3 && main.includes('care: careLine(r.health, r.care)')
     && main.includes('deedWhy: deedMoveLine(r.letter, r.health, r.deedMove)') && src('mission').includes('this.result.deedMove = s.deedMove'))
+  { const fn = (parked) => Function('vehicleState', 'keycap', `return ${main.match(/const _brakeFirst = (.*)/)[1]}`)({ parked }, () => '[Space]')
+    check('FEAT-400: at a place, parked with its card shut: the keys to press, never "release the handbrake, then park"',
+      fn(true)('boss<br>park [Space] for service') === 'boss<br>tap [Space] twice for service' && fn(false)('park [Space] for service') === 'park [Space] for service'
+      && fn(true)('no work here right now') === 'no work here right now' && !main.includes('release the handbrake, then') && /if \(!vehicleState\.parked\) _prevParkedForPoi = false/.test(main)) }
   check('FEAT-400: one wording for a lost item, on the bar and on the card',
     ITEM_LOST === 'Optional item lost' && hud.includes('f.lost ? ITEM_LOST') && main.includes('data-miss>${ITEM_LOST}') && !hud.includes('Bonus lost'))
 }

@@ -2730,11 +2730,16 @@ const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s
 // when the markup is the same, and the frame then pays a whole-document style recalculation for it (~0.8 ms). The
 // element's serialization is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
 const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
-/** A "park [Space] to …" line for a truck that IS parked: the brake is on, so it has to come off before it can be the answer. */
-const _brakeFirst = (s) => vehicleState.parked ? s.replace(/(^|<br>)park /, '$1release the handbrake, then park ') : s
+/** A "park [Space] to …" line for a truck that IS parked: the first tap lets the brake go, the second parks afresh, which is what the place answers. */
+const _brakeFirst = (s) => { const cap = keycap('Space'); return vehicleState.parked ? s.replace(`park ${cap}`, `tap ${cap} twice`) : s }
 /** The POI prompt's text, plus the way off the pad while the truck sits parked there with no window up (park-badge.js
- *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone. */
-const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${_brakeFirst(s)}<span class="pp-leave">${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}</span>` : s)
+ *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone.
+ *  `done`: nothing is left to do here (the tutorial's shop after the fix): parked, only the way off. */
+const _poiHtml = (el, s, done = false) => {
+  if (!vehicleState.parked || _winOpen()) return _hudHtml(el, s)
+  const leave = leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)
+  _hudHtml(el, done ? leave : `${_brakeFirst(s)}<span class="pp-leave">${leave}</span>`)
+}
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
 // D-10: passes mutable RANGER_PARAMS ref so sliders write directly to the object physics.js reads.
@@ -7541,7 +7546,7 @@ function _updateParkTriggers (zParked = false) {
     }
     if (poiEl) {
       poiEl.style.display = serviceScreen.isOpen ? 'none' : 'block'
-      if (!serviceScreen.isOpen) _poiHtml(poiEl, parkPrompt(shop.type === 'autoShop' ? 'park for service' : 'park to shop'))   // FEAT-104 [DEFAULT words]
+      if (!serviceScreen.isOpen) _poiHtml(poiEl, parkPrompt(shop.type === 'autoShop' ? 'park for service' : 'park to shop'), _tutDrive() && !_flatOwed() && _dayStop() !== 'snack')   // FEAT-104 [DEFAULT words]
     }
     if (campRow) campRow.style.display = 'none'
     return
@@ -12493,6 +12498,7 @@ function loop (t) {
   // The Pacejka/travel/slip canvases already early-out when hidden (T-03-09 etc.); this just caps their
   // rate when visible — still called once per render pass OUTSIDE the fixed accumulator (constraint #10).
   const _hudNow = performance.now()
+  if (!vehicleState.parked) _prevParkedForPoi = false   // per frame: two quick taps (off, on) between polls are still a fresh park
   if (_hudNow - _lastHudWrite >= 100) {
     _lastHudWrite = _hudNow
 
