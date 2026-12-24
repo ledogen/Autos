@@ -26,6 +26,11 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - **fll8**: "Debug mode doesn't work in the tutorial."
 - **4a99**: "Mom drops Larry's pack kind of insultingly far from you And since it's to the side you have to like pull forward and then turn and pull backward again awkwardly Just make her drop it close enough that you can almost definitely pick it up from anywhere in the box If a player is like parked halfway out of the box, okay that's on them"
 - **gdht**: "The accepted mission stamp should go on the mission information card in the bottom left. I just took mom's mission to Larry and the accepted stamp appeared in the middle of the screen because it appeared on the map and then the map disappeared from underneath it."
+- **ngc1**: "Right after mom says how to abandon a job. If the player tries to abandon the job, have mom pop up and say, 'No, not this one, honey.'"
+- **a7j2**: "It should say Larry's House, 0.5 miles instead of 0.5 miles to go with no destination right?"
+- **dl35**: "After delivering the pack to Larry's, the bottom left objective should be 'Park at Larry's'. You don't know that you're taking the pack yet."
+- **m4ab**: "Larry was giving me the map tutorial lecture and I closed it too early and totally lost anything he was about to say. Specifically, I closed it at the switch between shopping and missions mode."
+- **fazv**: "If you open the camping menu and pick a camp when Katie is giving you the talk about how to pick a campsite, you just get stuck in the dialog box and have to wait. Katie's card's out, you can't even skip them with B. It's doubly unintuitive because the make camp and break camp buttons are grayed out while she's talking So you're just like what do I do? It's probably not a good idea to have the buttons grayed out if the player does exactly what the npc Says to do when they do it"
 
 ## Tracker
 - [ ] Tutorial, first arrival at the gas station: only the pumps' halo is lit; the shop spot's halo is hidden until it is the goal (uc7d)
@@ -36,6 +41,11 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - [ ] Debug mode in the tutorial: find why it does not open (DEC-045 hides it behind a debug mode, it does not remove it) (fll8)
 - [ ] Mom sets Larry's pack down within pick-up reach of a truck parked anywhere in the box (4a99)
 - [ ] The accepted stamp goes on the job card at the bottom left and never stays up after the map closes (gdht)
+- [ ] If the player tries to abandon Mom's job right after she explains how, Mom says "No, not this one, honey." and the job stays (ngc1)
+- [ ] The job box names the destination: "Larry's House, 0.5 miles", not "0.5 miles to go" (a7j2)
+- [ ] After the pack is delivered the objective reads "Park at Larry's", since the player does not yet know about the next job (dl35)
+- [ ] Larry's map lesson cannot be lost by closing the map early: what he had left to say is kept and said (m4ab)
+- [ ] During Katie's campsite talk the camp buttons work when the player does what she says, and her cards can be advanced; no dead end with greyed buttons (fazv)
 
 ## Log
 - 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
