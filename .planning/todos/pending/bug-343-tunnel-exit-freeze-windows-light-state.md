@@ -42,6 +42,36 @@ Two smaller holes of the same kind:
 - Materials that arrive after boot were compiled for the 15 states in the first seconds of PLAY. A light that switched before that was
   done waited for the rest. A load now does it behind the loading screen, up to its existing 15 s limit.
 
+### The PC's first full run, by family (build f26a6535, before the fix; frames over 100 ms, 52)
+| Family | Frames | Time lost | Worst |
+|---|---|---|---|
+| Tunnel exit: 27 or 28 programs in one frame | 2 | 7.3 s | 3832 ms |
+| Making camp: 50 programs a frame for five frames, and the frames between them | 13 | 2.6 s | 402 ms |
+| One or two late programs in a frame at speed | 17 | 3.2 s | 307 ms |
+| The intro's first two frames (the map's preload, 1514 ms of it) | 2 | 2.1 s | 1927 ms |
+| A timer callback outside the frame loop, always with no job running; probably the test driver's own campsite search | 14 | 1.8 s | 210 ms |
+| Nothing recorded in the frame | 4 | 0.6 s | 196 ms |
+
+**Making camp.** The camp fire's light hangs in a hidden group, so the states with two point lights had never really been compiled: the light was
+switched on inside a group that was off. The first camp showed the group, the next new material started the sweep, and the sweep built 5 lamp
+states × 50 materials, one state a frame. The sweep now uses stand-in lights that are always in the scene.
+
+**Late single programs.** The frames that look like streaming (a shadow bake, a terrain tile and a road tile in one frame) are this family: each built
+one program, 130 to 250 ms of `frame.render`, and the streaming in them took 4 to 7 ms. The materials that arrive during a drive (signs with a painted face,
+mailboxes, the stream bed, the cockpit's cluster) each asked for a program the first time they were drawn. The load's sweep now draws a stand-in for each, and
+asks for each caster's own shadow program in every light state (three.js shares one depth material, so which program existed hung on the draw order).
+
+### Before and after (Mac, headless, fd9fd377c; programs built / waited for / most waited for in one frame)
+The Mac cannot show the Direct3D time, so the proof is the count.
+| Check | Before | After |
+|---|---|---|
+| The real drive, 6 min of tutorial + 2 min of free roam | 268 / 85 / 28 | 1 / 0 / 0 (the one is issued at the hand-over, not waited for) |
+| Tunnel in, through, out × day, night × 3 headlight modes × coasting, braking, reversing; a fire by the station | 301 / 56 / 24 | 0 / 0 / 0 |
+| Camp: fire and all the gear, day and night | 302 / 38 / 25 (55 issued in one frame) | 0 / 0 / 0 |
+| 41 places by day and by night: every POI type and the 17 places the PC built late programs | not run | 0 / 0 / 0 |
+
+The camp row set the fire and the gear directly, not through the camp card. The "before" drive is the 6 minutes only.
+
 ### Why the counts are not fixed instead
 One fixed count (lights parked at intensity 0) would need the station light in the scene everywhere. That costs 3.1 to 4.1 % GPU per point light
 (FEAT-227, Mac) and DEC-300 rules it out. Keeping only the tails in, dark, by day was built and measured: about 5 % of a world draw
@@ -56,7 +86,7 @@ HUD is up when the frame ends.
 ## Tracker
 - [x] Trigger named
 - [x] Every state a drive reaches is warmed; gate `light-states`
-- [ ] Before / after counts in the game (headless, Mac)
+- [x] Before / after counts in the game (headless, Mac)
 - [ ] The PC's `--lows` shows no frame over 1 s at a tunnel exit
 
 ## Decisions
@@ -66,4 +96,4 @@ HUD is up when the frame ends.
 `src/vehicle-model.js` · `src/main.js` · `src/story.js` · `test/light-states.mjs` · `test/lib/lows.mjs`
 
 ## Log
-- 2026-12-24: fixed in 89c86ffd6.
+- 2026-12-24: fixed in 89c86ffd6; the stand-ins and the depth programs in 7bc403b63, f0e99af8a and fd9fd377c.
