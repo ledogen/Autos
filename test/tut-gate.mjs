@@ -485,6 +485,18 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
     const heard = path.slice(0, path.indexOf(key) + 1), s = betweenFor({ ...AT[key], has: k => heard.includes(k) })
     for (const a of acts) ok(allows(a, s), `resume: ${key} heard and gone, its stop still allows '${a}'`)
   }
+  // FEAT-424: THE FLAT IS NEVER A DEAD END. From every place a truck can be when it is owed (camped, a camp card open, the shop
+  // open, nothing open), under every card of the lesson and between them, what stands in front can be put away and the lesson's
+  // own control is live. The camp card was the dead end: the pad has no B menu over it, and only "break camp" gives it back.
+  { const F = ['tut-flat', 'tut-damage', 'tut-spareflat'], act = ['damage screen', 'damage screen', 'recovery']
+    const back = (z) => el('', [z], ['[data-act="close"]'])
+    const PLACES = { 'nothing open': [], 'a made camp': [el('cp-break', ['#camp-panel'])], 'a site not made yet': [el('cp-cancel', ['#camp-panel'])], 'the shop open': [back('#svc-screen')], 'the inventory open': [back('#inv-screen')], 'the damage screen open': [back('#dmg-screen')] }
+    for (const [place, ways] of Object.entries(PLACES)) F.forEach((k, n) => {
+      const heard = F.slice(0, n + 1), btw = betweenFor({ stop: 'home', flat: true, place: false, camped: place === 'a made camp', has: q => heard.includes(q) })
+      for (const [when, s] of [['up', stepFor(DLG.TUT[k][0], btw)], ['gone', btw]])
+        ok(allows(act[n], s) && ways.every(w => allowsEl(w, s)), `the flat, ${place}, ${k} ${when}: the way out and '${act[n]}' are both live`)
+    })
+    ok(/_flatOwed\(\) && !_eveTowed\) \|\| recoveryCard/.test(mainSrc) && /pump = island && !_flatOwed\(\)/.test(mainSrc), 'the flat, on a place\'s ground: the tow and the damage screen are still there') }
   const flat = betweenFor({ stop: 'home', flat: true, has: k => k !== 'tut-spareflat' })
   ok(allowsEl(fit, flat) && !allowsEl(swap, flat) && !allows('recovery', flat), 'resume at the flat: the spare can be fitted, the swap and the tow stay locked')
   const eat = betweenFor({ stop: 'camp', camped: true, has: () => true }), hunt = betweenFor({ stop: 'camp', has: () => true })
