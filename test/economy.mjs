@@ -471,6 +471,12 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
     const saved = JSON.parse(JSON.stringify(runEconomy)); eco.start(); Object.assign(runEconomy, saved)
     check('DEC-848: 1 + 1/2 deeds survive a save as 3 halves', runEconomy.halfPoints === 3 && formatDeeds(runEconomy.halfPoints) === '1.5' && runEconomy.ranks.C === 1 && runEconomy.ranks.D === 1)
   }
+  { // FEAT-400: the playtest's tomatoes, 365 kg in 220.3 s on a 262.69 s par: a B by weight (a whole deed), the tip a C's by time (DEC-018, DEC-572)
+    const letter = amountGrade(365, rankTable('freight', 1)), job = { terms, par: 262.6898, payMult: 1.1095, tipMult: 0.5, cargoKg: 365 }
+    const at = (elapsed) => eco.settle({ par: job.par, ratio: elapsed / job.par, letter }, job), slow = at(220.3), quick = at(150)
+    check('a heavy freight job ranks and earns its deed by weight, and is tipped by time alone',
+      letter === 'B' && rankBand(220.3 / job.par, terms.thresholds) === 'C' && slow.points === 1 && quick.points === 1
+      && Math.abs(slow.tip / quick.tip - ECONOMY_PARAMS.TIP_SHARE.C) < 0.005, JSON.stringify([letter, slow, quick])) }
   const pr = payRange(par, terms.payTier)
   check('payRange: base is basePay, max is the whole line at ratio 0 (R-03)',
     pr.base === basePay(par, terms.payTier) && pr.max === cents(payoutFor(par, 0, terms.payTier)))

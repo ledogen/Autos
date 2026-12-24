@@ -120,6 +120,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-acts { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 4px; }
 #svc-screen .sv-desc { font-size: 12px; color: var(--text-dim); line-height: 1.35; }
 #svc-screen .sv-flat { font-size: 12px; color: var(--bad-text); }
+#svc-screen .sv-warn { font-size: 12px; color: var(--warn-text); }
 #svc-screen .sv-bar { width: 60px; height: 6px; background: var(--line); overflow: hidden; flex: none; }
 #svc-screen .sv-bar i { display: block; height: 100%; }
 #svc-screen .sv-pct { width: 36px; text-align: right; color: var(--text-dim); font-size: 12px; flex: none; }
@@ -486,7 +487,7 @@ export class ServiceScreen {
   _cartGroups () {
     const out = new Map()
     this.service.cart.forEach((l, j) => {
-      const k = `${l.label}|${l.price - l.earn}|${l.hours}`, g = out.get(k) ?? { label: l.label, name: l.label.replace(/^Buy (?!.* · )/, ''), n: 0, price: 0, hours: 0 }
+      const k = `${l.label}|${l.price - l.earn}|${l.hours}`, g = out.get(k) ?? { label: l.label, name: l.label.replace(/^Buy (?!.* · )/, ''), worse: l.worse, n: 0, price: 0, hours: 0 }
       g.n++; g.price += l.price - l.earn; g.hours += l.hours; g.last = j
       out.set(k, g)
     })
@@ -582,7 +583,8 @@ export class ServiceScreen {
     return [`<div class="sv-slot"><div class="sv-slothead">Cart <span class="sv-desc">· paid and done at checkout</span></div>`
       + this._cartGroups().map(g => `<div class="sv-row"><span class="sv-name sv-clip" title="${g.label}">${g.name}${g.n > 1 ? ` ×${g.n}` : ''}</span>`
         + `<span class="sv-cost">${cost(g.price, g.hours)}</span>`
-        + btn('unqueue', '×', true, `data-line="${g.last}" title="${g.n > 1 ? 'take one out' : 'take it out'}"`) + `</div>`).join('')
+        + btn('unqueue', '×', true, `data-line="${g.last}" title="${g.n > 1 ? 'take one out' : 'take it out'}"`) + `</div>`
+        + (g.worse ? `<div class="sv-row"><span class="sv-name sv-warn">more worn than the one it replaces</span></div>` : '')).join('')
       + (this.note ? dim(`${this.note} more came out with it: ${this.note > 1 ? 'they' : 'it'} needed it.`) : '') + `</div>`,
       `<div class="sv-foot"><div class="sv-row"><span class="sv-name">Subtotal</span><span class="sv-cost sv-total">${cost(t.price, t.hours)}</span></div>`
       + (warn ? `<div class="sv-flat">${warn}</div>` : '')
@@ -762,9 +764,10 @@ export class ServiceScreen {
   _against (e, sockets) {
     const s = this.service, d = s.damage, many = sockets.length > 1
     const worn = sockets.filter(k => SLOTS[k].tracks.length)
-    const swaps = this._replaces(e.id)
+    const swaps = this._replaces(e.id), less = worn.filter(k => (e.cond ?? 1) < s.condNow(k))
     return (worn.length ? `<div class="sv-row"><span class="sv-name sv-desc">On the truck: ${worn.map(k => { const t = SLOTS[k].tracks[0], n = many ? where(k) : ''
       return isFlat(d, t) ? `<span class="sv-flat">${n} flat</span>` : pctIn(n, s.parts.condOf(k)) }).join(' ')} · ${pctIn('this one', e.cond ?? 1)}</span></div>` : '')
+      + (less.length ? `<div class="sv-row"><span class="sv-name sv-warn">${less.length < worn.length ? `More worn than your ${less.map(where).join(', ')}.` : 'More worn than the one on the truck.'}</span></div>` : '')   // FEAT-400
       + (swaps ? `<div class="sv-row"><span class="sv-name sv-desc">Replaces the ${swaps}.</span></div>` : '')
   }
 

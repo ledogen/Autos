@@ -1,6 +1,6 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { damageLine, rankGapLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText, closedRoadLine } from '../src/feedback-lines.js'
+import { damageLine, rankGapLine, rankAxisLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText, closedRoadLine } from '../src/feedback-lines.js'
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
 import { gradeRun } from '../src/par.js'
@@ -8,6 +8,9 @@ import { bearingWord } from '../src/units.js'
 
 check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is none without a dock', damageLine(20, 2.48).join(' · ') === '−20 % damage · −$2.48' && damageLine(0, 0) === null)
 {
+  check('FEAT-400: a letter earned by weight or count says so when the clock says another; silent when they agree or the job ranks on time',
+    rankAxisLine('freight', 'B', 'C') === 'B for the weight, C on time' && rankAxisLine('haul', 'A', 'B') === 'A for the bundles delivered, B on time'
+    && rankAxisLine('freight', 'B', 'B') === null && rankAxisLine(null, 'B', 'C') === null)
   const T = { S: 0.6, A: 0.7, B: 0.8, C: 1 }, gaps = [95.5, 81, 65, 60, 260].map(e => rankGapLine(gradeRun(e, 100, T).next)).join('|')
   check('FEAT-400: the gap to the next better rank, off the thresholds that lettered it; none at S',
     gaps === '16 s off a B|1 s off a B|5 s off an S||2 min 40 s off a C', gaps)
