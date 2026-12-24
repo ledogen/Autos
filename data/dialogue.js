@@ -319,7 +319,7 @@ export const BEATS = {
     ],
     'beat-prices': [   // DEC-026: why everything costs more each day, and that it does not stop. [DEFAULT]
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Hey sport! Did you see the price tags today? The supplies are drying up around here, so everything costs a little more every day.` },
-        { speaker: 'Uncle Larry', phone: true, live: true, text: `It won't stop until that new supply route opens, and the jobs around here won't pay any more for it. Whatever you want for that truck, it's never going to be cheaper than it is today.` },
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `It won't stop until that new supply route opens. Whatever you want for that truck, it's never going to be cheaper than it is today.` },
     ],
     'beat-halfway': [   // Larry's, like the third morning: 3 of the 6 deeds
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Hey sport! I hear you're halfway to that expedition already.` },
