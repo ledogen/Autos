@@ -210,6 +210,14 @@ const MANUAL = { ...RANGER_PARAMS, transmissionType: 'manual' }
     day.clockH() === m0 && Math.abs(mt.elapsed - 400 * DT) < 0.05, `clock ${m0}→${day.clockH()}, elapsed ${mt.elapsed.toFixed(2)}`)
 }
 
+// 6b. sleeping and making camp need the truck at rest: the latch alone let a night pass on a truck sliding down a bank at 29 mph
+{
+  const { atRest } = await import('../src/park-brake.js'), { readFileSync } = await import('node:fs')
+  const v = (x, y = 0, z = 0) => ({ x, y, z }), main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  check('   at rest: standing yes; rolling 1 m/s, or falling straight down, no', atRest(v(0)) && atRest(v(0.05, 0.02)) && !atRest(v(1)) && !atRest(v(0, -3)))
+  check('   main.js asks it before a sleep and before making camp', (main.match(/\|\| _stillMoving\(\)\) return/g) ?? []).length === 2 && main.includes('atRest(vehicleState.velocity)'))
+}
+
 // 7.
 {
   setThrottleCut(true)

@@ -40,7 +40,7 @@ import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnos
 import { DamageScreen, bandColor } from './damage-screen.js'   // FEAT-90: the player's damage pictogram (V, park-gated)
 import { parkPrompt, leavePrompt, endJobPrompt, keycap, hintPark } from './park-badge.js'        // FEAT-90 / FEAT-322: the "park [Space] …" prompt
 import { updateVehicle, setLaunchHold, setParkLock, setThrottleCut, setControlAttenuation, setSteerRateScale } from './vehicle.js'
-import { PARK_SPEED } from './park-brake.js'
+import { PARK_SPEED, atRest } from './park-brake.js'
 import { makeIgnitionState, keyPosition, seized, catchTime, OFF as IGN_OFF, RUNNING as IGN_RUNNING, CRANKING as IGN_CRANKING } from './ignition.js'
 import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles, getDrawnView } from './camera.js'
 // Dev handle (mirrors window.terrain / window.sky): jump the freecam to a spot for visual troubleshooting.
@@ -8233,10 +8233,17 @@ function _refreshGroundAround (pad) {
   }
 }
 
+/** Sleep and making camp need the truck at rest: the card opens on the brake latch, and a latched truck can still slide down a bank. While it moves the card says so. */
+function _stillMoving () {
+  const note = atRest(vehicleState.velocity) ? null : 'The truck is still moving.'   // [DEFAULT] words
+  _campUi = { ..._campUi, note }
+  if (note) _renderCampUI()
+  return !!note
+}
 /** Confirmed: 30 in-game minutes pass and a 6 m bench is dug at the graded spot. */
 function _makeCamp () {
   const site = _campUi?.site
-  if (!site?.pad || _campBusy) return
+  if (!site?.pad || _campBusy || _stillMoving()) return
   _campFade(() => {
     daySystem.advanceMinutes(30)   // the chore costs the day 30 minutes of energy, like any 30 min
     // FEAT-128: making camp turns the key off — no idle drone or fuel burn through camp, and break
@@ -8277,7 +8284,7 @@ const _campHome = (st) => st.moms ? 'moms' : st.truck ? 'truck' : 'camp'
 /** Sleep the chosen number of hours at this site's vibe (mom's house 0.5, the truck its own rate). */
 const CAMPFIRE_BURN_H = 2   // a camp fire burns two hours unattended (owner 2026-11-17)
 function _sleepAtCamp () {
-  if (!_campUi || _campBusy || _morningLeg()) return
+  if (!_campUi || _campBusy || _morningLeg() || _stillMoving()) return
   let hours = parseInt(document.getElementById('cp-hours')?.value ?? '8', 10) || 8
   // DEC-357 / DEC-426 (Q1): the tutorial's night wakes on mom's alarm — Sleep is grayed until the slider reads it
   // (_syncSleepRow) — and runs to the alarm exactly.
@@ -8515,8 +8522,8 @@ function _renderCampUI () {
     } else {
       body.innerHTML = 'camp is made.<br>'
         + `<span class="cp-dim">Camp Vibe ${vibePct}%</span>` + restLine
-        + (st.note ? `<br><span class="cp-warn">${st.note}</span>` : '')   // BUG-209: why a cook was refused
     }
+    if (st.note) body.innerHTML += `<br><span class="cp-warn">${st.note}</span>`   // BUG-209: why a cook was refused; or a sleep, the truck still moving
   }
 
   // The meter, the wake readout and the preview are all one write — _syncSleepRow owns them, and it
@@ -8561,12 +8568,12 @@ document.getElementById('cp-break')?.addEventListener('click', _breakCamp)
 document.getElementById('cp-sleep')?.addEventListener('click', () => {
   if (!_campUi) return
   // DEC-357 / DEC-426: the tutorial's night is not preset: the player sets mom's alarm (Sleep is grayed until it reads it).
-  _campUi = { ..._campUi, mode: 'sleep' }
+  _campUi = { ..._campUi, mode: 'sleep', note: null }
   _renderCampUI()
 })
 document.getElementById('cp-sleep-back')?.addEventListener('click', () => {
   if (!_campUi) return
-  _campUi = { ..._campUi, mode: _campHome(_campUi) }
+  _campUi = { ..._campUi, mode: _campHome(_campUi), note: null }
   _renderCampUI()
 })
 // The confirm face's fallback (owner, 2026-10-19): a site was found but you'd rather not dig it.
@@ -8589,7 +8596,7 @@ document.getElementById('cp-prep-go')?.addEventListener('click', () => {
 })
 document.getElementById('cp-prep-back')?.addEventListener('click', () => {
   if (!_campUi) return
-  _campUi = { ..._campUi, mode: _campHome(_campUi) }
+  _campUi = { ..._campUi, mode: _campHome(_campUi), note: null }
   _renderCampUI()
 })
 document.getElementById('cp-shop')?.addEventListener('click', () => {
