@@ -132,6 +132,8 @@ export function _renderDialogue () {
     _dlgShow(1)
   }
   const p = dialogueSystem.progress()
-  // The affordance is "press anything", so name no key — the brief's press-any-key-to-continue.
-  if (mo) mo.textContent = p ? `${p.n} / ${p.of}${card.until || card.live ? '' : '  —  press any key'}` : ''
+  // FEAT-424 (owner: "it's not immediately obvious how you advance the dialogue"): how to turn the card, by the device in use.
+  // A live card's press is optional (DEC-804), and its Enter is the shop's while one is open (index.html hides it there). A card
+  // that waits for an action says the action itself.
+  if (mo) mo.innerHTML = p ? `<span>${p.n} / ${p.of}</span>${card.until ? '' : `<span class="dlg-next">${card.live ? `${keycap('Enter', 'B')}next` : `press ${keycap('any key', 'A')}to continue`}</span>`}` : ''
 }

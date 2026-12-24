@@ -130,9 +130,9 @@ export function objectiveLeftM (strings) {
   }
   return null
 }
-/** The objective's place, read off the HUD line ("1.2 mi - the gas station" → "the gas station"), or null. */
+/** The objective's place, read off the HUD line ("the gas station, 1.2 mi" → "the gas station"), or null. */
 export function objectiveName (strings) {
-  for (const t of strings ?? []) { const m = /^[\d,.]+\s*(?:ft|mi|km|m)\s+(?:-\s+)?(.+)$/.exec(t); if (m) return m[1] }
+  for (const t of strings ?? []) { const m = /^(.+), [\d,.]+\s*(?:ft|mi|km|m)(?: \(.*)?$/.exec(t); if (m) return m[1] }
   return null
 }
 /** Farther than this from the objective, a card that says "park" is not yet the moment: the line is driven to its end first (FEAT-400). */
@@ -604,7 +604,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
   { const moms = { ...base, gps: true, screens: ['camp-panel'], buttons: [{ i: 3, text: 'Space leave', act: 'camp-break' }, { i: 4, text: 'sleep' }], quietMs: 5000 }
     ok(decide(moms).i === 3 && decide({ ...moms, quietMs: 800 }).do === 'wait', 'the 12-15 morning stall: mom\'s card says leave, once no card has come for 3 s') }
   ok(slideTarget('Set your alarm clock for 06:30: pick sleep and slide it until it reads wake 06:30, then sleep.') === 'wake 06:30', 'slideTarget: wake 06:30 whole')
-  ok(objectiveName(['OBJECTIVE', '1.2 mi - the gas station']) === 'the gas station' && objectiveName(['360 ft Drive to Mom\'s']) === 'Drive to Mom\'s' && objectiveName(['take the pack']) === null, 'objectiveName')
+  ok(objectiveName(['OBJECTIVE', 'the gas station, 1.2 mi']) === 'the gas station' && objectiveName(['Mom\'s, 360 ft (2.1 mi) · stop 1 of 2']) === 'Mom\'s' && objectiveName(['take the pack']) === null, 'objectiveName')
   { const g = {}, S1 = { tut: { phase: 'day', stop: 'camp' }, marks: { dlg: 'Katie: Nice spot!' }, strings: [] }, a = { key: 'click::inventory:' }
     let fired = 0; for (let k = 0; k < LOOP_MAX; k++) { loopGuard(g, S1, null); if (loopGuard(g, S1, a)) fired = k + 1 }
     ok(fired === LOOP_MAX && g.banned.has(a.key), 'loop guard: the 20th same input with no progress is banned: ' + fired)

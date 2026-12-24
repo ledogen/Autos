@@ -179,6 +179,13 @@ export class DialogueSystem {
         }
     }
 
+    /** FEAT-424: `card` first, then the sequence goes on from the card that was up. */
+    cutIn (card) { this._queue = [...this._queue.slice(0, this._i), card, ...this._queue.slice(this._i)] }
+    /** FEAT-424: drop the sequence as if it had never been heard, so its cue plays it again from the start. */
+    putBack () { this._seen.delete(this._key); this.abort() }
+    /** The key of the sequence playing, or null. */
+    get key () { return this.active ? this._key : null }
+
     /**
      * Drop the sequence WITHOUT firing onDone — leaving story mode, not finishing a briefing.
      * The seen-flag stays set: you were shown the cards, and re-entering shouldn't replay them.

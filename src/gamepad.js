@@ -118,7 +118,7 @@ export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB')
 export const pad = { filming: null, active: false, present: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0, scrollY: 0, scrollBox: () => null,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,
-  abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, cardLive: () => false, hudMenu: null,
+  abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, cardLive: () => false, cardTurn: () => false, hudMenu: null,
   // DEC-465 (Ventura Highway): atRest — the truck is parked or under PARK_SPEED (the result card's B is back, else the
   // upshift); pumpClose — B closes the pump and pays (set by main.js; a no-op under mom's forced fill-up)..
   atRest: () => true, pumpClose: null }
@@ -394,6 +394,7 @@ function poll () {
     }
     if (drive && i === 0 && pad.abandonArmed()) { pad.abandonConfirm(); pad.active = true; k = null }   // DEC-574: A confirms an armed abandon, silent as a drive key
     else if (drive && i === 0 && L.aThrow && pad.throwReady()) { sendKey('keydown', 'f'); sendKey('keyup', 'f'); pad.active = true; k = null }   // DEC-616: while aiming A throws and is silent as a drive key (no handbrake / park from this press)
+    if (i === 1 && (card || map) && pad.cardTurn()) { pad.active = true; k = null }   // FEAT-424: B turns the live dialogue card over an open card or the map first
     if (k == null || (drive && bDown && i === DOWN)) k = null
     held.set(i, k)
     if (k != null) { sendKey('keydown', k); pad.active = true; pad.mouseLive = false }

@@ -80,9 +80,10 @@ export function standPeople (q, who) {
     if (padSd(q, dx, dz) > -REACH || (driveAt(q, dx, dz)?.sd ?? Infinity) < REACH + TRUCK_GAP) continue
     // A mouth that ends at the pad points up it: whoever drives in stops there.
     if (p.strip && !q.drive?.parts.some(m => m.run) && q.drive?.parts.some(m => Math.abs(u - m.u - m.shear) < m.hw + REACH)) continue
-    if (truckGround.some(b => inBox(b, x, z, REACH + TRUCK_GAP)) || solids.some(b => inBox(b, x, z, REACH + GAP))) continue
-    if (yard.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r + REACH + GAP) || !seen(x, z)) continue
-    const y = footing(x, z)
+    // On a step no truck climbs, the lot round it is not the truck's; a lane beside it still is, to its own edge.
+    const y = footing(x, z), step = y > 0
+    if (truckGround.some(b => !(step && b === spec?.lot) && inBox(b, x, z, step ? REACH : REACH + TRUCK_GAP)) || solids.some(b => inBox(b, x, z, REACH + GAP))) continue
+    if (yard.some(([sx, sz, r]) => Math.hypot(x - sx, z - sz) < r + REACH + GAP) || (at?.[2] === undefined && !seen(x, z))) continue
     if (y !== null) spots.push({ x, y, z, k: cost(x, z) })
   }
   spots.sort((a, b) => a.k - b.k)
@@ -91,7 +92,7 @@ export function standPeople (q, who) {
     if (!s) break
     // Facing the cab, a little toward the camera behind it; in the service bay, that screen's fixed camera.
     const [ex, , ez] = q.camera?.eye ?? [p.x - fx * 2, 0, p.z - fz * 2], tx = ex - s.x, tz = ez - s.z
-    q.people.push({ ...w, key: figureKey(w), x: s.x, y: s.y, z: s.z, yaw: Math.atan2(-tx, -tz) })
+    q.people.push({ ...w, key: figureKey(w), x: s.x, y: s.y, z: s.z, yaw: at?.[2] ?? Math.atan2(-tx, -tz) })
   }
   q.collision = withStanding(q.collision, q.people, PEOPLE)
 }

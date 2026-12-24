@@ -123,6 +123,10 @@ export const LARRY_PACK = [
         + `Then close the map: <span class="dlg-key">M</span>.` },
 ]
 
+/** FEAT-424 (DEC-854): the map shut before he was through (main.js _lessonShut): the lesson goes on from the same card once it is
+ *  open again. [DEFAULT] words. */
+export const MAP_AGAIN = { speaker: 'Uncle Larry', until: 'map', allow: [], text: `Hold on, sport, I wasn't done. Open your map back up: <span class="dlg-key">M</span>.` }
+
 /**
  * The tutorial's cards: each plays once, the first time the player meets the thing, and only while the tutorial is on
  * (DEC-442: no tip after it). They play once no other card is up and hold the sim while they are (main.js _tut).
@@ -238,6 +242,8 @@ export const TUT = {
     // DEC-835: her call on the way there, read on the move; she stays on the line for the next one.
     'tut-abandon': [{ speaker: 'Mom', phone: true, live: true, holds: true, hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
         + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job, then <span class="dlg-key">A</span>.</span>` }],
+    // FEAT-424 (DEC-853): …and THIS one is not for dropping (main.js, on the gate's refusal). The owner's words.
+    'tut-nodrop': [{ speaker: 'Mom', phone: true, answered: true, holds: true, live: true, text: `No, not this one, honey.` }],
     // …and further on, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
     'tut-details': [{ speaker: 'Mom', phone: true, answered: true, until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
         text: `Forget where you're going? <span class="kc-kb">Press <span class="dlg-key">N</span></span><span class="kc-pad">Hold <span class="dlg-key" data-pad="menu">B</span> and pick job details</span> to see the job again.` }],
@@ -282,8 +288,8 @@ export const TUT = {
     // The pump to mom's: mom, what the clock on a job means, before the first one starts.
     'tut-callrank': [
         { speaker: 'Mom', phone: true, live: true, text: `It's me again. I've got a little job for you when you get here, honey, and it pays.` },
-        { speaker: 'Mom', phone: true, live: true, text: `It works like every job around here: there's a clock. You start out on an S, and an S gets you the whole tip.` },
-        { speaker: 'Mom', phone: true, live: true, text: `Every time it drops a letter, some of that money is gone.` },
+        { speaker: 'Mom', phone: true, live: true, text: `It works like every job around here: there's a clock, and you'll get your score in the form of a rank. S rank is the best, and it gets you the whole tip.` },
+        { speaker: 'Mom', phone: true, live: true, text: `You start out with an S. Every time it drops a letter, some of that money is gone.` },
         { speaker: 'Mom', phone: true, live: true, text: `But don't you go flying off the road over it.` },
     ],
     // …and further along the same drive, Katie: what a good deed is and what counts as one, minutes in instead of a job later.

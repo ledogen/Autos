@@ -37,11 +37,12 @@ export const AT_POI = {
 }
 
 /** Where the first person stands at a model whose own front says so: [x, z] in the model's frame, or the nearest free spot to
- *  it (src/people.js). Any other model's people stand at the front of the pad, ahead of the parked truck. */
+ *  it (src/people.js). A third number is a post of their own: the way they face (0 = the model's front, the road) in place of
+ *  the parked cab, and the spot need not be in view of it. Any other model's people stand at the front of the pad, ahead of the parked truck. */
 export const STAND_AT = {
   trailerHomeA:     [4.0, -3.2],    // out from the stoop (the door is at x 1.05), ahead of the truck in the spot
   burgerJoint:      [3.3, -3.8],    // in front of the menu board: above the card in the firing's orbit, ahead of the parked truck
-  gasStation:       [10.9, 3.5],    // past the storefront's stall, off the lot
+  gasStation:       [2.1, 0.6, 0],   // FEAT-424: on the step between the doors and the ice chest, minding the pumps (she read as Mom, alone on the grass past the stall)
   serviceStation:   [-1.7, -1.0],   // between the two lifts, behind the door pillar: in the service screen's fixed view
   generalStore:     [0.9, -3.5],    // on the store's step, between the stalls and the wall
   constructionSite: [0.9, -1.4],    // on the slab, behind the doorway's low wall
@@ -57,6 +58,7 @@ export const UNDERFOOT = {
   trailerHomeA:     [[0.3, 1.8, -2.65, -1.75]],
   tackleShop:       [[-2.2, -1.2, -3.6, -3.1]],
   generalStore:     [[-3.7, 4.7, -4.25, -2.8, 0.15]],
+  gasStation:       [[-4.5, 4.5, 0.2, 1.2, 0.15]],
   serviceStation:   [[-1.3, -0.7, -1.4, -0.6], [-0.8, 1.5, -2.7, -2.2]],
   constructionSite: [[-4, 3.7, -2.5, 2.5, 0.15], [3.8, 4.9, -4.35, -3.2], [-1.3, -0.7, 0.8, 1.8]],
   produceStall:     [[-1.7, 2.75, -1.2, 1.2]],

@@ -62,10 +62,14 @@ export function betweenFor ({ stop, flat, place, camped, has }) {
   if (stop === 'camp' && has('tut-ranch')) return camped ? TUT_EAT : TUT_CAMP
   return BETWEEN
 }
+/** FEAT-424 (DEC-849): on the firing day the gas station's store is shut, its parking spot's halo hidden with it, but while the
+ *  peanuts are the stop: at the fill-up only the pumps are lit. One rule for the shop (main.js _serviceInReach) and its halo. */
+export const storeShut = (stop) => stop !== 'snack'
 /** The step for `card` (the dialogue card up, or null): a lesson card is its own step; a press-any-key card locks every
  *  card element under it (the click that turns it must not also press what lies beneath: break camp under Katie's talk,
- *  sleep under mom's), and keeps its `hi`; no card, `between`. */
-export const stepFor = (card, between = BETWEEN) => !card ? between : card.allow ? card : { ...card, allow: [] }
+ *  sleep under mom's), and keeps its `hi`; no card, `between`. FEAT-424 (DEC-855): a live card owns no key and holds nothing, so it
+ *  locks nothing more than no card does: Katie says "make camp", and make camp works while she says it. */
+export const stepFor = (card, between = BETWEEN) => !card ? between : card.allow ? card : card.live ? { ...between, hi: card.hi } : { ...card, allow: [] }
 
 /** May the player do `action` (a BINDINGS action name) under step `s`? */
 export const allows = (action, s = stepOf()) => !s || !LOCKED.includes(action) || !!s.allow?.includes(action)
@@ -147,8 +151,9 @@ function placeCard (s, hi) {
   dp.style.translate = to[0] || to[1] ? `${to[0] / z}px ${to[1] / z}px` : ''
 }
 
-/** Install once. `getStep()` → null (no tutorial: nothing locked) or the step ({ allow?, hi? }). */
-export function initTutGate (getStep) {
+/** Install once. `getStep()` → null (no tutorial: nothing locked) or the step ({ allow?, hi? }). `onRefuse(action)`: a locked action
+ *  was tried, by its key or its icon (FEAT-424: mom answers an abandon; DEC-443's "nothing should happen" stands for the rest). */
+export function initTutGate (getStep, onRefuse = () => {}) {
   stepOf = getStep
   window.addEventListener('keydown', (e) => {
     const s = stepOf()
@@ -156,6 +161,7 @@ export function initTutGate (getStep) {
     const act = KEY_ACT[e.key.toLowerCase()]
     if (!act || allows(act, s) || typing(e.target) || cardOwnsKeys()) return
     e.preventDefault(); e.stopImmediatePropagation()
+    if (!e.repeat) onRefuse(act)
   }, true)
   window.addEventListener('click', (e) => {
     const s = stepOf()
@@ -163,6 +169,7 @@ export function initTutGate (getStep) {
     const el = e.target.closest?.(LOCKABLE)
     if (!el || allowsEl(el, s)) return
     e.preventDefault(); e.stopImmediatePropagation()
+    if (ICON_ACT[el.id]) onRefuse(ICON_ACT[el.id])
   }, true)
   setInterval(paint, 100)   // ponytail: a poll, like menu-nav's; a card that re-renders its rows is re-marked within 100 ms
 }

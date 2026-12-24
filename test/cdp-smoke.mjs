@@ -721,7 +721,7 @@ const STEPS = [
       if (away) {
         await seat(away.x, away.z, away.h)
         const hud0 = 'document.getElementById("mission-hud").textContent'
-        check(await until(() => js(`/^[\\d.,]+ (mi|ft) to the /.test(${hud0})`), 6000), `FEAT-320: short of the site the job line reads "${await js(hud0)}"`)
+        check(await until(() => js(`/^the .+, [\\d.,]+ (mi|ft)$/.test(${hud0})`), 6000), `FEAT-320: short of the site the job line reads "${await js(hud0)}"`)
         check(!await js('window.__site().arrived'), 'FEAT-320: the site latched arrived 400 m short of it')
         const clk = 'document.getElementById("job-promise").textContent'
         check(await until(() => js(`/starts at first hit/.test(${clk})`), 3000) && !await vis('rank-timer'), `DEC-827: on the drive in the clock row reads "${await js(clk)}"`)
@@ -3085,7 +3085,7 @@ const STEPS = [
     const e0 = await eve()
     check(e0.s === 'idle' && e0.tut === 'day', `the firing day is not job-free: ${JSON.stringify(e0)}`)
     // DEC-835: the tank starts near empty and the line goes to the station from the start.
-    check(/gas station/.test(e0.hud) &&   // FEAT-406 (DEC-785): '[dist] - Mom's'
+    check(/gas station/.test(e0.hud) &&   // DEC-852: 'the gas station, [dist]'
       await js('window.__vs.fuel.gal < 0.2 * 16.5') && await js('window.__econ.money') === 0,
       `the day does not open on the gas station's line, a near-empty tank and an empty wallet ("${e0.hud}", ${await js('window.__vs.fuel.gal.toFixed(2)')} gal, $${await js('window.__econ.money')})`)
     check(await until(async () => (await eve()).gps, 5000), 'the GPS has no way to the gas station')
@@ -3407,7 +3407,7 @@ const STEPS = [
     const ranch = await js('({ w: window.__map2d()._getWaypoint(), d: window.__tutorial().camp })')
     check(ranch.w && ranch.d && Math.hypot(ranch.w.x - ranch.d.x, ranch.w.z - ranch.d.z) < 1 && ranch.w.poly?.length > 1,   // FEAT-288 P4: and its line
       `Larry's cards over, no waypoint or no line on the camping area: ${JSON.stringify({ ...ranch, w: ranch.w && { ...ranch.w, poly: ranch.w.poly?.length } })}`)
-    check(/McGill ranch/.test((await eve()).hud),   // FEAT-406 (DEC-785): distance - place, one line
+    check(/McGill ranch/.test((await eve()).hud),   // DEC-852: place, distance: one line
       `the drive to the camping area does not read "<dist> - the old McGill ranch" ("${(await eve()).hud}")`)
     const door = await js(`(() => { const d = window.__tutorial().camp, nr = window.__roadSys().queryNearest(d.x, d.z, 30)
       return { x: nr.point.x, z: nr.point.z, h: Math.atan2(-nr.tangent.x, -nr.tangent.z) } })()`)

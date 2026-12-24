@@ -86,7 +86,7 @@ import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearb
 import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
 import './hud-menu.js'                                     // the pad's B-hold icon menu (registers pad.hudMenu)
-import { initTutGate, stepFor, allows, betweenFor } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
+import { initTutGate, stepFor, allows, betweenFor, storeShut } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
 import { createVehicleModel } from './vehicle-model.js'
 import { Map2D } from './map2d.js'                       // FEAT-16: 2D top-down map dev/validation overlay
 import { GaugeCluster } from './cluster.js'              // FEAT-49: 1992 Ranger gauge cluster overlay
@@ -128,10 +128,10 @@ import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTi
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { beatDue, shopBeat, doorLine, doorMood, rideLine } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
-import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
-import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
+import { DialogueSystem, liveS } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
+import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, MAP_AGAIN, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
-import { TUTORIAL, PACK_TOSS, flatDue, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
+import { TUTORIAL, packToss, flatDue, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
@@ -4383,10 +4383,11 @@ function _updateMissionRings () {
   const appr = _approachPoi()?.id   // FEAT-103: or a line's source
   if (!pickIds.length && appr) pickIds.push(appr)
   const showR = poiRingShowR()
+  const shutStore = _firingDay() && storeShut(_dayStop()) ? _gasShop()?.id : null   // FEAT-424: the station's stall lights when the peanuts are the stop, never at the fill-up
   for (const [id, ring] of _poiRings) {
     const near = Math.hypot(ring.position.x - vp.x, ring.position.z - vp.z) <= showR
     // BUG-337: parked on the shop's lift you stand INSIDE its orange curtain; its strands streaked across the truck in the service view.
-    ring.visible = !serviceScreen.isOpen && (pickIds.includes(id) || (near && id !== activeId && !onMission && !ring.userData.hidden))
+    ring.visible = !serviceScreen.isOpen && (pickIds.includes(id) || (near && id !== activeId && id !== shutStore && !onMission && !ring.userData.hidden))
   }
   // FEAT-50: pump zones show on a job too — running low mid-route is exactly when you need them —
   // and drop away while the pump is open (you are already in one).
@@ -4804,7 +4805,7 @@ function _serviceInReach () {
   const q = poiSystem.list().find(q => SHOP_TYPES.has(q.type) && q.type !== 'expeditionCamp' && !q.hidden && _inPoiSpot(q))
   // FEAT-104: a storefront's shop too, except on the tutorial's firing day (the givers' rule, _poiInReach) — but for
   // the snack's station at its stop (DEC-304).
-  if (!SHOP_TYPES.has(q?.type) || (q.type !== 'autoShop' && _firingDay() && !(_dayStop() === 'snack' && q === _gasShop()))) return null
+  if (!SHOP_TYPES.has(q?.type) || (q.type !== 'autoShop' && _firingDay() && (q !== _gasShop() || storeShut(_dayStop())))) return null
   return q   // FEAT-178: on the lift (its park box), not just near
 }
 
@@ -5056,6 +5057,13 @@ pad.canThrow = () => {
 }
 pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
 pad.cardHolds = () => dialogueSystem.holding || pad.cardLive()   // FEAT-288: B turns a press-any-key card (gamepad.js)
+// FEAT-424 (DEC-855): over an open card (camp) B turns a live card too, before it backs out of anything: A is that card's own.
+// Beside the shopkeeper B stays the screen's (FEAT-396). True when it turned one.
+pad.cardTurn = () => {
+  if (!pad.cardLive() || serviceScreen.isOpen) return false
+  if (!_dlgFill()) { dialogueSystem.advance(); _renderDialogue() }
+  return true
+}
 pad.cardLive = () => !!dialogueSystem.current()?.live && !dialogueSystem.waiting             // FEAT-403 (DEC-804): …and a live one, early, as Enter
 let _padReticle = false   // the pad's aim put the reticle up
 // FEAT-389: F2 hides the UI (a screenshot view); F2 again brings it back.
@@ -5126,6 +5134,7 @@ document.addEventListener('keydown', e => {
     return
   }
   if (!dialogueSystem.holding) return   // DEC-359: a card that waits for an action lets every key through
+  if (e.key === '`' && _DEBUG_MODE) return                      // FEAT-424: ?debug=1's panel key is never the "any key" (the tutorial's cards ate it)
   if ((e.key === 'm' || e.key === 'M') && _tutDrive()) return   // FEAT-170: M is the skip's hold (below)
   if (e.repeat) return                                          // held key ≠ several presses
   if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return  // a modifier alone is not a press
@@ -5596,8 +5605,8 @@ const _tutMapLeg = () => {
 function _tossPack () {
   const q = _mom()
   if (!q || _packOnBoard() || _packOnGround()) return
-  const { x, z, yaw } = dropZoneWorld(q, PACK_TOSS)
-  const i = place(startingPack(), { x, y: terrainSystem.analyticHeight(x, z) + PACK_TOSS.y, z, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] })
+  const spot = packToss(q.park), { x, z, yaw } = dropZoneWorld(q, spot)
+  const i = place(startingPack(), { x, y: terrainSystem.analyticHeight(x, z) + spot.y, z, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] })
   _groundHandle(runWorldItems.items[i]).fresh = true
   _updateWorldItems()
 }
@@ -5807,6 +5816,10 @@ function _eveningBeats () {
       // snack's card does not wait on it, so no order of arrival and camp can strand the day.
       if (door && _campUi?.mode !== 'camp' && _atRanch(door, vp)) _tut('tut-ranch')
       if (dialogueSystem.has('tut-ranch') && _campSeek && document.getElementById('camp-vibe')?.offsetParent) _tut('tut-vibe')   // DEC-359: her words about the bar wait until the bar is on screen (graded: slow enough, flat enough)
+      if (_campUi?.mode === 'camp') {   // FEAT-424 (DEC-855): camp made is the talk's own end: what is left of it goes
+        const i = _tutQueue.findIndex(t => t.key === 'tut-vibe'); if (i >= 0) _tutQueue.splice(i, 1)
+        if (dialogueSystem.key === 'tut-vibe') { dialogueSystem.abort(); _renderDialogue() }
+      }
       if (_campUi?.mode === 'camp' && _snackOnBoard()) _tut('tut-campmade')
       if (!door || (_campUi?.mode === 'camp' && !_snackOnBoard())) _tut('tut-katie', _fillCamp(TUT['tut-katie']))
     }
@@ -6120,21 +6133,32 @@ const _UNTIL = {
   slept: () => dialogueSystem.has(DLG.morning),   // DEC-426 (Q1): the night on mom's alarm ends the firing day
   // FEAT-288 P3b: Larry's map beat (LARRY_PACK) and mom's shop beat (tut-shop)
   map: () => map2d.isOpen(),
-  shoptab: () => map2d.tab === 'shopping' || !map2d.isOpen(),
-  mapshut: () => !map2d.isOpen(),
+  shoptab: () => map2d.isOpen() && map2d.tab === 'shopping',
+  mapshut: () => !map2d.isOpen() && (_cardUp.pin || _cardRead()),
   cart: () => serviceCenter.cart.length > 0 || _snackBought(),   // her card unlocks the peanuts' add to cart alone
   bought: () => _snackBought(),
   shopshut: () => !serviceScreen.isOpen,
   // FEAT-305: mom's shop beat (tut-shopfix) — the fix on mom checked out (as tut-lights reads it: the truck's flat is no
   // proof, a queued job or an open shelf row's preview is on the truck before it is paid), or the shop left; then the Shop tab
-  patched: () => !(_momOwes.part && _momOwes.patch) || !serviceScreen.isOpen,
-  svcshop: () => serviceScreen.tab === 'shop' || !serviceScreen.isOpen,
+  patched: () => !(_momOwes.part && _momOwes.patch),
+  svcshop: () => serviceScreen.isOpen ? serviceScreen.tab === 'shop' : _cardRead(),   // left early: she finishes it outside
+}
+/** FEAT-424 (DEC-854): the card up, since when, and whether the map's pin was dropped under it. */
+let _cardUp = { card: null, t: 0, pin: false }
+const _cardRead = () => (performance.now() - _cardUp.t) / 1000 >= liveS(_cardUp.card)
+/** A lesson whose screen was shut under it is never lost: Larry asks for the map back and goes on from the same card; mom's
+ *  patch lesson is put back unheard, and her shop's next opening plays it. */
+function _lessonShut (u) {
+  if ((u === 'shoptab' || u === 'mapshut') && !map2d.isOpen()) { dialogueSystem.cutIn(MAP_AGAIN); _renderDialogue() }
+  else if (u === 'patched' && !serviceScreen.isOpen) { dialogueSystem.putBack(); _renderDialogue() }
 }
 let _callWaited = false   // FEAT-400: a call is off the screen under an offer or a result card
 /** On the HUD poll: clear the card on screen if it waits for an action and that action is done. */
 function _untilTick () {
-  const u = dialogueSystem.current()?.until
-  if (u && _UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() }
+  const card = dialogueSystem.current(), u = card?.until
+  if (card !== _cardUp.card) _cardUp = { card, t: performance.now(), pin: false }
+  if (_waypoint && map2d.isOpen()) _cardUp.pin = true
+  if (u) { if (_UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() } else _lessonShut(u) }
   if (dialogueSystem.tickLive(_playedS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
   if (dialogueSystem.waiting !== _callWaited) { _callWaited = dialogueSystem.waiting; _renderDialogue() }
 }
@@ -8723,9 +8747,11 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
 }
 // Story-mode DOM. Two surfaces: the offer/result panel (over the map) and the in-run HUD.
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
-/** FEAT-406 (DEC-785): the objective is ONE line in the lighter .mh-obj type — "[distance] - [place]" while driving there; once
- *  there (no distance) the action alone ("take the pack"). */
-const _objectiveHtml = (dist, place) => `<span class="mh-obj">${dist == null ? _esc(place) : `${_esc(dist)} - ${_esc(place)}`}</span>`
+/** FEAT-406, FEAT-424 (DEC-852): the objective and a job's own row are ONE line in the lighter .mh-obj type: "[place], [distance]"
+ *  while driving there (the owner's form: "Larry's House, 0.5 miles"); once there (no distance) the action alone. */
+const _objectiveHtml = (dist, place) => `<span class="mh-obj">${_esc(place)}${dist == null ? '' : `, ${_esc(dist)}`}</span>`
+/** Where a running job leads now, by name: the stop in hand, or a fetch's giver on the way home (_legLabel). */
+const _jobPlace = (m, leg) => (m.legs ? _legLabel(m, leg) : offerBoard?.placeLabel(m.endPoiId)) ?? m.placeName ?? 'the drop-off'
 /** DEC-785: a demolition site's real target, read off its target kinds ("the drums", "the signs and barricades"). */
 const _siteNouns = (targets) => {
   const n = new Set(targets.map(t => /^(barrel|drumOpen)$/.test(t.kind) ? 'drums' : t.kind === 'smallCrate' ? 'crates' : t.kind === 'roadBarrier' ? 'barricades' : 'signs'))
@@ -8842,16 +8868,15 @@ function _renderMissionUI () {
       // FEAT-267: a demolition job's end is no goal — the HUD counts the site, the paper round's "N / M delivered".
       const site = m.mission?.targets ? _siteCount(m.mission) : null
       // BUG-205 follow-up (owner 11-18): the whole job's road distance left in parentheses, when it is not the same number
-      // ("1.2 km (7.4 km)", his form: no "to go", which keeps the big-UI line clear of the wallet card).
-      const toGo = () => { const a = km(m.routeRemaining()), t = km(m.routeTotalRemaining()); return a === t ? `${a} to go` : `${a} (${t})` }
+      // ("1.2 km (7.4 km)", his form). FEAT-424 (DEC-852): the row names the place, _objectiveHtml's form.
+      const toGo = () => { const a = km(m.routeRemaining()), t = km(m.routeTotalRemaining()); return _objectiveHtml(a === t ? a : `${a} (${t})`, _jobPlace(m.mission, m.curLeg())) }
       // FEAT-320 (owner 11-21): until the truck reaches the line (_updateSite's `arrived`), the road distance to its nearer
       // end, in his words — whichever way the truck comes in. Then the running total.
       const toLine = site && _site?.mission === m.mission ? _siteApproachM() : null
       // FEAT-406 (owner 2026-12-17): "drive to the old drums until you're near them, then the quantities" — two lines, like every objective.
       if (!beat && site) { _hudHtml(hudText, toLine != null ? _objectiveHtml(km(toLine), _siteNouns(_site.targets)) : `${site.smashed} / ${site.of} <span class="mh-task">smashed</span>`); break }
       _hudHtml(hudText, (beat ?? toGo())
-        + (!m.mission?.legs ? '' : m.mission.fetch ? (m.leg === 0 ? '   · to pickup' : `   · back to ${_fetchHomeLabel(m.mission)}`)
-          : ` · stop ${m.leg + 1} of ${m.mission.legs.length}: ${_legLabel(m.mission, m.curLeg())}`)   // FEAT-89; FEAT-291: the stop the GPS leads to
+        + (!m.mission?.legs || m.mission.fetch ? '' : ` · stop ${m.leg + 1} of ${m.mission.legs.length}`)   // FEAT-89
         + _dueSuffix())
       break
     }
@@ -8965,10 +8990,10 @@ function _renderMissionUI () {
           const place = q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)
           // FEAT-406 / DEC-785: "[distance] - [place]" while driving there; within ARRIVED_M of a stop that has an action, that
           // action alone is the line. Mom's, home and the ranch have no action. The task words are an agent's.
-          const task = { pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
+          const task = { pack: 'pick up the pack', offer: 'park for the job', larry: "Park at Larry's",   // FEAT-424: the owner's words
             snack: 'buy peanuts', pump: 'pump gas', camp: 'make camp' }[_dayStop()]
           _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch')   // DEC-345's guiding place
-            : task && leftM < 30 ? _objectiveHtml(null, task) : _objectiveHtml(left, place))
+            : task && (leftM < 30 || (_dayStop() === 'larry' && dialogueSystem.has(DLG.tutJob))) ? _objectiveHtml(null, task)   // her job delivered: only his spot is left : _objectiveHtml(left, place))
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
       } else if (_bossHudText) {   // FEAT-326 (DEC-528): _paintBossReadout owns the line during an attempt
@@ -9158,11 +9183,10 @@ document.getElementById('pp-accept')?.addEventListener('click', () => {
     paperRouteSystem.decline()
     return
   }
-  const cardRect = document.getElementById('paper-panel').getBoundingClientRect()
   paperRouteSystem.accept()
   hintFire('paperThrow')   // FEAT-395
   gpsSystem?.markStart()   // DEC-287
-  _stampAccepted(cardRect)
+  _stampAccepted()
 })
 document.getElementById('pp-decline')?.addEventListener('click', () => paperRouteSystem.decline())
 document.getElementById('pp-map')?.addEventListener('click', () => _setMapOpen(true, paperRouteSystem.markers()))   // DEC-573: framed on the route, like the job's
@@ -9480,9 +9504,8 @@ function _acceptOffer () {
   // FEAT-103: a requisition line taken AWAY from its source (at the camp) is untimed until you park there.
   if (missionSystem.mission?.line && missionSystem.startZoneExitDist() <= 0) missionSystem.mission.approach = true
   _jobsShop = null   // FEAT-197: taken — nothing to go back to
-  const cardRect = document.getElementById('mission-panel').getBoundingClientRect()
   missionSystem.accept()
-  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect); if (!missionSystem.mission.noFail) hintFire('due') }   // FEAT-395: the tutorial's job never expires   // FEAT-395 (the rank hint fires from run-hud when the tape first shows)   // DEC-287: the board outside the POI, pointing the way the GPS leaves
+  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(); if (!missionSystem.mission.noFail) hintFire('due') }   // FEAT-395: the tutorial's job never expires   // FEAT-395 (the rank hint fires from run-hud when the tape first shows)   // DEC-287: the board outside the POI, pointing the way the GPS leaves
   // §5b: the stock is bought at accept and never refunded — an expired or abandoned haul keeps it.
   if (pick && missionSystem.isOnJob()) _pay(pick.cost)
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
@@ -11006,7 +11029,14 @@ let _runEnded = false         // the run is over: never write it again (_discard
 const _tutStep = () => !_tutDrive() || _runEnded || !storySystem.isActive() ? null
   : stepFor(dialogueSystem.current(), betweenFor({ stop: _dayStop(), flat: _flatOwed(), place: _flatOwed() && _atPoi(),
     camped: _campUi?.mode === 'camp', has: k => dialogueSystem.has(k) }))
-initTutGate(_tutStep)
+/** FEAT-424 (DEC-853): her first job cannot be dropped, and she says so each time it is tried; her lesson on dropping one gives way to it. */
+initTutGate(_tutStep, (act) => {
+  const no = TUT['tut-nodrop'], up = dialogueSystem.current()
+  if (act !== 'abandon job (parked; twice)' || !_tutJobOn() || up === no[0] || _tutQueue.some(t => t.cards === no)) return
+  if (up === TUT['tut-abandon'][0]) dialogueSystem.abort()
+  _tutQueue.unshift({ key: null, cards: no, done: null })
+  _renderDialogue()
+})
 
 /**
  * Why the run cannot be saved right now, or null. A board job and Larry's round ride the save

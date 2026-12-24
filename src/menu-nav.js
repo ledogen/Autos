@@ -129,38 +129,27 @@ function sync () {
   if (cur && cur.isConnected && (cur.ownerSVGElement ? !cur.checkVisibility() : cur.offsetParent === null)) highlight(null)
 }
 
-/** The nearest item from `from` in direction (dx, dy), off-axis distance weighted ×2; null if none.
- *  FEAT-327 (owner 2026-11-23: camp's two button rows, ← / → "jumps down sometimes"): a sideways step stays IN THE ROW.
- *  The ×2 off-axis weight alone let a next-row button just right of the highlight (a short row's one button) beat the
- *  same-row neighbor further along, and a step off the row's end fell onto the next row. A row is the items whose
- *  vertical span holds the highlight's center line or the other way round. An item with row-mates never leaves its
- *  row sideways; one ALONE in its row takes the nearest item as before. A drawing's shapes (SVG: the
- *  damage screen's pictogram) are laid out freely, not in rows, so the rule never applies to or from them. */
-function hasRow (items, from, r, fy) {
-  if (from.ownerSVGElement) return false
-  for (const el of items) {
-    if (el === from || el.ownerSVGElement) continue
-    const q = el.getBoundingClientRect()
-    if ((q.y <= fy && fy <= q.bottom) || (r.y <= q.y + q.height / 2 && q.y + q.height / 2 <= r.bottom)) return true
+/** The nearest item from `from` in direction (dx, dy) ACROSS THE SCREEN (FEAT-424, owner: "the menu selection should always just
+ *  go in the direction across the screen that you point the stick"); null if none. Read off the on-screen rectangles, never the
+ *  page's order: how far that way, plus twice the clear gap to one side of the way (0 while the two still overlap), plus a
+ *  little of the centers' offset to settle a tie.
+ *  FEAT-327 (owner 2026-11-23: camp's two button rows, left / right "jumps down sometimes"): a sideways step stays IN THE ROW while the
+ *  row has more that way. A row is the items whose vertical span holds the highlight's center line or the other way round.
+ *  Off the row's end it crosses to another column, but never drops to a row stacked under or over its own. Up / down always leave
+ *  the row. A drawing's shapes (SVG: the damage screen's pictogram) are laid out freely, not in rows. */
+export function nearest (items, from, dx, dy) {
+  const box = (el) => { const q = el.getBoundingClientRect(); return { el, x0: q.x, x1: q.x + q.width, y0: q.y, y1: q.y + q.height, cx: q.x + q.width / 2, cy: q.y + q.height / 2 } }
+  const inRow = (a, b) => !a.el.ownerSVGElement && !b.el.ownerSVGElement && ((b.y0 <= a.cy && a.cy <= b.y1) || (a.y0 <= b.cy && b.cy <= a.y1))
+  const r = box(from), all = items.filter(el => el !== from).map(box), mates = all.filter(q => inRow(r, q))
+  const cost = (q) => {
+    const ox = q.cx - r.cx, oy = q.cy - r.cy, along = ox * dx + oy * dy
+    const gap = dx ? Math.max(0, q.y0 - r.y1, r.y0 - q.y1) : Math.max(0, q.x0 - r.x1, r.x0 - q.x1)
+    return along <= 1 ? Infinity : along + 2 * gap + 0.25 * Math.abs(dx ? oy : ox)
   }
-  return false
-}
-
-function nearest (items, from, dx, dy) {
-  const r = from.getBoundingClientRect(), fx = r.x + r.width / 2, fy = r.y + r.height / 2
-  let best = null, bestD = Infinity, row = null, rowD = Infinity
-  for (const el of items) {
-    if (el === from) continue
-    const q = el.getBoundingClientRect()
-    const ox = q.x + q.width / 2 - fx, oy = q.y + q.height / 2 - fy
-    const along = ox * dx + oy * dy
-    if (along <= 1) continue
-    const inRow = !from.ownerSVGElement && !el.ownerSVGElement && ((q.y <= fy && fy <= q.bottom) || (r.y <= q.y + q.height / 2 && q.y + q.height / 2 <= r.bottom))
-    const d = along + 2 * Math.abs(ox * dy - oy * dx)
-    if (dx && inRow) { if (d < rowD) { rowD = d; row = el } } else if (d < bestD) { bestD = d; best = el }
-  }
-  if (dx) return row || (hasRow(items, from, r, fy) ? null : best)
-  return best
+  const pick = (qs) => { let best = null, d = Infinity; for (const q of qs) { const c = cost(q); if (c < d) { d = c; best = q.el } } return best }
+  if (dy) return pick(all.filter(q => !mates.includes(q)))
+  const stacked = (q) => [q, ...all.filter(o => inRow(q, o))].some(o => o.x0 < r.x1 && r.x0 < o.x1)
+  return pick(mates) ?? pick(mates.length ? all.filter(q => !stacked(q)) : all)
 }
 
 function onKey (e) {

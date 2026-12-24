@@ -18,7 +18,7 @@
 
 import { readFileSync, readdirSync } from 'node:fs'
 import { BINDINGS } from '../src/gamepad.js'
-import { LOCKED, ICON_ACT, ZONES, BETWEEN, isSelector, allows, allowsEl, stepFor, betweenFor } from '../src/tut-gate.js'
+import { LOCKED, ICON_ACT, ZONES, BETWEEN, isSelector, allows, allowsEl, stepFor, betweenFor, storeShut } from '../src/tut-gate.js'
 import * as DLG from '../data/dialogue.js'
 import { ITEMS } from '../data/items.js'
 import { DialogueSystem, cardSlide, soundCue } from '../src/dialogue.js'
@@ -124,6 +124,27 @@ ok(mapBeat.every(c => allows('map: drop / clear the waypoint', c) === (c.until =
 ok(mapBeat.at(-1)?.hi.some(q => q.includes('.ml-shop')), 'the waypoint card rings a shop row')
 ok(/old McGill ranch.*first on the list/i.test(mapBeat.at(-1).text) && mapBeat.at(-1).hi.includes('#map-list .ml-shop:first-child') && /old McGill ranch/.test(DLG.TUT['tut-picnic'].map(c => c.text).join()),
   'FEAT-400: the waypoint card names the first row, the ranch, where the next call sends you')
+// FEAT-424 (DEC-854): a lesson's screen shut under it loses nothing. Larry's map: the lesson stays on its card and asks for the
+// map back; mom's patch: put back unheard, so her shop's next opening says it again.
+{ const d = new DialogueSystem(DLG.PHONE); d.play(DLG.DLG.larryPack, DLG.LARRY_PACK)
+  while (d.current().until !== 'shoptab') d.advance()
+  const left = d.current(); d.cutIn(DLG.MAP_AGAIN)
+  ok(d.current() === DLG.MAP_AGAIN && DLG.MAP_AGAIN.until === 'map' && (d.advance(), d.current() === left) && (d.advance(), d.current().until === 'mapshut'), 'the map shut early: Larry asks for it back, then goes on from the same card')
+  const p = new DialogueSystem(DLG.PHONE); p.play('tut-shopfix', DLG.TUT['tut-shopfix']); p.putBack()
+  ok(!p.active && !p.has('tut-shopfix') && p.play('tut-shopfix', DLG.TUT['tut-shopfix']), 'the shop left before the patch: her lesson is not heard, and plays again')
+  const U = mainSrc.slice(mainSrc.indexOf('const _UNTIL = {'), mainSrc.indexOf('let _callWaited'))
+  ok(/shoptab: \(\) => map2d\.isOpen\(\) && map2d\.tab === 'shopping'/.test(U) && /mapshut: \(\) => !map2d\.isOpen\(\) && \(_cardUp\.pin \|\| _cardRead\(\)\)/.test(U) && /patched: \(\) => !\(_momOwes\.part && _momOwes\.patch\),/.test(U) && !/\|\| !(serviceScreen\.isOpen|map2d\.isOpen\(\)),/.test(U),
+    'main.js: no lesson is done because its screen was closed') }
+// FEAT-424 (DEC-853): her first job is not for dropping, and she says so; the gate tells main.js which locked action was tried.
+ok(DLG.TUT['tut-nodrop'][0].text === 'No, not this one, honey.' && DLG.TUT['tut-nodrop'][0].speaker === 'Mom' && !allows('abandon job (parked; twice)', stepFor(DLG.TUT['tut-abandon'][0])) && /if \(act !== 'abandon job \(parked; twice\)' \|\| !_tutJobOn\(\)/.test(mainSrc),
+  'the abandon is refused under her lesson on it, and she answers in the owner\'s words')
+// FEAT-424 (DEC-855): a live card locks nothing more than no card does: make camp and break camp work while Katie talks.
+{ const hunt = betweenFor({ stop: 'camp', camped: false, has: () => true })
+  for (const c of DLG.TUT['tut-vibe']) ok(['cp-make', 'cp-cancel', 'cp-break'].every(id => allowsEl(el(id, ['#camp-panel'], ['button']), stepFor(c, hunt))) && allows('camp', stepFor(c, hunt)), 'Katie on the vibe bar: make camp, break camp and the hunt all work')
+  ok(!allowsEl(el('cp-break', ['#camp-panel'], ['button']), stepFor(DLG.TUT['tut-katie'][0], hunt)), 'her talk at the camp still holds the card under it')
+  ok(/if \(i === 1 && \(card \|\| map\) && pad\.cardTurn\(\)\)/.test(readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')), 'the pad\'s B turns a live card over an open card too') }
+// FEAT-424: at Larry's, her job delivered, the line is the owner's.
+ok(/larry: "Park at Larry's"/.test(mainSrc) && /_dayStop\(\) === 'larry' && dialogueSystem\.has\(DLG\.tutJob\)/.test(mainSrc), 'the objective at Larry\'s: Park at Larry\'s')
 const [pick, pay, bye] = DLG.TUT['tut-shop']
 ok(pick.answered && pick.phone && !bye.holds && [pick, pay, bye].map(c => c.until).join() === 'cart,bought,shopshut',
   'tut-shop: the held call, the cart, the check out, the shop left, then the click')
@@ -170,6 +191,16 @@ ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1
 for (const k of ['tut-gas', 'tut-fuel', 'tut-service', 'tut-tow', 'tut-hungry', 'tut-topup', 'tut-morning', 'tut-calltires', 'tut-snackcamp']) ok(!(k in DLG.TUT) && !mainSrc.includes(k), `DEC-835: ${k} is gone`)
 ok(DLG.TUT['tut-abandon'].every(c => c.live) && /skipped \? _runIntro\(\) : LARRY_CALL\.map\(c => \(\{ \.\.\.c, live: true \}\)\)/.test(mainSrc), "DEC-835: dropping a job and Larry's last call are read on the move")
 ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
+// FEAT-424: every card says how to turn it (a card that waits for an action says the action), and ?debug=1's panel key is not "any key".
+ok(src.includes("card.live ? `${keycap('Enter', 'B')}next` : `press ${keycap('any key', 'A')}to continue`"), 'dialogue-view.js: the advance prompt, by device')
+{ const i = mainSrc.indexOf("if (e.key === '`' && _DEBUG_MODE) return"), a = mainSrc.indexOf('if (!dialogueSystem.holding) return   // DEC-359'), b = mainSrc.indexOf("['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)")
+  ok(a > 0 && a < i && i < b, 'main.js: the debug key passes a held card before it is swallowed') }
+// FEAT-424: the first word on rank says what a rank is before it names the letter.
+{ const t = DLG.TUT['tut-callrank'].map(c => c.text).join(' '), r = t.indexOf('rank'), S = t.search(/\bS\b/); ok(r > 0 && r < S && t.includes('whole tip'), 'tut-callrank: a rank, then the S') }
+// FEAT-424 (DEC-849): at the fill-up only the pumps are lit; the store's stall lights with the store itself, one rule for both.
+ok(['pump', 'mom', 'pack', 'offer', 'larry', 'camp', 'home'].every(storeShut) && !storeShut('snack'), 'the station\'s store is open on the firing day at the peanuts alone')
+ok(/id !== shutStore && !onMission/.test(mainSrc) && /shutStore = _firingDay\(\) && storeShut\(_dayStop\(\)\) \? _gasShop\(\)/.test(mainSrc) && /\(q !== _gasShop\(\) \|\| storeShut\(_dayStop\(\)\)\)/.test(mainSrc),
+  'main.js: the store\'s halo and the store follow the same rule')
 ok(/onWaypoint: \(p\) => [^\n]*allows\('map: drop \/ clear the waypoint'\) && _setWaypoint\(p\)/.test(mainSrc) && /if \(_waypoint && !map2d\.isOpen\(\)\) _setWaypoint\(null\)/.test(mainSrc),
   'main.js: every waypoint drop passes the gate, and the practice pin goes with the map')
 // DEC-835: the flat is the most worn tire, under half its life, and the lesson's cards name and unlock that corner, whichever it is.
@@ -195,7 +226,7 @@ ok(allowsEl(el('cp-break', ['#camp-panel']), null) && allowsEl(el('dmg-icon', ['
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
 const dlgView = readFileSync(new URL('../src/dialogue-view.js', import.meta.url), 'utf8')   // QUAL-38 step 3: the card's DOM lives here now
 ok(/const _tutStep = \(\) => !_tutDrive\(\) \|\| _runEnded \|\| !storySystem\.isActive\(\) \? null\s*: stepFor\(/.test(main)
-  && /initTutGate\(_tutStep\)/.test(main),
+  && /initTutGate\(_tutStep, /.test(main),
   'main.js: the step is null outside the tutorial (skip, end), after the run\'s end and outside a story run; else stepFor')
 // P5: the quest mark is read off that same step every frame (no state of its own), so it goes when the step does.
 ok(/function _questMark \(\) \{\n  const id = _tutStep\(\)\?\.quest\n/.test(main) && betweenFor({ stop: 'pack', has: () => true }).quest === 'pack',
