@@ -38,6 +38,8 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
+import { PARCELS, parcelSpots } from '../data/freight.js'
+import { spawnModel } from './model-service.js'
 import { CHUNK_SIZE } from './terrain-height.js'   // FEAT-223: the prop-shadow atlas tiles one chunk each
 import { camberLean, toeOffset } from './alignment.js'
 import { carcassRadialOffset, wheelRunoutOf, runoutAtContact, wheelRadiusOf } from './suspension.js'
@@ -1165,6 +1167,43 @@ float rsBakedShade () {
     if (bedMat) bedMat.visible = mat && !liner
   }
 
+  // FEAT-400 (finding 2): a small job's parcels, a picture in the bed (data/freight.js PARCELS). A drawn one is a single merged box
+  // mesh with its colors on the vertices: a kraft box with a tape line under a strap that runs down to the floor, or a paper bag with a folded top.
+  let parcels = null, parcelKey = ''
+  const KRAFT = 0xb98d5a, KRAFT_DARK = 0x8f6a40, TAPE = 0xd8c08a, STRAP = 0xc4551f
+  function _parcelGeom ({ size: [w, h, d], bag }) {
+    const box = (x0, x1, y0, y1, z0, z1, hex) => {
+      const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).toNonIndexed()
+      const c = new THREE.Color(hex), n = g.attributes.position.count
+      g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: 3 * n }, (_, i) => [c.r, c.g, c.b][i % 3]), 3))
+      return g
+    }
+    const x = w / 2, z = d / 2, e = 0.006
+    return mergeGeometries(bag
+      ? [box(-x, x, 0, h * 0.82, -z, z, KRAFT), box(-x, x, h * 0.82, h, -z * 0.35, z * 0.35, KRAFT_DARK)]
+      : [box(-x, x, 0, h, -z, z, KRAFT), box(-x - e, x + e, h * 0.7, h + e / 2, -0.03, 0.03, TAPE),
+         box(-0.025, 0.025, 0, h + e, -z - e, z + e, STRAP)])
+  }
+  function setBedParcels (kind, n) {
+    const key = kind && n > 0 ? `${kind}:${n}` : ''
+    if (key === parcelKey || !spec.bed) return
+    parcelKey = key
+    if (parcels) { carGroup.remove(parcels); parcels.traverse(o => { if (o.userData.drawn) { o.geometry.dispose(); o.material.dispose() } }); parcels = null }
+    if (!key) return
+    const p = PARCELS[kind], at = parcelSpots(spec.bed, p.size, n)
+    if (p.model) {
+      parcels = new THREE.Group()
+      for (const s of at) { const m = spawnModel(p.model, { receiveShadow: true }); m.position.set(...s); parcels.add(m) }
+    } else {
+      parcels = new THREE.Mesh(mergeGeometries(at.map(s => _parcelGeom(p).translate(...s))),
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }))
+      parcels.castShadow = true; parcels.userData.drawn = true
+      shadeInBore(parcels)
+    }
+    parcels.name = 'bed-parcels'
+    carGroup.add(parcels)
+  }
+
   // PERF-21: every light-COUNT state the lamps can put the scene in. A lit material's program is
   // keyed on counts (spots, spots carrying a cookie map — the headlights — and point lights), not on
   // which lamp is which, so this list is by count: reverse alone = tails alone, for instance.
@@ -1262,5 +1301,5 @@ float rsBakedShade () {
 
   shadeInBore(carGroup)   // BUG-112: the procedural parts (the wheels)
   return { carGroup, syncDashCluster, wheelMeshes, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
-    prewarmLightPrograms, compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook }   // BUG-133: the billboards read the head spots
+    prewarmLightPrograms, compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels }   // BUG-133: the billboards read the head spots
 }

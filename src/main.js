@@ -98,7 +98,7 @@ import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGroun
 import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gravel driveway (drawn + collider)
 import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench color for the gravel driveway
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
-import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
+import { FREIGHT, smallLoad } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS, knockSpec, satPieces } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
 import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, missionDockLines, dockAt, expeditionGrade, gradePoints, econDayOf, dayTier } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
@@ -2456,7 +2456,7 @@ const dirtSpraySystem = new DirtSpraySystem(scene, RANGER_PARAMS)
 // Vehicle visual model (body, wheels, lights) + per-frame mesh sync now live in
 // src/vehicle-model.js. syncMeshesToState(state) is called once per render frame below.
 const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode, prewarmLightPrograms,
-  compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook } = createVehicleModel(scene, RANGER_PARAMS)
+  compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels } = createVehicleModel(scene, RANGER_PARAMS)
 FAR_SHADOW_HIDE.push(carGroup)   // BUG-78: the truck never casts into the far shadow cascade
 
 // ── FEAT-16: 2D top-down map (dev/validation overlay, toggle M) ──────────────────
@@ -12516,6 +12516,8 @@ function loop (t) {
     if (_loose && (!missionSystem?.isOnJob() || missionSystem.mission !== _loose.mission)) {
       debrisSystem.remove([_loose.body]); _loose = null
     }
+    // FEAT-400 (finding 2): a small job shows in the bed, a picture only.
+    setBedParcels(...(!_freight && missionSystem?.isOnJob() && missionSystem.state !== 'loading' ? smallLoad(missionSystem.mission, missionSystem.leg) : [null, 0]))
     // FEAT-67: a parked offer panel carries a live expiry, and the offer can expire under it.
     if (missionSystem?.state === 'offer' && missionSystem.offer && offerBoard) {
       if (!offerBoard.isLive(missionSystem.offer.id, daySystem.clockH())) _refreshParkedOffers()

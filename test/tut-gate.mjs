@@ -395,10 +395,10 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/\n  _beatTick\(\)[^\n]*\n  _pumpTut\(\)/.test(m) && /dialogueSeen: dialogueSystem\.seen\(\)/.test(m), 'main.js: the beats run on the HUD poll and what was said is in the save')
   ok(/if \(dialogueSystem\.current\(\)\?\.live && serviceScreen\.isOpen\) return/.test(m), 'main.js: Enter stays the shop screen\'s under a shopkeeper\'s card') }
 
-// 10. FEAT-400 (findings 2 and 8): the person at the door, the passenger in the cab.
+// 10. FEAT-400 (findings 2 and 8): the person at the door, the passenger in the cab, the parcel in the bed.
 { const { doorLine, doorMood, rideLine, RIDE_AT } = await import('../src/story-beats.js')
-  const { THINGS, REQUISITION, SOURCES } = await import('../data/offers.js')
-  const { AT_POI } = await import('../data/people.js')
+  const { THINGS, REQUISITION, SOURCES } = await import('../data/offers.js'), { smallLoad, parcelSpots, PARCELS } = await import('../data/freight.js')
+  const { DEFAULT_VEHICLE_MODEL: { bed } } = await import('../data/vehicle-models.js'), { AT_POI } = await import('../data/people.js'), { PROP_MODELS } = await import('../data/prop-models.js')
   const types = [...new Set([...Object.keys(SOURCES), null])].filter(t => t !== 'strandedMotorist'), silent = []
   for (const t of [...THINGS, ...REQUISITION]) for (const mood of ['good', 'late', 'rough']) for (const type of t.passenger || t.family === 'papers' ? [null] : types) for (const fetch of t.fetchBy ? [true, false] : [false])
     if (!doorLine({ id: 'x', type, family: t.family, thingId: t.id, passenger: t.passenger, fetch, mood })?.text) silent.push(`${t.id} ${mood} ${type}`)
@@ -426,7 +426,14 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
     ok(r.got.length === RIDE_AT.length && DLG.RIDE.some(s => s.join() === r.got.map(g => g[0]).join()) && r.got.every((g, i) => !i || g[1] - r.got[i - 1][1] > 15) && r.end >= 170, `ride: at ${kmh} km/h all three lines, spaced, over ${r.end?.toFixed(0)} m before the stop`)
     ok(!ride(2600, kmh, r.seen).got.length, `ride: at ${kmh} km/h a resume says none again`) }
   ok(ride(250, 60).got.length === 0 && !/your pick/.test(readFileSync(new URL('../data/offers.js', import.meta.url), 'utf8')), 'ride: a hop says nothing, and nobody offers a pick there is not')
-  ok(/!_beatsOn\(\) \|\| missionSystem\.state !== 'running'[^\n]*dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked \|\| _winOpen\(\)/.test(mainSrc), 'main.js: a passenger never talks over a card, a menu or a result') }
+  ok(/!_beatsOn\(\) \|\| missionSystem\.state !== 'running'[^\n]*dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked \|\| _winOpen\(\)/.test(mainSrc), 'main.js: a passenger never talks over a card, a menu or a result')
+  // the bed: every courier thing shows something, nothing shows twice, all of it stands inside the walls
+  const drop = (t, x = {}) => smallLoad({ family: t.family, thingId: t.id, load: t.load, loose: t.loose, targets: t.targets, passenger: t.passenger, massKg: t.massKg?.[1] ?? t.massKg, ...x }, 0)
+  ok(THINGS.every(t => !!drop(t, { bundles: t.family === 'haul' ? 5 : null })[0] === (t.family === 'delivery' && !t.loose && !t.passenger || t.family === 'papers')), 'bed: a courier job shows a parcel, and no job with a load of its own, or a passenger, does')
+  const four = { family: 'delivery', thingId: 'takeout', massKg: 4, legs: [1, 2, 3, 4] }
+  ok(smallLoad(four, 0).join() === 'bag,4' && smallLoad(four, 3).join() === 'bag,1' && smallLoad({ ...four, legs: null }, 0)[1] === 2 && smallLoad({ ...four, thingId: 'rope', fetch: true, legs: [1, 2] }, 0)[1] === 0 && smallLoad({ ...four, thingId: 'rope', fetch: true, legs: [1, 2] }, 1)[1] === 1, 'bed: one bag a stop, one fewer after each, two for one door as its card says; a fetch once it is picked up')
+  for (const [k, p] of Object.entries(PARCELS)) ok((!p.model || !!PROP_MODELS[p.model]) && parcelSpots(bed, p.size, k === 'large' ? 1 : 4).every(([x, , z]) => Math.abs(x) + p.size[0] / 2 < bed.innerHalfW && z + p.size[2] / 2 < bed.tailZ
+    && (Math.abs(x) + p.size[0] / 2 < bed.wheelhouseHalfW || z + p.size[2] / 2 < bed.archZ0)), `bed: ${k === 'large' ? 'one' : 'four'} of '${k}' inside the walls, clear of the wheelhouses`) }
 
 // 8. EVERY STOP RESUMES. A card plays once, so a save taken at one (or R, or a screen closed) can bring its stop back with the
 //    card gone. Two rules hold that: a lesson still waiting for its action is saved as not heard (dialogue.js seen), and the
