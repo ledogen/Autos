@@ -1,5 +1,5 @@
 ---
-id: DEC-860
+id: DEC-870
 status: standing
 decided: 2026-12-24
 area: ui
@@ -7,7 +7,7 @@ governs: FEAT-424, DEC-804, DEC-422, DEC-431, DEC-855, src/dialogue-view.js, src
 supersedes:
 ---
 
-# DEC-860: Every dialogue card prints the button that turns it: A, or B where A is taken
+# DEC-870: Every dialogue card prints the button that turns it: A, or B where A is taken
 
 **Ruling.** Owner: "It's not immediately obvious how you advance the dialogue. Consider adding a button prompt." And: "We need to print the dialogue skip button somewhere on the card. It's probably fine and automatic if A can skip cards, since that's naturally what I press, but for manual transmission, since A is reserved, we should say 'Press B to advance card' or 'Press B to skip'."
 

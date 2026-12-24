@@ -101,7 +101,7 @@ export const padBByMotion = () => roleBtn(1) !== 1
 /** The button name of a driving role in the chosen layout — 'menu' (the side menu), 'brake' (handbrake / park tap) or 'throw' (the paper throw). */
 export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB') : NAMES[roleBtn({ menu: 1, brake: 5 }[role])]
 
-/** FEAT-424 (DEC-860): the button that turns a dialogue card, and the one it prints: A where A is free, else B. `under`: a live card
+/** FEAT-424 (DEC-870): the button that turns a dialogue card, and the one it prints: A where A is free, else B. `under`: a live card
  *  over an open card or the map, whose A is that screen's. In a drive layout A is taken as the handbrake, or as a shift with a
  *  manual gearbox; B is taken only as a manual's upshift (Ventura Highway), and then it is the side menu's button. */
 export const cardButton = (manual, under = false) => {
@@ -402,7 +402,7 @@ function poll () {
     }
     if (drive && i === 0 && pad.abandonArmed()) { pad.abandonConfirm(); pad.active = true; k = null }   // DEC-574: A confirms an armed abandon, silent as a drive key
     else if (drive && i === 0 && L.aThrow && pad.throwReady()) { sendKey('keydown', 'f'); sendKey('keyup', 'f'); pad.active = true; k = null }   // DEC-616: while aiming A throws and is silent as a drive key (no handbrake / park from this press)
-    // FEAT-424 (DEC-855, DEC-860): the button a live dialogue card prints turns it, ahead of its own role; B over an open card or the
+    // FEAT-424 (DEC-855, DEC-870): the button a live dialogue card prints turns it, ahead of its own role; B over an open card or the
     // map. B as the drive layout's menu button is read below (cardHolds).
     else if (((i === 1 && (card || map || menu)) || (drive && NAMES[i] === pad.cardKey() && i !== menuBtn)) && pad.cardTurn()) { pad.active = true; k = null }
     if (k == null || (drive && bDown && i === DOWN)) k = null

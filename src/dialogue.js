@@ -94,8 +94,8 @@ export class DialogueSystem {
 
     /**
      * FEAT-403 (DEC-775): a `live: true` card is read while driving — it holds neither the sim nor the keys (like `until`)
-     * and turns by itself once its reading time (liveS) has run on `nowS`, a clock that stops when the game pauses
-     * (main.js _playedS). Call on the HUD poll; true when it turned a card. No advance key: whether to add one is open.
+     * and turns by itself once its reading time (liveS) has run on `nowS`, a clock that stops when the sim is held but
+     * not under the pause menu (main.js _cardS, BUG-342). Call on the HUD poll; true when it turned a card. No advance key: whether to add one is open.
      */
     tickLive (nowS) {
         const c = this.current()

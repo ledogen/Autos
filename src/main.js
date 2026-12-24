@@ -1410,6 +1410,7 @@ let _resumeHold = false   // FEAT-42: a resumed run opens frozen under #resume-c
 let _runEndOpen = false   // FEAT-146: the run's summary card is up — nothing behind it is in play
 let _tutCardOpen = false  // FEAT-184: the intro's card (play / skip) is up — it holds the sim like a menu
 let _edgeArmed = false    // FEAT-154: the edge fade is live (a deliberate teleport disarms it, like the wall; read early)
+let _cardS = 0            // BUG-342: a live card's clock. The pause menu does not stop it (DEC-477: the truck drives on behind it), or the card stands there until you leave the menu
 let _playedS = 0          // FEAT-146: real seconds of a live, unpaused run (the summary's playtime; the save carries it)
 // FEAT-147: a HOLDING card sequence was started (the firing, mom's call, a first-use card). It holds only
 // while a card is actually up, and _renderDialogue clears it once none is — so a sequence that another
@@ -5065,7 +5066,7 @@ pad.cardTurn = () => {
   return true
 }
 pad.cardUnder = () => pad.cardLive() && (pad.cardActive() || pad.mapActive() || pad.menuActive())
-pad.cardKey = () => cardButton(damageModel.manualBox, pad.cardUnder())   // DEC-860
+pad.cardKey = () => cardButton(damageModel.manualBox, pad.cardUnder())   // DEC-870
 pad.cardLive = () => !!dialogueSystem.current()?.live && !dialogueSystem.waiting             // FEAT-403 (DEC-804): …and a live one, early, as Enter
 let _padReticle = false   // the pad's aim put the reticle up
 // FEAT-389: F2 hides the UI (a screenshot view); F2 again brings it back.
@@ -6167,7 +6168,7 @@ function _untilTick () {
   if (_waypoint && map2d.isOpen()) _cardUp.pin = true
   if (u) { if (_UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() } else _lessonShut(u) }
   paintAdvance()
-  if (dialogueSystem.tickLive(_playedS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
+  if (dialogueSystem.tickLive(_cardS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
   if (dialogueSystem.waiting !== _callWaited) { _callWaited = dialogueSystem.waiting; _renderDialogue() }
 }
 /** FEAT-403 (DEC-775): the tutorial's first drive. No card before it: the key's System prompt while the engine is off, the
@@ -11949,6 +11950,7 @@ function loop (t) {
   } else if (storySystem.isActive() && !storySystem.isEntering() && !_pauseOpen && !_runEnded) {
     _playedS += frameTime   // FEAT-146: playtime — a live run, not paused (the clamp drops a hidden tab's gap)
   }
+  if (!(_simHeld || _genHold || _heldPause())) _cardS += frameTime
   // FEAT-403 (DEC-778): a tutorial stamp's run-up goes on real time, not the sim step — a stamp lands while a held card (Katie's
   // talk at camp) holds the sim, and the old jump landed then too. Only the pause stops it.
   if (!_pauseOpen && !_runEnded && storySystem.isActive() && !storySystem.isEntering()) _stampRun(frameTime)

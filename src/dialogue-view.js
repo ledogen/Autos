@@ -139,7 +139,7 @@ export function _renderDialogue () {
   slideIn?.()
 }
 
-/** FEAT-424 (DEC-860; owner: "print the dialogue skip button somewhere on the card"): the count, and the button that turns the
+/** FEAT-424 (DEC-870; owner: "print the dialogue skip button somewhere on the card"): the count, and the button that turns the
  *  card by the device in use: on the pad A, or B where A is taken (gamepad.js cardButton, pad.cardKey). Also on the HUD poll: a map or a
  *  camp card opened under a live card moves it to B. A card that waits for an action says the action itself. */
 let _more = ''

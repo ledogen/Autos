@@ -194,7 +194,7 @@ ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1
 for (const k of ['tut-gas', 'tut-fuel', 'tut-service', 'tut-tow', 'tut-hungry', 'tut-topup', 'tut-morning', 'tut-calltires', 'tut-snackcamp']) ok(!(k in DLG.TUT) && !mainSrc.includes(k), `DEC-835: ${k} is gone`)
 ok(DLG.TUT['tut-abandon'].every(c => c.live) && /skipped \? _runIntro\(\) : LARRY_CALL\.map\(c => \(\{ \.\.\.c, live: true \}\)\)/.test(mainSrc), "DEC-835: dropping a job and Larry's last call are read on the move")
 ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
-// FEAT-424 (DEC-860): every card prints the button that turns it, and that button turns it: A where A is free, else B; the layouts by the gearbox.
+// FEAT-424 (DEC-870): every card prints the button that turns it, and that button turns it: A where A is free, else B; the layouts by the gearbox.
 { const was = PAD_PARAMS.padLayout, got = {}
   for (const l of Object.keys(PAD_LAYOUTS)) { PAD_PARAMS.padLayout = l; got[l] = [cardButton(false), cardButton(true), cardButton(false, true)].join() }
   PAD_PARAMS.padLayout = was
@@ -363,7 +363,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
       && /if \(dialogueSystem\.waiting\) return/.test(main) && /covered = \(\) => \['offer', 'done'\]\.includes\(missionSystem\?\.state\)/.test(main), 'main.js and the view: not drawn, not started, no key taken') }
   ok(!/'tut-drive'/.test(main) && !('tut-drive' in DLG.TUT), "the pedals card ('tut-drive') is retired")
   ok(!/dialogueSystem\.play\(DLG\.momCall/.test(main) && /_tut\(DLG\.momCall, MOM_CALL\)/.test(main), 'no card on "play": mom\'s call is queued by _firstDrive once rolling')
-  ok(/if \(dialogueSystem\.tickLive\(_playedS\)\) _renderDialogue\(\)/.test(main), 'live cards turn on _playedS (stops when paused)')
+  ok(/if \(dialogueSystem\.tickLive\(_cardS\)\) _renderDialogue\(\)/.test(main) && /\n  if \(!\(_simHeld \|\| _genHold \|\| _heldPause\(\)\)\) _cardS \+= frameTime\n/.test(main), 'live cards turn on _cardS (BUG-342: the pause menu does not stop it)')
   ok(idExists('drive-hint') && /'ignition-hint', 'drive-hint'/.test(main), 'the pedals prompt exists and hides under a window like the key\'s')
   // DEC-804: the cards read on the move are live; Enter (the pad's B) turns one early and no other key does; the pump waits for her $3
   ok(DLG.TUT['tut-vibe'].every(c => c.live) && DLG.TUT['tut-lights'][1].live, 'DEC-804: the hunt\'s vibe cards and the night drive\'s advice are live')
