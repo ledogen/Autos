@@ -1937,6 +1937,7 @@ export class TerrainSystem {
                 if (co) {
                     cs = this._roadSystem._withConnector(cs, co)   // BUG-129: one composition, shared with physics
                 }
+                cs = this._roadSystem._bendFill(cs, nr, co, latDist, rawH, wx, wz)   // BUG-343: as physics does
                 // FEAT-46 POI lay-by bench — the SAME dominance composition _sampleCarveWorld uses, so
                 // mesh == collision on the pullout by construction. latDist gates it out of the road's
                 // own cross-section; with no pads set this is a null check.
