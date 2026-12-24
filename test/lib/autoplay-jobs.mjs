@@ -167,6 +167,21 @@ export function paperPitch (dist, drop, { throwSpeed, dragK }) {
 }
 /** Lane H6 fix 9: brake now for the porch? rem: metres of road left to it, d: metres straight to it, v: m/s (a leg that comes back over itself is near its end long before it is there). */
 export const porchDue = (rem, d, v) => d < 40 && rem <= v * v / 10 + v * 0.3 + 1
+/** Playtest 12: the drive line past a porch (the Driving AI stops short of a line's end): the tour's own next points, up to `maxPts`, but never where it turns back over the line already drawn. A tour that comes back
+ *  past the truck put it on the return pass (routeFacing and the autopilot take the nearest point): seated against the tour three times, "Wrong way", then stuck at that line's end. Under 40 m of road: straight on. */
+export function pastPorch (leg, next, maxPts = 60) {
+  const line = leg.slice(), n0 = leg.length
+  for (const q of next.slice(1, maxPts)) {
+    const a = line.at(-1), dx = q.x - a.x, dz = q.z - a.z
+    if (Math.hypot(dx, dz) < 0.01) continue   // where two segments join the point is held twice
+    if (line.some((p, i) => i < line.length - 1 && Math.hypot(p.x - q.x, p.z - q.z) < 8 && (line[i + 1].x - p.x) * dx + (line[i + 1].z - p.z) * dz < 0)) break
+    line.push(q)
+  }
+  let i = line.length - 2; while (i > 0 && Math.hypot(line.at(-1).x - line[i].x, line.at(-1).z - line[i].z) < 0.01) i--
+  const e = line.at(-1), b = line[i], l = Math.hypot(e.x - b.x, e.z - b.z) || 1, short = Math.max(0, 11 - (line.length - n0))
+  for (let k = 1; k <= Math.min(10, short); k++) line.push({ x: e.x + (e.x - b.x) / l * 4 * k, y: e.y, z: e.z + (e.z - b.z) / l * 4 * k })
+  return line.slice(n0)
+}
 /** Run 4 fix 9: why the job in hand ends now (null = delivered), or undefined while it runs. A destroyed/lost load ("CARGO DESTROYED · park and clean up")
  *  ends it at once: park and abandon, not four minutes of a dead job. `j`: { towed, state, result, mission, onJob, ageMs }. */
 export function jobEndWhy (j) {
@@ -284,7 +299,12 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('autoplay-jobs.m
   }
   const ram = [run1(rd), run1(bend)], okDrive = ram.every(p => p === 2) && vOff > 8 && vOff < 10.5 && vOn < 11.8
   if (!okDrive) console.log('the ram drive:', ram, { vOff, vOn, T1 })
-  const oks = { okDrive, okFirst, okFast, okEnd, okSeat, okGrades, okLast, okRoadside, okPaper, okRule, okMust, okGiver, okRam, okDue }
+  // playtest 12: 60 m to the porch, 35 m on, then back over the same bend 200 m past the truck: the drawn line faces the truck's way at its place (the old 60-point tail did not); a tour that goes on is kept whole
+  const arc = (s0, s1, step = 4) => { const n = Math.ceil(Math.abs(s1 - s0) / step); return Array.from({ length: n + 1 }, (_, k) => { const s = s0 + (s1 - s0) * k / n; return { x: 80 * Math.sin(s / 80), y: 0, z: 80 - 80 * Math.cos(s / 80) } }) }
+  const { routeFacing } = await import('./autoplay-halt.mjs'), pLeg = arc(0, 60), pBack = [...arc(60, 95), ...arc(95, -150)], pOn = arc(60, 200)
+  const at0 = [1, 2, 3, 5, 6, 7, 9, 10, 11].map(s => ({ x: 80 * Math.sin(s / 80), z: 80 - 80 * Math.cos(s / 80), h: Math.atan2(-Math.cos(s / 80), -Math.sin(s / 80)) })), wrongAt = line => at0.filter(p => routeFacing(line, p.x, p.z, p.h).wrong).length
+  const okPast = wrongAt(pLeg.concat(pBack.slice(1, 60))) > 0 && wrongAt(pLeg.concat(pastPorch(pLeg, pBack))) === 0 && pastPorch(pLeg, pOn).length === pOn.length - 1 && pastPorch(pLeg, []).length === 10 && pastPorch(pLeg, arc(60, 0)).length === 10
+  const oks = { okPast, okDrive, okFirst, okFast, okEnd, okSeat, okGrades, okLast, okRoadside, okPaper, okRule, okMust, okGiver, okRam, okDue }
   if (Object.values(oks).some(v => !v)) { console.log('FAIL', oks); process.exit(1) }
   console.log(JSON.stringify({ ...s, rows: s.rows.length })); console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }
