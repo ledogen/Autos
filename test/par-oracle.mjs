@@ -13,7 +13,8 @@
 //
 // Pure node, no THREE, no worldgen: the centerlines here are duck-typed analytic curves, which is
 // the whole point of par.js taking geometry by interface.
-import { computePar, PAR_REF, PAR_SLACK, gradeRun, formatTime, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
+import { careSpeed, fragilePar, computePar, PAR_REF, PAR_SLACK, gradeRun, formatTime, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
+import { roadQuality } from '../src/road-quality.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { headingToFace, facingFromHeading } from '../src/mission.js'
 
@@ -222,6 +223,22 @@ const seg = (centerline, gradeAt = flat, s0 = 0, s1 = centerline.length) => ({ c
   check('the naive atan2(tx,tz) form faces BACKWARDS (regression pin)',
     Math.abs(fN.x - (-1)) < 1e-12 && Math.abs(correct - Math.atan2(-1, -0)) < 1e-12,
     `naive faces (${fN.x.toFixed(2)}, ${fN.z.toFixed(2)})`)
+}
+
+// ── DEC-883: a fragile job's par slows on old asphalt, by the load's own threshold ──────────────
+{
+  const on = (q0, q1, surface) => {   // a flat straight on a 490 m stretch whose quality lies in [q0, q1)
+    let k = 0; while (!(roadQuality(100, `r${k}`, 7) >= q0 && roadQuality(100, `r${k}`, 7) < q1)) k++
+    return [{ ...seg(straight(480), slope(0)), runKey: `r${k}`, ...(surface && { centerline: { ...straight(480), surface } }) }]
+  }
+  const old = on(0, 0.33), fresh = on(0.7, 1), plain = computePar(old).time, f = (segs, g) => fragilePar(segs, 7, g)
+  check('new asphalt costs a fragile job nothing', f(fresh, 1.15) === computePar(fresh).time)
+  check('old asphalt does, and the more delicate the load the more', f(old, 1.15) > f(old, 1.3) && f(old, 1.3) > plain, `${f(old, 1.15).toFixed(1)} / ${f(old, 1.3).toFixed(1)} / ${plain.toFixed(1)} s`)
+  const v = careSpeed(0.1, 1.15) * 3.6
+  check('a very fragile load is safe on old asphalt up to about 43 km/h', Math.abs(v - 43) < 2, v.toFixed(1))
+  check('gravel and dirt have no potholes, so they set no limit', careSpeed(0, 1.15, true) === Infinity)
+  let last = 0; const rising = Array.from({ length: 101 }, (_, i) => careSpeed(i / 100, 1.2)).every(x => { const up = x >= last - 1e-9; last = x; return up })
+  check('a better road is never slower', rising)
 }
 
 // ── report ──────────────────────────────────────────────────────────────────────────────────────

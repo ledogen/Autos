@@ -14,7 +14,7 @@
  *
  * Pure math: no THREE, no DOM, no globals. Consumers pass duck-typed geometry
  * (`curvatureAt(s)`, `tangentAt(s)`, `length`) plus a `gradeAt(s)` elevation callback, so this
- * imports nothing and runs headlessly like tire.js.
+ * runs headlessly like tire.js; it imports only the road's own condition (road-quality.js, DEC-883).
  *
  * DESIGN.md ("Where missions and POIs live", RATIFIED 2026-07-20): mission endpoints and POIs
  * are arbitrary (runKey, arcS) points on an edge, never snapped to graph nodes. So the unit of
@@ -22,6 +22,9 @@
  * last partial. The speed profile is solved across the WHOLE chain, not per-segment, or a fast
  * approach into a slow corner one edge later would price as free.
  */
+import { roadQuality } from './road-quality.js'
+import { NEW_ABOVE } from '../data/road-surface.js'
+
 /**
  * Fixed reference vehicle (SM-INV-2). A competent driver in a competent truck — deliberately
  * NOT the Ranger, and deliberately not tied to it: these are design knobs for the payout curve.
@@ -199,10 +202,10 @@ const EPS = 1e-9
  * same curvature/grade profile par actually priced, rather than a re-derivation that could drift.
  * Returns parallel arrays: `d` (3D distance traveled to sample i), `kappa` (|1/m|),
  * `sinT`/`cosT` (grade), `mu` (the surface's share of the reference's grip, FEAT-423: 1 on any asphalt), plus `caps` for
- * junction speed caps at segment joins.
+ * junction speed caps at segment joins, and `cap` (m/s), `capAt(segment, s)` at every sample (DEC-883), or no limit.
  */
-export function sampleRoute(segments) {
-    const d = [], kappa = [], sinT = [], cosT = [], mu = []
+export function sampleRoute(segments, capAt = null) {
+    const d = [], kappa = [], sinT = [], cosT = [], mu = [], cap = []
     const caps = []            // { i, v } hard speed caps injected at segment joins
     let stops = 0              // segment ends the driver must pull up at (FEAT-61)
     let dist = 0
@@ -244,6 +247,7 @@ export function sampleRoute(segments) {
             // The join sample is shared: skip the duplicate at i===0 of later segments.
             if (i === 0 && d.length > 0) continue
             d.push(dist); kappa.push(k); sinT.push(Math.sin(theta)); cosT.push(Math.cos(theta)); mu.push(grip)
+            cap.push(capAt ? capAt(segments[seg], s) : Infinity)
         }
         // FEAT-61: a WAYPOINT, not a corner. The paper route's stops are places the driver comes to
         // rest and sets off again — so the envelope is pinned to ZERO here (see the cap loop in
@@ -259,7 +263,7 @@ export function sampleRoute(segments) {
 
         prevTangent = (() => { const t = centerline.tangentAt(s1); return { x: t.x * dir, z: t.z * dir } })()
     }
-    return { d, kappa, sinT, cosT, mu, caps, stops }
+    return { d, kappa, sinT, cosT, mu, cap, caps, stops }
 }
 
 function clamp(s, len) { return s < 0 ? 0 : (s > len ? len : s) }
@@ -305,10 +309,11 @@ export function routeDistance(segments, memo = null) {
  *
  * @param {ParSegment[]} segments — the route, in travel order
  * @param {object} [ref] — PAR_REF override (tests / tuning only)
+ * @param {(segment:ParSegment, s:number)=>number} [capAt] — a speed limit at arc s, m/s (fragilePar's)
  * @returns {{ time:number, distance:number, speeds:Float64Array, dist:Float64Array }}
  */
-export function computePar(segments, ref = PAR_REF) {
-    const { d, kappa, sinT, cosT, mu, caps, stops } = sampleRoute(segments || [])
+export function computePar(segments, ref = PAR_REF, capAt = null) {
+    const { d, kappa, sinT, cosT, mu, cap, caps, stops } = sampleRoute(segments || [], capAt)
     const n = d.length
     if (n < 2) return { time: 0, distance: 0, speeds: new Float64Array(0), dist: new Float64Array(0) }
 
@@ -325,7 +330,7 @@ export function computePar(segments, ref = PAR_REF) {
     for (let i = 0; i < n; i++) {
         const kap = kappa[i]
         const vCorner = kap < EPS ? Infinity : Math.sqrt((gmu * mu[i] * cosT[i]) / kap)
-        v[i] = Math.max(ref.vMin, Math.min(vCeil, vCorner))
+        v[i] = Math.max(ref.vMin, Math.min(vCeil, vCorner, cap[i]))
     }
     // Junction caps sit on top of the envelope.
     //
@@ -390,6 +395,35 @@ export function computePar(segments, ref = PAR_REF) {
     // the GPS/par debug views read), not the standard.
     return { time: time * PAR_SLACK, distance: d[n - 1], speeds: v, dist: Float64Array.from(d), stops: stops || 0 }
 }
+
+/**
+ * DEC-883 (owner, 2026-12-24): a fragile job's par slows for a road that would hurt the load. The hardest jolt [g] a strapped load
+ * feels in a kilometer at ROUGH_V [m/s], in a REFERENCE truck: a stock Ranger with springs and dampers at 70 %, what a run starts
+ * on, holding its lane. Fixed like PAR_REF, never the player's truck (SM-INV-2).
+ *   WAVE_G  the waviness every road has (road-carve.js potholeNoise), at quality 0; it goes as 1 - quality, and so does the jolt.
+ *   HOLE_G  old asphalt with its potholes: a hole is as deep on a middling road as on the worst, only rarer.
+ * Measured on the real physics; test/fragile-cargo.mjs drives a wavy road again and fails if the truck or the road drifts.
+ */
+export const ROUGH_V = [0, 6, 9, 11, 13, 15, 18, 22, 27]
+export const WAVE_G = [0, 0.21, 0.37, 0.51, 0.63, 0.73, 0.82, 0.87, 1.0]
+const HOLE_G = [0, 0.92, 1.01, 1.05, 1.28, 1.41, 1.83, 1.87, 2.14]
+const OLD_BELOW = 0.33   // = asphaltOf's `old`: full of holes from here down, none left at NEW_ABOVE
+
+/** The speed [m/s] at which a road of `quality` 0..1 starts to hurt a load that takes `floorG` (Infinity: never, on the table). */
+export function careSpeed (quality, floorG, loose = false) {
+    const holes = loose ? 0 : Math.max(0, Math.min(1, (NEW_ABOVE - quality) / (NEW_ABOVE - OLD_BELOW)))
+    let g0 = 0
+    for (let i = 1; i < ROUGH_V.length; i++) {
+        const wave = WAVE_G[i] * (1 - quality), g = wave + (Math.max(wave, HOLE_G[i]) - wave) * holes
+        if (g >= floorG) return ROUGH_V[i - 1] + (ROUGH_V[i] - ROUGH_V[i - 1]) * (floorG - g0) / (g - g0)
+        g0 = g
+    }
+    return Infinity
+}
+
+/** A fragile job's par over its priced route: the reference drives each stretch no faster than its load can take there. */
+export const fragilePar = (segments, worldSeed, floorG) =>
+    computePar(segments, PAR_REF, (seg, s) => careSpeed(roadQuality(s, seg.runKey, worldSeed), floorG, !!seg.centerline.surface)).time
 
 /**
  * Longitudinal grip still available at speed `vv` on a corner of curvature `kap`.

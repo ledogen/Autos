@@ -102,6 +102,7 @@ A hole costs damper wear (0.006 % at 60 km/h, 0.018 % at 90) and pops nothing, a
 - 2026-12-23, agent `[DEFAULT]`: 60 % of the loose roads are gravel, 40 % dirt; a loose road is a dashed line on the map; a junction
   pad is paved unless every road on it is loose; par prices gravel and dirt but not the asphalt's age (new or old asphalt is the
   same par).
+- DEC-880, DEC-881, DEC-882, DEC-883 (2026-12-24): gravel's grip, its edge, its look, and fragile par on old asphalt.
 
 ## Open questions
 None for the owner. Known approximations, for whoever touches this next:
@@ -136,3 +137,7 @@ DEC-838 · FEAT-106 (potholes, slice 6) · FEAT-38 (dirt grip, which slice 3 ans
 - 2026-12-23: potholes built (lane PH), gate `potholes`. No hole on the tutorial's drives, story roads, pads, bores, stream
   crossings, gravel or dirt. Nobody has driven them.
 - 2026-12-23: a hole's floor is its darkest part, its wall lighter, its rim more ragged; paint, tar lines and patches stop at the rim.
+- 2026-12-24: gravel grips like dirt and a worn tire loses less on a loose road (DEC-880). A loose road's edge rolls off into the
+  verge, mesh and tires alike (DEC-881, gate `road-surface`). Gravel wears the driveways' rock maps, ruts kept (DEC-882); pictures:
+  `tools/chrome-slot.sh node test/gravel-shots.mjs --out=<dir>`. A fragile job's par slows on old asphalt (DEC-883, gates
+  `par-oracle` and `fragile-cargo`). Lane GV. Nobody has driven any of it.

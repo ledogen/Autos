@@ -141,7 +141,7 @@ import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
 import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip, _doorRow } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
-import { formatTime, amountGrade, gradeRun, rankBand } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
+import { formatTime, amountGrade, gradeRun, rankBand, fragilePar } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
@@ -6612,6 +6612,7 @@ function _planOne (o, exclude) {
     // The contract's board-side terms ride on the mission: which offer it is (complete/cancel),
     // the bonus it carries, and its cash multiplier (a bonus offer pays BONUS_PAY_MULT of the line).
     m.offerId = o.id
+    if (s.fragile) m.par = fragilePar(m.segments, worldSeed, s.fragile.shockFloorG)   // DEC-883: before the freight stretch below
     m.line = s.line ?? null   // FEAT-103: a requisition line — settles as a line, never pays
     // FEAT-114: a haul's spec pays PER PIECE; the plan assumes the whole stock until the picker
     // sets the real count at accept (bundles + payMult are rewritten there).
