@@ -2,7 +2,7 @@
 // The people moving, as strips of frames, drawn by a close camera of the script's own beside the game's: on the tutorial seed
 // the manager under the firing, Mom hailing, idle, her wave as the truck parks and as it leaves, her cards' poses, Larry's cards
 // and Katie by the fire. Then the cost: µs per person per frame, and at the busiest place the draw calls and frame time with
-// the people moving and still, alternating. Console errors go to <out>/console.txt and fail the run.
+// the people moving and still, alternating. --only=arrival stops after her wave. Console errors go to <out>/console.txt and fail the run.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true })
 const v = await startVite(ROOT)
 const { cleanup } = launchChrome('about:blank', { port: CDP, windowSize: '1600,900', extraArgs: ['--disable-audio-output'] })
 const client = await connect({ port: CDP }), ctl = pageCtl(client), { js, tap } = ctl
-const errors = []
+const errors = [], only = arg('only', ''), DONE = {}
 client.on('Runtime.consoleAPICalled', p => { if (p.type === 'error') errors.push(p.args.map(a => a.value ?? a.description).join(' ')) })
 client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text))
 const shot = async (name) => { await screenshot(client, join(out, `${name}.png`)); console.log(`wrote ${name}.png`) }
@@ -69,13 +69,15 @@ try {
   await until(() => js('window.__tutorial().phase === "day"'), 60000); await sleep(2500)
   await strip('02-manager-idle', at('foodVendor'), { every: 1000 })
 
+  await closeDialogues(ctl)
   await seat(poi('momsHouse'), 20); await sleep(3000); await unpark()   // short of her spot: she hails
   await strip('03-mom-hails', at('momsHouse'), { every: 700 })
   // Rolled in from there and braked in her spot, as a player arrives (a teleport into the spot lands parked, and is waved at then).
-  await strip('04-mom-wave-arrival', at('momsHouse'), { n: 14, every: 400, during: async () => { await js(`(async () => { const s = window.__towSeat(${poi('momsHouse')}), v = window.__vs
+  await strip('04-mom-wave-arrival', at('momsHouse'), { n: 10, every: 550, during: async () => { await js(`(async () => { const s = window.__towSeat(${poi('momsHouse')}), v = window.__vs
     for (let i = 0; i < 100; i++) { const dx = s.x - v.position.x, dz = s.z - v.position.z, d = Math.hypot(dx, dz); if (d < 1) break
       v.velocity.set(dx / d * 8, v.velocity.y, dz / d * 8); await new Promise(r => setTimeout(r, 50)) }
     v.velocity.set(0, 0, 0) })()`); await tap(' '); console.log('parked:', await js('!!window.__vs.parked')) } }); await shot('04-mom-game')
+  if (only === 'arrival') throw DONE
   await closeDialogues(ctl); await sleep(500)
   await strip('05-mom-idle', at('momsHouse'), { n: 10 }); await strip('05-mom-idle-side', at('momsHouse'), { n: 4, side: -1.3, every: 1000 })
   const turn = async () => { await sleep(900); await tap('Enter'); await sleep(150); await tap('Enter') }   // the words whole, then the next card
@@ -123,7 +125,7 @@ try {
     calls.sort((a, b) => a - b); gaps.sort((a, b) => a - b)
     return { moving: n / 240, usEach: n ? +(ms / n * 1000).toFixed(1) : 0, calls: calls[120], msMedian: +gaps[120].toFixed(2), ms99: +gaps[237].toFixed(2) } })()`)
   for (let i = 0; i < 3; i++) for (const on of [false, true]) console.log(on ? 'moving' : 'still ', JSON.stringify(await sample(on)))
-} finally {
+} catch (e) { if (e !== DONE) { errors.push(e.stack); console.log(e.stack) } } finally {
   writeFileSync(join(out, 'console.txt'), errors.join('\n')); console.log(`${errors.length} console errors`)
   cleanup(); try { v.proc.kill() } catch {}
   process.exitCode = errors.length ? 1 : 0
