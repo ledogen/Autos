@@ -53,6 +53,7 @@ const _ZERO_JC = { frac: 0, widen: 0 }
 // and this is carve-time only (zero routing effect), so it has no business forcing that.
 // (Same rationale as KINK_MAX in road-mesh.js.)
 const BLEND_REACH_MULT = 10.0
+const JN_ARC_FADE = 20.0   // m
 // Ruled inter-leg blend (_carveDirtY): BARYCENTRIC weights w_i = taper_i · ∏_{j≠i} soft(gap_j), where
 // gap = distance to the leg's nearest centerline point − halfWidth. This is the LINEAR ruled
 // interpolation between the legs (constant-slope banked gore, no local steepening — an exp/inverse-distance
@@ -8698,9 +8699,9 @@ export class RoadSystem {
      * clamped segment projection _projectOntoRun uses), with its PROMINENCE, how far the distance rises between it and
      * the neighboring minimum (Infinity where there is none within the scanned stretch). `cand` (a PERF-25 cell
      * candidate) limits the scan to its segment ranges (anything outside them is beyond the cell's gate); null scans
-     * the whole run. Minima farther than maxD, or clamped past the run's ends (the ends logic owns those), are
-     * dropped. Each comes back shaped like a _projectOntoRun result (fx,fz,tx,tz,arcS,signedLat,d2,offEnd,sCL) plus
-     * d, prom and cum.
+     * the whole run. Minima farther than maxD are dropped. Each comes back shaped like a _projectOntoRun result
+     * (fx,fz,tx,tz,arcS,signedLat,d2,offEnd,sCL) plus d, prom and cum; offEnd: clamped at the run's first or last vertex
+     * (BUG-343: a pass that slides off the end of its run is still that pass, not one that vanished).
      */
     _runPassMinima(netEntry, cand, wx, wz, maxD, skipCum = -1) {
         const pts = netEntry.points, N = pts ? pts.length : 0
@@ -8733,7 +8734,7 @@ export class RoadSystem {
             else if (D[k] > peak || peak === -Infinity) peak = D[k]
             const left = contig ? D[k - 1] : Infinity
             const right = k + 1 < n && (ranged ? si[k + 1] === i + 1 : true) ? D[k + 1] : Infinity
-            const isMin = left >= D[k] && right > D[k] && D[k] <= maxD && !((i === 0 && T[k] === 0) || (i === N - 2 && T[k] === 1))
+            const isMin = left >= D[k] && right > D[k] && D[k] <= maxD
             if (!isMin) { if (D[k] > peak) peak = D[k]; continue }
             // close the previous minimum's after-peak, open this one's before-peak
             if (prevMin >= 0) out[out.length - 1].prom = Math.min(out[out.length - 1].prom, peak - out[out.length - 1].d)
@@ -8756,7 +8757,7 @@ export class RoadSystem {
             const fx = q.ax + q.t * q.ex, fz = q.az + q.t * q.ez, tx = q.ex / q.len, tz = q.ez / q.len
             const sCL = clArc && q.i + 1 < clArc.length ? clArc[q.i] + (clArc[q.i + 1] - clArc[q.i]) * q.t : q.cumT
             res.push({ fx, fz, tx, tz, arcS: q.cumT - arcOrigin, signedLat: (wx - fx) * tz - (wz - fz) * tx,
-                       d2: q.d * q.d, offEnd: false, sCL, d: q.d, prom: q.prom, cum: q.cumT })
+                       d2: q.d * q.d, offEnd: (q.i === 0 && q.t === 0) || (q.i === N - 2 && q.t === 1), sCL, d: q.d, prom: q.prom, cum: q.cumT })
         }
         return res
     }
@@ -9468,27 +9469,28 @@ export class RoadSystem {
                 ? { runKey, arcS: f.arcS, lat: (wx - f.fx) * f.tz - (wz - f.fz) * f.tx, x0: wx, z0: wz, tx: f.tx, tz: f.tz, k: f.k ?? 0, end: null }
                 : { runKey, arcS: q.arcS, lat: q.signedLat, x0: wx, z0: wz, tx: q.tx, tz: q.tz, end: end ? { x: q.fx, z: q.fz } : null }
         }
-        // BUG-130: EVERY other pass of the winner's own run (each other local minimum of its distance), not one
-        // projection outside a ±RIVAL_ARC_SEP arc window. The window hid a switchback's other arm (38.8 m of arc
-        // apart: a 9.4 m step where the resolver flipped) and showed a far one abruptly. Each rival is faded IN
-        // (rv.m): by distance before footHW, and a self pass by its prominence, so none is gained or lost as a step.
-        if (ce && !bestPr.offEnd) {
-            const cc = cands ? cands.byKey.get(bestRunKey) : null
-            const bestCum = bestPr.arcS + (ce.arcOrigin ?? 0), dW = Math.sqrt(bestPr.d2)
-            for (const q of this._runPassMinima(ce, cc, wx, wz, footHW, bestCum)) {   // every pass but the winner's
-                const m = _rivalSmooth((footHW - q.d) / RIVAL_FADE_D)
-                    * Math.max(_rivalSmooth(q.prom / RIVAL_PROM_M), _rivalSmooth(1 - (q.d - dW) / RIVAL_TIE_M) * _rivalSmooth(q.prom / TIE_PROM_M))
-                if (m > 0) { const rv = rivalOf(bestRunKey, q, false); rv.m = m; rivals.push(rv) }
+        // Each run in reach gives its nearest pass (inter / ends) and, BUG-130, EVERY other pass of its own (each other local
+        // minimum of its distance), faded IN (rv.m) by distance before footHW and, one that is not its run's nearest, by its
+        // prominence or its tie with that nearest, so none is gained or lost as a step.
+        // BUG-343: of every run, not of the winner's alone. A road that comes back past a junction it ends at has two passes
+        // there; listed only while its run won, the higher one's bank went out as a wall where a neighbor took over (5.7 m
+        // in 5 cm at 2148063619 (-1607.9, 1288.0)), and again where the run's own nearest pass flipped to its end.
+        const passes = (c, end) => {
+            const e = this._network.get(c.runKey), dN = Math.sqrt(c.pr.d2)
+            if (c.pr !== bestPr) {
+                const m = _rivalSmooth((footHW - (end ? dN : Math.abs(c.pr.signedLat))) / RIVAL_FADE_D)
+                if (m > 0) { const rv = rivalOf(c.runKey, c.pr, end); rv.m = m; rivals.push(rv) }
+            }
+            for (const p of this._runPassMinima(e, cands ? cands.byKey.get(c.runKey) : null, wx, wz, footHW, c.pr.arcS + (e.arcOrigin ?? 0))) {
+                const m = _rivalSmooth((footHW - p.d) / RIVAL_FADE_D)
+                    * Math.max(_rivalSmooth(p.prom / RIVAL_PROM_M), _rivalSmooth(1 - (p.d - dN) / RIVAL_TIE_M) * _rivalSmooth(p.prom / TIE_PROM_M))
+                if (!(m > 0)) continue
+                const q = this._reframeEnd(e, p, wx, wz), rv = rivalOf(c.runKey, q, q.offEnd)
+                rv.m = m; rivals.push(rv)
             }
         }
-        for (const c of inter) if (c.pr !== bestPr) {
-            const m = _rivalSmooth((footHW - Math.abs(c.pr.signedLat)) / RIVAL_FADE_D)
-            if (m > 0) { const rv = rivalOf(c.runKey, c.pr, false); rv.m = m; rivals.push(rv) }
-        }
-        for (const c of ends) if (c.pr !== bestPr) {
-            const m = _rivalSmooth((footHW - Math.sqrt(c.pr.d2)) / RIVAL_FADE_D)
-            if (m > 0) { const rv = rivalOf(c.runKey, c.pr, true); rv.m = m; rivals.push(rv) }
-        }
+        for (const c of inter) passes(c, false)
+        for (const c of ends) passes(c, true)
 
         // PERF-42 SOLO: no other carve field reaches the disc HINT_REACH_M round here — no rival, no other run or run end
         // that could fade in (distance moves at most as far as the point does), the winner's toe beyond the disc. A
@@ -10284,7 +10286,7 @@ export class RoadSystem {
                 // diverged past co-dominance, so blendGrade ≈ single already — no crease is re-exposed.
                 const radial = Math.hypot(wx - jc.node.pos.x, wz - jc.node.pos.z)
                 const fu = Math.min(1, Math.max(0, (radial - JN_FADE_IN) / (JN_FADE_OUT - JN_FADE_IN)))
-                let fade = 1 - fu * fu * (3 - 2 * fu)                     // 1 at the node → 0 past FADE_OUT
+                let fade = (1 - fu * fu * (3 - 2 * fu)) * jc.reach        // 1 at the node → 0 past FADE_OUT, or at the arc reach
                 // A promoted T's THROUGH road is never re-shaped by its side road (owner ruling
                 // 2026-10-04): on its own pavement the blend is off, easing back in across 2 m of
                 // shoulder. Inside the pad _nodeSurfaceTop reads the through deck directly
@@ -10352,11 +10354,14 @@ export class RoadSystem {
         }
         if (!near || minAlong >= Rb) return _ZERO_JC
         const frac = minAlong < R ? 1 - minAlong / R : 0        // crown/camber ease + widen (core reach R)
+        // BUG-343: the blend eases out over the last JN_ARC_FADE m of that reach. The radial fade ends it on a leg that
+        // leaves; on one that loops back past its node it was still whole at the reach, and stopped there as a wall.
+        const af = Math.min(1, (Rb - minAlong) / JN_ARC_FADE)
         // node ref lets _carveDirtY enumerate the sibling legs for the ruled inter-leg grade blend. The blend
         // WEIGHT is per-leg LATERAL (gap to each leg's asphalt), not this arc distance — a lateral weight is
         // symmetric for both legs at their shared Voronoi boundary and so welds exactly to each ribbon, which
         // an arc-distance weight (different arc-along per leg) can't.
-        return { frac, widen: frac * R, node: near.node, through: !!near.through }
+        return { frac, widen: frac * R, node: near.node, through: !!near.through, reach: af * af * (3 - 2 * af) }
     }
 
     // QUAL-10: how far the swept ribbons are cut back from a junction node (meters) to clear room for the
