@@ -1169,7 +1169,7 @@ const PT_PAGE = () => String.raw`(async () => {
   if (RL) { const e0 = RL.event; RL.event = function (type, data) { if (['crash', 'puncture', 'tire', 'lifeLost', 'tow'].includes(type)) pt.dmg.push(type); return e0.call(this, type, data) } }
   const CTRL = 'button, input, [data-act], [data-tab], .ml-row, .sv-line, .inv-slot, .ds-part, .ds-row, .hud-icon, .ds-pbtn'
   const SCREENS = ['inv-screen', 'dmg-screen', 'svc-screen', 'camp-panel', 'mission-panel', 'paper-panel', 'recovery-card', 'pause-menu']
-  const TOASTS = ['ignition-hint', 'reset-countdown', 'machine-word', 'stranded-hint', 'hint-toast']
+  const TOASTS = ['ignition-hint', 'reset-countdown', 'machine-word', 'stranded-hint', 'hint-toast', 'say-toast']
   // 12-20: a control another LAYER covers (a screen, a card, the map) is not clickable (run 5: the camp card's "inventory" under
   // the open inventory, re-clicked for 9 min, shutting it each time); one in its own layer is (a row scrolled out of its list).
   const LAYERS = '#' + [...SCREENS, 'map-window', 'dialogue-panel'].join(', #')
