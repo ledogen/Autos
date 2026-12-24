@@ -189,7 +189,7 @@ const strayCheck = async (what) => {
   check(g.start < 20 && g.end < 30, `the re-planned line ${what} does not run from the truck to the same door: ${JSON.stringify(g)}`)
 }
 // FEAT-170: every new run opens on the firing; holding M a second (the prompt says so) skips it. FEAT-184 (owner,
-// 2026-11-14, DEC-152, DEC-159, DEC-299): it lands outside the burger joint at 07:00 on day 0, free will (no job in hand). Wall-clock:
+// 2026-11-14, DEC-152, DEC-159, DEC-299): DEC-874: it lands parked at mom's at 07:00 on day 1, where a played tutorial ends, free will (no job in hand). Wall-clock:
 // the hold is a real-time timer, not sim time.
 const skipDone = () => js('window.__tutorial().phase === "free" && window.__mission().state === "idle" && window.__day().clockH() > 6.9')
 const skipPeek = () => js('JSON.stringify({ tut: window.__tutorial(), ms: window.__mission().state, h: window.__day().clockH() })')
@@ -209,13 +209,13 @@ const skipOpening = async (confirm = false) => {
   }
   check(await until(skipDone, 8000), `holding M did not skip the tutorial: ${await skipPeek()}`)
 }
-// FEAT-184 (DEC-148: no setting, no "always skip"): every new run opens on the firing; skip it and read the manager's
-// check, Larry's call and the intro off.
+// FEAT-184 (DEC-148: no setting, no "always skip"): every new run opens on the firing; skip it and read mom's two
+// cards, Katie's call and Larry's off.
 const skipAndReadLarry = async () => {
   await skipOpening()
   const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
-  check(await until(dlg, 3000), "no manager's check on a run that skips the tutorial")
-  check(/last check/.test(await js('document.getElementById("dialogue-panel").textContent')), "the manager's check is not the first card on a skipped run")
+  check(await until(dlg, 3000), "no card from mom on a run that skips the tutorial")
+  check(/slept on it/.test(await js('document.getElementById("dialogue-panel").textContent')), "mom's line is not the first card on a skipped run (DEC-874)")
   for (let i = 0; i < 24 && (await dlg() || await until(dlg, 600)); i++) { await tap('Enter'); await sleep(250) }
   check(!await dlg(), "the skip's cards did not close after 24 presses")
 }
@@ -626,24 +626,24 @@ const STEPS = [
     // Live = the loading stage is down, the run HUD is up and the region has POIs (__story is ?prof-only).
     const live = 'getComputedStyle(document.getElementById("run-hud")).display !== "none" && !document.body.classList.contains("stage-on") && window.__map2d()._getPois().length > 0'
     check(await until(() => js(live), 45000, 250), 'story never went live (45 s × load): no run HUD / POIs, or the load stage stayed up')
-    // FEAT-184 (DEC-152, DEC-155, DEC-159, DEC-299): the skip lands outside the burger joint at 07:00 on day 0, 24 h after the
-    // firing, no job in hand — then the manager's last check, Larry's call, then his intro (R-11).
+    // FEAT-184 (DEC-152, DEC-155, DEC-159, DEC-299): the skip lands at 07:00 on day 1, 24 h after the
+    // firing, no job in hand, parked at mom's where a played one ends (DEC-874) — then her two cards, Katie's call and Larry's (R-11).
     await skipOpening(true)
     check(await js('window.__settings.playedBefore') === true, 'skipping did not mark this browser as played before (FEAT-184)')
     const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
-    const a = await js(`(() => { const q = window.__poi().list().find(q => q.type === 'foodVendor'), v = window.__vs.position
-      return { d: Math.hypot(v.x - q.x, v.z - q.z), h: window.__day().clockH() } })()`)
+    const a = await js(`(() => { const q = window.__poi().list().find(q => q.type === 'momsHouse'), v = window.__vs.position
+      return { d: Math.hypot(v.x - q.x, v.z - q.z), h: window.__day().clockH(), parked: window.__vs.parked } })()`)
     // BUG-135: on the road in front of it (25 m) — never on its pad.
-    check(a.d < 25 && Math.abs(a.h - 7) < 0.1, `the skip is not at the burger joint at 07:00 on day 1: ${JSON.stringify(a)}`)
+    check(a.d < 25 && Math.abs(a.h - 7) < 0.1 && a.parked, `the skip is not parked at mom's at 07:00 on day 1: ${JSON.stringify(a)}`)
     // FEAT-173: fed from the run's start, with mom's three lunches.
     const food = await js('({ fed: window.__day().snapshot().fedUntilH - window.__day().clockH(), lunch: window.__inv.list().find(e => e.id === "packedLunch")?.n ?? 0 })')
     // BUG-289: the lunches come once, at the opening's end (after the clock's jump to free will), so none is held here to rot.
     check(food.fed > 0 && food.lunch === 0, `the skip is not fed, or holds lunches before the opening ends (FEAT-173, BUG-289): ${JSON.stringify(food)}`)
     check(await js('getComputedStyle(document.getElementById("skip-hint")).display === "none"'), 'the skip prompt outlived the skip')
-    check(await until(dlg, 3000), 'no card after the skip (FEAT-184: the last check, then Larry)')
+    check(await until(dlg, 3000), 'no card after the skip (DEC-874: mom, then the calls)')
     const dlgText = () => js('document.getElementById("dialogue-panel").textContent')
-    check(/last check/.test(await dlgText()), "the manager's last check is not the first card")
-    for (let i = 0; i < 8 && /last check|Ring ring ring/.test(await dlgText()); i++) { await tap('Enter'); await sleep(100) }   // DEC-354: Larry's call rings first
+    check(/slept on it/.test(await dlgText()), "mom's bridging line is not the first card")
+    for (let i = 0; i < 8 && /slept on it|last paycheck|Ring ring ring/.test(await dlgText()); i++) { await tap('Enter'); await sleep(100) }   // DEC-354: Larry's call rings first
     // The owner's word stream (feat120-blip): a card fills a word at a time (the intro's 33 words take ~2.6 s);
     // a press fills it in place, the next turns it.
     const shown = () => js('[...document.querySelectorAll("#dlg-text span")].filter(w => !w.children.length && w.style.visibility !== "hidden").length')
@@ -666,7 +666,7 @@ const STEPS = [
     await crank()
     if (await js('window.__vs.parked')) await tap(' ')
     const c0 = await car(); await hold('w', 5); const c1 = await car(), off = Math.hypot(c1.x - c0.x, c1.z - c0.z)
-    check(off > 10, `the truck did not drive off from Larry's: ${off.toFixed(1)} m in 5 s of throttle`)
+    check(off > 10, `the truck did not drive off from mom's: ${off.toFixed(1)} m in 5 s of throttle`)
     // BUG-205 follow-up: READOUT_SHOT=1 shoots the top readout with its longest realistic multi-drop line (the format
     // _renderMissionUI writes), the rank tile up, at both UI sizes, into wip/bugs-gfc/.
     if (process.env.READOUT_SHOT) {
@@ -3882,7 +3882,7 @@ const STEPS = [
       const before = await opened()
       // a played tutorial asks once more (DEC-148): two holds
       for (let i = 0; i < 2 && await js('window.__tutorial().phase !== "free"'); i++) { await key('m', true); await sleep(1300); await key('m', false); await sleep(300) }
-      check(await until(() => js('/last check/.test(document.getElementById("dialogue-panel").textContent)'), 8000), `${name}: the skip did not reach the manager's check: ${JSON.stringify(await js('window.__tutorial()'))}`)
+      check(await until(() => js('/slept on it/.test(document.getElementById("dialogue-panel").textContent)'), 8000), `${name}: the skip did not reach mom's line: ${JSON.stringify(await js('window.__tutorial()'))}`)
       const got = { money: await js('window.__econ.money'), gal: +(await js('window.__vs.fuel.gal')).toFixed(3) }
       await readCards()
       await sleep(3000)   // past a settled pump's 2.5 s receipt
@@ -4110,8 +4110,8 @@ const STEPS = [
       await js('__fp.b[1] = 0'); await frames(4, 200)
       return r
     }
-    // FEAT-184: the skip lands outside the run's own joint — the manager's check, then Larry's call, and A reads them off.
-    check(await until(dlg, 5000), 'no manager\'s check after the View skip')
+    // FEAT-184: the skip lands at the run's own mom's (DEC-874) — her two cards, then the calls, and A reads them off.
+    check(await until(dlg, 5000), 'no card from mom after the View skip')
     await readCards()
     // The inventory through the B menu (its first entry), parked on an open road — at a POI, mom's door included, its
     // card or pump owns the brake and the park zone's icons are off the menu by design. The quick-slot numbers are
