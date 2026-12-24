@@ -227,6 +227,9 @@ export class Puppet {
   /** Wave once (a wave already going on is let finish). */
   wave () { if (this.waveT < 0) this.waveT = 0 }
 
+  /** Mid-wave or mid-blend: whoever stops updating them now leaves an arm in the air. */
+  get busy () { return this.waveT >= 0 || this.k < 1 }
+
   /** Come into view already waving: a person who hails is the arm-up model from far off. */
   armUp () {
     for (let n = 0; n < 4; n++) this.from[n].copy(this.now[n].copy(this.turns.wave[n]))

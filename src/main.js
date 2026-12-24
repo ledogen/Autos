@@ -4373,7 +4373,7 @@ function _moveFigures (dt) {
       if (!near && f !== _hostSeen) f.met = false
     }
     if (f.wave) { f.wave.visible = f.hail && !near; f.stand.visible = !f.wave.visible }
-    if (!near || f.q?.hidden || !_figFrustum.intersectsSphere(_figBall.set(f.at, 1.4))) continue
+    if (!near || f.q?.hidden || (!f.pup.busy && !_figFrustum.intersectsSphere(_figBall.set(f.at, 1.4)))) continue   // a wave is finished out of view too
     f.pup.hailing = f.hail
     const watch = f.speaks || f.pup.waveT >= 0 || (moving && Math.hypot(f.at.x - vehicleState.position.x, f.at.z - vehicleState.position.z) < FIGURE_WATCH_M)
     f.pup.lookAt(watch ? _figureYawTo(f) : null)
