@@ -20,7 +20,7 @@ client.on('Runtime.exceptionThrown', p => errors.push(p.exceptionDetails?.except
 const look = (c, t) => js(`window.__view(${c.join()}, ${Math.atan2(c[0] - t[0], c[2] - t[2])}, ${Math.atan2(t[1] - c[1], Math.hypot(t[0] - c[0], t[2] - c[2]))})`)
 try {
   await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false })
-  await goLive(client, ctl, { port: vite.port, seed: SEED, query: '&nodl=1' }).catch(e => { if (!/audio clock/.test(e.message)) throw e })   // silent here
+  await goLive(client, ctl, { port: vite.port, seed: SEED }).catch(e => { if (!/audio clock/.test(e.message)) throw e })   // silent here
   await skipOpening(ctl)
   const spots = await js(`(() => {
     const r = window.__roadSys(), hw = r._params.roadHalfWidth, out = {}

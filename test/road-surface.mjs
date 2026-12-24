@@ -41,6 +41,7 @@ function edges ({ seed, road }, marked, at) {
     const i = Math.floor(x / D), j = Math.floor(z / D), u = x / D - i, v = z / D - j, a = dirt(i * D, j * D), b = dirt(i * D, (j + 1) * D), c = dirt((i + 1) * D, (j + 1) * D), e = dirt((i + 1) * D, j * D)
     return u + v <= 1 ? a + (e - a) * u + (b - a) * v : c + (b - c) * (1 - u) + (e - c) * (1 - v)
   }
+  const mouths = (key) => (road._junctionCarveArcs?.get(key) ?? []).flatMap(q => [-1, 1].map(d => q.arc + d * (q.mouth ?? q.cutback ?? road.junctionCutbackDist())))
   const COLS = 9, W = COLS + 2, gap = [], lip = [], off = []
   let whole = 0, ends = 0, worst = 0, worstAt = ''
   for (const { g, key, cs } of got) {
@@ -48,11 +49,12 @@ function edges ({ seed, road }, marked, at) {
     for (let i = 0; i < n; i++) for (let j = 0; j < COLS; j++) {
       const v = i * W + j, x = p[3 * v], y = p[3 * v + 1], z = p[3 * v + 2], lat = m[4 * v] * cs, arc = m[4 * v + 1], drop = road.edgeDrop(key, arc, lat, x, z)
       if (j === 0 && drop === 0) whole++
-      if (j === 0 && (road._junctionCarveArcs?.get(key) ?? []).some(q => Math.abs(arc - q.arc) - (q.mouth ?? q.cutback ?? road.junctionCutbackDist()) < 0.01)) { ends++; if (Math.abs(drop) > 1e-4) ends = NaN }
+      if (j === 0 && mouths(key).some(a => Math.abs(arc - a) < 0.1)) { ends++; if (Math.abs(drop) > 1e-4) ends = NaN }
       if (road._junctionPadCarve(x, z, 0, -Infinity)?.padTopY != null) continue
       const over = y - ground(x, z)
       if (j === 0 || j === 8) (drop < -0.11 ? lip : off).push(over); else gap.push(over)
-      if (j === 0 || j === 8 || road._resolveRoadSurface(x, z)?.runKey !== key) continue   // (another road's deck over or under this one)
+      // (not on another road's deck over or under this one, nor on the very line a run ends or a mouth opens)
+      if (j === 0 || j === 8 || road._resolveRoadSurface(x, z)?.runKey !== key || [0, road._network.get(key).polyCum.at(-1), ...mouths(key)].some(a => Math.abs(arc - a) < 0.1)) continue
       const ph = road._sampleCarveWorld(x, z, terr.rawHeightWorld(x, z), undefined, y + 0.3)?.gradeY
       if (Math.abs(ph - y) > worst) { worst = Math.abs(ph - y); worstAt = `${key} ${x.toFixed(1)}, ${z.toFixed(1)}` }
     }

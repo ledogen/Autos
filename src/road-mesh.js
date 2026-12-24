@@ -146,7 +146,7 @@ vec3 rsGravel(vec2 p, float rut) {
         c *= 1.0 + uMottle * uDetailScale * (tdFbm(p * uNoiseScale) - 0.5);
         if (uSurfOn > 0.5) {   // the mip derivatives come from outside the branch (rsRoad)
             float rough = uDetailScale * (1.0 - 0.5 * rut);
-            c *= mix(vec3(1.0), textureGrad(uSurfAlbR, p * uSurfScale.z, rsDx * uSurfScale.z, rsDy * uSurfScale.z).rgb * 4.0 - 1.0, rough);
+            c *= mix(vec3(1.0), textureGrad(uSurfAlbR, p * uSurfScale.z, rsDx * uSurfScale.z, rsDy * uSurfScale.z).rgb * 4.0, rough);
             rsNrm = (textureGrad(uSurfNrmR, p * uSurfScale.z, rsDx * uSurfScale.z, rsDy * uSurfScale.z).xy * 2.0 - 1.0) * (uSurfNormal * rough);
             rsLoose = 0.0;
         }
@@ -356,6 +356,7 @@ export class RoadMeshSystem {
                 // the paint take the same factor, or they glow down a dark tube. ON_DECK: the colour IS the asphalt's, not a skirt's.
                 float boreSh = clamp(vColor.g / 0.15, 0.0, 1.0);
                 if (ON_DECK) diffuseColor.rgb = boreSh * rsRoad(vMark, vWorldPos.xz, max(fwidth(vMark.x), 1e-4), max(fwidth(vMark.y), 1e-4), max(length(fwidth(vWorldPos.xz)), 1e-4));
+                else if (vMark.z >= 1.5) diffuseColor.rgb = mix(uShoulder, uGravel, mod(vMark.z, 2.0));   // DEC-882: a loose road's skirt is its verge, not asphalt fading into it
                 if (vMark.w > 0.003 && vMark.z < 1.5) {
                     // vMark.w is a 0..1 FEATHER, not a binary gate (QUAL-11): 1 on open road,
                     // ramping to 0 over MARK_JUNCTION_FEATHER m into a junction mouth (and 0 on
@@ -538,7 +539,11 @@ export class RoadMeshSystem {
             for (let c = 0; c < 3; c++) colors[rightSkirtBase + c] *= shade
             marks[(i * vertsPerSection + (CROSS_SEGS + 2)) * 4 + 3] = 0
             // DEC-882: a loose road has no age; its shader reads what the verge on that side is instead (0 fill dirt .. 1 cut rock).
-            if (kind2) for (let j = 0; j <= CROSS_SEGS; j++) marks[(i * vertsPerSection + j) * 4 + 2] = kind2 + (j * 2 < CROSS_SEGS ? cutL : j * 2 > CROSS_SEGS ? cutR : (cutL + cutR) / 2)
+            if (kind2) {
+                for (let j = 0; j <= CROSS_SEGS; j++) marks[(i * vertsPerSection + j) * 4 + 2] = kind2 + (j * 2 < CROSS_SEGS ? cutL : j * 2 > CROSS_SEGS ? cutR : (cutL + cutR) / 2)
+                marks[(i * vertsPerSection + (CROSS_SEGS + 1)) * 4 + 2] = kind2 + cutL
+                marks[(i * vertsPerSection + (CROSS_SEGS + 2)) * 4 + 2] = kind2 + cutR
+            }
         }
 
         // ── Index buffer: quad strip → 2 triangles per quad (CCW winding) ────────
