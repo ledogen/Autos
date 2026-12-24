@@ -1,0 +1,33 @@
+---
+id: FEAT-425
+type: feature
+status: open
+severity: major
+opened: 2026-12-24
+source: owner, tracker inbox 2026-12-24, 4 notes from his own play session on the Windows PC
+relates: FEAT-400, PERF-60, BUG-341
+---
+lane: unplaced
+
+# FEAT-425: the owner's playtest notes of 12-24: look, feel and sound
+
+## Next steps
+One lane builds every row on `loop/playtest-fixes`; built and green closes it (DEC-810).
+
+## Summary
+Notes the owner wrote while playing the tutorial and free roam on 12-24. Each row is his words, then what is built.
+
+## Description
+- **pl57**: "When you're driving into a tunnel, the dithering effect that takes place at the edge of the draw distance should be filled in dark so that you don't see the bright sky behind the center of the dark tunnel."
+- **1v0b**: "Let's add a little bit of inertia to the cockpit camera so your head doesn't jerk around as much and it gives you a better sense of speed. While you're in there add a tiny little drift in head position for g-force so you get a tiny little translation if you go around a corner and it gets a little further the longer you're going. Then it takes a brief second for your head to drift back Review your own effect and make sure what you settle on feels natural as far as the levels"
+- **h2n4**: "The tires are still a little too vocal. They shouldn't make noise until higher slip velocities."
+- **7zcz**: "I feel like we're missing the split side window on the truck. Basically I'm saying the b-pillar is way too huge. Was there not a second window behind the current side windows? Like a narrow vertical strip split window thing?"
+
+## Tracker
+- [ ] Tunnel: the dithered fade at the draw distance fills dark inside a bore, so no bright sky shows down the tunnel (pl57)
+- [ ] Cockpit camera: a little inertia, and a small head drift under g that grows through a long corner and settles back in about a second (1v0b)
+- [ ] Tire noise starts at a higher slip velocity (h2n4)
+- [ ] The truck's side glass: check the model against the reference board for the rear quarter window; the B-pillar reads too wide (7zcz)
+
+## Log
+- 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
