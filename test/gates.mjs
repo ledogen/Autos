@@ -521,7 +521,7 @@ export const GATES = [
   { file: 'menu-nav.mjs', subsystem: 'app', cost: 'fast', extraDeps: ['src/service-screen.js'],
     desc: 'FEAT-424: the menus\' focus goes to the nearest control in the direction the stick points, by the on-screen rectangles' },
   { file: 'card-clear.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['src/main.js'],
-    desc: 'BUG-342: a live dialogue card clears with the button it prints in every state, layout and gearbox; an in-person line is never carried to another place' },
+    desc: 'BUG-342: a live dialogue card clears with the button it prints in every state, layout and gearbox; an in-person line is never carried to another place; DEC-873: RB is the handbrake on the pause menu' },
   { file: 'tut-gate.mjs', subsystem: 'story', cost: 'fast', extraDeps: ['index.html', 'src/main.js'],
     desc: 'FEAT-288 P2: the tutorial gate (src/tut-gate.js) covers every lesson card in data/dialogue.js' },
   { file: 'autoplay-lib.mjs', subsystem: 'infra', cost: 'fast', extraDeps: ['test/autoplay.mjs', 'test/lib/playtest.mjs', 'test/lib/autoplay-needs.mjs', 'test/lib/autoplay-jobs.mjs', 'test/lib/autoplay-halt.mjs', 'test/lib/autoplay-rec.mjs', 'test/lib/lows.mjs', 'src/autopilot.js'],

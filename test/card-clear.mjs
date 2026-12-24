@@ -95,5 +95,18 @@ ok(dialogueSystem.progress()?.n === 2, 'one press turns one card')
 dialogueSystem.start(); dialogueSystem.play(null, [{ speaker: 'x', text: 'held' }]); tap('A')
 ok(!dialogueSystem.active, 'a card that holds the game clears too')
 
+// ── DEC-873: on the pause menu the truck is still the pad's: RB is the handbrake in every layout, so "park to save" is done there ──
+if (!process.env.CARD_MAIN) {
+  dialogueSystem.start(); pad.menuActive = () => true
+  for (const l of Object.keys(PAD_LAYOUTS)) {
+    PAD_PARAMS.padLayout = l
+    pad.menuDrives = () => true; fell = []; tap('RB'); const paused = fell.join()
+    pad.menuDrives = () => false; fell = []; tap('RB')
+    ok(paused === ' ' && !fell.length, `${l}: RB is the handbrake on the pause menu, and nothing on a menu that holds the truck`)
+  }
+  ok(/if \(_pauseOpen\) _syncPauseSave\(\)/.test(src) && /const why = live \? _saveExitBlock\(\) : null\n[^\n]*\n  saveBtn\.disabled = !!why/.test(src), 'main.js: save & exit is read again every frame the menu is up')
+  ok(src.indexOf("if (e.key === ' ' && _pauseOpen) {") > 0 && src.indexOf("if (e.key === ' ' && _pauseOpen) {") < src.indexOf("if (e.key === ' ' && missionSystem?.state === 'offer')"), 'main.js: Space on the pause menu presses no button and declines no offer behind it')
+}
+
 console.log(fails ? `card-clear: ${fails} FAILED` : 'card-clear: ALL OK')
 process.exit(fails && !process.env.CARD_MAIN ? 1 : 0)

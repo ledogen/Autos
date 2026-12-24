@@ -189,6 +189,9 @@ const BUTTON_KEYS = Object.fromEntries(BINDINGS.filter(b => b.button != null).ma
 // instead: A = Enter, B = Escape (back), Start = Escape (unpause), D-pad and left stick = arrows with
 // hold-to-repeat. Every other button is silent, so A cannot upshift and B cannot pump behind a menu.
 const MENU_KEYS = { 0: 'Enter', 1: 'Escape', 9: 'Escape' }
+// DEC-873 (owner: "when you pause and it says park to save an exit, you actually have to close the menu to do that"): on the pause
+// menu the truck still drives (DEC-477), so RB is its handbrake there in every layout; A, the brake in two of them, selects.
+const PAUSE_KEYS = { ...MENU_KEYS, 5: ' ' }
 // FEAT-133: while the map is open, the bumpers are Q / E and A / X never shift a manual gearbox. FEAT-211: the
 // bumpers swap the list's Missions / Shopping tabs (a card over the map still pages its offers with them), A is
 // Enter (open or close the highlighted shop, map2d.js _onKeyDown), and the D-pad
@@ -310,7 +313,7 @@ function poll () {
   const L = LAYOUT_KEYS[PAD_PARAMS.padLayout] ?? LAYOUT_KEYS.Professor
   const menuBtn = roleBtn(1), rbMenu = menuBtn === RB   // DEC-431: the side menu's button; RB's drive role is the menu
   const rbKey = L.drive[RB]   // RB's drive key: Space (Professor), E (do not be late), none (Ventura Highway: the menu)
-  let keys = pad.filming ? [] : menu ? MENU_KEYS   // FEAT-399: filming mode (src/film-cam.js) reads A / B / the sticks itself; no button is a drive or menu key
+  let keys = pad.filming ? [] : menu ? (menuHolds ? MENU_KEYS : PAUSE_KEYS)   // FEAT-399: filming mode (src/film-cam.js) reads A / B / the sticks itself; no button is a drive or menu key
     : card ? (pad.cardDrive() ? L.result : pad.cardTabs() ? CARD_MAP_KEYS : map ? CARD_MAP_KEYS : L.card)
     : map ? MAP_KEYS : L.drive
   const drive = keys === L.drive

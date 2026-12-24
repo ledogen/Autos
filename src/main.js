@@ -118,7 +118,7 @@ import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, s
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
-import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, itemPrice, deedRule, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
+import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, itemPrice, deedRule, personLabel, PAY_UP } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, vibeParts, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
@@ -140,7 +140,7 @@ import { damageLine, knockLine, careLine, deedMoveLine, rankGapLine, rankAxisLin
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
-import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip, _doorRow } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
+import { _esc, _jobBand, _jobCardHtml, _moves, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip, _doorRow } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
 import { formatTime, amountGrade, gradeRun, rankBand } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
@@ -6536,11 +6536,11 @@ function _syncHaulPick (pick) {
   const t = document.getElementById('mp-pick-text'), note = document.getElementById('mp-pick-note')
   // R-14: the slider states the PROFIT — what the drive banks after the stock is paid for — rather than
   // leaving "base $5.83 · costs $2.99" for the player to subtract ("profit", owner 2026-10-24; "nets"
-  // was ambiguous). The range, by speed.
+  // was ambiguous). The range, then what moves it (DEC-872).
   const net = (v) => `$${formatMoney(Math.max(0, v - pick.cost))}`
   if (t) t.innerHTML = pick.max < 1 ? '<span class="mp-bad">can&rsquo;t afford the stock</span>'
     : `<b>${pick.n}</b> bundles &middot; cost $${formatMoney(pick.cost)} &middot; profit <span class="mp-pay">${net(pick.base)}</span>`
-      + ` &ndash; <span class="mp-pay">${net(pick.maxPay)}</span> by speed`
+      + ` &ndash; <span class="mp-pay">${net(pick.maxPay)}</span> ${PAY_UP}`
   // R-25 (bug, owner 2026-10-24): the warnings used to be appended to the same line, so dragging under
   // the item's count grew the text, widened the panel, moved the slider under the pointer, changed the
   // value, dropped the warning — a stutter loop. They live on their OWN fixed-height line now (CSS
@@ -9314,7 +9314,7 @@ function _updateJobBlock () {
   _hudText(band[1], card.sentence[0].t)
   _hudText(document.getElementById('jb-due'), _jobDueText && `${_jobDueText} game time`)   // its row's neighbor, the rank clock, says "real time"
   const pay = card.rows.find(r => r.label === 'Pays' || r.label === 'Bundle')
-  _hudText(document.getElementById('jb-pays'), pay?.live ?? pay?.value ?? '')
+  _hudHtml(document.getElementById('jb-pays'), pay ? _esc(pay.live ?? pay.value) + _moves(pay) : '')
   if (!_jbDetails) return
   // The sheet is the offer card's own table minus the board's clocks, with the live due time written into its row (a 1 Hz
   // rewrite of the whole sheet would drop the hover on its expand boxes).
@@ -10107,7 +10107,7 @@ function _syncPauseSave (live = storySystem.isActive() && !storySystem.isEnterin
   saveBtn.style.display = live ? '' : 'none'
   saveBtn.disabled = !!why
   const whyEl = document.getElementById('pm-save-why')
-  if (whyEl.textContent !== (why ?? '')) whyEl.textContent = why ?? ''
+  _hudHtml(whyEl, why === PARK_TO_SAVE ? `park ${keycap('Space', 'RB')} to save` : _esc(why ?? ''))   // DEC-873: RB is the handbrake on this menu, in every layout
   // FEAT-270 / DEC-411 (owner, 2026-11-17): a story run has no "main menu" button at all. The way out is save & exit,
   // which needs the truck parked; a moving truck leaves by "give up" (pm-towel, FEAT-146). Free roam keeps main menu.
   const menuBtn = document.getElementById('pm-menu')
@@ -11077,8 +11077,9 @@ function _saveBlock () {
 }
 /** The pause menu's save & exit: everything _saveBlock blocks, plus the truck must be parked (owner,
  *  2026-10-30). The rolling autosave does NOT want this — it is the lid-close net and saves motion. */
+const PARK_TO_SAVE = 'park to save'
 function _saveExitBlock () {
-  return _saveBlock() ?? (vehicleState.parked ? null : 'park to save')
+  return _saveBlock() ?? (vehicleState.parked ? null : PARK_TO_SAVE)
 }
 
 /**
@@ -11583,6 +11584,8 @@ document.addEventListener('keydown', e => {
   // preventDefault so the tap can't ALSO activate whichever panel button last took focus.
   // BUG-265 (owner, 2026-11-24): NOT the result card — the dinner invitation's decline used to be this tap too, so RB
   // (park) on it closed the card and took the cash before the owner could weigh it. A result card closes only on its own button.
+  // DEC-873: on the pause menu Space is the handbrake alone: it neither presses the button that has focus nor answers a card behind the menu.
+  if (e.key === ' ' && _pauseOpen) { if (e.target?.tagName === 'BUTTON') e.preventDefault(); return }
   if (e.key === ' ' && missionSystem?.state === 'offer') { e.preventDefault(); missionSystem.exit() }
   // BUG-95 (owner, 2026-10-26): the same tap on a camp card is its BACK — Esc / pad B's button: no
   // thanks, release the brake, drive off. A MADE camp has no back: leaving it is "break camp", which
