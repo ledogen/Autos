@@ -17,7 +17,7 @@
 // 6. FEAT-403 (DEC-775): the first drive — Mom's call as live cards, no card before the first control.
 
 import { readFileSync, readdirSync } from 'node:fs'
-import { BINDINGS } from '../src/gamepad.js'
+import { BINDINGS, PAD_PARAMS, PAD_LAYOUTS, cardButton } from '../src/gamepad.js'
 import { LOCKED, ICON_ACT, ZONES, BETWEEN, isSelector, allows, allowsEl, stepFor, betweenFor, storeShut } from '../src/tut-gate.js'
 import * as DLG from '../data/dialogue.js'
 import { ITEMS } from '../data/items.js'
@@ -146,7 +146,7 @@ ok(DLG.TUT['tut-nodrop'][0].text === 'No, not this one, honey.' && DLG.TUT['tut-
 { const hunt = betweenFor({ stop: 'camp', camped: false, has: () => true })
   for (const c of DLG.TUT['tut-vibe']) ok(['cp-make', 'cp-cancel', 'cp-break'].every(id => allowsEl(el(id, ['#camp-panel'], ['button']), stepFor(c, hunt))) && allows('camp', stepFor(c, hunt)), 'Katie on the vibe bar: make camp, break camp and the hunt all work')
   ok(!allowsEl(el('cp-break', ['#camp-panel'], ['button']), stepFor(DLG.TUT['tut-katie'][0], hunt)), 'her talk at the camp still holds the card under it')
-  ok(/if \(i === 1 && \(card \|\| map\) && pad\.cardTurn\(\)\)/.test(readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')), 'the pad\'s B turns a live card over an open card too') }
+  ok(/\(i === 1 && \(card \|\| map\)\)/.test(readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')), 'the pad\'s B turns a live card over an open card too') }
 // FEAT-424: at Larry's, her job delivered, the line is the owner's.
 ok(/larry: "Park at Larry's"/.test(mainSrc) && /_dayStop\(\) === 'larry' && dialogueSystem\.has\(DLG\.tutJob\)/.test(mainSrc), 'the objective at Larry\'s: Park at Larry\'s')
 const [pick, pay, bye] = DLG.TUT['tut-shop']
@@ -194,10 +194,13 @@ ok(DLG.MOM_CALL.filter(c => c.pays === 'gas').length === 1 && DLG.MOM_CALL.at(-1
 for (const k of ['tut-gas', 'tut-fuel', 'tut-service', 'tut-tow', 'tut-hungry', 'tut-topup', 'tut-morning', 'tut-calltires', 'tut-snackcamp']) ok(!(k in DLG.TUT) && !mainSrc.includes(k), `DEC-835: ${k} is gone`)
 ok(DLG.TUT['tut-abandon'].every(c => c.live) && /skipped \? _runIntro\(\) : LARRY_CALL\.map\(c => \(\{ \.\.\.c, live: true \}\)\)/.test(mainSrc), "DEC-835: dropping a job and Larry's last call are read on the move")
 ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /function _pumpsShut \(\) \{ return _firingDay\(\) && dialogueSystem\.has\(DLG\.played\) && \(_dayStop\(\) !== 'pump'/.test(mainSrc), 'DEC-801: the fill-up at the station nearest the joint; every other pump that day shut')
-// FEAT-424: every card says how to turn it (a card that waits for an action says the action), and ?debug=1's panel key is not "any key".
-ok(src.includes("card.live ? `${keycap('Enter', 'B')}next` : `press ${keycap('any key', 'A')}to continue`"), 'dialogue-view.js: the advance prompt, by device')
-{ const i = mainSrc.indexOf("if (e.key === '`' && _DEBUG_MODE) return"), a = mainSrc.indexOf('if (!dialogueSystem.holding) return   // DEC-359'), b = mainSrc.indexOf("['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)")
-  ok(a > 0 && a < i && i < b, 'main.js: the debug key passes a held card before it is swallowed') }
+// FEAT-424 (DEC-860): every card prints the button that turns it, and that button turns it: A where A is free, else B; the layouts by the gearbox.
+{ const was = PAD_PARAMS.padLayout, got = {}
+  for (const l of Object.keys(PAD_LAYOUTS)) { PAD_PARAMS.padLayout = l; got[l] = [cardButton(false), cardButton(true), cardButton(false, true)].join() }
+  PAD_PARAMS.padLayout = was
+  ok(JSON.stringify(got) === '{"Professor":"A,B,B","Ventura Highway":"B,RB,B","do not be late":"B,B,B"}', `the button a card names (automatic, manual, over an open screen): ${JSON.stringify(got)}`)
+  const g = readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')
+  ok(src.includes("press ${keycap(card.live ? 'Enter' : 'any key', pad.cardKey())}to ${card.live ? 'skip' : 'continue'}") && /NAMES\[i\] === pad\.cardKey\(\) && i !== menuBtn\)\) && pad\.cardTurn\(\)/.test(g) && /pad\.cardKey = \(\) => cardButton\(damageModel\.manualBox/.test(mainSrc), 'the card prints it, by device, and the pad reads the same one') }
 // FEAT-424: the first word on rank says what a rank is before it names the letter.
 { const t = DLG.TUT['tut-callrank'].map(c => c.text).join(' '), r = t.indexOf('rank'), S = t.search(/\bS\b/); ok(r > 0 && r < S && t.includes('whole tip'), 'tut-callrank: a rank, then the S') }
 // FEAT-424 (DEC-849): at the fill-up only the pumps are lit; the store's stall lights with the store itself, one rule for both.

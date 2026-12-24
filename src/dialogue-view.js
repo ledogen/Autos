@@ -6,7 +6,7 @@
 
 import { cardSlide, soundCue, DLG_WORD_MS } from './dialogue.js'
 import { keycap } from './park-badge.js'
-import { padRoleName } from './gamepad.js'
+import { pad, padRoleName } from './gamepad.js'
 import { portraitUrl } from './portraits.js'
 import { paintGate } from './tut-gate.js'
 import { playBlip } from './result-audio.js'
@@ -117,7 +117,6 @@ export function _renderDialogue () {
   if (!card) { if (!dialogueSystem.active) setCardHold(false); clearInterval(_dlg.timer); Object.assign(_dlg, { card: null, words: null, timer: 0 }); return }
   const sp = document.getElementById('dlg-speaker')
   const tx = document.getElementById('dlg-text')
-  const mo = document.getElementById('dlg-more')
   if (sp) sp.textContent = card.speaker
   if (tx && card !== _dlg.card) {   // a new card streams in; a repaint of the same one leaves it be
     if (card.call === 'ring' || card.rings) playRing(); else if (card.call === 'click') playPhoneShut()   // FEAT-288 P7
@@ -136,10 +135,16 @@ export function _renderDialogue () {
     _dlg.timer = setInterval(() => _dlgShow(Math.floor((performance.now() - _dlg.t0) / DLG_WORD_MS) + 1), DLG_WORD_MS / 2)
     _dlgShow(1)
   }
-  const p = dialogueSystem.progress()
-  // FEAT-424 (owner: "it's not immediately obvious how you advance the dialogue"): how to turn the card, by the device in use.
-  // A live card's press is optional (DEC-804), and its Enter is the shop's while one is open (index.html hides it there). A card
-  // that waits for an action says the action itself.
-  if (mo) mo.innerHTML = p ? `<span>${p.n} / ${p.of}</span>${card.until ? '' : `<span class="dlg-next">${card.live ? `${keycap('Enter', 'B')}next` : `press ${keycap('any key', 'A')}to continue`}</span>`}` : ''
+  paintAdvance()
   slideIn?.()
+}
+
+/** FEAT-424 (DEC-860; owner: "print the dialogue skip button somewhere on the card"): the count, and the button that turns the
+ *  card by the device in use: on the pad A, or B where A is taken (gamepad.js cardButton, pad.cardKey). Also on the HUD poll: a map or a
+ *  camp card opened under a live card moves it to B. A card that waits for an action says the action itself. */
+let _more = ''
+export function paintAdvance () {
+  const p = dialogueSystem.progress(), card = dialogueSystem.current()
+  const html = !p || !card ? '' : `<span>${p.n} / ${p.of}</span>${card.until ? '' : `<span class="dlg-next">press ${keycap(card.live ? 'Enter' : 'any key', pad.cardKey())}to ${card.live ? 'skip' : 'continue'}</span>`}`
+  if (html !== _more) { _more = html; const mo = document.getElementById('dlg-more'); if (mo) mo.innerHTML = html }
 }
