@@ -281,7 +281,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
 // 6. FEAT-403 (DEC-775): the first drive. Mom's call is live cards (read while driving): none holds the sim or the keys,
 //    each turns by itself after liveS on a pausable clock, the framing click is live too, and no card plays before the
 //    first control (the key and the pedals are System prompts, index.html #ignition-hint / #drive-hint).
-{ const { liveS, LIVE_MIN_S } = await import('../src/dialogue.js')
+{ const { liveS, shownS, LIVE_MIN_S } = await import('../src/dialogue.js')
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   ok(DLG.MOM_CALL.every(c => c.live && c.phone && !c.until && !c.allow), 'DEC-775: every MOM_CALL card is live, on the phone, waits for nothing')
   ok(DLG.MOM_CALL[0].answered && !/how's everything going/.test(DLG.MOM_CALL.map(c => c.text).join(' ')), 'DEC-775: Billy called her (no ring), as if he just told her')
@@ -313,6 +313,13 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
     ok(w.active && w.waiting && w.progress().n === 1, 'a call the offer opens on stands still under it, for as long as it is up')
     offer = false; w.tickLive(60)
     ok(!w.waiting && w.current().call === 'ring' && !w.tickLive(60 + liveS(w.current()) - 0.01) && w.tickLive(60 + liveS(w.current())), 'the offer closed, it is back and has its whole reading time')
+    { // …and a card already shown whole is not said again: the call goes on with the next; one cut off mid-line is
+      const two = [{ speaker: 'Uncle Larry', phone: true, live: true, text: 'one two three four five six' }, { speaker: 'Uncle Larry', phone: true, live: true, text: 'the second card' }]
+      const from = (shown) => { const d = new DialogueSystem(DLG.PHONE); let up = false; d.covered = () => up; d.play('p', two)
+        d.tickLive(0); d.tickLive(liveS(d.current())); d.tickLive(10); d.tickLive(10 + shown); up = true
+        for (let t = 10 + shown + 0.1; t < 60; t++) d.tickLive(t)
+        up = false; d.tickLive(60); return d.current().text }
+      ok(from(shownS(two[0]) - 0.2) === two[0].text && from(shownS(two[0])) === two[1].text && shownS(two[0]) < liveS(two[0]), 'a call back from under an offer: a card cut off mid-line again, one shown whole never again') }
     w.tickLive(100); w.tickLive(200); offer = true
     ok(w.current().call === 'click', 'at the hang-up'); w.tickLive(201); ok(!w.active, 'a bare "click" does not come back')
     ok(/const card = dialogueSystem\.waiting \? null/.test(dlgView) && /findIndex\(q => !dialogueSystem\.waits\(q\.cards\[0\]\)\)\n  if \(i < 0\) return/.test(main)

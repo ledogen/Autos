@@ -4,7 +4,7 @@
 // arrives once through initDialogueView: the DialogueSystem, the two screens a card shuts, and setCardHold (main.js
 // owns _cardHold, which gates the sim; _renderDialogue clears it when no card is up).
 
-import { cardSlide, soundCue } from './dialogue.js'
+import { cardSlide, soundCue, DLG_WORD_MS } from './dialogue.js'
 import { keycap } from './park-badge.js'
 import { padRoleName } from './gamepad.js'
 import { portraitUrl } from './portraits.js'
@@ -23,9 +23,8 @@ export function initDialogueView (deps) { ({ dialogueSystem, damageScreen, inven
  */
 // THE WORD STREAM (owner, 2026-11-06, feat120-blip: "word by word text stream in where a keypress skips to the
 // whole card filled. blip at the end."). A new card is laid out whole with every word hidden, so it never
-// reflows as it fills, then shown a word per DLG_WORD_MS on the wall clock — a card that holds the sim still
+// reflows as it fills, then shown a word per DLG_WORD_MS (dialogue.js) on the wall clock — a card that holds the sim still
 // streams. The first press fills it (the advance handlers below), the next one turns it; one blip when full.
-const DLG_WORD_MS = 80   // [DEFAULT] ~12 words a second
 const _DLG_PAD_KEYS = new Set(['w', 's', 'm', 'v', 'tab', 'space', 'x'])   // FEAT-125: see _renderDialogue; FEAT-184: X (recovery)
 const _dlg = { card: null, words: null, n: 0, t0: 0, timer: 0, anims: [], delay: 0 }
 // FEAT-288 P8 (DEC-426 Q2): a change of speaker slides, the same speaker's next card cycles in place (dialogue.js cardSlide).

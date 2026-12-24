@@ -27,14 +27,16 @@ export function cardSlide (prev, next) {
     return { out: prev ? 1 : 0, in: next ? -1 : 0 }
 }
 
+/** A card's words, markup stripped. */
+const wordsOf = (card) => String(card?.text ?? '').replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').split(/\s+/).filter(Boolean).length
 /** FEAT-403 (DEC-775): how long a live card stays up, in seconds — read at the wheel, so slower than a parked read.
  *  [DEFAULT] 3 words a second plus 1 s, never under 3 s (the dive's "1 s per 12 words" was the word stream's pace, not a
  *  reading pace). Words are the text's, markup stripped. */
 export const LIVE_WPS = 3, LIVE_MIN_S = 3
-export function liveS (card) {
-    const words = String(card?.text ?? '').replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').split(/\s+/).filter(Boolean).length
-    return Math.max(LIVE_MIN_S, 1 + words / LIVE_WPS)
-}
+export const liveS = (card) => Math.max(LIVE_MIN_S, 1 + wordsOf(card) / LIVE_WPS)
+/** The word stream's pace (dialogue-view.js), and how long a card takes to stand there whole, a speaker's slide included. */
+export const DLG_WORD_MS = 80   // [DEFAULT] ~12 words a second
+export const shownS = (card) => 0.4 + wordsOf(card) * DLG_WORD_MS / 1000
 
 /**
  * A card whose whole text is one `<word>` (authored HTML-escaped, `&lt;click&gt;`: DEC-354's hang-up, data/dialogue.js
@@ -70,6 +72,8 @@ export class DialogueSystem {
      *  that says (and, in the tutorial, unlocks) what to do. */
     seen () { const open = this._queue.slice(this._i).some(c => c.until) ? this._key : null; return [...this._seen].filter(k => k !== open) }
     restoreSeen (keys) { for (const k of keys) this._seen.add(k) }
+    /** Mark `key` heard now, the latest of them: seen() lists them oldest first. */
+    hear (key) { this._seen.delete(key); this._seen.add(key) }
     /** Has `key` played this run? (FEAT-147: whether the run opened on the firing.) */
     has (key) { return this._seen.has(key) }
 
@@ -96,9 +100,10 @@ export class DialogueSystem {
     tickLive (nowS) {
         const c = this.current()
         if (!c?.live) { this._liveQ = null; return false }
-        if (this.waiting) {   // read from the start once it is back; a hang-up alone has nothing to come back for
+        if (this.waiting) {   // back with the card it was cut off in, from its start; one that stood there whole is not said again: the next card then. A phone still rings; a hang-up alone has nothing to come back for
+            const whole = this._liveQ === this._queue && this._liveI === this._i && c.call !== 'ring' && nowS - this._liveT0 >= shownS(c)
             this._liveQ = null
-            if (c.call === 'click') this.advance()
+            if (c.call === 'click' || (whole && (this._queue[this._i + 1]?.live ?? true))) this.advance()
             return false
         }
         if (this._liveQ !== this._queue || this._liveI !== this._i) { this._liveQ = this._queue; this._liveI = this._i; this._liveT0 = nowS }
