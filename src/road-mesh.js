@@ -678,7 +678,7 @@ export class RoadMeshSystem {
             const vx = posX + rightX * uLat, vz = posZ + rightZ * uLat
             const pY = Math.abs(uLat) < halfWidth ? potholeNoise(vx, vz, q, params) : 0
             out[j * 3] = vx
-            out[j * 3 + 1] = rp.gradeY + crownProfile(uLat, halfWidth, crownH) + uLat * sinCamber + pY
+            out[j * 3 + 1] = rp.gradeY + crownProfile(uLat, halfWidth, crownH) + uLat * sinCamber + (this._road.edgeDrop?.(runKey, arcS, uLat, vx, vz, pY) ?? pY)   // DEC-881
             out[j * 3 + 2] = vz
         }
         return q
