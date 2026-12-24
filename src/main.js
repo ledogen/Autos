@@ -8250,7 +8250,8 @@ function _stillMoving () {
 /** Confirmed: 30 in-game minutes pass and a 6 m bench is dug at the graded spot. */
 function _makeCamp () {
   const site = _campUi?.site
-  if (!site?.pad || _campBusy || _stillMoving()) return
+  if (!site?.pad || _campBusy) return
+  if (_stillMoving()) return
   _campFade(() => {
     daySystem.advanceMinutes(30)   // the chore costs the day 30 minutes of energy, like any 30 min
     // FEAT-128: making camp turns the key off — no idle drone or fuel burn through camp, and break
@@ -8291,7 +8292,8 @@ const _campHome = (st) => st.moms ? 'moms' : st.truck ? 'truck' : 'camp'
 /** Sleep the chosen number of hours at this site's vibe (mom's house 0.5, the truck its own rate). */
 const CAMPFIRE_BURN_H = 2   // a camp fire burns two hours unattended (owner 2026-11-17)
 function _sleepAtCamp () {
-  if (!_campUi || _campBusy || _morningLeg() || _stillMoving()) return
+  if (!_campUi || _campBusy || _morningLeg()) return
+  if (_stillMoving()) return
   let hours = parseInt(document.getElementById('cp-hours')?.value ?? '8', 10) || 8
   // DEC-357 / DEC-426 (Q1): the tutorial's night wakes on mom's alarm — Sleep is grayed until the slider reads it
   // (_syncSleepRow) — and runs to the alarm exactly.

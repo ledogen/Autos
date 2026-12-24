@@ -215,7 +215,7 @@ const MANUAL = { ...RANGER_PARAMS, transmissionType: 'manual' }
   const { atRest } = await import('../src/park-brake.js'), { readFileSync } = await import('node:fs')
   const v = (x, y = 0, z = 0) => ({ x, y, z }), main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   check('   at rest: standing yes; rolling 1 m/s, or falling straight down, no', atRest(v(0)) && atRest(v(0.05, 0.02)) && !atRest(v(1)) && !atRest(v(0, -3)))
-  check('   main.js asks it before a sleep and before making camp', (main.match(/\|\| _stillMoving\(\)\) return/g) ?? []).length === 2 && main.includes('atRest(vehicleState.velocity)'))
+  check('   main.js asks it before a sleep and before making camp', (main.match(/^  if \(_stillMoving\(\)\) return$/gm) ?? []).length === 2 && main.includes('atRest(vehicleState.velocity)'))
 }
 
 // 7.
