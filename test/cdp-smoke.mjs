@@ -2605,9 +2605,9 @@ const STEPS = [
     const state = () => js('window.__paper.system.state')
     const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
     const offered = async (what, ms) => {
-      const t0 = Date.now()
-      while (Date.now() - t0 < ms && await state() !== 'offer') { if (await dlg()) await tap('Enter'); await sleep(300) }
-      check(await state() === 'offer', `paper scenario ${what}: Larry offered no round (state ${await state()})`)
+      // until(): a hang guard that stretches with the box's load, as every wait here does (this one was a raw 60 s: a world load at ×3.2 took 46 s)
+      const ok = await until(async () => { if (await state() === 'offer') return true; if (await dlg()) await tap('Enter') }, ms, 300)
+      check(ok, `paper scenario ${what}: Larry offered no round (state ${await state()})`)
     }
     await offered('entry', 60000)
     const at = await js(`(() => { const q = window.__map2d()._getPois().find(q => q.type === 'larrysHouse'), c = window.__car()
