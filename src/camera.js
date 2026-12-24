@@ -65,8 +65,6 @@ let _viewWas = null        // last frame's view: 'chase' | 'hood' | 'cockpit' | 
 const DRAG_SENSITIVITY = 0.005   // rad/px
 let isDragging   = false
 let aimMode      = false
-export const AIM_LIFT = 2.2      // m — see updateCamera: the roof is about 1.1 m over the truck's origin
-let _aimLift     = 0
 let dragLastX    = 0
 let dragLastY    = 0
 // The focus orbit (FEAT-45 camp, the service screen, the firing): spherical angles about the focus point.
@@ -404,9 +402,6 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt, alpha = 1
     looking: view === 'chase' && (isDragging || aimMode || padLook || parked), snap,
     speed: PAD_PARAMS.orbitReturnSpeed * Math.PI / 180, flip: PAD_PARAMS.reverseFlip,
   }, followDt)
-  // FEAT-400: aiming a throw, the camera and what it looks at both ride up over the roof. The orbit itself looks AT the truck, so a
-  // throw aimed high put the camera on the road with the truck across the porch. Only a shift: the aim's direction is unchanged.
-  _aimLift = snap ? 0 : _aimLift + ((aimMode || (padLook && pad.throwReady()) ? AIM_LIFT : 0) - _aimLift) * (1 - Math.exp(-ORBIT_LAG_K * dt))
   const viewWas = _viewWas
   _viewWas = view
   const near = view === 'cockpit' ? COCKPIT_NEAR : NEAR
@@ -457,10 +452,9 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt, alpha = 1
       const a = Math.exp(-ORBIT_LAG_K * dt)
       _handPos.multiplyScalar(a); _handLook.multiplyScalar(a)
     }
-    camera.position.set(pose.x, pose.y + _aimLift, pose.z).add(_handPos)
-    _lookAt.copy(vehicleState.position); _lookAt.y += _aimLift
-    _applyBoom(camera, _lookAt, dt, snap)
-    camera.lookAt(_lookAt.add(_handLook))
+    camera.position.set(pose.x, pose.y, pose.z).add(_handPos)
+    _applyBoom(camera, vehicleState.position, dt, snap)
+    camera.lookAt(_lookAt.copy(vehicleState.position).add(_handLook))
   } else {
     // Hood cam (the cockpit is this branch at COCKPIT_EYE_LOCAL): fixed offset at the rear edge of the hood, just outside the windshield
     // (body space → world space). Body -Z is forward; the hood spans z∈[-2.2,-0.95] with its
