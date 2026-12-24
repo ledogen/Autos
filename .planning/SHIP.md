@@ -247,6 +247,31 @@ On the branch, in order:
   its window), then one-hour playtests back to back until 17:30.
 - At the batch's end: ONE page of the branch's diff, finding by finding, for the owner; then main takes the branch.
 
+### 1e, the night of 12-23 to 12-24 (state at 09:30 on 12-24)
+
+The owner played the tutorial and story by hand from the PC (the play copy: a production build on port 3951), filed about
+35 notes and went to bed at 02:05, leaving both machines. Tip `c2dc61c5a`; nothing on main but ticket notes; nothing pushed.
+
+- Merged after `0bf3a7515`, in order: N1's soft-lock fix and 18 tutorial and menu notes (DEC-849..859, 870..873; BUG-342);
+  the quality row on the settings screen; N2's screech onset, cockpit head spring, gear with the truck off, throttle assist
+  slip 0.35 to 0.42, tunnel plug and dash glow (DEC-860..864); the throw camera's tilt removed; gravel grip (DEC-880);
+  AN's people (DEC-890, FEAT-427); the skip lands at Mom's (DEC-874); RV's moving-window road keep (BUG-341); GV's
+  gravel edge, rock texture and softened fragile time (DEC-881 to 883); HX's light states compiled at load (BUG-344,
+  DEC-895 draft); CW's graded bank inside tight bends (BUG-343, DEC-900); the roll-off narrowed to the outer quarter
+  (DEC-901 supersedes DEC-881); the road shader's single return.
+- NOT merged: `n2-door-line` (DEC-865), waiting on the owner (he removed the door seam himself on 09-29).
+- PERF-60 on the owner's PC (RTX 4070 SUPER, 2560x1440, Normal, uncapped, `--lows`, 76 of 76 minutes each): tutorial worst
+  frame 3821 to 92 ms, 1 % low 35.2 to 60.4 fps, frames over 1 s 3 to 0. Cost: about +18 s of load. Free play unchanged
+  to worse (10 to 30 frames over 100 ms a run): cargo materials built in play, and low-cpu bursts not yet explained.
+  Lane HX is on the bounded sweep, cargo and the bursts.
+- Checks on the tip: Mac full smoke PASS (51 steps, zero console errors) and pad ALL OK; gates only as subsets per merge.
+  OWED before main: one full `npm run test:all` on the final tip.
+- Known and open: the PC's pad test misses the first press after boot (the load's shader work on Direct3D); a hard launch
+  on gravel yaws the starting truck 11 to 15 degrees in 5 s in lane, and spins it on the rolled edge (DEC-901's table);
+  BUG-343's four leftover leads; FEAT-426 not started.
+- The owner's page: key `morning-1224` in `local-links.md`. Owed cards: `morning-1224-page`, `door-line`,
+  `player-character-look`. The 12-23 page (`playtest-branch-changes`) is stale.
+
 ## 2. Release (after the builds land)
 
 | Step | Who | Status |
