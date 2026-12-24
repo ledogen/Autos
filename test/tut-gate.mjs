@@ -146,7 +146,7 @@ ok(DLG.TUT['tut-nodrop'][0].text === 'No, not this one, honey.' && DLG.TUT['tut-
 { const hunt = betweenFor({ stop: 'camp', camped: false, has: () => true })
   for (const c of DLG.TUT['tut-vibe']) ok(['cp-make', 'cp-cancel', 'cp-break'].every(id => allowsEl(el(id, ['#camp-panel'], ['button']), stepFor(c, hunt))) && allows('camp', stepFor(c, hunt)), 'Katie on the vibe bar: make camp, break camp and the hunt all work')
   ok(!allowsEl(el('cp-break', ['#camp-panel'], ['button']), stepFor(DLG.TUT['tut-katie'][0], hunt)), 'her talk at the camp still holds the card under it')
-  ok(/\(i === 1 && \(card \|\| map\)\)/.test(readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')), 'the pad\'s B turns a live card over an open card too') }
+  ok(/\(i === 1 && \(card \|\| map \|\| menu\)\)/.test(readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')), 'the pad\'s B turns a live card over an open card too') }
 // FEAT-424: at Larry's, her job delivered, the line is the owner's.
 ok(/larry: "Park at Larry's"/.test(mainSrc) && /_dayStop\(\) === 'larry' && dialogueSystem\.has\(DLG\.tutJob\)/.test(mainSrc), 'the objective at Larry\'s: Park at Larry\'s')
 const [pick, pay, bye] = DLG.TUT['tut-shop']
@@ -200,7 +200,7 @@ ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /f
   PAD_PARAMS.padLayout = was
   ok(JSON.stringify(got) === '{"Professor":"A,B,B","Ventura Highway":"B,RB,B","do not be late":"B,B,B"}', `the button a card names (automatic, manual, over an open screen): ${JSON.stringify(got)}`)
   const g = readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')
-  ok(src.includes("press ${keycap(card.live ? 'Enter' : 'any key', pad.cardKey())}to ${card.live ? 'skip' : 'continue'}") && /NAMES\[i\] === pad\.cardKey\(\) && i !== menuBtn\)\) && pad\.cardTurn\(\)/.test(g) && /pad\.cardKey = \(\) => cardButton\(damageModel\.manualBox/.test(mainSrc), 'the card prints it, by device, and the pad reads the same one') }
+  ok(src.includes("press ${keycap(!card.live ? 'any key' : pad.cardUnder() ? 'Esc' : 'Enter', pad.cardKey())}to ${card.live ? 'skip' : 'continue'}") && /NAMES\[i\] === pad\.cardKey\(\) && i !== menuBtn\)\) && pad\.cardTurn\(\)/.test(g) && /pad\.cardKey = \(\) => cardButton\(damageModel\.manualBox/.test(mainSrc), 'the card prints it, by device, and the pad reads the same one') }
 // FEAT-424: the first word on rank says what a rank is before it names the letter.
 { const t = DLG.TUT['tut-callrank'].map(c => c.text).join(' '), r = t.indexOf('rank'), S = t.search(/\bS\b/); ok(r > 0 && r < S && t.includes('whole tip'), 'tut-callrank: a rank, then the S') }
 // FEAT-424 (DEC-849): at the fill-up only the pumps are lit; the store's stall lights with the store itself, one rule for both.
@@ -296,7 +296,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/ \.tut-locked \{ opacity: 0\.35 !important; \}/.test(html) && /input\.tut-locked \{ pointer-events: none/.test(html),
     'DEC-443: a locked element keeps the pointer and the highlight (only a locked slider takes no drag)')
   // DEC-442: no tip after the tutorial — every non-story card is gated on _inTutorial(), and the three that only ever came after it are gone
-  ok(/function _tut \(key, cards = TUT\[key\], done = null, always = false\) \{\n  if \(!always && !_inTutorial\(\)\) return\n/.test(main), 'DEC-442: _tut plays only inside the tutorial (or a story beat, `always`)')
+  ok(/function _tut \(key, cards = TUT\[key\], done = null, always = false, here = null\) \{\n  if \(!always && !_inTutorial\(\)\) return\n/.test(main), 'DEC-442: _tut plays only inside the tutorial (or a story beat, `always`)')
   for (const k of ['tut-offer', 'tut-rank', 'tut-sleep', 'tut-camp']) ok(!(k in DLG.TUT) && !main.includes(`'${k}'`), `DEC-442: the after-the-tutorial tip ${k} is gone`)
   // item 4: a key inside a pad half is the pad's own button (the map's X), never put through the keyboard's keycap
   ok(/if \(!k\.closest\('\.kc-pad'\) && _DLG_PAD_KEYS\.has/.test(dlgView), 'item 4: a pad half\'s dlg-key is not re-read as a keyboard key')
@@ -367,7 +367,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(idExists('drive-hint') && /'ignition-hint', 'drive-hint'/.test(main), 'the pedals prompt exists and hides under a window like the key\'s')
   // DEC-804: the cards read on the move are live; Enter (the pad's B) turns one early and no other key does; the pump waits for her $3
   ok(DLG.TUT['tut-vibe'].every(c => c.live) && DLG.TUT['tut-lights'][1].live, 'DEC-804: the hunt\'s vibe cards and the night drive\'s advice are live')
-  ok(/if \(dialogueSystem\.current\(\)\?\.live\) \{\n    if \(e\.key !== 'Enter' \|\| e\.repeat\) return/.test(main), 'DEC-804: Enter turns a live card early, every other key drives on')
+  ok(/if \(dialogueSystem\.current\(\)\?\.live\) \{\n    if \(e\.key !== 'Enter' \|\| e\.repeat \|\| pad\.cardUnder\(\)\) return/.test(main), 'DEC-804: Enter turns a live card early, every other key drives on')
   const gp = readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')
   ok(/const k = pad\.cardLive\(\) \? 'Enter' : 'Escape'/.test(gp) && /pad\.cardLive = \(\) => !!dialogueSystem\.current\(\)\?\.live/.test(main), "DEC-804: the pad's B turns a live card as Enter")
   ok(/_dayStop\(\) !== 'pump' \|\| !_gasCallPaid\(\)\)/.test(main), 'DEC-804: the early pump stays shut until her $3 card')
@@ -451,7 +451,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(/const _beatsOn = [^\n]*!_paperScenario && dialogueSystem\.has\(DLG\.runIntro\)/.test(m) && /if \(!_beatsOn\(\) \|\| dialogueSystem\.active \|\| _tutQueue\.length \|\| vehicleState\.parked \|\| _winOpen\(\)/.test(fn)
     && /'idle', 'running'\]\.includes\(missionSystem\.state\)/.test(fn) && /const who = _beatsOn\(\) &&/.test(fn), 'main.js: no beat in the tutorial, parked, or over a card, a menu or a result')
   ok(/\n  _beatTick\(\)[^\n]*\n  _pumpTut\(\)/.test(m) && /dialogueSeen: dialogueSystem\.seen\(\)/.test(m), 'main.js: the beats run on the HUD poll and what was said is in the save')
-  ok(/if \(dialogueSystem\.current\(\)\?\.live && serviceScreen\.isOpen\) return/.test(m), 'main.js: Enter stays the shop screen\'s under a shopkeeper\'s card') }
+  ok(/null, true, \(\) => serviceScreen\.isOpen && _servicePoi === at\)/.test(fn), 'BUG-342: a shopkeeper\'s line holds at that counter only (test/card-clear.mjs runs it)') }
 
 // 10. FEAT-400 (findings 2 and 8): the person at the door, the passenger in the cab, the parcel in the bed.
 { const { doorLine, doorMood, rideLine, RIDE_AT } = await import('../src/story-beats.js')

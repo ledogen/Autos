@@ -127,7 +127,7 @@ import { CampGear, slotXZ, guestView } from './camp-gear.js'   // FEAT-66: the p
 import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, paintAdvance, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
-import { beatDue, shopBeat, doorLine, doorMood, rideLine } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
+import { BEAT, beatDue, shopBeat, doorLine, doorMood, rideLine } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
 import { DialogueSystem, liveS } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, MAP_AGAIN, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
@@ -5057,14 +5057,15 @@ pad.canThrow = () => {
 }
 pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
 pad.cardHolds = () => dialogueSystem.holding || pad.cardLive()   // FEAT-288: B turns a press-any-key card (gamepad.js)
-// FEAT-424 (DEC-855): over an open card (camp) B turns a live card too, before it backs out of anything: A is that card's own.
-// Beside the shopkeeper B stays the screen's (FEAT-396). True when it turned one.
+// BUG-342: a live card is cleared by a press in EVERY state: by A / Enter with nothing open; over a screen, the map or the pause
+// menu, whose A / Enter is its own, by the back button (B / Esc), before it backs out of anything. True when it turned one.
 pad.cardTurn = () => {
-  if (!pad.cardLive() || serviceScreen.isOpen) return false
+  if (!pad.cardLive()) return false
   if (!_dlgFill()) { dialogueSystem.advance(); _renderDialogue() }
   return true
 }
-pad.cardKey = () => cardButton(damageModel.manualBox, pad.cardLive() && (pad.cardActive() || pad.mapActive()))   // DEC-860
+pad.cardUnder = () => pad.cardLive() && (pad.cardActive() || pad.mapActive() || pad.menuActive())
+pad.cardKey = () => cardButton(damageModel.manualBox, pad.cardUnder())   // DEC-860
 pad.cardLive = () => !!dialogueSystem.current()?.live && !dialogueSystem.waiting             // FEAT-403 (DEC-804): …and a live one, early, as Enter
 let _padReticle = false   // the pad's aim put the reticle up
 // FEAT-389: F2 hides the UI (a screenshot view); F2 again brings it back.
@@ -5118,6 +5119,11 @@ document.addEventListener('keyup', e => {
   _aimHoldTimer = setTimeout(() => setAimMode(false), ((throwingPaper ? (hit ? THROW_PARAMS.maxFlightS : 0) : 1.5) + AIM_HOLD_S) * 1000)
 })
 
+// BUG-342: Esc (the pad's B sends it) clears a live card over whatever is open, then backs out of it. On window, ahead of the map's own keys.
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !e.repeat && pad.cardUnder()) { e.preventDefault(); e.stopImmediatePropagation(); pad.cardTurn() }
+}, true)
+
 // Press-any-key advances, and the key goes NOWHERE else. Capture phase on document, which runs
 // before every other keydown listener in the project (camera.js, vehicle.js, debug.js and the
 // handlers further down this file all bind bubble-phase on document) — so a briefing cannot be
@@ -5125,13 +5131,12 @@ document.addEventListener('keyup', e => {
 // a guarantee worth relying on.
 document.addEventListener('keydown', e => {
   if (dialogueSystem.waiting) return   // FEAT-400: Enter is the offer's
-  if (dialogueSystem.current()?.live && serviceScreen.isOpen) return   // FEAT-396: the shopkeeper talks beside the shop's screen; Enter is the screen's
   // FEAT-403 (DEC-804): a live card (read while driving) needs no press; Enter (the pad's B) turns it early, every other
   // key drives on under it.
   if (dialogueSystem.current()?.live) {
-    if (e.key !== 'Enter' || e.repeat) return
+    if (e.key !== 'Enter' || e.repeat || pad.cardUnder()) return
     e.preventDefault(); e.stopPropagation()
-    if (!_dlgFill()) { dialogueSystem.advance(); _renderDialogue() }
+    pad.cardTurn()
     return
   }
   if (!dialogueSystem.holding) return   // DEC-359: a card that waits for an action lets every key through
@@ -6111,10 +6116,12 @@ function _updateFiringCam (dt) {
 // (_inTutorial) — DEC-442 (owner, 2026-11-19): no tip interrupts the actual game, every one is taught in the tutorial —
 // and `always` lifts that for the story's own beats (the paycheck, the boss's check, Larry's call); each key once per run.
 const _tutQueue = []
-function _tut (key, cards = TUT[key], done = null, always = false) {
+/** `here` (BUG-342): a line said in person holds only where it was cued: asked again when it would come up and while it is up;
+ *  false drops it unsaid or cuts it off. It is never carried to another place. A call has none. */
+function _tut (key, cards = TUT[key], done = null, always = false, here = null) {
   if (!always && !_inTutorial()) return
   if (dialogueSystem.has(key) || _tutQueue.some(t => t.key === key)) return
-  _tutQueue.push({ key, cards, done })
+  _tutQueue.push({ key, cards, done, here })
 }
 /** DEC-359: the action a card with `until` waits for. Each is true once the player has done what the card asked (or it
  *  can no longer matter). A card never clears on a click-through, and never freezes the game while it waits. */
@@ -6201,7 +6208,9 @@ function _beatTick () {
     half: s.halfPoints >= ECONOMY_PARAMS.campDeeds, oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
     bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM, pricesUp: economySystem.tierNow() > dayTier(1),
     closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
-  if (key) _tut(key, _fillCamp(BEATS[key === 'beat-morning' && m && Math.hypot(m.x - p.x, m.z - p.z) < EVENING_PARK_M ? 'beat-morning-mom' : key]), null, true)
+  if (!key) return
+  const by = (q, r) => () => !!q && Math.hypot(q.x - vehicleState.position.x, q.z - vehicleState.position.z) < r, momHere = by(m, EVENING_PARK_M), mom = key === 'beat-morning' && momHere()
+  _tut(key, _fillCamp(BEATS[mom ? 'beat-morning-mom' : key]), null, true, mom ? momHere : key === 'beat-camp' ? by(c, BEAT.campM) : null)   // BUG-342: mom and the foreman, in person
 }
 /** FEAT-400 (finding 8): a passenger talks on the way, in the cab: live cards, no ring, on the beats' own terms. */
 function _rideTick () {
@@ -6209,18 +6218,24 @@ function _rideTick () {
   if (!_beatsOn() || missionSystem.state !== 'running' || !j?.passenger || !j.person || dialogueSystem.active || _tutQueue.length || vehicleState.parked || _winOpen()) return
   const leftM = missionSystem.routeRemaining(), card = (text) => [{ speaker: personLabel(j.person), sex: j.person.sex, live: true, text }]
   const l = rideLine(j.offerId, Math.max(0, j.distance - leftM), leftM, t => dialogueSystem.runS(card(t)), k => dialogueSystem.has(k))
-  if (l) _tut(l.key, card(l.text), null, true)
+  if (l) _tut(l.key, card(l.text), null, true, () => missionSystem.mission === j && missionSystem.state === 'running')   // BUG-342: with them in the cab
 }
 /** DEC-715: a shop's beat, in the voice of the person who runs it. */
 function _shopBeat (key) {
   const who = _beatsOn() && key && (_servicePoi.type === 'expeditionCamp' ? BEATS['beat-camp'][0].speaker : personLabel(offerBoard?.people(_servicePoi.id)[0]))
-  if (who) _tut(key, BEATS[key].map(c => ({ speaker: who, ...c })), null, true)
+  const at = _servicePoi
+  if (who) _tut(key, BEATS[key].map(c => ({ speaker: who, ...c })), null, true, () => serviceScreen.isOpen && _servicePoi === at)   // BUG-342: at this counter, now
 }
+let _cardHere = null   // BUG-342: the `here` of the sequence up, with its key
 function _pumpTut () {
+  if (_cardHere && dialogueSystem.key !== _cardHere.key) _cardHere = null
+  else if (_cardHere && !_cardHere.here()) { _cardHere = null; dialogueSystem.abort(); _renderDialogue() }
+  for (let i = _tutQueue.length; i--;) if (_tutQueue[i].here?.() === false) _tutQueue.splice(i, 1)
   if (!_tutQueue.length || dialogueSystem.active || _heldPause() || _pauseOpen || storySystem.isEntering()) return
   const i = _tutQueue.findIndex(q => !dialogueSystem.waits(q.cards[0]))
   if (i < 0) return   // FEAT-400: a call does not ring over an offer or a result card
-  const { key, cards, done } = _tutQueue.splice(i, 1)[0]
+  const { key, cards, done, here } = _tutQueue.splice(i, 1)[0]
+  _cardHere = here ? { key, here } : null
   _cardHold = true
   dialogueSystem.play(key, cards, done)
   if (cards[0].pays === 'topup') economySystem.topUp(TUT_TOPUP)   // DEC-802: mom's spending money, as the card that names it comes up
