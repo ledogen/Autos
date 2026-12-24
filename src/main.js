@@ -136,12 +136,12 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, careLine, deedMoveLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
 import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
-import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
+import { formatTime, amountGrade, rankBand } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
@@ -5134,6 +5134,12 @@ let _dozeLastV = -1
 function _updateDozeOverlay (f) {
   if (!_dozeTopLid || f === _dozeLastF) return   // skip the DOM write when nothing moved
   _dozeLastF = f
+  // FEAT-400: the first time the lids close in a run says what the black bars are (the seen set rides the save). Not in the tutorial:
+  // there the drive is home to mom, who explains energy herself (DEC-357).
+  if (f > 0 && !dialogueSystem.has('first-blink') && !_tutDrive()) {
+    dialogueSystem.restoreSeen(['first-blink'])
+    _say("You're falling asleep. Find a place to camp.")
+  }
   const pct = (1 - f) * 100
   _dozeTopLid.style.transform = `translateY(${-pct}%)`
   _dozeBotLid.style.transform = `translateY(${pct}%)`
@@ -6268,6 +6274,7 @@ gpsSystem = new GpsSystem(scene, {
   getCar: () => vehicleState.position,
   getSpeed: () => Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z),   // BUG-332
   getFwd: () => { _gpsFwd.set(0, 0, -1).applyQuaternion(vehicleState.quaternion); const m = Math.hypot(_gpsFwd.x, _gpsFwd.z) || 1; return { x: _gpsFwd.x / m, z: _gpsFwd.z / m } },   // FEAT-215
+  inArea: () => !!_site?.arrived && _site.mission === missionSystem.mission && missionSystem.isOnJob(),   // FEAT-400: among the targets, any pass is right
   // Read at BAKE time only (once per mission, plus while the bake is still partial): the design
   // profile the carve, the ribbon mesh and the physics all read. Without it the overlay bakes the
   // par oracle's elevation instead, which is a different pipeline stage and disagrees by up to
@@ -8429,6 +8436,8 @@ function _renderCampUI () {
 
   const body = document.getElementById('cp-body')
   if (body) {
+    // FEAT-400: what the vibe is worth in the morning, for a driver as tired as he is now; nothing to say when he is not tired
+    const fullH = st.site ? daySystem.hoursToFull(vibe, _campRest(st)) : 0, restLine = fullH > 0 ? `<br>This spot: fully rested in ${fullH} h` : ''
     if (isConfirm) {
       const sp = st.site.spread
       const ground = sp <= CAMP_FLAT_M ? 'dead flat' : sp <= CAMP_TILT_M ? 'inclined' : 'hilly'
@@ -8442,6 +8451,7 @@ function _renderCampUI () {
         + ` &middot; <span class="cp-trees">${st.site.trees} tree${st.site.trees === 1 ? '' : 's'}</span>`
         // No water ⇒ the word is simply absent. A grayed "fishable" would read as a broken promise.
         + (st.site.waterFound ? ' &middot; <span class="cp-water">fishable</span>' : '')
+        + restLine
         + _campPerks(st.site).map(l => `<br><span class="cp-perk">${l}</span>`).join('')   // FEAT-312
     } else if (st.mode === 'prep') {
       body.innerHTML = _prepHtml()
@@ -8455,7 +8465,7 @@ function _renderCampUI () {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
       body.innerHTML = 'camp is made.<br>'
-        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>`
+        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>` + restLine
         + (st.note ? `<br><span class="cp-warn">${st.note}</span>` : '')   // BUG-209: why a cook was refused
     }
   }
@@ -8818,8 +8828,10 @@ function _renderMissionUI () {
       // NO letter on any result card (owner, 2026-10-22 §2b / 2026-10-23 for haul, freight, fragile; Q-3
       // 2026-10-24 for courier too): the letter decides the item and the deeds and lives only on the live
       // rank bar, so every type's card reads the time, then the money, then the deed.
+      const axis = paid && !r.line ? rankAxisLine(_missionKind(m.mission), r.letter, rankBand(r.ratio, m.mission.terms?.thresholds ?? rankTable('time'))) : null   // FEAT-400
       body.innerHTML = (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
         + (r.line || _missionKind(m.mission) ? '' : _rankGap(r.next))
+        + (axis ? `<br><span class="mp-dim">${axis}</span>` : '')
         + (r.line ? _lineRows(r)
           : paid
           ? _payRows({ base: r.base, tip: r.tip, total: r.payout, points: r.points, bonus: m.mission?.bonus, award: r.award,
@@ -9331,7 +9343,7 @@ function _goalsHtml (goal) {
   const now = daySystem.clockH(), tier = economySystem.tierNow(), day1 = dayTier(econDayOf(1))
   const cost = (p) => Math.round(p * tier * 100) / 100
   // FEAT-400: the truck line does not end at the first part: the next one, by name and price
-  const part = runEconomy.goals?.truck ? nextPart(runParts.fitted, inventorySystem.list().map(r => r.id), now) : null
+  const part = runEconomy.goals?.truck ? nextPart(runParts.fitted, inventorySystem.list().map(r => r.id), now, k => partsSystem.condOf(k)) : null
   const next = part && `${economySystem.money() >= cost(shelfPrice(part)) ? 'you can buy' : 'save for'} the ${shelfName(part)}, $${formatMoney(cost(shelfPrice(part)))}`
   return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}</span>`).join('')}`
     + (next ? `<span>\u00b7 ${next}</span>` : '')

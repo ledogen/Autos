@@ -20,6 +20,10 @@ export function rankGapLine (next) {
   const s = Math.ceil(next.s), m = Math.floor(s / 60)
   return `${m ? `${m} min ` : ''}${s % 60 || !m ? `${s % 60} s ` : ''}off ${'AS'.includes(next.letter) ? 'an' : 'a'} ${next.letter}`
 }
+/** FEAT-400: a haul's or a freight job's letter is its count or its weight (DEC-018) while the tip under it is paid on time, so a slow
+ *  B reads as wrong pay. Said only when the two differ: "B for the weight, C on time". Null on every other job. [DEFAULT] words. */
+export const rankAxisLine = (kind, letter, onTime) => kind && letter !== onTime
+  ? `${letter} for the ${kind === 'haul' ? 'bundles delivered' : 'weight'}, ${onTime} on time` : null
 /** The care bonus's line, [what, how much]: a fragile load at or above its top dock line (economy.js splitPayout `care`), with
  *  FEAT-400's praise in its place at 100 % (the live bar's own floor: anything under 1 reads 99 %). A job that pays no bonus
  *  (the tutorial's flat pay) keeps the praise alone. Null otherwise. [DEFAULT] words. */

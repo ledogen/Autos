@@ -70,11 +70,12 @@ export function goalOf (m, id) {
 /** The jalopy's engine swap, on every auto shop's shelf (data/parts.js): the V6 over the four-cylinder. */
 const SWAP = 'engineStock'
 /** FEAT-400: the next part worth saving for once "upgrade the truck" is ticked, a shelf entry or null: the engine swap until it is
- *  in, then the cheapest part on sale better than what its socket holds. `fitted`: socket -> part id; `owned`: the ids aboard. */
-export function nextPart (fitted, owned, nowH) {
+ *  in, then the cheapest part on sale better than what its socket holds. `fitted`: socket -> part id; `owned`: the ids aboard;
+ *  `condOf(socket)`: the condition of what is on it, so a shelf part more worn than that is never the one named. */
+export function nextPart (fitted, owned, nowH, condOf = () => 0) {
     const worth = (id) => PARTS[id]?.slot !== 'engine' && ['oem', 'old'].includes(PARTS[id]?.family) ? 0 : PARTS[id]?.price ?? 0
     const up = onSale(nowH).filter(e => goalOf('buyAndFit', e.id) === 'truck' && !owned.includes(e.id)
-        && socketsFor(e.id).some(s => worth(e.id) > worth(fitted[s]))).sort((a, b) => shelfPrice(a) - shelfPrice(b))
+        && socketsFor(e.id).some(s => worth(e.id) > worth(fitted[s]) && (!SLOTS[s].tracks.length || (e.cond ?? 1) >= condOf(s)))).sort((a, b) => shelfPrice(a) - shelfPrice(b))
     return up.find(e => e.id === SWAP) ?? up[0] ?? null
 }
 /** An inventory row as what it is, not where it is. */
@@ -185,15 +186,23 @@ export class ServiceCenter {
         this._snap ??= this._capture()
         const r = READS[m] ?? {}, named = r.shelf ? this.stock()[args[r.shelf[0]]]?.id : r.inv ? this.inventory.list()[args[r.inv[0]]]?.id : null
         const line = { m, id: named, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
+        const socks = PARTS[named] ? socketsFor(named) : [], was = socks.map(k => this.condNow(k))
         this._line = line
         let ok = false
         runLog.hold = line.events   // BUG-288: the job's fit/grant events log at checkout, and not at all if the line is removed
         try { ok = this[m](...args) } finally { this._line = null; runLog.hold = null }
+        // FEAT-400: a better kind of part in worse condition than the one it took off is no upgrade: no tick, no word from the
+        // shopkeeper (shopBeat reads `goal`), and the cart says so. A tire's tick is by kind alone (DEC-830).
+        line.worse = socks.some((k, i) => this.condNow(k) < was[i] - EPS)
+        if (line.worse && line.goal === 'truck') line.goal = null
         if (ok) this.cart.push(line)
         else if (!this.cart.length) this._snap = null
         this.onChange()
         return ok
     }
+
+    /** What is on `socket`, 0..1: its condition, and 0 for a flat tire (any tire that holds air is better). */
+    condNow (socket) { return this.damage.flat[TIRE_IDS.indexOf(socket)] ? 0 : this.parts.condOf(socket) }
 
     /** The cart's subtotal: `price` net of what it sells, `hours` (the jobs one after another: they add), and the two sides. */
     total () {

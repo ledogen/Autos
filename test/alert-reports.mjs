@@ -77,4 +77,13 @@ assert.deepEqual(opened, ['w0', 'w2'])
   assert.deepEqual(run(0.95, 0.91, 0.87, 0.85), [0.85])     // small hits add up: every further 10 % (DEC-327)
   assert.deepEqual(run(0.6, 0.9, 0.85, 0.8), [0.8])         // repaired: counted from the repair
 }
+// FEAT-400: a part bought already under its line says nothing when the shop closes, then speaks 10 points lower. A flat still does.
+{
+  const said = [], al = { open: (id, t) => said.push(t), close () {} }, st = { levels: null, said: null }, ex = new Map(), txt = [[null, 'worn', 'badly worn'], [null, 'flat']]
+  const poll = (c, flat, held = false) => pollWords(al, ex, st, [wearLevel(c), flat], [c, 1], (i, l) => i === 1 && l > 0, txt, 0, 4, held)
+  poll(0.63, 0); poll(0.45, 0, true); poll(0.45, 0); poll(0.40, 0)
+  assert.deepEqual(said, [])                                // the review's springs: 63 % off, 45 % on
+  poll(0.35, 0); assert.deepEqual(said, ['worn'])           // 10 points lost since: once
+  poll(0.35, 1, true); poll(0.35, 1); assert.equal(said.at(-1), 'flat')
+}
 console.log('alert-reports: ok')

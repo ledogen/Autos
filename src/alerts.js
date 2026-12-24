@@ -57,13 +57,17 @@ export function pollWords (alerts, expiry, st, now, cond, isCrit, texts, nowMs, 
   // BUG-215: the shop fits and unfits parts for a look (service.js preview / cart replay), which swings the wheel conditions
   // under the poll (28 "bent" alerts in one visit). Held while it is open: the levels stay as they were, so on close only the
   // real change is read against them.
-  if (held) return
+  // FEAT-400: and what the shop fitted is no news either: a used part bought at 45 % "is worn" from the moment the player chose it.
+  // The first poll after it takes the conditions in as already said; the words that stay up while true (crit) still open.
+  if (held) { st.shop = true; return }
+  const shop = st.shop && !!st.levels; st.shop = false
   const said = []
   now.forEach((l, i) => {
     // BUG-227: a null `levels` is a new baseline (a new run nulls it), so `said` goes with it; read against the last
     // truck's, a New game after free roam announced every wheel the jalopy rolled bent.
-    const prev = st.levels?.[i] ?? l, crit = isCrit(i, l), id = 'w' + i
-    const was = st.levels ? st.said[i] : cond[i], act = wordAction(prev, l, cond[i], was, crit)
+    const crit = isCrit(i, l), id = 'w' + i, taken = shop && !crit
+    const prev = taken ? Math.max(l, st.levels[i]) : st.levels?.[i] ?? l
+    const was = st.levels && !taken ? st.said[i] : cond[i], act = wordAction(prev, l, cond[i], was, crit)
     said[i] = act === 'show' ? cond[i] : Math.max(was, cond[i])
     if (act !== 'none') { alerts.close(id); expiry.delete(id) }
     if (act === 'show') {

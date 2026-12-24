@@ -13,7 +13,7 @@
 export const HINTS = [
   { id: 'offers', kb: '{Q} / {E} to flip between the offers', pad: '{LB} / {RB} to flip between the offers' },
   { id: 'rate', text: 'Arrows on Energy mean it is draining faster than normal. Hunger does it: eat.', anchor: '#em-rate' },
-  { id: 'camp', text: 'Cook, relight the fire or break camp from the camp card.' },
+  { id: 'camp', text: 'Cook, relight the fire or break camp from the camp card.', anchor: '#camp-panel' },
   { id: 'hilift', kb: '{Tab} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock', pad: 'Hold {@menu} for the inventory: heave the hi-lift jack if you are stuck on your side or a rock' },
   { id: 'spareFlat', kb: '{E} for the Shop tab: your spare is flat, patch it under My items', pad: '{RB} for the Shop tab: your spare is flat, patch it under My items' },
   { id: 'quick', kb: '{1} {2} {3} {4} to use the item in a quick slot, even while driving' },
@@ -22,6 +22,6 @@ export const HINTS = [
   { id: 'mapPan', kb: '{mouse} to pan, recenter with {C}', pad: '{LS} to pan, click to recenter' },
   { id: 'mapShop', kb: '{Q} to change to shopping mode, {Enter} to view stock', pad: '{X} to change to shopping mode, {A} to view stock' },
   { id: 'camera', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
-  { id: 'due', text: 'Finish the mission before this timer or it expires.', anchor: '#jb-due' },
+  { id: 'due', text: 'Due in is the deadline, in game time. Past it the job expires.', anchor: '#jb-due' },
   { id: 'paperThrow', kb: 'Hold {F} to aim, release to throw', pad: '{RS} to aim, tap {@throw} to throw', noLoad: true },
 ]
