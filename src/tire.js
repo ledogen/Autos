@@ -159,8 +159,10 @@ export function tireOn (params, surface) {
   return p
 }
 
-/** FEAT-423: the grip share of tire i on a surface: the surface's, times the tire's own on loose ground (src/parts.js). */
-export const surfaceGrip = (params, i, surface) => !surface ? 1 : surface.grip * (surface.loose ? params._tireLooseGrip?.[i] ?? 1 : 1)
+/** FEAT-423: the grip share of tire i on a surface: the surface's, times the tire's own on loose ground (src/parts.js). On a loose
+ *  road (one with its own curve) also what wear costs there over what it costs on pavement, which _tireMuScale carries (DEC-880, src/damage.js). */
+export const surfaceGrip = (params, i, surface) => !surface ? 1
+  : surface.grip * (surface.loose ? params._tireLooseGrip?.[i] ?? 1 : 1) * (surface.tire ? params._tireLooseWear?.[i] ?? 1 : 1)
 
 /**
  * Compute combined longitudinal + lateral tire force at this wheel's contact patch.
