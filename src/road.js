@@ -1107,6 +1107,7 @@ const STUB_TURN_M = 15, STUB_TURN_GRADE = 0.08, STUB_TURN_EASE_M = 15
 // (the edge key), so widening only changes WHICH runs land in the network, never their geometry/arcS
 // (D-16 invariant). [margin=1 validated: replay window-invariance on the disappearing-road capture
 // passes with gradeΔ=hitΔ=0.]
+const ROAD_REACH_MAX_R = 1024   // m — BUG-341: windows up to this radius also register the roads that only pass through
 const ROAD_BAND_MARGIN = 1  // extra macro-cols beyond ceil(R/spacing) each side (edge reach past its nodes + bulge)
 
 
@@ -6299,7 +6300,10 @@ export class RoadSystem {
 
     // The edges with no node in the box whose road could still reach it. The router searches within max(800 m, chord) of
     // the two sites' box (_v2EdgeSpec's margin), so nothing outside that can.
+    // Only for a window that MOVES (free roam's, 576 m at most): the 2800 m story region is built once and frozen, no road
+    // inside its 2500 m wall was missed on 12 seeds, and leaving it alone keeps every story world byte-identical.
     _v2ReachCandidates(g, drop, mx0, mx1, mz0, mz1) {
+        if (this._proto.radius > ROAD_REACH_MAX_R) return []
         const inBand = this._nodeInBand(mx0, mx1, mz0, mz1)
         const _mband2 = this._params.roadMergeBand ** 2
         return g.edges.filter(([c1, c2]) => {
