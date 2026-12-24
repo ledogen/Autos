@@ -130,7 +130,7 @@ import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatSc
 import { initDialogueView, _renderDialogue, paintAdvance, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
 import { BEAT, beatDue, shopBeat, doorLine, doorMood, rideLine } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
 import { DialogueSystem, liveS } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
-import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, MAP_AGAIN, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
+import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, MAP_AGAIN, SKIP_HOME, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
 import { TUTORIAL, packToss, flatDue, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
@@ -5453,8 +5453,8 @@ const _runIntro = () => _fillCamp(RUN_INTRO)
 // tow, the shop, home in the dark, her welcome home (DEC-325) and her bed. Any sleep ends it (only hers is offered, DEC-308), as does
 // 07:00 reached awake; then the MORNING: breakfast at her table and the last paycheck from her hand (DEC-835) at 07:00, 24 h
 // after the firing; then Larry's two cards (LARRY_CALL, DEC-326). The clock is held while driving (clockHeld); each stop
-// stamps its time (TUT_STAMPS). Holding M (the pad's View) skips it all at any point before then; a skip lands outside
-// the joint at 07:00 on day 0 (or later) with the manager's check. Either way, Larry's call and RUN_INTRO (DEC-155),
+// stamps its time (TUT_STAMPS). Holding M (the pad's View) skips it all at any point before then; a skip lands where
+// the played one ends, parked at mom's at 07:00 on day 1 (DEC-874), the paycheck from her hand. Either way, Larry's call and RUN_INTRO (DEC-155),
 // and the opening is done.
 // DEC-157/158: a run that is not on the tutorial seed plays its intro on its own world; "play" loads the tutorial seed
 // (_returnSeed = the run's own) and the tutorial's end loads the run's world back (_returnToRunWorld).
@@ -5533,7 +5533,7 @@ const _jointQuiet = (poiId, now) => now < FREE_WILL_H && poiId === _joint()?.id
 const _mom = () => poiSystem.list().find(q => q.type === 'momsHouse') ?? null
 const _larry = () => poiSystem.list().find(q => q.type === 'larrysHouse') ?? null
 
-/** Park the truck at POI q — the joint's lay-by at a new run and on a skip — like _restoreRun's seat.
+/** Park the truck at POI q — the joint's lay-by at a new run, mom's on a skip — like _restoreRun's seat.
  *  Where is poi.js startSeat (BUG-135: never in a yard). */
 function _seatAt (q) {
   if (!q) return
@@ -5682,20 +5682,27 @@ function _flatSpare () {
   if (i >= 0) { inventorySystem.amend(i, { flat: true }); _eveSpare = { granted: granted || !!_eveSpare?.granted } }
 }
 
+/** The tutorial's flat spare, still flat, back as it was (or taken back when it was granted): on a skip, and as a played one ends
+ *  (DEC-874: both runs open on the same truck). */
+function _undoSpare () {
+  const i = inventorySystem.list().findIndex(r => r.id === 'spareTire' && r.flat)
+  if (i >= 0) { if (_eveSpare?.granted) inventorySystem.take(i); else inventorySystem.amend(i, { flat: false }) }
+  _eveSpare = null
+}
+
 /** FEAT-184 (owner: "Skipping the tutorial should completely clear it"): a skip mid-evening puts back what the worst day
  *  did — the near-empty tank, the scripted flat, the flat spare (re-inflated, or taken back when it was granted). */
 function _undoWorstDay () {
   // BUG-183: the station's visit too, mid-fill — undone, not paid: the tank and wallet a skip before it would have.
-  // FEAT-403 (DEC-776): the fill-up is now the day's FIRST stop, so a skip often comes after it — the tank goes back to a
-  // clean skip's either way (the $3 of gas was the tutorial's, like her money below).
+  // FEAT-403 (DEC-776): the fill-up is now the day's FIRST stop, so a skip often comes after it — the tank is set
+  // either way to what a played run ends on (DEC-874): the near-empty one plus her $3 of gas, which the pump makes you spend.
   if (_evePump) {
     if (!_evePump.done && fuelStop.isOpen && fuelStop.poiId === _evePump.q.id) { fuelStop.reset(); setPumpFlow(false) }
-    vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * RANGER_PARAMS.fuelStartFrac
+    vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * TUT_PARAMS.lowTankFrac + TUT_PARAMS.gasCash / _pumpPrice(_evePump.q)
   }
   if (_eveFlat) damageModel.flat.fill(false)
-  const i = inventorySystem.list().findIndex(r => r.id === 'spareTire' && r.flat)
-  if (i >= 0) { if (_eveSpare?.granted) inventorySystem.take(i); else inventorySystem.amend(i, { flat: false }) }
-  _evePump = null; _eveFlat = false; _eveTowed = false; _eveSpare = null
+  _undoSpare()
+  _evePump = null; _eveFlat = false; _eveTowed = false
   if (_waypoint) _setWaypoint(null)   // the map lesson's practice pin
   if (missionSystem.mission?.noFail) missionSystem.exit()   // FEAT-395: her job in hand goes with the tutorial
   // DEC-150/306: mom's money goes too. DEC-802: a skip starts where her top-up brings a played run, the paycheck + TUT_TOPUP.
@@ -6033,9 +6040,9 @@ function _markPlayed () {
   saveSettings(_settings)
 }
 
-/** The hold (or the card's skip) landed: where a skipped tutorial ends — outside the burger joint at free will's 07:00 on
- *  day 0, or the clock it was skipped at if later (DEC-152, DEC-159), with the manager's last check (DEC-150), then Larry's
- *  call and the run intro — all on the HUD poll (_checkOpeningEnd, DEC-155), after the run's own world is loaded back
+/** The hold (or the card's skip) landed: where the played tutorial ends (DEC-299, DEC-874) — parked at mom's at free will's 07:00
+ *  on day 1 (DEC-159), her line and the last paycheck from her hand (SKIP_HOME), then Katie's and Larry's
+ *  calls and the run intro — all on the HUD poll (_checkOpeningEnd, DEC-155), after the run's own world is loaded back
  *  when the skip came on the tutorial seed (DEC-158). DLG.skipped is what ends both legs. */
 function _skipOpening () {
   document.getElementById('skip-hint')?.classList.remove('holding')
@@ -6051,7 +6058,7 @@ function _skipOpening () {
   dialogueSystem.restoreSeen([DLG.skipped])   // no first-use cards this run (_tut)
   _eveningGuide = undefined
   _syncTutCard()
-  if (!_returnSeed) _seatAt(_joint() ?? _mom())   // on the tutorial seed, the load back seats it (_returnToRunWorld)
+  if (!_returnSeed) _seatAt(_mom() ?? _joint())   // on the tutorial seed, the load back seats it (_returnToRunWorld)
   _renderDialogue()
   _renderMissionUI()   // the HUD line goes
 }
@@ -6142,7 +6149,7 @@ document.getElementById('tc-skip')?.addEventListener('click', () => {
 
 /** DEC-158: the tutorial (played or skipped) is over on the tutorial seed — load the run's own world, the run carried over
  *  as a resume is (_restoreRun) with nothing of the tutorial's world in it: no board, no job, no camps, no drops, and the
- *  truck seated at that world's mom's, or outside its joint on a skip. */
+ *  truck seated at that world's mom's, played or skipped (DEC-874). */
 function _returnToRunWorld () {
   const seed = _returnSeed
   _returnSeed = null
@@ -6299,8 +6306,8 @@ function _pumpTut () {
 }
 
 /** The tutorial is over — its paycheck heard, or skipped — and no card is up: free will (FEAT-184). The clock to free
- *  will's 07:00 on day 0 at the earliest (DEC-159), the last paycheck in the wallet (DEC-150), the run's own world loaded
- *  back from the tutorial seed (DEC-158); then on a skip the manager's check (DEC-152), and Larry's call with RUN_INTRO
+ *  will's 07:00 on day 0 at the earliest (DEC-159), the run's own world loaded back from the
+ *  tutorial seed (DEC-158), on a skip mom's two cards (SKIP_HOME, DEC-874), the last paycheck in the wallet (DEC-150), and Larry's call with RUN_INTRO
  *  (DEC-155). Every step is idempotent or keyed, so a resume between any two of them picks up where it stood. */
 const _lunches = () => inventorySystem.list().filter(r => r.id === 'packedLunch').reduce((k, r) => k + r.n, 0)
 /** BUG-198 / DEC-381 (owner, 2026-11-17: "make sure we get the three free meals when starting a new game"): the run proper
@@ -6315,10 +6322,14 @@ function _checkOpeningEnd () {
   const skipped = dialogueSystem.has(DLG.skipped)
   if (!skipped && !dialogueSystem.has(DLG.paycheck)) return
   if (dialogueSystem.active || _tutQueue.length || missionSystem?.isActive() || dialogueSystem.has(DLG.runIntro)) return
-  if (daySystem.clockH() < FREE_WILL_H) daySystem.start(FREE_WILL.day, FREE_WILL.hour)   // a fresh start, fed and rested, as a skip's run
+  if (daySystem.clockH() <= FREE_WILL_H + 0.1) daySystem.start(FREE_WILL.day, FREE_WILL.hour)   // a fresh start, fed and rested: a skip's and (DEC-874) a played one's
+  if (_eveSpare) _undoSpare()
+  if (skipped && !dialogueSystem.has(DLG.paycheck)) {   // DEC-874: on the run's own world, at mom's; the money lands with her card, as a played run's does
+    if (_returnSeed) _returnToRunWorld(); else _tut(DLG.paycheck, SKIP_HOME, null, true)
+    return
+  }
   if (economySystem.payPaycheck()) _renderMissionUI()   // the HUD repaints at once: the tutorial is over
   if (_returnSeed) { _returnToRunWorld(); return }
-  if (skipped && !dialogueSystem.has(DLG.bossCheck)) { _tut(DLG.bossCheck, BOSS_CHECK, null, true); return }
   _topUpLunches()
   _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL.map(c => ({ ...c, live: true })), null, true)   // DEC-805: Larry's call, after Katie's on a skip; DEC-835: on the move after a played tutorial
   _markPlayed()   // FEAT-184: the tutorial is over
@@ -11523,7 +11534,7 @@ function _restoreRun (s) {
   const job = s.job ? _resumeJob(s.job) : null   // the board replay left its offer taken; re-plan it
   if (s.paper) _resumePaper(s.paper)
   _bossLost = !!s.boss
-  if (!s.pose) { _seatAt(dialogueSystem.has(DLG.skipped) ? _joint() : _mom()); _restoring = false; return }   // DEC-158: where its tutorial ended (DEC-835: played, mom's)
+  if (!s.pose) { _seatAt(_mom()); _restoring = false; return }   // DEC-158: where its tutorial ended (DEC-874: mom's, played or skipped)
   // The seat: the exact saved pose, put back the way a tow does it, so R still respawns where it did.
   // A seat is a fresh parked truck, so the motion goes back on top of it once it lands.
   const prev = _spawnOverride
