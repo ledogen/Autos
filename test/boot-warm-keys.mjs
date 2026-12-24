@@ -50,7 +50,7 @@ a._material = b._material = { dispose () {} }; a.clearAll = b.clearAll = () => {
 a.dispose(); b.dispose()
 check(disposed === 0, 'RoadMeshSystem.dispose leaves the bore materials alive')
 
-let tubes = 0, rings = 0
+let tubes = 0, rings = 0, plugs = 0
 for (const s of SEEDS) {
   const seed = parseWorldSeed(s), road = new RoadSystem(seed, P), C = spawnDecision(seed, P)
   wirePondNoGo(road, seed, P); road.setRadius(REGION_WARM_RADIUS_M); road.update(new THREE.Vector3(C.x, 0, C.z))
@@ -60,6 +60,15 @@ for (const s of SEEDS) {
     const L = e.polyCum.at(-1), s0 = Math.max(0, sp.s0), s1 = Math.min(L, sp.s1)
     const t = rm.buildTunnelTube(runKey, s0, s1, s0 !== sp.s0 || s1 !== sp.s1 ? { ...sp, s0, s1 } : sp, P)
     if (t?.tube) { tubes++; const k = key(new THREE.Mesh(t.tube, lining)); if (!warm.has(k)) bad.add('tube ' + k) }
+    // FEAT-425: a slice ending inside the bore is plugged. The plug has no index, so RoadPhysics makes no collider of it
+    // (terrain-physics.js syncTile): the truck drives through; and it draws the lining's warmed program.
+    // Only in the full dark, 25 m from a mouth (a plug in the lit stretch showed a bright rim round it).
+    if (rm.buildTunnelTube(runKey, s0, Math.min(s0 + 10, s1), { ...sp, s0, s1 }, P)?.cap && s0 === sp.s0 && road.isMouth(runKey, s0)) bad.add('plug in the lit stretch')
+    if (s1 - s0 > 52) {
+      const m = s0 + (s1 - s0) / 2, cap = rm.buildTunnelTube(runKey, m - 10, m, sp, P)?.cap
+      if (!cap || cap.index || cap.attributes.color.array.some(c => c)) bad.add('plug missing, indexed or lit')
+      else { plugs++; const k = key(new THREE.Mesh(cap, lining)); if (!warm.has(k)) bad.add('plug ' + k) }
+    }
     for (const [at, dir] of [[sp.s0, -1], [sp.s1, +1]]) {
       const g = rm.buildPortalRing(runKey, at, dir, P)
       if (g) { rings++; const k = key(new THREE.Mesh(g, portal)); if (!warm.has(k)) bad.add('portal ' + k) }
@@ -67,6 +76,6 @@ for (const s of SEEDS) {
   }
   check(bad.size === 0, `seed ${s}: every tube and portal ring draws a warmed program${bad.size ? ' — new: ' + [...bad].join(' | ') : ''}`)
 }
-check(tubes > 0 && rings > 0, `the seeds build bores (${tubes} tubes, ${rings} portal rings)`)
+check(tubes > 0 && rings > 0 && plugs > 0, `the seeds build bores (${tubes} tubes, ${rings} portal rings, ${plugs} mid-bore plugs)`)
 if (fail) { console.log(`\n${fail} FAIL`); process.exit(1) }
 console.log('\nALL PASS')

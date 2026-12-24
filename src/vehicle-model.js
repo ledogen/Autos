@@ -45,6 +45,7 @@ import { camberLean, toeOffset } from './alignment.js'
 import { carcassRadialOffset, wheelRunoutOf, runoutAtContact, wheelRadiusOf } from './suspension.js'
 import { createContactShadow, CONTACT_SHADOW } from './contact-shadow.js'
 import { REV_THRESHOLD } from './drivetrain.js'
+import { dashGlowShader } from './cluster.js'   // FEAT-425: which of the dash's cluster glows
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore
 
 // The body is the imported GLB (described by a spec from data/vehicle-models.js). Until it loads there is
@@ -1275,21 +1276,27 @@ float rsBakedShade () {
 
   /**
    * The cockpit's live cluster: `canvas` (#cluster, src/cluster.js) as a texture on a quad at the spec's `cluster` face.
-   * Per frame from main.js. Built on the first frame it is wanted; re-uploaded only when `paints` (the cluster's repaint
+   * Per frame from main.js. Built, hidden, on the first frame after the .glb lands (so the lamp sweep
+   * compiles its programs, not the first cockpit frame); re-uploaded only when `paints` (the cluster's repaint
    * count) moved, so a parked or cruising truck costs nothing. Hidden whenever `on` is false. No-op without a face.
    */
   function syncDashCluster (canvas, on, paints) {
     if (!dash) {
-      if (!on || !modBody || !spec.cluster) return
+      if (!modBody || !spec.cluster) return
       const c = spec.cluster, aspect = canvas.width / canvas.height
       const w = Math.min(c.x1 - c.x0, (c.y1 - c.y0) * aspect)   // fit the canvas in the face, its aspect kept
       const map = new THREE.CanvasTexture(canvas)
       map.colorSpace = THREE.SRGBColorSpace
-      // Unlit and untone-mapped, as the 2D overlay: the cluster is backlit, and reads the same day or night.
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w / aspect),
-        new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }))
+      // DEC-864: the markings, needles and lit lamps are backlit and read the same day or night, untone-mapped as the 2D
+      // overlay; the faces and the housing are plastic, lit by the scene like the dash around them.
+      const mat = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.95 })
+      mat.onBeforeCompile = (sh) => { sh.fragmentShader = dashGlowShader(sh.fragmentShader) }
+      mat.customProgramCacheKey = () => 'dash-cluster'
+      cabinMats.push([mat, mat.color, mat.color])   // no color of its own: takes the cabin's shadow offset
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w / aspect), mat)
       mesh.position.set((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, c.z)   // PlaneGeometry faces +z: toward the driver
       modBody.add(mesh)
+      shadeInBore(mesh)
       dash = { mesh, map, paints: -1 }
     }
     dash.mesh.visible = on
