@@ -24,6 +24,7 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - **7zcz**: "I feel like we're missing the split side window on the truck. Basically I'm saying the b-pillar is way too huge. Was there not a second window behind the current side windows? Like a narrow vertical strip split window thing?"
 - **14w6**: "I think the throttle assist is a little too proactive. We should allow a little bit more slip."
 - **5974**: "Let me just see what gear I'm in even if the truck is off. It's annoying to restart the truck when you're in fifth gear or something because you can't even know what to shift to unless you're holding the clutch when you start it, so it actually starts so you can see the gear you're in."
+- **0w7n**: "The dashboard glows too much in the dark. I think only essentially the white and red parts of the gauges as well as the needles should glow in the dark. And of course the warning lights."
 
 ## Tracker
 - [ ] Tunnel: the dithered fade at the draw distance fills dark inside a bore, so no bright sky shows down the tunnel (pl57)
@@ -32,6 +33,7 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - [ ] The truck's side glass: check the model against the reference board for the rear quarter window; the B-pillar reads too wide (7zcz)
 - [ ] Throttle assist allows a little more slip before it steps in (14w6)
 - [ ] The gear shows with the truck switched off (5974)
+- [ ] In the dark only the gauges' white and red markings, the needles and the warning lights glow; the rest of the dashboard does not (0w7n)
 
 ## Log
 - 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
