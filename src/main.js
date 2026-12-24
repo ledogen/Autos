@@ -1912,6 +1912,7 @@ const SELECTORS = {
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
+  quality:      { name: 'quality', opts: [['Low', 'low'], ['Normal', 'normal'], ['High', 'high'], ['Ultra', 'ultra']] },   // owner, 2026-12-24 (QUALITY_PRESETS)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
   // FEAT-363: a circuit scenario's laps and layout, on its options page (FEAT-366) only; the board shown follows them. Page
   // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
@@ -1974,6 +1975,7 @@ function _cycleSelector (b, dir) {
   saveSettings(_settings)
   if (_LIVE[key]) _LIVE[key][key] = _settings[key]
   if (key === 'uiScale') _applyUiScale(next)
+  if (key === 'quality') applyQuality(next)
   if (key === 'padLayout') _syncPadLayout()
   if (key === 'screenShake') setShakeOn(next)
   if (key === 'units') { setUnits(next); gaugeCluster.repaintUnits() }
@@ -9804,7 +9806,7 @@ perfMark('init: systems created, before spawn reseat')  // D-arc
 // held by convention; Normal now differs (resHeight 1200, shadow 1536@±160), so the preset must
 // actually run. Idempotent for the fields that do match; systems exist at this point, so the
 // ring/radius calls are real (and no-ops at the default ring).
-applyQuality('Normal')
+applyQuality(_settings.quality)   // the saved tier (settings screen); an unknown name falls back to Normal
 // Seat the truck (top-level await — main.js is a module, so everything below, including the
 // render loop start, waits). resolveSpawn builds each band it needs on the network Worker before
 // touching it, so the cold load is an event-loop-friendly wait rather than a synchronous block.
