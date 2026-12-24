@@ -29,10 +29,11 @@ check('no warmed state is counted twice', warm.size === WARM_LAMPS.length)
 const src = f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')
 const files = readdirSync(new URL('../src', import.meta.url), { recursive: true }).filter(f => f.endsWith('.js') && f !== 'stage.js')   // the menu stage is a scene of its own
 const made = files.flatMap(f => [...src(f).matchAll(/new THREE\.(\w+Light)\(/g)].map(m => `${f.replaceAll('\\', '/')} ${m[1]}`)).sort()
-const known = ['campfire.js PointLight', 'main.js DirectionalLight', 'main.js DirectionalLight', 'main.js HemisphereLight', 'main.js PointLight', 'vehicle-model.js SpotLight', 'vehicle-model.js SpotLight', 'vehicle-model.js SpotLight']
+const known = ['campfire.js PointLight', 'main.js DirectionalLight', 'main.js DirectionalLight', 'main.js HemisphereLight', 'main.js PointLight', 'vehicle-model.js PointLight', 'vehicle-model.js SpotLight', 'vehicle-model.js SpotLight', 'vehicle-model.js SpotLight']
 check('the lights src/ makes are the ones the prewarm knows', made.join() === known.join(), made.join(', '))
 const vm = src('vehicle-model.js'), main = src('main.js')
 check('the lamps go in and out as pairs', vm.includes('p[0].visible = p[1].visible = pairLit(p[0].intensity, p[1].intensity)') && !/(headlight|tail|reverse)Spots\) s\.visible/.test(vm))
+check('the warmed point counts are stand-in lights (the campfire hangs in a hidden group)', /warmPoints\.forEach\(\(p, k\) => \{ p\.visible = k < n \}\)/.test(vm))
 check('a load holds its screen until the shaders are built', /isGroundReady: .*_shadersWarm\(\)/.test(main))
 
 if (fails) { console.log(`\nlight-states: ${fails} FAIL`); process.exit(1) }

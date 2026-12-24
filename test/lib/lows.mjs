@@ -45,7 +45,7 @@ const page = (SLOW) => {
   if (window.__lows) return
   const L = window.__lows = { fr: [], raf: [], slow: [], lights: [], built: [], hid: 0, vis: document.visibilityState, wake: false }
   // GL work a frame issued: programs linked, programs drawn for the first time, ms spent waiting on the driver in queries, bytes uploaded
-  const zero = () => ({ link: 0, waited: [], first: [], waitMs: 0, texKB: 0, bufKB: 0, harness: 0 })
+  const zero = () => ({ link: 0, waited: [], by: [], first: [], waitMs: 0, texKB: 0, bufKB: 0, harness: 0 })
   let g = zero()
   const GL = WebGL2RenderingContext.prototype
   const wrap = (n, f) => { const o = GL[n]; GL[n] = function (...a) { const t = performance.now(), r = o.apply(this, a); f(performance.now() - t, a); return r } }
@@ -99,9 +99,19 @@ const page = (SLOW) => {
   }
   // THE LIGHT STATE a frame was drawn in (three.js keys every lit material's program on these counts): spots + spots with a map + points,
   // read off each light and its parents each drawn frame. Its changes are kept with the lights that did it, by name.
+  // Which OBJECT a program was built for in a draw: three's own per-object hooks, on the prototype every mesh shares
+  const hookDraws = () => {
+    let P = window.__lowsScene(); while (P && !Object.hasOwn(P, 'onAfterShadow')) P = Object.getPrototypeOf(P)
+    if (!P || P._lows) return; P._lows = true
+    const list = window.__renderer().info, n = () => list.programs.length; let n0 = 0
+    const who = (o, m, pass) => { const up = []; for (let q = o; q && up.length < 4; q = q.parent) up.push(q.name || q.type); g.by.push(`${pass}: ${up.join(' < ')} [${m?.name || m?.type}${o.isInstancedMesh ? ' instanced' : ''} side ${m?.side}]`) }
+    P.onBeforeShadow = P.onBeforeRender = () => { n0 = n() }
+    P.onAfterShadow = function (r, o, c, sc, geo, m) { if (n() > n0) who(this, m, 'shadow') }
+    P.onAfterRender = function (r, sc, c, geo, m) { if (n() > n0) who(this, m, 'lit') }
+  }
   let bulbs = [], state = null, onNow = new Set()
   const lightState = () => {
-    if (tick % 15 === 0 || !bulbs.length) { bulbs = []; window.__lowsScene().traverse(l => { if (l.isLight) bulbs.push(l) }) }
+    if (tick % 15 === 0 || !bulbs.length) { hookDraws(); bulbs = []; window.__lowsScene().traverse(l => { if (l.isLight) bulbs.push(l) }) }
     const on = bulbs.filter(l => { for (let o = l; o; o = o.parent) if (!o.visible) return false; return true }), n = f => on.filter(f).length
     const s = `${n(l => l.isDirectionalLight)} dir (${n(l => l.isDirectionalLight && l.castShadow)} shadow) ${n(l => l.isHemisphereLight)} hemi ${n(l => l.isSpotLight)} spot (${n(l => l.isSpotLight && l.map)} map, ${n(l => l.isSpotLight && l.castShadow)} shadow) ${n(l => l.isPointLight)} point`
     const names = new Set(on.map(l => l.name || l.type)), was = onNow; onNow = names
@@ -120,7 +130,7 @@ const page = (SLOW) => {
     if (n !== count) {   // the callback before this one drew
       const on = live && !document.body.classList.contains('stage-on')
       try { const c = lightState(), w = c && window.__vs; if (c && on) L.lights.push({ k: 'lights', T: Date.now(), phase, x: Math.round(w.position.x), z: Math.round(w.position.z), kmh: Math.round(Math.hypot(w.velocity.x, w.velocity.z) * 3.6), ...c, built: fresh.length }) } catch {}
-      if (on && was && (fresh.length || g.waited.length)) L.built.push({ T: Date.now(), sinceLiveS: Math.round((performance.now() - liveAt) / 1000), made: fresh.length, waited: g.waited.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }), state })
+      if (on && was && (fresh.length || g.waited.length)) L.built.push({ T: Date.now(), sinceLiveS: Math.round((performance.now() - liveAt) / 1000), made: fresh.length, waited: g.waited.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }), by: g.by, state })
       if (drawn !== null && on && was) {
         const ms = +(tPrev - drawn).toFixed(2), seat = Date.now() - (window.__ptSeatAt ?? 0) < SEAT_LIMIT
         const flag = (g.harness > HARNESS_LIMIT ? 1 : 0) | (seat ? 2 : 0) | (performance.now() - liveAt < LIVE_LIMIT ? 4 : 0)

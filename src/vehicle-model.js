@@ -1229,15 +1229,19 @@ float rsBakedShade () {
   ;[['headlight', headlightSpots], ['tail', tailSpots], ['reverse', reverseSpots]].forEach(([n, a]) => a.forEach((s, k) => { s.name = n + 'LR'[k] }))
   const MAX_POINTS = 2   // the campfire + the POI light; a program is keyed on the count, not on which
   const LIGHT_STATE_COUNT = LAMP_STATES.length * (MAX_POINTS + 1)
+  // BUG-343: the warmed states count these, not the real point lights: the campfire's hangs in a hidden group until a camp is
+  // up, so a state that "showed" it had one light too few, and a fire near a station (two) was never compiled.
+  const warmPoints = Array.from({ length: MAX_POINTS }, () => { const p = new THREE.PointLight(0xffffff, 0); p.visible = false; scene.add(p); return p })
 
   /** Put the lights in state i (see LAMP_STATES), returning a function that puts them back. */
   function _lightState (i, points) {
-    const saved = [...LAMPS, ...points].map(l => l.visible)
+    const all = [...LAMPS, ...points, ...warmPoints], saved = all.map(l => l.visible)
     const on = LAMP_STATES[i % LAMP_STATES.length]
     for (const s of LAMPS) s.visible = on.includes(s)
     const n = Math.floor(i / LAMP_STATES.length)
-    points.forEach((p, k) => { p.visible = k < n })
-    return () => [...LAMPS, ...points].forEach((l, k) => { l.visible = saved[k] })
+    for (const p of points) p.visible = false
+    warmPoints.forEach((p, k) => { p.visible = k < n })
+    return () => all.forEach((l, k) => { l.visible = saved[k] })
   }
 
   /**
@@ -1261,14 +1265,11 @@ float rsBakedShade () {
    * cache). So every warm-up also DRAWS the state, into one scissored pixel of the canvas (the same framebuffer,
    * so the same pipelines), which the next frame's render overwrites.
    */
-  function _drawWarm (renderer, scene, camera, all = false) {
-    const culled = []   // all: off-screen objects too (a load has the time; what is behind the camera is ahead of the truck later)
-    if (all) scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o) } })
+  function _drawWarm (renderer, scene, camera) {
     renderer.compile(scene, camera)   // sets this state's light counts BEFORE the shadow pass, whose depth programs are keyed on them too (three sets them after it)
     renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1)
     renderer.render(scene, camera)
     renderer.setScissorTest(false)
-    for (const o of culled) o.frustumCulled = true
   }
 
   /**
@@ -1279,9 +1280,9 @@ float rsBakedShade () {
    * compiles too. draw = false only issues the compile (renderer.compile never waits on the driver), so a caller
    * can draw once the programs are ready (BUG-186, main.js _lampSweepStep).
    */
-  function compileLightState (i, renderer, scene, camera, points = [], draw = true, all = false) {
+  function compileLightState (i, renderer, scene, camera, points = [], draw = true) {
     const restore = _lightState(i, points)
-    if (draw) _drawWarm(renderer, scene, camera, all)
+    if (draw) _drawWarm(renderer, scene, camera)
     else renderer.compile(scene, camera)
     restore()
   }

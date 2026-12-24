@@ -179,7 +179,7 @@ import { installShadowEdgeFade, installNearShadowCoupling } from './shadow-fade.
 import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuning folder (self-contained)
 import { lampsOn, homeLamps, shopLamps, setGlow, PORCH, porchOn, addPorchLamp } from './poi-night.js'   // FEAT-214: POI night lights; DEC-844: mom's porch
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
-import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
+import { loadedModels, spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
 import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf, restoodInside, TRUCK_TOP_M } from './landing.js'   // BUG-286: put-downs land clear
 import { siteTargets, siteStops, sitePar, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
@@ -10789,7 +10789,7 @@ function _exitStageLoad () {
   if (cap) cap.style.display = 'none'
   _hideMainMenu()
   menuStage.setActive(false)
-  _loadSweep = false
+  if (_loadSweep) { _loadSweep = false; _standIns(false) }
   _simHeld = false
   document.body.classList.remove('stage-on')
   map2d.preload()   // PERF-52: the map's first-open work, in the same task as the loading screen's last frame
@@ -12924,8 +12924,38 @@ function loop (t) {
 let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATE_COUNT issue, the next as many draw; -1 = done
 /** Behind a loading screen: starts the sweep, then true once it is through. */
 function _shadersWarm () {
-  if (!_loadSweep) { _loadSweep = true; _lampSweepI = 0 }
+  if (!_loadSweep) { _loadSweep = true; _lampSweepI = 0; _standIns(true) }
   return _lampSweepI < 0
+}
+/**
+ * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded and the
+ * water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
+ * and gone with the loading screen, so the first road sign, mailbox or stream beside the road builds no shader.
+ */
+let _standInGroup = null
+function _standIns (on) {
+  if (!on) {
+    _standInGroup?.traverse(o => { if (o.isMesh) o.geometry.dispose() })
+    if (_standInGroup) scene.remove(_standInGroup)
+    _standInGroup = null; return
+  }
+  const seen = new Set(), geos = new Map(), group = new THREE.Group()
+  const add = (o, cast, receive) => {
+    const at = o.geometry.attributes, sig = Object.keys(at).map(k => k + at[k].itemSize).join()   // what a program's key reads off a geometry
+    for (const mat of [].concat(o.material)) {
+      const key = [mat.uuid, sig, cast, receive].join()
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (!geos.has(sig)) { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * at[k].itemSize), at[k].itemSize)); geos.set(sig, g) }
+      const m = new THREE.Mesh(geos.get(sig), mat)
+      m.castShadow = cast; m.receiveShadow = receive; m.customDepthMaterial = o.customDepthMaterial; m.frustumCulled = false; m.scale.setScalar(0)
+      group.add(m)
+    }
+  }
+  scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh) add(o, o.castShadow, o.receiveShadow) })
+  for (const rec of loadedModels()) rec.template.traverse(o => { if (o.isMesh) for (const receive of [false, true]) add(o, true, receive) })
+  if (waterRenderer) for (const material of [waterRenderer.material, waterRenderer.bedMaterial]) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
+  scene.add(_standInGroup = group)
 }
 function _lampSweepStep () {
   const progs = renderer.info.programs
@@ -12935,7 +12965,7 @@ function _lampSweepStep () {
   if (_lampSweepI < LIGHT_STATE_COUNT) compileLightState(_lampSweepI++, renderer, scene, camera, pts, false)
   else if (progs.every(p => p.isReady())) {
     if (_loadSweep) renderer.shadowMap.needsUpdate = _farShadowPending = true   // both shadow passes draw in every state too (their depth programs)
-    compileLightState(_lampSweepI - LIGHT_STATE_COUNT, renderer, scene, camera, pts, true, _loadSweep)
+    compileLightState(_lampSweepI - LIGHT_STATE_COUNT, renderer, scene, camera, pts)
     if (++_lampSweepI === 2 * LIGHT_STATE_COUNT) _lampSweepI = -1
   }
   _lampSweepProgs = progs.length
