@@ -916,8 +916,8 @@ const PAGE = (seed) => String.raw`(async () => {
       const L = PR.line(), i = L.stopsAt.findIndex(s => !PR.isDelivered(s.c.id)); if (i < 0) { await wait(1000); continue }
       const to = L.stopsAt[i], leg = denseOf(L.segments.slice(i ? L.stopsAt[i - 1].n : 0, to.n)), n = leg.length
       if (n < 2) { A.mode = 'chore'; await stopAI(); await halt(); if (!await throwAt(to.c)) { why = 'missed from beside the porch'; break } continue }
-      const e = leg[n - 1], b = leg[n - 2], l = Math.hypot(e.x - b.x, e.z - b.z) || 1   // drawn on 40 m past the porch: the Driving AI stops short of a line's end
-      A.jobPoly = leg.concat(denseOf(L.segments.slice(to.n)).slice(1, 60), Array.from({ length: 10 }, (_, k) => ({ x: e.x + (e.x - b.x) / l * 4 * (k + 1), y: e.y, z: e.z + (e.z - b.z) / l * 4 * (k + 1) })).slice(0, to.n < L.segments.length ? 0 : 10))
+      const e = leg[n - 1]
+      A.jobPoly = leg.concat(JB.pastPorch(leg, denseOf(L.segments.slice(to.n))))   // drawn on past the porch: the Driving AI stops short of a line's end
       if (first) { first = false; const sp = JB.seatOn(A.jobPoly); await window.__teleport(sp.x, sp.z, sp.h); await wait(1500) }
       const dist = () => Math.hypot(to.c.x - vs.position.x, to.c.z - vs.position.z), due = () => { const o = JB.onLine(leg, vs.position.x, vs.position.z); return JB.porchDue(o.len - o.s, dist(), spd()) }
       if (vs.parked) await tap(' ', 'Space')
