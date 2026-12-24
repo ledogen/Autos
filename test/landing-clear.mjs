@@ -43,8 +43,9 @@ const { placeRoadSigns } = await import('../src/road-signs.js')
 const { placeRoadside } = await import('../src/roadside.js')
 const { parseWorldSeed } = await import('../src/seed.js')
 const { getModel } = await import('../src/model-service.js')
+const { PROP_MODELS } = await import('../data/prop-models.js')
 const { CHASSIS_PROFILE } = await import('../src/physics.js')
-const { clearLanding, truckRect, rectsOverlap, solidRects, placedRects, placedRect, modelHalf } = await import('../src/landing.js')
+const { clearLanding, truckRect, rectsOverlap, solidRects, placedRects, placedRect, modelHalf, restoodInside, TRUCK_TOP_M } = await import('../src/landing.js')
 const { buildStoryRegion } = await import('./lib/story-region.mjs')
 
 let fails = 0
@@ -53,12 +54,12 @@ const check = (label, ok, detail = '') => {
   if (!ok) fails++
 }
 
-const halves = new Map()
+const halves = new Map(), lows = new Map()
 async function loadHalves (keys) {
   for (const k of keys) if (!halves.has(k)) {
     const rec = await getModel(k)
     if (rec.failed) { check(`model ${k} loads`, false, 'pink-cube fallback'); continue }
-    halves.set(k, modelHalf(rec.template))
+    halves.set(k, modelHalf(rec.template)); lows.set(k, modelHalf(rec.template, TRUCK_TOP_M))
   }
 }
 
@@ -110,6 +111,23 @@ for (const s of SEEDS) {
     const nr = road.queryNearest(t.x, t.z, 40)
     if (nr?.point) seats.push({ kind: 'resume', label: `parked on ${t.key ?? 'a barricade'}`, x: t.x, z: t.z, heading: Math.atan2(-nr.tangent.x, -nr.tangent.z) })
   }
+
+  // A saved pose stays put unless something stands inside the truck again: parked with 5 cm of air to a standing sign it
+  // resumed 0.91 m away (the put-down test counts the board overhead and a 0.3 m margin). Parked ON one's spot, it still moves.
+  let beside = 0, slid = 0, movedBeside = 0, missedOn = 0
+  const low = k => lows.get(k)
+  for (const t of [...roadside.filter(t => PROP_MODELS[t.key]?.knockable), ...bars.map(b => ({ ...b, key: 'roadBarrier' }))]) {
+    const nr = road.queryNearest(t.x, t.z, 40), h = low(t.key)
+    if (!nr?.point || !h) continue
+    const heading = Math.atan2(-nr.tangent.x, -nr.tangent.z), off = CHASSIS_PROFILE.slabHalfW + Math.hypot(h.hx, h.hz) + 0.05
+    const by = { x: t.x - Math.cos(heading) * off, z: t.z + Math.sin(heading) * off, heading }
+    beside++
+    if (restoodInside(by, [t], low, CHASSIS_PROFILE)) movedBeside++
+    if (clearLanding(by, [placedRect(t, halfOf(t.key))], CHASSIS_PROFILE).moved) slid++
+    if (!restoodInside({ x: t.x, z: t.z, heading }, [t], low, CHASSIS_PROFILE)) missedOn++
+  }
+  check(`saved pose: beside each of ${beside} standing knockables it resumes where it was (the put-down test slid ${slid})`, beside > 0 && slid > 0 && movedBeside === 0, `${movedBeside} moved`)
+  check("saved pose: parked on a knocked one's spot it is still moved clear", missedOn === 0, `${missedOn} missed`)
 
   console.log(`seed ${s}: ${blockers.length} blockers (${signs.length} signs, ${sats.length} placed models, ${bars.length} barricades), ${seats.length} seats`)
   const byKind = {}

@@ -7939,8 +7939,8 @@ function _dropToGround (entry) {
 function _groundHandle (it) {
   // An item with no .glb of its own (a potato, bubble wrap) lies there as a lunch bag or a small crate, never the pink cube.
   const id = it.entry.id, own = ITEMS[id].thumb ?? id
-  const model = PROP_MODELS[own] ? own : ITEMS[id].kind === 'food' ? 'packedLunch' : 'smallCrate', kind = `item:${model}`
-  void debrisSystem.load(kind, { model, massKg: ITEMS[it.entry.id].massKg, friction: 0.6, restitution: 0.2 })
+  const model = PROP_MODELS[own] ? own : ITEMS[id].kind === 'food' ? 'packedLunch' : 'smallCrate', kind = `item:${id}`   // by item: two that share a model keep their own mass
+  void debrisSystem.load(kind, { model, massKg: ITEMS[id].massKg, friction: 0.6, restitution: 0.2 })
   const h = { kind, model, mesh: null, body: null, fresh: false }
   _groundItems.set(it, h)
   return h
