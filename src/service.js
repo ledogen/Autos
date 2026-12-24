@@ -222,8 +222,13 @@ export class ServiceCenter {
         return null
     }
 
-    /** What is on `socket`, 0..1: its condition, and 0 for a flat tire (any tire that holds air is better). */
-    condNow (socket) { return this.damage.flat[TIRE_IDS.indexOf(socket)] ? 0 : this.parts.condOf(socket) }
+    /** What is on `socket`, 0..1: its condition, and 0 for a flat tire (any tire that holds air is better). A shelf item fitted
+     *  for a look (preview) is not on the truck: its socket reads as it was before the look. */
+    condNow (socket) {
+        const was = this._preview, track = SLOTS[socket]?.tracks[0]
+        if ((was ?? this.damage).flat[TIRE_IDS.indexOf(socket)]) return 0
+        return was && track ? was.condition[track] : this.parts.condOf(socket)
+    }
 
     /** The cart's subtotal: `price` net of what it sells, `hours` (the jobs one after another: they add), and the two sides. */
     total () {
