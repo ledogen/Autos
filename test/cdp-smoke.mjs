@@ -67,10 +67,11 @@ if (THROTTLE > 1) await client.cmd('Emulation.setCPUThrottlingRate', { rate: THR
 
 // Every console error / uncaught exception, tagged with the step that was running.
 let step = 'boot'
-const errors = [], recent = []   // recent: the last 30 console lines of any type (INFRA-21 snapshot)
+const errors = [], warns = [], recent = []   // warns: reported, never failed (BUG-344: Direct3D's shader warnings); recent: the last 30 console lines of any type (INFRA-21 snapshot)
 client.on('Runtime.consoleAPICalled', p => {
   recent.push(`${p.type}: ${p.args.map(a => a.value ?? a.description ?? a.type).join(' ')}`.slice(0, 300)); if (recent.length > 30) recent.shift()
   if (p.type === 'error') errors.push({ step, msg: p.args.map(a => a.value ?? a.description ?? a.type).join(' ') })
+  if (p.type === 'warning') warns.push(recent.at(-1))
 })
 client.on('Runtime.exceptionThrown', p => {
   const d = p.exceptionDetails
@@ -4369,6 +4370,7 @@ if (failed || errors.length) {
 }
 client.close(); cleanup(); vite.kill()
 
+console.log(`console warnings: ${warns.length}${warns.length ? ', ' + warns.filter(w => w.includes('X4000')).length + ' with X4000; first: ' + warns[0].replace(/\s+/g, ' ').slice(0, 200) : ''}`)
 console.log(`steps: ${times.join(' · ')} · ceilings stretched up to ×${peakX.toFixed(1)} (boot ×${bootX.toFixed(1)} idle)`)
 if (errors.length) {
   console.log(`FAIL: ${errors.length} console error(s); first in step "${errors[0].step}":\n  ${errors[0].msg}`)
