@@ -553,6 +553,9 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('fit row: a part already fitted, with no wear to compare: you have this', text('camsMod', 0.65) === 'You have this.', text('camsMod', 0.65))
     check('fit row: the same springs, less worn than the fitted: a replacement', text('springsSport', 0.9).includes('You have this. This one is less worn.'), text('springsSport', 0.9))
     check('fit row: the same springs, more worn: you have this', /You have this\.(?! This)/.test(text('springsSport', 0.4)), text('springsSport', 0.4))
+    v.service.cart = [{ fits: ['springsFront', 'springsRear'] }]
+    check('fit row: in the cart, not paid for: it says so, and nothing of the truck', text('springsSport', 0.9) === 'This is in your cart.', text('springsSport', 0.9))
+    v.service.cart = []
     fitted.springsRear = 'springsHD'
     check('fit row: on one axle only, it names the axle', text('springsSport', 0.4).includes('You have this on the front.'), text('springsSport', 0.4))
     check('fit row: a part that is not on the truck says nothing of it', !text('dampersHD', 1).includes('You have') && haveLine(['a'], [], () => true) === '')
