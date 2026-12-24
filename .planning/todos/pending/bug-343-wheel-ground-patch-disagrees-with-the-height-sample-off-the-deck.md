@@ -7,13 +7,12 @@ opened: 2026-12-24
 source: lane RV, found while fixing BUG-341 (gate hint-reuse went red when its sample points moved)
 relates: BUG-341, PERF-43, DEC-069, src/suspension.js, src/road.js, test/hint-reuse.mjs
 ---
-lane: unplaced
+lane: JN
 
 # BUG-343: the road carve leaves a near-vertical wall on the inside bank of a tight bend, where physics is metres below the drawn ground
 
 ## Next steps
-A fresh physics lane, from lane RV's final report: find which side is wrong against the drawn mesh, fix it at the root,
-then turn the gate's bank ceiling and the named points into strict assertions.
+FIXED AT THE BENDS on branch `loop/playtest-fixes` (DEC-902). Lane JN is on the leftover leads (junction arms, bends over a tunnel) since 2026-12-24 15:45; see the Log.
 
 ## Summary
 One probe (lane RV) changed the reading. There are two faults, and the bigger one is not the wheel patch.

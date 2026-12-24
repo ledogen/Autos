@@ -7,12 +7,12 @@ opened: 2026-12-24
 source: owner, 2026-12-24 — "drove here from the default spawn and the road totally switched underneath me and was no longer there i was just driving in the forest. likely a road network edge flip thing"
 relates: BUG-76, BUG-63, QUAL-33, PERF-30, src/road-network-client.js, src/road.js
 ---
-lane: unplaced
+lane: RV (done)
 
 # BUG-341: free roam, the road vanishes from under the truck
 
 ## Next steps
-A lane reproduces the loss headless from the capture's stream history, then fixes the adopt path at its root.
+FIXED on branch `loop/playtest-fixes` (merged there at 6b301cb90, 2026-12-24; in the owner's play copy since 09:20 that day). Nothing to do until the branch lands on main (DEC-834); then move this ticket to completed. If the owner sees a road vanish again on a build after 6b301cb90, that is a NEW capture: reopen with it.
 
 ## Summary
 In free roam on seed 2251607914 the owner followed a road east from the spawn junction and it was gone at the mark:
