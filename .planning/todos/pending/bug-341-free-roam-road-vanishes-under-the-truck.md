@@ -36,10 +36,11 @@ the road there. So the live, streamed network lost an edge that a from-scratch n
 - Reading (the PC session's, unproven): a history-dependent fault in the adopt path, not in the surface.
 
 ## Tracker
-- [ ] Reproduced headless by replaying the capture's stream centers through the real adopt path
-- [ ] Root cause named, with the adopt step that drops the edge
-- [ ] Fixed at the root; a gate walks a moving window and checks the live network against a cold build
-- [ ] `node test/replay.mjs` on the place capture passes
+- [x] Reproduced headless by replaying the capture's stream centers through the real adopt path
+- [x] Root cause named, with the adopt step that drops the edge
+- [x] Fixed at the root; a gate walks a moving window and checks the live network against a cold build
+- [x] `node test/replay.mjs` on the place capture passes
 
 ## Links
 BUG-76 was the last fault of this family (a positional adopt re-shaping road under carved chunks).
+- 2026-12-24: FIXED on `loop/playtest-fixes` (lane RV, merged at 6b301cb90). Cause: a moving window registered a road only if one of its two end sites lay in the streamed box, but routes stray up to 562 m from their chord; this road's sites were at z -101 and -275 while it ran at z ~349, so the move to (639, 322) dropped it. A cold build at the same radius loses it too; `test/replay.mjs` missed it because it builds at R 640. Fix (`src/road.js`): a window up to R 1024 keeps every road that enters it and the trunk its Ts end on. Gate `road-window-keep` (130 dropped points on the owner's seed before, 0 after on 5 seeds). The owner's captured drive: road kept at all 22 adopts. Headless browser drive: 163/163 samples on road. Adopt pause median 8.3 -> 10.5 ms, worst 33.5 -> 33.6 ms. Free-roam road lists change in 3 of 4 R 320 test windows (accepted: the generator corrected); story windows identical. Affected gates 116/117 before the merge (the red one was the old `hint-reuse`, rewritten: BUG-343). Leads: `padReachNodes` is 7.4-9.0 ms of each adopt (PERF-60); QUAL-33 may be closable (`road-flip-distance` shows no flips out to 300 m). Closes when the branch lands on main.
