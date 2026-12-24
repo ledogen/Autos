@@ -681,6 +681,19 @@ export class ServiceCenter {
     /** FEAT-400: the cart line remembers the sockets it fitted and the part it took off. */
     _fitted (sockets, off) { if (this._line) Object.assign(this._line, { fits: sockets, off }) }
 
+    /** FEAT-400: the truck now against the truck before the cart, for the sockets it fitted: { sockets, was, now }, each side
+     *  { fitted, cond: socket → 0..1 }. Read it before checkout(). */
+    fitDiff () {
+        const sockets = [...new Set(this.cart.flatMap(l => l.fits ?? []))], s = this._snap?.parts
+        const side = (fitted, condition, flat) => ({ fitted, cond: Object.fromEntries(sockets.map(k => {
+            const t = SLOTS[k].tracks[0], w = TIRE_IDS.indexOf(k)
+            return [k, t ? (w >= 0 && flat[w] ? 0 : condition[t]) : null]
+        })) })
+        if (!s || !sockets.length) return null
+        const now = this.parts.snapshot()
+        return { sockets, was: side(s.fitted, s.condition, s.flat), now: side(now.fitted, now.condition, now.flat) }
+    }
+
     /** The screen closed. The screen asks for checkout or discard before it lets the player go; a close it cannot ask
      *  about (the truck towed away) discards. */
     close () { this.unpreview(); if (this.cart.length) this.discard() }

@@ -4737,6 +4737,7 @@ const serviceScreen = new ServiceScreen(serviceCenter, vehicleState, {
     missionSystem.enterFromPoi(_servicePoi, offers, _planOffer)
     _jobsShop = _servicePoi
   },
+  say: (t) => _say(t),   // FEAT-400: what a fit changed, when the checkout closed the shop
   openDiagnostics: () => damageScreen.open(),   // FEAT-212: Maintenance's first item, the V-key screen over the shop's
   nowH: () => daySystem.clockH(),
   outlook: (h) => { const o = h > 0 ? daySystem.outlookAfter(h) : null; _previewJob(o); return o && outlookLine(o, inventorySystem.spoilingIn(h)) },   // FEAT-372

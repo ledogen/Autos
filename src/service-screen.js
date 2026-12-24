@@ -239,6 +239,27 @@ const NODE_INFO = { tire: 'tires', wheel: 'wheels', brakes: 'brakes', springs: '
   radiator: 'radiator', engine: 'engine', trans: 'transmission', lights: 'lights', panels: 'panels' }
 /** FEAT-400: a carried tire less worn than the one on sale, in one line. `r`: ServiceCenter.betterTire's row. */
 export const spareLine = (r) => `${PARTS[r.id].mounted ? 'Your spare is' : `The ${r.name} in your inventory is`} less worn: ${Math.round((r.cond ?? 1) * 100)}%.`
+/**
+ * FEAT-400: what the fits just paid for changed, a note per part: its name, each socket's condition before and after, the part's own
+ * `feel` line (data/parts.js, written from what the physics reads) when it is another kind than the one it replaced, and the
+ * truck's peak power when an engine or a power mod moved it. `d` is ServiceCenter.fitDiff's; `manual`: the truck has the manual box.
+ */
+export function fitNotes (d, manual) {
+  if (!d) return []
+  const pc = (x) => `${Math.round(x * 100)}%`, hp = (f) => peakHp({ ...f, engine: f.engine ?? stockPart('engine') })
+  const notes = [...new Set(d.sockets.map(k => d.now.fitted[k]))].map(id => {
+    const at = d.sockets.filter(k => d.now.fitted[k] === id), many = socketsFor(id).length > 1
+    const cond = at.filter(k => d.now.cond[k] != null && pc(d.was.cond[k]) !== pc(d.now.cond[k]))
+      .map(k => `${many ? where(k) + ' ' : ''}${pc(d.was.cond[k])} → ${pc(d.now.cond[k])}`).join(', ')
+    const part = PARTS[id], other = at.some(k => d.was.fitted[k] !== id)
+    return { id, name: part.name, cond, text: !other ? '' : part.manualOnly && !manual ? AUTO_NOTHING : part.feel ?? '' }
+  })
+  const power = notes.findLast(n => n.text && (isPowerMod(n.id) || PARTS[n.id].slot === 'engine'))
+  if (power) power.text += ` Peak power ${Math.round(hp(d.was.fitted))} → ${Math.round(hp(d.now.fitted))} hp.`
+  return notes
+}
+/** The light flywheel's inertia is only in the manual gearbox's engine-speed state (drivetrain.js stepManual). */
+const AUTO_NOTHING = 'It does nothing with your automatic gearbox, only with a manual.'
 const isFlat = (d, track) => TRACKS[track]?.cls === 'tire' && d.flat[TRACKS[track].wheel]
 
 const CORNERS = [['FL', 'Front left'], ['FR', 'Front right'], ['RL', 'Rear left'], ['RR', 'Rear right']]
@@ -267,13 +288,14 @@ export class ServiceScreen {
    * @param {() => void} o.openDiagnostics - Maintenance's "Vehicle Diagnostics": the V-key damage screen over this one
    * @param {(id: string|null) => void} [o.eatPreview] - FEAT-362: the shelf item under the pointer / pad highlight, or null (main.js:
    *   the hunger strip shows the post-meal level for a food, the inventory's eat hover rule, DEC-438)
+   * @param {(text:string) => void} [o.say] - FEAT-400: a line on the road view, for a checkout that closes the screen
    * @param {(hours:number) => string|null} [o.outlook] - FEAT-372: the cart's hours → the hunger/energy ghosts on the run HUD and the
    *   warning line (outlookLine) or null; called with 0 to clear them
    */
-  constructor (service, vehicleState, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview = () => {}, outlook = () => null }) {
+  constructor (service, vehicleState, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview = () => {}, outlook = () => null, say = () => {} }) {
     this.service = service
     this.vehicleState = vehicleState
-    Object.assign(this, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview, outlook })
+    Object.assign(this, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview, outlook, say })
     this.isOpen = false
     this.tab = 'maint'
     this.name = ''
@@ -285,6 +307,7 @@ export class ServiceScreen {
     this._mouse = true    // the last input was the pointer (else keys / the pad, which move .nav-focus)
     this.leaving = null   // FEAT-212: asked to leave with a full cart — what to do once it is checked out or discarded
     this.note = 0         // FEAT-212: lines that came out with the one just removed
+    this.done = []        // FEAT-400: fitNotes of the last checkout, in the empty cart until the next line or the next visit
 
     const style = document.createElement('style')
     style.textContent = CSS
@@ -333,6 +356,7 @@ export class ServiceScreen {
     this.paths = {}
     this.leaving = null
     this.note = 0
+    this.done = []
     this.choosing = this.jobs().length > 0   // FEAT-394 (DEC-700): live offers → the Shop / Jobs chooser first; none → the shop as ever
     this.screen.classList.add('open')
     this.screen.classList.toggle('store', !!store)
@@ -444,7 +468,14 @@ export class ServiceScreen {
       case 'close': this.back(); return
       case 'jobs': this.leave(() => this.openJobs()); return
       case 'shop': this.choosing = false; this.render(); return   // FEAT-394: the chooser's Shop / Service & parts
-      case 'checkout': if (s.checkout()) { this.paths.shop = []; this._left() } break   // FEAT-384: quick add keeps the row open while adding; checking out closes it (the tutorial's locked send-off shelf relies on a shut row)
+      case 'checkout': {
+        const done = fitNotes(s.fitDiff(), s.damage.manualBox)
+        if (s.checkout()) {
+          this.done = done; this.paths.shop = []; this._left()
+          if (!this.isOpen && done.length) this.say(done.map(n => [n.name, n.cond, n.text].filter(Boolean).join(': ')).join(' '))
+        }
+        break
+      }   // FEAT-384: quick add keeps the row open while adding; checking out closes it (the tutorial's locked send-off shelf relies on a shut row)
       case 'discard': s.discard(); this.paths.shop = []; this._left(); break
       case 'unqueue': this.note = s.remove(+b.dataset.line); if (/^\d+$/.test(this.paths.shop?.[0] ?? '') && !s.stock()[+this.paths.shop[0]]) this.paths.shop = []; break   // FEAT-384: the list's open row stays (× is the cart's); only a shelf slot that is gone has no row to keep
       case 'tab': this.tab = b.dataset.tab; break
@@ -581,7 +612,8 @@ export class ServiceScreen {
    *  the two ways out of it. Short of the wallet, checkout waits (adding never does). Returns [the lines, the foot]. */
   _cart () {
     const s = this.service
-    if (!s.cart.length) { this.outlook(0); return [`<div class="sv-slot"><div class="sv-slothead">Cart</div>${dim('Nothing yet.')}</div>`, ''] }
+    if (!s.cart.length) { this.outlook(0); return [`<div class="sv-slot"><div class="sv-slothead">Cart</div>${this.done.length ? '' : dim('Nothing yet.')}</div>` + this._doneHtml(), ''] }
+    this.done = []
     const t = s.total(), short = s.short(), warn = this.outlook(t.hours)
     return [`<div class="sv-slot"><div class="sv-slothead">Cart <span class="sv-desc">· paid and done at checkout</span></div>`
       + this._cartGroups().map(g => `<div class="sv-row"><span class="sv-name sv-clip" title="${g.label}">${g.name}${g.n > 1 ? ` ×${g.n}` : ''}</span>`
@@ -604,6 +636,14 @@ export class ServiceScreen {
     if (r === 'full') return `<div class="sv-row"><span class="sv-name sv-warn">no room in your inventory for the old one</span></div>`
     return `<div class="sv-row"><span class="sv-name sv-desc">goes in your inventory: ${r.name}${r.flat ? ', flat' : `, ${Math.round((r.cond ?? 1) * 100)}%`}</span>`
       + (this.store ? '' : btn('sellOff', `sell $${formatMoney(this.service.ownedValue(r))}`, true, `data-index="${r.index}"`)) + `</div>`
+  }
+
+  /** FEAT-400: what the last checkout's fits changed (fitNotes), where the cart was. */
+  _doneHtml () {
+    if (!this.done.length) return ''
+    return `<div class="sv-slot"><div class="sv-slothead">Fitted</div>` + this.done.map(n =>
+      `<div class="sv-row"><span class="sv-name">${n.name}</span><span class="sv-desc">${n.cond}</span></div>`
+      + (n.text ? `<div class="sv-desc">${n.text}</div>` : '')).join('') + `</div>`
   }
 
   // ── Maintenance (FEAT-212) ─────────────────────────────────────────────────────────────────────
@@ -782,6 +822,7 @@ export class ServiceScreen {
       return isFlat(d, t) ? `<span class="sv-flat">${n} flat</span>` : pctIn(n, s.parts.condOf(k)) }).join(' ')} · ${pctIn('this one', e.cond ?? 1)}</span></div>` : '')
       + (less.length ? `<div class="sv-row"><span class="sv-name sv-warn">${less.length < worn.length ? `More worn than your ${less.map(where).join(', ')}.` : 'More worn than the one on the truck.'}</span></div>` : '')   // FEAT-400
       + (spare ? `<div class="sv-row"><span class="sv-name sv-warn">${spareLine(spare)}</span></div>` : '')
+      + (PARTS[e.id]?.manualOnly && !d.manualBox ? `<div class="sv-row"><span class="sv-name sv-warn">${AUTO_NOTHING}</span></div>` : '')
       + (swaps ? `<div class="sv-row"><span class="sv-name sv-desc">Replaces the ${swaps}.</span></div>` : '')
   }
 
