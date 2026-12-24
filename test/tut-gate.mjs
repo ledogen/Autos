@@ -70,6 +70,7 @@ const el = (id, inside = [], is = []) => {
   const hit = (q) => q.split(/,(?![^(]*\))/).map(s => s.trim()).some(s => all.includes(s))
   return { id, closest: (q) => hit(q) ? {} : null, matches: (q) => q.split(',').map(s => s.trim()).some(s => is.includes(s)) }
 }
+const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
 const camp = DLG.TUT['tut-campmade'][0]
 const nuts = el('', ['#inv-screen'], ['.inv-slot[data-id="bagOfPeanuts"]'])
 ok(allowsEl(nuts, camp), 'campmade: the peanuts slot is live')
@@ -158,7 +159,6 @@ for (const c of [pick, pay, bye]) ok(['inventory', 'damage screen', 'camp', 'rec
 
 // Every until a card names is a main.js _UNTIL action; mom's gas call no longer waits on the brake (DEC-422); every waypoint
 // drop (N, pad Y, a click) passes the gate.
-const mainSrc = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
 const untils = new Set([...(mainSrc.match(/const _UNTIL = \{([\s\S]*?)\n\}/)?.[1] ?? '').matchAll(/^  (\w+): /gm)].map(m => m[1]))
 for (const [name, c] of cards) if (c.until) ok(untils.has(c.until), `${name}: until '${c.until}' is a main.js _UNTIL action`)
 // DEC-776, DEC-777, DEC-801, DEC-835: one call; the station nearest the joint is the stop from the start, her $3 lands on the

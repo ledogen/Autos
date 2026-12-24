@@ -232,7 +232,8 @@ for (const s of SEEDS) {
       if (p.key.split('-')[1] !== portraitUrl(p.name, p.sex).match(/(\w+)\.png/)[1]) bad.push(`${p.name} is ${p.key}, not the face on the card`)
       if (padSd(q, w.x - q.x, w.z - q.z) > -0.3) bad.push(`${p.name} is off the pad`)
       if ((driveAt(q, w.x - q.x, w.z - q.z)?.sd ?? 9) < 0.6) bad.push(`${p.name} stands in the driveway`)
-      for (const [what, r] of used) if (overlap(b, r)) bad.push(`${p.name} stands in ${what}`)
+      for (const [what, r] of used) if (!(what === 'its lot' && p.y > 0) && overlap(b, r))   // FEAT-424: up on a step (the station's walk) no truck comes
+        bad.push(`${p.name} stands in ${what}`)
     })
     for (const p of got) {
       const ys = q.modelKey ? await underfoot(q.modelKey, p.x, p.z) : [0]

@@ -8993,7 +8993,7 @@ function _renderMissionUI () {
           const task = { pack: 'pick up the pack', offer: 'park for the job', larry: "Park at Larry's",   // FEAT-424: the owner's words
             snack: 'buy peanuts', pump: 'pump gas', camp: 'make camp' }[_dayStop()]
           _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch')   // DEC-345's guiding place
-            : task && (leftM < 30 || (_dayStop() === 'larry' && dialogueSystem.has(DLG.tutJob))) ? _objectiveHtml(null, task)   // her job delivered: only his spot is left : _objectiveHtml(left, place))
+            : task && (leftM < 30 || (_dayStop() === 'larry' && dialogueSystem.has(DLG.tutJob))) ? _objectiveHtml(null, task) : _objectiveHtml(left, place))
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
       } else if (_bossHudText) {   // FEAT-326 (DEC-528): _paintBossReadout owns the line during an attempt
