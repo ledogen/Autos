@@ -1021,8 +1021,8 @@ const TIE_PROM_M       = 0.1     // m
 // where it is born, and both happen at that one point). So inside BEND_FILL_R × radius of an arc's center the earthwork is
 // one graded face spanning the bend: the carve read once at BEND_FILL_N points round that circle, filled across it by the
 // circle's mean-value (Poisson) weights. Whole within BEND_FILL_CORE of the circle's radius, eased back to the passes' own
-// banks at its edge. 0.375 × 12 m = 4.5 m: the circle stops at the shoulder's edge (7.5 m) of the tightest bend, and the banks
-// outside it are no steeper across the bend than 1 / 0.375 = 2.7 × the road's own grade.
+// banks at its edge. Census of 233 arcs under 36 m radius, 2 random story regions, arcs whose bank still drops over 0.3 m in
+// 0.1 m: 43 at 0.375, 33 at 0.5, 22 at 0.65 (core 0.4), 26 at 0.8: too small a circle leaves the two arms' tie fade outside it.
 const BEND_FILL_R    = 0.65
 const BEND_FILL_CORE = 0.4
 const BEND_FILL_N    = 24
@@ -1304,7 +1304,7 @@ export class RoadSystem {
         return coarseHeight(wx, wz, this._noiseCoarse, this._params)
     }
 
-    // The full raw terrain height (every layer: what analyticHeight carves). Only _bendDisc needs it at points of its own.
+    // The full raw terrain height (every layer: what analyticHeight carves). Only _bendRing needs it at points of its own.
     _rawH(wx, wz) {
         if (this._coarseHeightOverride) return this._coarseHeightOverride(wx, wz)
         const n = this._noiseAll ??= makeTerrainNoise(this._worldSeed)
