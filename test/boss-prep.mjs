@@ -1,11 +1,12 @@
 // test/boss-prep.mjs — FEAT-326 slice 11 gate: the preparation card's list (src/boss-prep.js) reads live state.
 // Run: node test/boss-prep.mjs
-import { prepLines, PREP, V6_HP, peakHp, BOSS_LOAD } from '../src/boss-prep.js'
+import { prepLines, partRows, crewRows, onCrewList, PREP, PREP_TEXT, V6_HP, peakHp, BOSS_LOAD } from '../src/boss-prep.js'
 import { FREIGHT } from '../data/freight.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { existsSync } from 'node:fs'
 import { engineFor } from '../src/parts.js'
-import { PARTS } from '../data/parts.js'
+import { PARTS, SLOTS, stockPart, socketsFor } from '../data/parts.js'
+import { readFileSync } from 'node:fs'
 
 let fail = 0
 const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fail = 1 }
@@ -61,5 +62,38 @@ console.log('§4 DEC-532: the boss run\'s load')
   const row = FREIGHT[BOSS_LOAD], pm = row && PROP_MODELS[row.model]
   ok(row?.massKg === 300, `the load is 300 kg (${row?.massKg})`)
   ok(!!pm && existsSync(new URL(`../${pm.url}`, import.meta.url)) && pm.floorSeated === true, `its model ${pm?.url} is on disk, floor-seated around the wheelhouses`)
+}
+console.log('§5 the list is told early: on every visit, and in the corner box after the first')
+{
+  const i4 = { engine: 'engineI4' }, at = (offer, fitted = i4, seen = true) => ({ seen, offer, fitted })
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+  ok(main.includes("['deeds', 'offer'].includes(_campOffer()) ? _prepHtml(false) : ''"), 'the camp card draws the list below six deeds and at six')
+  ok(/without/.test(PREP_TEXT.advice) && main.includes('${T.advice}'), `the card says the list is advice: "${PREP_TEXT.advice}"`)
+  ok(/any engine/.test(PREP_TEXT.power.rec) && by(prepLines({ ...base, fitted: i4 })).power.text.includes('157 hp'), `DEC-529: "${by(prepLines({ ...base, fitted: i4 })).power.text}"`)
+  ok(main.includes("+ '</div>'\n    + (foot ? "), 'the window line and the deeds still needed stand under the list, never in it')
+  for (const o of ['deeds', 'offer']) ok(crewRows(at(o)).filter(r => !r.met).length === 4 && crewRows(at(o)).every(r => r.short && !/[{}$]/.test(r.short)), `the box holds the four unmet rows with the camp at "${o}", no price: ${crewRows(at(o)).map(r => r.short).join(' | ')}`)
+  ok(crewRows(at('deeds', i4, false)).length === 0 && crewRows(at('taken')).length === 0 && crewRows(at('done')).length === 0, 'none before the first visit, none once the run is taken')
+  ok(main.includes("if (!goal || o === 'taken' || o === 'done' || _tutDrive()) return ''") && main.includes("+ _crewHtml() + '</span>'"), 'the sixth deed no longer blanks the box')
+  ok(crewRows(at('offer')).map(r => r.met).join() === prepLines({ ...base, fitted: i4 }).slice(0, 4).map(r => r.met).join(), 'the box and the card read one rule')
+}
+console.log('§6 the tag agrees with the list, for every part on several trucks')
+{
+  const D = { springsFront: 'springsOffroad', springsRear: 'springsHD', dampersFront: 'dampersOffroad', dampersRear: 'dampersOffroad' }, T4 = ['tireFL', 'tireFR', 'tireRL', 'tireRR']
+  const trucks = [{ engine: 'engineI4' }, { engine: 'engineI4', cams: 'camsMod', springsFront: 'springsHD', tireFL: 'tireOffroad' }, { ...D, lift: 'liftKit' }, { ...D, engine: 'engineI4', chip: 'chipRace', exhaust: 'exhaustRace', cams: 'camsMod', intake: 'intakeMod' }]
+  const hp = (f) => peakHp(engineFor({ ...f, engine: f.engine ?? 'engineStock' }))
+  let n = 0, tagged = 0; const bad = []
+  for (const f of trucks) for (const id of Object.keys(PARTS)) {
+    const c = { seen: true, offer: 'deeds', fitted: f }, was = prepLines({ ...base, fitted: f }).slice(0, 4), tag = onCrewList(id, c)
+    const p = PARTS[id], unmet = Object.fromEntries(was.map(r => [r.id, !r.met])), rough = ['hd', 'offroad'].includes(p.family)
+    const empty = socketsFor(id).some(k => !['hd', 'offroad'].includes(PARTS[f[k] ?? stockPart(k)].family)), noAT = socketsFor(id).some(k => PARTS[f[k] ?? stockPart(k)].family !== 'offroad')
+    const want = (unmet.suspension && ['springs', 'dampers'].includes(p.slot) && rough && empty) || (unmet.lift && id === 'liftKit')
+      || (unmet.tires && p.slot === 'tire' && p.family === 'offroad' && !p.mounted && noAT) || (unmet.power && SLOTS[p.slot] && socketsFor(id).length === 1 && hp({ ...f, [p.slot]: id }) > hp(f))
+    const flips = socketsFor(id).some(k => prepLines({ ...base, fitted: { ...f, [k]: id } }).slice(0, 4).some((r, i) => r.met && !was[i].met))
+    n++; if (tag) tagged++
+    if (tag !== !!want || (flips && !tag)) bad.push(`${id} on ${JSON.stringify(f)}: tag ${tag}, wanted ${!!want}, flips ${flips}`)
+    if (onCrewList(id, { ...c, seen: false }) || onCrewList(id, { ...c, offer: 'taken' })) bad.push(`${id}: tagged before the first visit or after the run is taken`)
+  }
+  ok(!bad.length && tagged > 10, `${n} part-and-truck pairs, ${tagged} tagged, ${bad.length} disagree ${bad.slice(0, 3).join('; ')}`)
+  ok(onCrewList('engineStock', { seen: true, offer: 'deeds', fitted: trucks[0] }) && !onCrewList('camsMod', { seen: true, offer: 'deeds', fitted: trucks[1] }), 'the V6 is tagged on the four-cylinder; cams already fitted are not')
 }
 process.exit(fail)

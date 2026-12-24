@@ -107,7 +107,7 @@ import { InventorySystem, runInventory, entryKg, startingPack } from './inventor
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
-import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
+import { prepLines, crewRows, onCrewList, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter, nextPart } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
@@ -3369,8 +3369,13 @@ function _onBossRoads (x, z) {
 const _bossStartH = () => _boss?.clock?.startH ?? 24
 /** A clock hour (0..24) as "8:18 pm". */
 const _hm = (h) => formatDue(h).split(', ')[1]
-/** FEAT-326 slice 11: the preparation card's body — each recommended line, marked met or not from the live state (src/boss-prep.js). */
-function _prepHtml () {
+/** What src/boss-prep.js needs to know whose list it is: `seen` is set by the first visit to the camp and rides the save with the goals. */
+const _crew = () => ({ seen: !!runEconomy.goals?.crew, offer: _campOffer(), fitted: runParts.fitted })
+/** The tag of an item on the crew's list (the shop's rows, a job's optional item), else null. Null until the player has seen the list. */
+const _wanted = (id) => onCrewList(id, _crew()) ? PREP_TEXT.tag : null
+/** FEAT-326 slice 11: the crew's list — each recommended line, marked met or not from the live state (src/boss-prep.js). The camp card
+ *  shows it on every visit until the run is taken (before six deeds with the deeds still to earn), the preparation card (`prep`) with the run's hours. */
+function _prepHtml (prep) {
   const c = _boss.clock, T = PREP_TEXT
   const rows = prepLines({
     fitted: runParts.fitted, cond: damageModel.condition, fuelGal: vehicleState.fuel.gal, tankGal: RANGER_PARAMS.fuelTankGal,
@@ -3378,10 +3383,12 @@ function _prepHtml () {
   })
   const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span class="cp-ok">&#10003;</span>' : '<span class="cp-no">&#10007;</span>'
   // DEC-529: shown at any hour; outside the window an explicit line says when the run can be taken.
-  const shut = takeSkipH(daySystem.hour(), _bossStartH()) === null
-  return `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{end}', c ? _hm(c.endH) : '—')}</span>`
-    + (shut ? `<br><span class="cp-warn">${T.window.replace('{start}', _hm(_bossStartH()))}</span>` : '')
-    + rows.map(r => `<br>${mark(r.met)} ${r.text}` + (r.note ? ` <span class="cp-dim">&middot; ${r.note}</span>` : '')).join('')
+  const shut = takeSkipH(daySystem.hour(), _bossStartH()) === null, left = 2 * ECONOMY_PARAMS.campDeeds - economySystem.snapshot().halfPoints
+  const foot = left > 0 ? T.deeds.replace('{n}', formatDeeds(left)) : shut ? T.window.replace('{start}', _hm(_bossStartH())) : ''
+  return (prep ? `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{end}', c ? _hm(c.endH) : '—')}</span>` : '')
+    + `<div class="cp-list"><b>${T.head}</b><br><span class="cp-dim">${T.advice}</span>`
+    + rows.map(r => `<br>${mark(r.met)} ${r.text}` + (r.note ? ` <span class="cp-dim">&middot; ${r.note}</span>` : '')).join('') + '</div>'
+    + (foot ? `<b>${foot}</b>` : '')   // under the list, never in it: neither is a failed check
 }
 /** DEC-120 / DEC-507: what the camp has for the driver ('deeds' | 'offer' | 'taken' | 'done'), or null with no boss road. */
 function _campOffer () {
@@ -4678,7 +4685,7 @@ const serviceCenter = new ServiceCenter({
   // FEAT-184 (DEC-151): on the evening, one tire is on mom — a mounted one or a bare one (the shelf's old tire is always
   // there), the part once and its fitting once.
   locked: (e) => _snackLock(e),   // DEC-356: the tutorial's snack stop sells the peanuts alone
-  mealNote: (h) => _mealNote(h),
+  mealNote: (h) => _mealNote(h), wanted: _wanted,
   goal: (k) => { if (!_tutDrive()) runEconomy.goals[k] = true },   // FEAT-403 (DEC-805): the tutorial's own buys (peanuts, mom's tire) tick nothing
   paid: (lines, spend) => { if (lines.some(l => l.m === 'patchOwned')) hintUse('spareFlat'); _shopBeat(shopBeat(lines.map(l => ({ m: l.m, goal: l.goal, tire: PARTS[l.id]?.slot === 'tire', family: PARTS[l.id]?.family })), spend, k => dialogueSystem.has(k))) },   // FEAT-396
   onMom: (id, k) => _firingDay() && _momOwes[k] && (k === 'patch' ? id === 'patch' : id === 'spareTire' || PARTS[id]?.slot === 'tire'), useMom: (id, k) => { _momOwes[k] = false },
@@ -6400,7 +6407,7 @@ const _boardView = {
       nowH: now, payTier: economySystem.terms().payTier,
       route: route ? { par: route.par, distance: route.distance, endPoiId: route.endPoiId ?? null, placeName: route.placeName, stopIds: route.stopIds } : null,
       customers: papers ? paperRouteSystem.sizes() : null,   // FEAT-141: the sizes on offer
-      verdict: _offerVerdict(o),
+      verdict: _offerVerdict(o), wanted: _wanted,
     })
     const poly = route?.poly ?? null
     return { count: n, idx: i, card, poly,
@@ -7590,7 +7597,7 @@ function _updateParkTriggers (zParked = false) {
     // nothing and the prompt says when the next offer turns up (the prompt shows it; see below).
     // FEAT-326 slice 6 (DEC-511): with a boss road the camp's brake opens its card — mom's face (her sleep path) with the
     // run to take, the shelf and the cook fire.
-    if (poi.type === 'expeditionCamp' && _campOffer()) { _campUi = { mode: 'moms', site: null, moms: true, exped: true }; _renderCampUI(); if (poiEl) poiEl.style.display = 'none'; return }
+    if (poi.type === 'expeditionCamp' && _campOffer()) { runEconomy.goals.crew = true; _campUi = { mode: 'moms', site: null, moms: true, exped: true }; _renderCampUI(); if (poiEl) poiEl.style.display = 'none'; return }
     const offers = _takeableOffers(poi.id, daySystem.clockH())
     if (!offers.length) return
     if (poi.type === 'larrysHouse') paperRouteSystem.open(poi, offers[0])
@@ -8510,13 +8517,14 @@ function _renderCampUI () {
         + restLine
         + _campPerks(st.site).map(l => `<br><span class="cp-perk">${l}</span>`).join('')   // FEAT-312
     } else if (st.mode === 'prep') {
-      body.innerHTML = _prepHtml()
+      body.innerHTML = _prepHtml(true)
     } else if (isSleep) {
       body.innerHTML = '<span class="cp-dim">how long?</span>' + (st.truck ? `<br>${TRUCK_SLEEP_NOTE()}` : '')
     } else if (st.truck) {
       body.innerHTML = `should have got a double cab.<br>${TRUCK_SLEEP_NOTE()}`   // owner, 2026-10-20
     } else if (st.exped) {
       body.innerHTML = `${_campLine()}.<br><span class="cp-dim">a cot in the crew tent, an average night&rsquo;s sleep</span>`   // PLACEHOLDER words (the owner's)
+        + (['deeds', 'offer'].includes(_campOffer()) ? _prepHtml(false) : '')
     } else if (st.moms) {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
@@ -8695,7 +8703,7 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
     // with it), or what it needed.
     + (bonus
       ? (award
-        ? beat(`<br><span class="mp-dim">Optional item</span> <span class="mp-pay">${bonus.name} &check;</span> <span class="mp-dim">(&minus;$${formatMoney(award.cost)})</span>`)
+        ? beat(`<br><span class="mp-dim">Optional item</span> <span class="mp-pay">${bonus.name} &check;</span> <span class="mp-dim">(&minus;$${formatMoney(award.cost)})${_wanted(award.rewardId) ? ` &middot; ${_wanted(award.rewardId)}` : ''}</span>`)
         : beat(`<br><span class="mp-dim" data-miss>${ITEM_LOST} &middot; ${bonus.name} &mdash; ${gate ?? gateText(bonus.gate)}</span>`))
       : '')
     + (haul?.bought > 0 ? beat(`<br><span class="mp-dim">Stock bought</span> <span class="mp-pay mp-bad">&minus;$${formatMoney(haul.bought)}</span>`) : '')
@@ -8761,7 +8769,7 @@ function _renderMissionUI () {
       _syncHaulPick(pick)
       const card = m.offer && offerBoard
         ? offerBoard.card(m.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: j,
-                                     verdict: _offerVerdict(m.offer, pick ? _haulPick(m.offer).n : null) })
+                                     wanted: _wanted, verdict: _offerVerdict(m.offer, pick ? _haulPick(m.offer).n : null) })
         : null
       // FEAT-342: the Roamer job card (DEC-554). Written only when it changed: the 10 Hz poll re-runs this, and a rewrite drops hover.
       const notes = card ? (card.verdict ? `<div class="mp-verdict mp-${card.verdict.level}">${_esc(card.verdict.text)}</div>` : '')
@@ -9021,7 +9029,7 @@ function _renderPaperUI () {
       // FEAT-67: Larry's portrait and his line head the panel, like every giver's. His line was
       // already written (the spare-papers aside), so it moves up into the dialogue slot.
       // FEAT-342 (DEC-554): the same job card as every offer — the board's sentence and rows, Larry's route as the lead fact.
-      const card = offerBoard && p.offer && offerBoard.card(p.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: r, customers: p.sizes() })
+      const card = offerBoard && p.offer && offerBoard.card(p.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: r, customers: p.sizes(), wanted: _wanted })
       if (card) {
         card.flavor = 'i gave you a couple extra, feel free to keep what you don\u2019t deliver'
         card.rows.unshift({ label: 'Route', value: `${r.customers.length} customers`, lead: true,
@@ -9211,8 +9219,8 @@ function _syncBackLabel () { document.getElementById('hud-b-hint').dataset.name 
 /** OfferBoard.card() of the job in hand, or null: a Quick Job, a scenario and a tutorial errand have no board offer. */
 function _liveCard () {
   const m = missionSystem, p = paperRouteSystem, nowH = daySystem.clockH(), payTier = economySystem.terms().payTier
-  if (m?.isOnJob()) { const o = offerBoard?.taken(m.mission?.offerId); return o ? offerBoard.card(o, { nowH, payTier, route: m.mission }) : null }
-  if (p?.isCarrying() && p.offer) return offerBoard?.card(p.offer, { nowH, payTier, route: p.route, customers: p.route?.customers?.length })
+  if (m?.isOnJob()) { const o = offerBoard?.taken(m.mission?.offerId); return o ? offerBoard.card(o, { nowH, payTier, route: m.mission, wanted: _wanted }) : null }
+  if (p?.isCarrying() && p.offer) return offerBoard?.card(p.offer, { nowH, payTier, route: p.route, customers: p.route?.customers?.length, wanted: _wanted })
   return null
 }
 let _jbDetails = false, _jbJob = null, _jbCard = null, _jbAuto = false
@@ -9384,7 +9392,7 @@ function _renderRunHud () {
 
 /**
  * FEAT-406 (owner 2026-12-17): the goal line atop the run readout, one per story beat, in his words: get N good deeds >
- * visit the expedition camp > join the expedition party (parked at the camp) > drive past the rock-slides. N is the deed gate
+ * visit the expedition camp > join the expedition party (at the camp, or once it has been visited) > drive past the rock-slides. N is the deed gate
  * (ECONOMY_PARAMS.campDeeds), never a literal. Null once the party is reached: the plain tally stands. With no boss road yet, the deed beat still shows.
  */
 function _goalLine (halfPoints) {
@@ -9394,7 +9402,7 @@ function _goalLine (halfPoints) {
   if (!o && halfPoints >= 2 * n) return null
   if (!o || o === 'deeds') return `get ${n} good deeds \u00b7 ${formatDeeds(halfPoints)} / ${n}`
   const camp = poiSystem.list().find(q => q.type === 'expeditionCamp')
-  return camp && _inPoiSpot(camp) ? 'join the expedition party' : 'visit the expedition camp'
+  return runEconomy.goals?.crew || (camp && _inPoiSpot(camp)) ? 'join the expedition party' : 'visit the expedition camp'
 }
 /** FEAT-403 slice 12 (DEC-805, owner: "Buy something to eat" "Get better camping gear" "Get better tires" And "Upgrade the
  *  truck" under "get 6 good deeds", each ticked off when done, never a popup): four quiet lines while the deed beat is the goal
@@ -9402,7 +9410,7 @@ function _goalLine (halfPoints) {
 const GOALS = [['eat', 'buy something to eat'], ['camp', 'get better camping gear'], ['tires', 'get better tires'], ['truck', 'upgrade the truck']]
 function _goalsHtml (goal) {
   const o = _campOffer()
-  if (!goal || (o && o !== 'deeds') || _tutDrive()) return ''
+  if (!goal || o === 'taken' || o === 'done' || _tutDrive()) return ''   // up until the run is taken: it went blank as the sixth deed landed
   const now = daySystem.clockH(), tier = economySystem.tierNow(), day1 = dayTier(econDayOf(1))
   const cost = (p) => Math.round(p * tier * 100) / 100
   // FEAT-400: the truck line does not end at the first part: the next one, by name and price
@@ -9410,7 +9418,12 @@ function _goalsHtml (goal) {
   const next = part && `${economySystem.money() >= cost(shelfPrice(part)) ? 'you can buy' : 'save for'} the ${shelfName(part)}, $${formatMoney(cost(shelfPrice(part)))}`
   return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}</span>`).join('')}`
     + (next ? `<span>\u00b7 ${next}</span>` : '')
-    + (tier > day1 ? `<span>prices are up ${Math.round((tier / day1 - 1) * 100)}% since day 1</span>` : '') + '</span>'   // the midnight rise (MIDNIGHT): a price that moved says why
+    + (tier > day1 ? `<span>prices are up ${Math.round((tier / day1 - 1) * 100)}% since day 1</span>` : '') + _crewHtml() + '</span>'   // the midnight rise (MIDNIGHT): a price that moved says why
+}
+/** The crew's part rows (boss-prep.js) under the goals, from the first visit to their camp until the run is taken; ticked as each is met. */
+function _crewHtml () {
+  const rows = crewRows(_crew())
+  return rows.length ? `<span>${PREP_TEXT.hud}</span>` + rows.map(r => r.met ? `<s>\u2713 ${r.short}</s>` : `<span>\u00b7 ${r.short}</span>`).join('') : ''
 }
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode

@@ -1073,11 +1073,12 @@ export class OfferBoard {
      * @param {object|null} [ctx.verdict] FEAT-112: loadVerdict() for this offer's load on the truck as
      *        configured NOW, or null (cab cargo). Computed by the caller — the board never sees the truck
      *        (SM-INV-12), it only words the verdict.
+     * @param {(id: string) => string|null} [ctx.wanted]  the tag of an item on the expedition crew's list, or null (main.js _wanted): the caller's, for the same reason
      * @returns {{family, rows: Array<{label:string,value:string,detail?:string,lead?:boolean}>, portrait: {sex,name}|null, flavor: string|null, sentence: Array<{t:string,b?:boolean}>,
      *            dist: string|null, facts: string[], times: string[], bonus: string|null,
      *            verdict: {level: 'warning'|'overload', text: string}|null}|null}
      */
-    card (offer, { nowH, payTier = 1, route = null, customers = null, verdict = null } = {}) {
+    card (offer, { nowH, payTier = 1, route = null, customers = null, verdict = null, wanted = null } = {}) {
         const sp = this.spec(offer)
         if (!sp) return null
         if (sp.line) return this._lineCard(offer, sp, route, verdict, nowH)
@@ -1173,13 +1174,14 @@ export class OfferBoard {
             : null
         const itemOff = sp.bonus && money(itemPrice(sp, par, payTier, this._region))
         const bonusGate = sp.bonus && gateLine(sp.bonus.gate, sp.family, this._region, sp.thingId)
+        const bonusTag = sp.bonus && wanted?.(sp.bonus.rewardId)
         const bonusText = sp.bonus && `${sp.bonus.name} (−${itemOff}) — ${bonusGate}`
         const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
             !lead && sp.family !== 'papers' && { label: 'Load', value: formatMass(sp.massKg) },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
             deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: `${bonusGate}, pick one: ${sp.bonus.name} (−${itemOff}) or full pay`,
-                detail: `earn it and you choose: take it and ${itemOff} comes off this job's pay, or leave it and keep the full pay` }].filter(Boolean)
+                detail: `earn it and you choose: take it and ${itemOff} comes off this job's pay, or leave it and keep the full pay`, ...(bonusTag && { effects: [`+ ${bonusTag}`] }) }].filter(Boolean)
         // FEAT-148: who receives it, by first name ("Deb, Nadia and Earl" on a multi-drop), for a line's [name].
         const names = (route?.stopIds ?? [route?.endPoiId]).map(id => this.people(id)[0]?.first)
         const receiver = names.every(Boolean) ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : null
@@ -1200,7 +1202,7 @@ export class OfferBoard {
             // result card: "Optional item: Compressor (−$20) — if B or better". Larry's card never rolls one.
             // The price is capped at what the job pays (itemCost), so the card
             // prints a plain "(−$N)" (DEC-254, owner 2026-11-15: "at most" dropped).
-            bonus: bonusText && `Optional item: ${bonusText}`,
+            bonus: bonusText && `Optional item: ${bonusText}`, bonusTag,
             // R-09: the deed line — what this job adds toward the camp, and the number behind it.
             // FEAT-142: Off the books earns no deed; The right thing to do adds ½ at C or better. DEC-822: a job ranked by
             // letter states only that exception (`deedChip`, null on a plain job).
