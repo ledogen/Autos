@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { pad, PAD_PARAMS } from './gamepad.js'
 import { createOrbit, orbitLook, stepOrbit, lookParked, ORBIT_DIST, ORBIT_PHI0, ORBIT_LAG_K } from './camera-orbit.js'
 import { ORBIT_HOLD_NEVER } from './settings.js'
+import { createHead, resetHead, stepHead, headPose } from './head-cam.js'
 
 // ── Module-level camera state ──────────────────────────────────────────────────
 let cameraMode = 'chase'  // 'chase' | 'hood' | 'cockpit' | 'freecam'
@@ -40,6 +41,13 @@ const COCKPIT_EYE_LOCAL = new THREE.Vector3(-0.355, 0.749, 0.32)
 // Resting gaze 4.6° below the body's horizontal. Level, the 60° frame's bottom edge is 30° down and the cluster (its bottom
 // edge 33° down from this eye) falls out of it; at 4.6° the frame runs to 34.6° down: the whole cluster is in, and no more dash.
 const COCKPIT_PITCH = -0.08
+// FEAT-425 (DEC-861): the driver's head on that eye: it leans, drifts and lags with the cab (head-cam.js). Cockpit only.
+const _head = createHead(), _headPos = [0, 0, 0], _headRot = [0, 0, 0], _headQ = new THREE.Quaternion()
+/** main.js calls this after every physics step, with the physics pose. */
+export function stepCockpitHead (vehicleState, dt) {
+  if (cameraMode === 'cockpit') stepHead(_head, vehicleState, COCKPIT_EYE_LOCAL, dt)
+  else if (_head.vel) resetHead(_head)
+}
 // Near plane: main.js builds the camera at 0.1. The seat back's top is ~80 mm behind and just under the eye, so at 0.1 a
 // look back and down cuts into it; at 0.05 the near plane's farthest corner is 58 mm out and never does. Only while the
 // cockpit is drawn, so the other views keep the depth precision they had.
@@ -361,15 +369,16 @@ function _exitFreecam () {
  *   It equals `dt` at a healthy frame rate; it falls behind only when the sim does (PERF-32's catch-up budget
  *   runs it in slow motion, a hold stops it). On the wall clock the spring then pulled in tight around a
  *   slow-motion truck and dropped back behind it the moment the frame rate recovered.
+ * @param {number} [alpha] — how far the drawn truck is between the last two physics steps (the cockpit's head is drawn there too).
  * @returns {void}
  */
-export function updateCamera (camera, vehicleState, dt, followDt = dt) {
+export function updateCamera (camera, vehicleState, dt, followDt = dt, alpha = 1) {
   // Store latest vehicleState reference so the C-key listener can read truck position.
   _lastVehicleState = vehicleState
   const snap = _snapNext   // consumed here, whichever branch below runs
   _snapNext = false
 
-  if (snap) padLookT = 0
+  if (snap) { padLookT = 0; resetHead(_head) }
   const parked = lookParked(vehicleState.velocity.x, vehicleState.velocity.z, vehicleState.throttle)
   if (_parkedWas && !parked) padLookT = 0   // started driving: the stick's look lets go at once, as the mouse's does
   _parkedWas = parked
@@ -458,7 +467,10 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
     // top surface at y≈0.21, and the windshield/cab front face is at z≈-0.95. Placing the camera
     // at z=-1.0 (a hair ahead of the glass) and y=0.75 (~0.54 above the hood) gives a clean
     // forward view over the hood with no body interior clipping into frame.
-    const hoodOffset = _offset.copy(cameraMode === 'cockpit' ? COCKPIT_EYE_LOCAL : HOOD_OFFSET_LOCAL).applyQuaternion(vehicleState.quaternion)
+    const cockpit = cameraMode === 'cockpit'
+    const hoodOffset = _offset.copy(cockpit ? COCKPIT_EYE_LOCAL : HOOD_OFFSET_LOCAL)
+    if (cockpit) { headPose(_head, alpha, _headPos, _headRot); hoodOffset.x += _headPos[0]; hoodOffset.y += _headPos[1]; hoodOffset.z += _headPos[2] }
+    hoodOffset.applyQuaternion(vehicleState.quaternion)
     camera.position.copy(vehicleState.position).add(hoodOffset)
 
     // Drag-look re-center: when not actively dragging, ease the look offset back to forward so
@@ -476,8 +488,10 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
     // forward/up, so the body quaternion makes the view roll/pitch 1:1 with the truck; the YXZ
     // offset (yaw about local up, then pitch about local right) lets you glance around without
     // introducing roll, relative to the body frame.
-    const lookOffset = _lookQ.setFromEuler(_euler.set(hoodLookPitch + (cameraMode === 'cockpit' ? COCKPIT_PITCH : 0), hoodLookYaw, 0, 'YXZ'))
-    camera.quaternion.copy(vehicleState.quaternion).multiply(lookOffset)
+    const lookOffset = _lookQ.setFromEuler(_euler.set(hoodLookPitch + (cockpit ? COCKPIT_PITCH : 0), hoodLookYaw, 0, 'YXZ'))
+    camera.quaternion.copy(vehicleState.quaternion)
+    if (cockpit) camera.quaternion.multiply(_headQ.set(_headRot[0] / 2, _headRot[1] / 2, _headRot[2] / 2, 1).normalize())   // small angles
+    camera.quaternion.multiply(lookOffset)
   }
 }
 

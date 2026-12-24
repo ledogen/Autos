@@ -87,10 +87,11 @@ const WANDER_MAX     = 45      // Hz — slow random-walk pitch drift, ± this
 const WANDER_STEP    = 6.0     // Hz per frame — random-walk increment
 const SCREECH_TONE_MIX = 0.5   // tonal core level into the screech bus (was implicitly 1.0); the r6-off take the owner picked (DEC-797)
 // ── Screech round 4 (FEAT-398): stick-slip at the threshold (round 5) + rough timbre — see the header ─────────────────────────
-const SCREECH_FLOOR  = 2.5     // m/s — the screech's own floor (dirt keeps SLIP_FLOOR). 1.0 → 2.5 (owner 2026-12-22: "way too eager and is basically
-                              // constantly screeching"): 1.0 m/s is a 3° slip angle at 20 m/s, plain brisk cornering; 2.5 is ~7°, the grip peak
-const SCREECH_FULL   = 8.0     // m/s — screech at full level (smoothstep between); = SKIP_END: the stick-slip ends at full voice
-const SKIP_END       = 8.0     // m/s — stick-slip strength n: 1 at SCREECH_FLOOR, 0 here and above (a held slide sustains)
+const SCREECH_FLOOR  = 5.0     // m/s — the screech's own floor (dirt keeps SLIP_FLOOR). 1.0 → 2.5 (owner 2026-12-22) → 5.0 (owner 2026-12-24, DEC-860:
+                              // "still a little too vocal"). A held 0.5 g corner slips 0.9 / 1.8 / 4.0 m/s at 30 / 60 / 90 km/h, so 2.5 spoke in
+                              // plain fast cornering; past the grip limit (~0.6 g) a slide is at 6-10 m/s within a second
+const SCREECH_FULL   = 10.0    // m/s — screech at full level (smoothstep between); = SKIP_END: the stick-slip ends at full voice
+const SKIP_END       = 10.0    // m/s — stick-slip strength n: 1 at SCREECH_FLOOR, 0 here and above (a held slide sustains)
 // Round 5 (FEAT-398, owner 2026-12-18, DEC-764): the threshold is a CONTINUOUS carcass stick-slip oscillation, not a gate.
 const SS_DEPTH       = 0.7     // AM depth at n = 1 (level swings 1 ± 0.7, never to 0: the note is never cut)
 const SS_CHIRP       = 0.05    // fraction of f — pitch swing at n = 1, in phase with the AM (breaks free = louder AND higher)
@@ -450,7 +451,7 @@ function _slipRamp (slip) {
 }
 
 /** Screech level ramp: smoothstep from SCREECH_FLOOR to SCREECH_FULL (round 4; dirt keeps _slipRamp). */
-function _screechRamp (slip) {
+export function screechLevel (slip) {
   const u = (slip - SCREECH_FLOOR) / (SCREECH_FULL - SCREECH_FLOOR)
   return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)
 }
@@ -527,8 +528,8 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
 
     const vLong = wd.vLong || 0, vLat = wd.vLat || 0
     const slip = Math.hypot(vLong, vLat)
-    const ramp = _slipRamp(slip), sRamp = _screechRamp(slip)
-    if (sRamp <= 0) continue                         // the screech floor is the lower one (round 4)
+    const ramp = _slipRamp(slip), sRamp = screechLevel(slip)
+    if (sRamp <= 0 && ramp <= 0) continue
     if (slip > maxSlip) { maxSlip = slip; ssFn = fn }
 
     if (sRamp * load * paved > screechLvl) screechLvl = sRamp * load * paved
@@ -558,7 +559,7 @@ export function updateTireAudio (vehicleState, params, pavedFactorAt) {
   if (_wander > WANDER_MAX) _wander = WANDER_MAX
   else if (_wander < -WANDER_MAX) _wander = -WANDER_MAX
 
-  let f = (SCREECH_F0 + SCREECH_F_RISE * _screechRamp(maxSlip)) * pull + _wander
+  let f = (SCREECH_F0 + SCREECH_F_RISE * screechLevel(maxSlip)) * pull + _wander
   if (f < SCREECH_F_MIN) f = SCREECH_F_MIN
   else if (f > SCREECH_F_MAX) f = SCREECH_F_MAX
   setT(osc1.frequency, f, now, TC)
