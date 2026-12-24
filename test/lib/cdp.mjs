@@ -131,6 +131,8 @@ export async function connect ({ port = 9222, cmdTimeoutMs = 60000 } = {}) {
   const client = { ws, cmd, evalJS, on, close: () => ws.close() }
   await cmd('Page.enable')
   await cmd('Runtime.enable')
+  // CDP_THROTTLE=6 runs the page's main thread at a sixth of its speed: a stand-in for a slow machine (it does not slow the GPU process)
+  if (Number(process.env.CDP_THROTTLE) > 1) await cmd('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CDP_THROTTLE) })
   return client
 }
 

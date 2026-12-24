@@ -13076,14 +13076,16 @@ function _sweepCollect () {
 /** Pass 1's frame: up to `most` new programs of light state i, or `ms` of lookups. True when the state is through. */
 function _sweepIssue (i, pts, most, ms) {
   const progs = renderer.info.programs, n0 = progs.length, t0 = performance.now()
-  const some = (list, from) => ({ traverseVisible () {}, traverse (f) { while (_sweepAt < from + list.length && progs.length - n0 < most && performance.now() - t0 < ms) f(list[_sweepAt++ - from]) } })
-  if (!_sweepAt) _sweepCollect()
+  // an unlit material keeps the program it was last given, whatever the lights do: hand back the one it draws with, or its next draw waits for the new one
+  const one = (f, o) => { const p = renderer.properties.get(o.material), was = p.currentProgram, uniforms = p.uniformsList; f(o); if (was && !p.needsLights) { p.currentProgram = was; p.uniformsList = uniforms } }
+  const some = (list, from) => ({ traverseVisible () {}, traverse (f) { while (_sweepAt < from + list.length && progs.length - n0 < most && performance.now() - t0 < ms) one(f, list[_sweepAt++ - from]) } })
+  if (!i && !_sweepAt) _sweepCollect()
   compileLightState(i, renderer, scene, camera, pts, some(_sweepLit, 0))
   if (_sweepAt >= _sweepLit.length) {
-    const was = renderer.getRenderTarget()
-    renderer.setRenderTarget(_sweepRT)
+    const was = renderer.getRenderTarget(), fog = scene.fog
+    renderer.setRenderTarget(_sweepRT); scene.fog = null   // as a shadow pass draws
     compileLightState(i, renderer, scene, camera, pts, some(_sweepDepth, _sweepLit.length))
-    renderer.setRenderTarget(was)
+    renderer.setRenderTarget(was); scene.fog = fog
   }
   if (_sweepAt < _sweepLit.length + _sweepDepth.length) return false
   _sweepAt = 0
