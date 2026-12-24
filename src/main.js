@@ -5134,6 +5134,12 @@ let _dozeLastV = -1
 function _updateDozeOverlay (f) {
   if (!_dozeTopLid || f === _dozeLastF) return   // skip the DOM write when nothing moved
   _dozeLastF = f
+  // FEAT-400: the first time the lids close in a run says what the black bars are (the seen set rides the save). Not in the tutorial:
+  // there the drive is home to mom, who explains energy herself (DEC-357).
+  if (f > 0 && !dialogueSystem.has('first-blink') && !_tutDrive()) {
+    dialogueSystem.restoreSeen(['first-blink'])
+    _say("You're falling asleep. Find a place to camp.")
+  }
   const pct = (1 - f) * 100
   _dozeTopLid.style.transform = `translateY(${-pct}%)`
   _dozeBotLid.style.transform = `translateY(${pct}%)`
@@ -8819,7 +8825,7 @@ function _renderMissionUI () {
       // NO letter on any result card (owner, 2026-10-22 §2b / 2026-10-23 for haul, freight, fragile; Q-3
       // 2026-10-24 for courier too): the letter decides the item and the deeds and lives only on the live
       // rank bar, so every type's card reads the time, then the money, then the deed.
-      const axis = paid && !r.line ? rankAxisLine(_missionKind(m.mission), r.letter, rankBand(r.ratio, m.mission.terms?.thresholds)) : null   // FEAT-400
+      const axis = paid && !r.line ? rankAxisLine(_missionKind(m.mission), r.letter, rankBand(r.ratio, m.mission.terms?.thresholds ?? rankTable('time'))) : null   // FEAT-400
       body.innerHTML = (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
         + (r.line || _missionKind(m.mission) ? '' : _rankGap(r.next))
         + (axis ? `<br><span class="mp-dim">${axis}</span>` : '')
