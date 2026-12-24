@@ -148,6 +148,19 @@ export function vibeAssist (site, fills) {
     return out
 }
 
+/** FEAT-400: a site's score as its four parts, whole percents { flat, view, shade, water } that add up to exactly the camp card's
+ *  "Camp Vibe N%" (each is the running total's floor less the one before). `assist`: vibeAssist's. */
+export function vibeParts (site, assist = {}) {
+    const out = {}
+    let sum = 0, shown = 0
+    for (const k of Object.keys(VIBE_W)) {
+        sum += (site[k + 'Score'] ?? 0) + (assist[k] ?? 0)
+        const upTo = Math.floor(sum * 100 + 1e-9)
+        out[k] = upTo - shown; shown = upTo
+    }
+    return out
+}
+
 // Grading lattice: 5×5 over the 6 m square (1.5 m spacing). Enough to catch a rock ledge or a ditch
 // lip without turning a 10 Hz poll into a terrain-sampling loop.
 const GRADE_N = 5

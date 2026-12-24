@@ -119,7 +119,7 @@ import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, s
 import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
 import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, itemPrice, deedRule, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
-import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
+import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, vibeParts, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
 import { figureFor } from './portraits.js'
@@ -8375,6 +8375,7 @@ function _renderCampUI () {
   const isConfirm = st.mode === 'confirm'
   const isHome = st.mode === 'camp' || st.mode === 'moms' || st.mode === 'truck'
   const vibe = st.moms ? 0.5 : st.site ? _siteVibe(st.site) : 0
+  const share = st.site ? vibeParts(st.site, vibeAssist(st.site, inventorySystem.fills())) : null, vibePct = share ? Object.values(share).reduce((a, b) => a + b, 0) : 0
 
   set('cp-title', st.exped ? 'expedition camp' : st.moms ? "mom's house" : st.truck ? 'sleep in the truck' : 'camp')
   show('cp-make',   isConfirm)
@@ -8420,7 +8421,11 @@ function _renderCampUI () {
   set('cp-prep-go', PREP_TEXT.go)
   show('cp-vibe',        isConfirm)
   show('cp-vibe-legend', isConfirm)
-  if (isConfirm) _renderVibeBar(st.site, document.getElementById('cp-vibe'))
+  if (isConfirm) {
+    _renderVibeBar(st.site, document.getElementById('cp-vibe'))
+    // FEAT-400: each part's share of the score in the legend: "dead flat" at 43 % and "inclined" at 84 % read as a contradiction without it
+    document.querySelectorAll('#cp-vibe-legend b').forEach((b, i) => { const k = Object.keys(VIBE_W)[i]; b.textContent = `${share[k]}/${VIBE_W[k] * 100}` })
+  }
 
   // The confirm face LOOKS at the ground it is asking about: camera onto the graded site and the
   // siting ring left standing on it. Same seam _enterCampScene uses, so committing is a re-target
@@ -8445,7 +8450,7 @@ function _renderCampUI () {
       // because a grayed "no view" would read as a promise the site broke rather than a fact.
       const vf = (st.site.viewScore ?? 0) / VIBE_W.view
       const vista = vf >= CAMP_VIEW_BIG ? 'big view' : vf >= CAMP_VIEW_OK ? 'open outlook' : ''
-      body.innerHTML = `<span class="cp-stat">Camp Vibe ${(vibe * 100) | 0}%</span>`
+      body.innerHTML = `<span class="cp-stat">Camp Vibe ${vibePct}%</span>`
         + ` &middot; <span class="cp-flat">${ground}</span>`
         + (vista ? ` &middot; <span class="cp-view">${vista}</span>` : '')
         + ` &middot; <span class="cp-trees">${st.site.trees} tree${st.site.trees === 1 ? '' : 's'}</span>`
@@ -8465,7 +8470,7 @@ function _renderCampUI () {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
       body.innerHTML = 'camp is made.<br>'
-        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>` + restLine
+        + `<span class="cp-dim">Camp Vibe ${vibePct}%</span>` + restLine
         + (st.note ? `<br><span class="cp-warn">${st.note}</span>` : '')   // BUG-209: why a cook was refused
     }
   }
