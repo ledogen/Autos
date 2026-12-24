@@ -130,6 +130,8 @@ export function installNearShadowCoupling() {
  * a portal, BORE_SHADE_DEEP deep in), and both directional lights scale by (shade − deep) / (1 − deep), the same ramp, so
  * the sun fades out as the tube darkens. The headlights are spots, untouched. `gate` (GLSL, default 1) lets a material
  * that shares one program with ground outside the bores switch it off (terrain.js's bore floor).
+ * FEAT-425: the same openness goes to the fog as BORE_OPEN (sky.js fog_fragment): inside a tube there is no sky for the
+ * distance to fade to, so what lies far down it goes dark instead.
  * @param {string} fs        fragment shader text at onBeforeCompile (the chunk inlined already, or its #include)
  * @param {string} shadeExpr GLSL float: the fragment's bore shade
  */
@@ -137,5 +139,6 @@ export function gateSunInBore(fs, shadeExpr, gate = '1.0') {
     const hook = 'getDirectionalLightInfo( directionalLight, directLight );'
     if (!fs.includes(hook)) fs = fs.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin)
     if (!fs.includes(hook)) { console.warn('[shadow-fade] lights_fragment_begin shape changed — bore sun gate not installed'); return fs }
-    return fs.replace(hook, hook + `\n\t\tdirectLight.color *= mix( 1.0, clamp( ( ${shadeExpr} - ${BORE_SHADE_DEEP.toFixed(3)} ) / ${(1 - BORE_SHADE_DEEP).toFixed(3)}, 0.0, 1.0 ), ${gate} );`)
+    const open = `mix( 1.0, clamp( ( ${shadeExpr} - ${BORE_SHADE_DEEP.toFixed(3)} ) / ${(1 - BORE_SHADE_DEEP).toFixed(3)}, 0.0, 1.0 ), ${gate} )`
+    return `#define BORE_OPEN ( ${open} )\n` + fs.replace(hook, hook + '\n\t\tdirectLight.color *= BORE_OPEN;')
 }

@@ -4018,7 +4018,13 @@ const STEPS = [
     // the paper route, the give-up card and the menu truck). gamepad.js replays buttons as the keys the screens take.
     await padOn()
     const hold = async (i, ms) => { await js(`__fp.b[${i}] = 1`); await sleep(ms); await frames(2, 30); await js(`__fp.b[${i}] = 0`); await frames(3, 80) }
-    const padTo = async (id, dir = 13, n = 12) => { for (let i = 0; i < n && await navFocus() !== id; i++) await btn(dir); check(await navFocus() === id, `the D-pad never reached #${id} (on "${await navFocus()}")`) }
+    // Walk one way; back on an item it has already been on, step right instead. In a narrow window mom's card wraps to "leave, sleep,
+    // inventory" over "open map", and down alone goes leave, open map, leave: sleep is a press to the right of leave (DEC-856).
+    const padTo = async (id, dir = 13, n = 12) => {
+      const seen = new Set()
+      for (let i = 0; i < n; i++) { const at = await navFocus(); if (at === id) break; await btn(seen.has(at) ? 15 : dir); if (at) seen.add(at) }
+      check(await navFocus() === id, `the D-pad never reached #${id} (on "${await navFocus()}")`)
+    }
     const dlg = () => js('getComputedStyle(document.getElementById("dialogue-panel")).display !== "none"')
     const readCards = async () => { for (let i = 0; i < 40; i++) { if (!await dlg()) { await sleep(800); if (!await dlg()) return } await btn(0); await sleep(150) } throw new Error('the cards never stopped coming (A)') }
     // Park as a pad player does: LT to a crawl, RB held to rest, a tap to latch.
