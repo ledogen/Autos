@@ -273,14 +273,12 @@ export const WARM_LAMPS = [
   [0, 0, 0],   // everything off (daytime coasting)
   [0, 1, 0],   // braking after dark, lamps off (reverse alone by day is the same count)
   [0, 1, 1],   // braking while reversing
-  [1, 1, 0],   // lamps on
+  [1, 0, 0],   // lamps on by day (the tails throw nothing: DEC-748's pool is a night thing), so leaving a tunnel
+  [1, 1, 0],   // lamps on after dark, or in a bore
   [1, 1, 1],   // lamps on + reversing
 ]
-/**
- * Which pairs are in the scene, from which are lit. A PAIR goes together: one dead or flickering headlight would be a count
- * of its own. The tails ride with the headlights even when they throw nothing (by day): headlights alone is no warmed state.
- */
-export const lampsShown = (head, tail, reverse) => [head, tail || head, reverse]
+/** Is a pair of lamps in the scene? A PAIR goes together: one dead or flickering headlight would be a count of its own. */
+export const pairLit = (a, b) => Math.max(a, b) > 1e-4
 
 /**
  * Build the vehicle model and attach it to `scene`.
@@ -866,9 +864,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     // the common lamps-off program has zero spotlights. The light-count program variants this
     // toggling switches between are precompiled at boot (prewarmLightPrograms) — after that a
     // toggle is just a cached-program bind, not the shader recompile the old design avoided.
-    const lit = (a) => Math.max(a[0].intensity, a[1].intensity) > 1e-4
-    const shown = lampsShown(lit(headlightSpots), lit(tailSpots), lit(reverseSpots))
-    ;[headlightSpots, tailSpots, reverseSpots].forEach((a, k) => { for (const s of a) s.visible = shown[k] })
+    for (const p of [headlightSpots, tailSpots, reverseSpots]) p[0].visible = p[1].visible = pairLit(p[0].intensity, p[1].intensity)
 
     // Imported model: drive the GLB rear-lamp material's emissive. Bright red on brake,
     // a dim glow as a running light when headlights are on, otherwise dark (the lens base
@@ -1265,11 +1261,14 @@ float rsBakedShade () {
    * cache). So every warm-up also DRAWS the state, into one scissored pixel of the canvas (the same framebuffer,
    * so the same pipelines), which the next frame's render overwrites.
    */
-  function _drawWarm (renderer, scene, camera) {
+  function _drawWarm (renderer, scene, camera, all = false) {
+    const culled = []   // all: off-screen objects too (a load has the time; what is behind the camera is ahead of the truck later)
+    if (all) scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o) } })
     renderer.compile(scene, camera)   // sets this state's light counts BEFORE the shadow pass, whose depth programs are keyed on them too (three sets them after it)
     renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1)
     renderer.render(scene, camera)
     renderer.setScissorTest(false)
+    for (const o of culled) o.frustumCulled = true
   }
 
   /**
@@ -1280,9 +1279,9 @@ float rsBakedShade () {
    * compiles too. draw = false only issues the compile (renderer.compile never waits on the driver), so a caller
    * can draw once the programs are ready (BUG-186, main.js _lampSweepStep).
    */
-  function compileLightState (i, renderer, scene, camera, points = [], draw = true) {
+  function compileLightState (i, renderer, scene, camera, points = [], draw = true, all = false) {
     const restore = _lightState(i, points)
-    if (draw) _drawWarm(renderer, scene, camera)
+    if (draw) _drawWarm(renderer, scene, camera, all)
     else renderer.compile(scene, camera)
     restore()
   }
