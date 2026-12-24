@@ -421,6 +421,9 @@ export function careSpeed (quality, floorG, loose = false) {
     return Infinity
 }
 
+/** The par a job's rank clock runs on: a demolition site's own (DEC-827), a fragile job's softened one (DEC-883), else its par. */
+export const clockPar = (m) => m.rankPar || m.softPar || m.par
+
 /** A fragile job's par over its priced route: the reference drives each stretch no faster than its load can take there. */
 export const fragilePar = (segments, worldSeed, floorG) =>
     computePar(segments, PAR_REF, (seg, s) => careSpeed(roadQuality(s, seg.runKey, worldSeed), floorG, !!seg.centerline.surface)).time

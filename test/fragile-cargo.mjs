@@ -27,7 +27,7 @@ import { computeStaticEquilibrium } from '../src/suspension.js'
 import { RUNNING } from '../src/ignition.js'
 import { strapPose } from '../src/debris.js'
 import { splitPayout, payRange, pointsFor, EconomySystem, dockLines, missionDockLines, dockAt, ECONOMY_PARAMS } from '../src/economy.js'
-import { gradeRun, ROUGH_V, WAVE_G } from '../src/par.js'
+import { gradeRun, clockPar, ROUGH_V, WAVE_G } from '../src/par.js'
 import { potholeNoise } from '../src/road-carve.js'
 import { readFileSync } from 'node:fs'
 import { gateLine } from '../src/offer-board.js'
@@ -74,6 +74,12 @@ const settle = (tier, ratio, health, km = 0, par = 180) => { const j = job(tier,
 const courier = (r, par = 180) => splitPayout(par, r, 1)
 {
   const T = ECONOMY_PARAMS.RANK_TABLE.time[0], RATIOS = [['S', T.S], ['A', T.A], ['B', T.B], ['C', T.C], ['D', 1.2]]
+  // DEC-883: the softened time moves the letter; the pay of the same drive stays the plain par's, to the cent, whatever its letter.
+  ok([1.05, 1.34, 1.73].every(soft => [100, 126, 150, 180, 230, 400].every(t => [1, 0.88, 0.5].every(h => {
+    const run = (softPar) => { const j = { ...job('fragile', 2), par: 180, softPar }, par = clockPar(j), g = gradeRun(t, par, j.terms.thresholds); return { l: g.letter, ...eco.settle({ elapsed: t, par, ...g, health: h }, j) } }
+    const a = run(null), b = run(180 * soft)
+    return b.l === gradeRun(t / soft, 180, eco.terms().thresholds).letter && ['payout', 'base', 'tip', 'dock', 'care'].every(k => a[k] === b[k]) }))),
+    'old asphalt: the letter reads the softened time, the pay does not move by a cent')
   ok(RATIOS.every(([L, r]) => [1, 0.88, 0.5, 0.01].every((h, i) => { const p = settle('sturdy', r, h), by = pointsFor(L)
     return p.letter === L && p.points === [Math.min(1, by + 0.5), by, Math.min(0.5, by), Math.min(0.5, by)][i] })),
     'DEC-822 / DEC-848: the letter is the clock\'s at any condition; the deed is the letter\'s, one step up cared for, at most 1/2 smashed')

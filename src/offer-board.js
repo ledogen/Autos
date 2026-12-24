@@ -1116,7 +1116,7 @@ export class OfferBoard {
                 sentence.push({ t: '.' })
             }
         }
-        const par = route?.par
+        const par = route?.par, timePar = route?.softPar ?? par   // DEC-883: pay reads par, the time limit its softened one
         const lines = sp.fragile ? dockLines(sp.fragile.tier, (route?.distance ?? 0) / 1000) : null   // DEC-823
         // R-03: the card quotes BOTH ends of the line — the guaranteed base and the most a fast drive
         // pays. Freight's tip is scaled (FREIGHT_TIP_MULT, stamped on the mission by main.js). FEAT-199: a
@@ -1158,7 +1158,7 @@ export class OfferBoard {
         const times = []
         const expiresInH = offer.expiresH - nowH
         if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock' : 'available for'}: ${formatGameDuration(expiresInH)}`)
-        if (!sp.line && par > 0) times.push(`mission timer: ${formatGameDuration(this.deadlineH(offer, par))}`)
+        if (!sp.line && par > 0) times.push(`mission timer: ${formatGameDuration(this.deadlineH(offer, timePar))}`)
         // FEAT-342 (DEC-554): the Roamer card's table, additive to the fields below (the map's hover card still reads those).
         // `lead` marks the type's own fact, set larger; `detail` is what its expand box shows. A fact the type lacks is no row.
         // DEC-822: only haul and freight state a deed line; a job ranked by letter has its rule on the bar and wears a chip for an exception.
@@ -1182,7 +1182,7 @@ export class OfferBoard {
         const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
             !lead && sp.family !== 'papers' && { label: 'Load', value: formatMass(sp.massKg) },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
-            !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
+            !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, timePar)) },
             deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: `${bonusGate}, pick one: ${sp.bonus.name} (−${itemOff}) or full pay`,
                 detail: `earn it and you choose: take it and ${itemOff} comes off this job's pay, or leave it and keep the full pay`, ...(bonusTag && { effects: [`+ ${bonusTag}`] }) }].filter(Boolean)
         // FEAT-148: who receives it, by first name ("Deb, Nadia and Earl" on a multi-drop), for a line's [name].
@@ -1215,7 +1215,7 @@ export class OfferBoard {
             deedChip,
             // FEAT-142: bottom-left of the card, the trait's name and what it does to THIS offer, in the
             // card's own numbers (owner, 2026-11-01: "i cant tell if the modifiers are actually doing anything").
-            traits: sp.traits?.length ? sp.traits.map(id => this._traitLine(offer, sp, id, par, range, money)) : null,
+            traits: sp.traits?.length ? sp.traits.map(id => this._traitLine(offer, sp, id, timePar, range, money)) : null,
             // FEAT-112: a load that fits says nothing. Otherwise the worst reason, in words:
             // "Warning: this load exceeds the recommended weight limit", "Overload: too heavy".
             verdict: verdictLine(verdict),
