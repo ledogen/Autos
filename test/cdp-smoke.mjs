@@ -2437,6 +2437,15 @@ const STEPS = [
       return { id: m?.offerId ?? null, state: ms.state, ex: m?.end.x, ez: m?.end.z, par: m?.par } })()`)
     const job0 = await jobNow()
     check(job0.id && job0.state === 'running', `the offer step left no running board job: ${JSON.stringify(job0)}`)
+    // BUG-286: saved beside a standing road sign, 0.15 m of air to its post: the resume once slid the truck 1.9 m off it. A slow
+    // machine's offer step stopped there by chance, so every run stands there now.
+    check(await js(`(() => { const v = window.__vs, p = v.position, f = p.clone().set(0, 0, -1).applyQuaternion(v.quaternion).setY(0).normalize()
+      const n = window.__roadSigns().filter(s => s.key === 'signTee').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
+      if (!n || Math.hypot(n.x - p.x, n.z - p.z) > 60) return false
+      p.set(n.x - f.x + f.z * 1.09, p.y, n.z - f.z - f.x * 1.09)
+      p.y = window.__terrain().analyticHeight(p.x, p.z) + 1
+      return true })()`), 'no T sign within 60 m of where the offer step stopped')
+    await simFor(2)
     await park()   // the offer step parks it now (BUG-248); this re-latches
     check(await until(() => js('window.__vs.velocity.length() < 0.2'), 8000),
       `the truck never came to rest (${(await js('window.__vs.velocity.length()')).toFixed(2)} m/s, parked ${await js('window.__vs.parked')})`)
@@ -2475,7 +2484,7 @@ const STEPS = [
     check(await js('getComputedStyle(document.getElementById("dialogue-panel")).display === "none"'), 'the run intro replayed on resume')
     const after = await js(`({ p: window.__car(), h: window.__day().clockH(), cond: window.__damage.get("armorLeft"), inv: window.__inv.list().length, money: window.__econ.money })`)
     const dm = Math.hypot(after.p.x - before.p.x, after.p.z - before.p.z)
-    check(dm < 0.5, `resumed ${dm.toFixed(2)} m from where it was saved`)
+    check(dm < 0.02, `resumed ${dm.toFixed(3)} m from where it was saved`)
     check(after.money === 123.45, `wallet ${after.money}, saved 123.45`)
     check(after.h >= before.h && after.h - before.h < 0.1, `clock ${before.h.toFixed(3)} h → ${after.h.toFixed(3)} h`)
     check(after.cond === before.cond && after.inv === before.inv, `truck/kit changed: ${JSON.stringify(before)} → ${JSON.stringify(after)}`)

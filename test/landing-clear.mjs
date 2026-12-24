@@ -127,6 +127,7 @@ for (const s of SEEDS) {
     if (!restoodInside({ x: t.x, z: t.z, heading }, [t], low, CHASSIS_PROFILE)) missedOn++
   }
   check(`saved pose: beside each of ${beside} standing knockables it resumes where it was (the put-down test slid ${slid})`, beside > 0 && slid > 0 && movedBeside === 0, `${movedBeside} moved`)
+  check('a warning sign below the roof line is its post (89 mm), not its 1.15 m board', !lows.has('signTee') || lows.get('signTee').hx < 0.1, JSON.stringify(lows.get('signTee')))
   check("saved pose: parked on a knocked one's spot it is still moved clear", missedOn === 0, `${missedOn} missed`)
 
   console.log(`seed ${s}: ${blockers.length} blockers (${signs.length} signs, ${sats.length} placed models, ${bars.length} barricades), ${seats.length} seats`)

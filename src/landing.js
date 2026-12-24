@@ -55,14 +55,18 @@ export function solidRects (list, cube, out = []) {
 export function modelHalf (template, belowY = Infinity) {
   const b = new THREE.Box3()
   if (belowY === Infinity) b.setFromObject(template)
-  else {   // the reach of the faces that come down below `belowY`: a sign is its post there, its board hangs above
+  else {   // each face clipped at `belowY`: a sign is its post there, its board hangs above
     template.updateMatrixWorld(true)
     template.traverse(o => {
       if (!o.isMesh) return
       const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count
       for (let i = 0; i < n; i += 3) {
         const tri = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld))
-        if (Math.min(...tri.map(v => v.y)) < belowY) for (const v of tri) b.expandByPoint(v)
+        tri.forEach((v, k) => {
+          const w = tri[(k + 1) % 3]
+          if (v.y <= belowY) b.expandByPoint(v)
+          if ((v.y - belowY) * (w.y - belowY) < 0) b.expandByPoint(v.clone().lerp(w, (belowY - v.y) / (w.y - v.y)))
+        })
       }
     })
     if (b.isEmpty()) return { hx: 0, hz: 0 }
@@ -84,7 +88,7 @@ export function placedRects (sats, halfOf, out = []) {
   return out
 }
 
-export const TRUCK_TOP_M = 1.8   // m: the roof over the ground (1.6 m) and a little. What hangs higher does not touch a parked truck.
+export const TRUCK_TOP_M = 1.55   // m: the roof over the ground (physics.js roofY 0.97 on a body origin 0.55 up). What hangs higher does not touch a parked truck.
 
 /** A SAVED pose needs moving only when a knockable stands inside the truck again: it was knocked before the save (DEC-473). Anything
  *  else was there when the truck parked, so the truck was clear of it, however close. The body itself, no margin; `lowHalfOf(key)` is
