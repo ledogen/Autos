@@ -28,6 +28,10 @@ walks(menu({ row: [20, 100, 400, 40], l: [20, 150, 60, 24], r: [350, 150, 60, 24
 // A grid with a taller control beside it: down stays in the column.
 walks(menu({ s1: [0, 0, 60, 60], s2: [64, 0, 60, 60], s3: [0, 64, 60, 60], s4: [64, 64, 60, 60], use: [128, 5, 80, 60] }), 'a grid', [
   ['s1', 'right', 's2'], ['s2', 'down', 's4'], ['s2', 'right', 'use'], ['s4', 'left', 's3'], ['s3', 'up', 's1'], ['s1', 'left', null]])
+// The new-game page: one column of unequal widths, the seed field narrower and indented. Every row is a stop, down and up the same.
+walks(menu({ start: [60, 100, 260, 34], back: [60, 160, 260, 34], mode: [60, 196, 380, 34], seed: [78, 262, 300, 32], difficulty: [60, 296, 380, 34], hills: [60, 332, 380, 34] }), 'the new-game page', [
+  ['start', 'down', 'back'], ['back', 'down', 'mode'], ['mode', 'down', 'seed'], ['seed', 'down', 'difficulty'], ['difficulty', 'down', 'hills'],
+  ['difficulty', 'up', 'seed'], ['seed', 'up', 'mode'], ['mode', 'up', 'back'], ['back', 'up', 'start']])
 // One mover: the shop hands every sideways step to it, and check out stands on back's side of discard.
 const svc = readFileSync(new URL('../src/service-screen.js', import.meta.url), 'utf8')
 ok(svc.includes('if (!dy) return null') && !svc.includes('_mainIdx') && svc.indexOf("btn('checkout'") < svc.indexOf("btn('discard'"), 'the shop has no sideways hop of its own; check out comes before discard')
