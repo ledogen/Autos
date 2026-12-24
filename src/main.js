@@ -180,7 +180,7 @@ import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuni
 import { lampsOn, homeLamps, shopLamps, setGlow, PORCH, porchOn, addPorchLamp } from './poi-night.js'   // FEAT-214: POI night lights; DEC-844: mom's porch
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
 import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
-import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf } from './landing.js'   // BUG-286: put-downs land clear
+import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf, restoodInside, TRUCK_TOP_M } from './landing.js'   // BUG-286: put-downs land clear
 import { siteTargets, siteStops, sitePar, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
 import { WaterSystem } from './water.js'                   // FEAT-22/17/18: ponds + streams detection (leaf, injected heightFn)
@@ -1225,6 +1225,7 @@ function _seatOnGroundPlane (cx, cz, heading, eq, drop) {
 // trees stream; they are kept off roads and pads by the scatter, so only a free-cam drop in the woods can meet one.
 const LANDING_SCAN_M = 40   // m round the seat the blockers are gathered from (clearLanding's reach plus the widest thing)
 const _modelHalves = new Map()   // model key → its plan reach (landing.js modelHalf), measured once
+const _modelLowHalves = new Map()   // …and the reach of what stands below the truck's roof
 function _landingPlaced (x, z) {
   const near = (t) => Math.hypot(t.x - x, t.z - z) < LANDING_SCAN_M
   return [...poiSystem.list().flatMap(q => q.satellites ?? []), ...poiSystem.mailboxes(), ..._roadSigns].filter(near)
@@ -1232,8 +1233,11 @@ function _landingPlaced (x, z) {
 /** The knockables near (x, z) need their model's reach; the seat awaits it (a cold boot's models may still be loading). */
 function _loadLandingModels (x, z) {
   const keys = new Set([..._landingPlaced(x, z), ..._ornaments.map(o => o.sat)].map(t => t.key)).add('roadBarrier')
-  return Promise.all([...keys].filter(k => !_modelHalves.has(k)).map(k => getModel(k).then(r => { _modelHalves.set(k, modelHalf(r.template)) })))
+  return Promise.all([...keys].filter(k => !_modelHalves.has(k)).map(k => getModel(k).then(r => { _modelHalves.set(k, modelHalf(r.template)); _modelLowHalves.set(k, modelHalf(r.template, TRUCK_TOP_M)) })))
 }
+/** A saved pose with something standing inside the truck again (landing.js restoodInside). */
+const _restoodInside = (x, z, heading) => restoodInside({ x, z, heading }, [..._landingPlaced(x, z).filter(s => PROP_MODELS[s.key]?.knockable),
+  ...poiSystem.barricades().map(b => ({ key: 'roadBarrier', x: b.x, z: b.z, yaw: b.yaw }))], k => _modelLowHalves.get(k), CHASSIS_PROFILE)
 function _landingBlockers (x, z) {
   const halfOf = k => _modelHalves.get(k)
   const out = solidRects([...poiSystem.list().filter(q => !q.hidden), ...poiSystem.routeHouses()], POI_PARAMS.poiCubeSize)
@@ -1302,7 +1306,8 @@ async function _reseatTruckAtSpawnInner () {
     // again on the resume, DEC-473) becomes a ground seat at the nearest clear spot, same heading, a 0.3 m drop.
     _headingProbe.set(0, 0, -1).applyQuaternion(_spawnOverride.quat)
     await _loadLandingModels(_spawnOverride.x, _spawnOverride.z)
-    land = _clearLanding(_spawnOverride.x, _spawnOverride.z, Math.atan2(-_headingProbe.x, -_headingProbe.z))
+    const h = Math.atan2(-_headingProbe.x, -_headingProbe.z)
+    land = _spawnOverride.saved && !_restoodInside(_spawnOverride.x, _spawnOverride.z, h) ? { moved: false } : _clearLanding(_spawnOverride.x, _spawnOverride.z, h)
   }
   if (exact && !land.moved) {
     // Exact pose (free-cam "teleport here", Shift+R, a resumed run) — floating/off-road allowed, applied verbatim.
@@ -7933,8 +7938,10 @@ function _dropToGround (entry) {
 }
 
 function _groundHandle (it) {
-  const model = ITEMS[it.entry.id].thumb ?? it.entry.id, kind = `item:${model}`
-  void debrisSystem.load(kind, { model, massKg: ITEMS[it.entry.id].massKg, friction: 0.6, restitution: 0.2 })
+  // An item with no .glb of its own (a potato, bubble wrap) lies there as a lunch bag or a small crate, never the pink cube.
+  const id = it.entry.id, own = ITEMS[id].thumb ?? id
+  const model = PROP_MODELS[own] ? own : ITEMS[id].kind === 'food' ? 'packedLunch' : 'smallCrate', kind = `item:${id}`   // by item: two that share a model keep their own mass
+  void debrisSystem.load(kind, { model, massKg: ITEMS[id].massKg, friction: 0.6, restitution: 0.2 })
   const h = { kind, model, mesh: null, body: null, fresh: false }
   _groundItems.set(it, h)
   return h
@@ -11392,7 +11399,7 @@ function _restoreRun (s) {
   // The seat: the exact saved pose, put back the way a tow does it, so R still respawns where it did.
   // A seat is a fresh parked truck, so the motion goes back on top of it once it lands.
   const prev = _spawnOverride
-  _spawnOverride = { align: false, x: s.pose.p[0], y: s.pose.p[1], z: s.pose.p[2], quat: new THREE.Quaternion(...s.pose.q) }
+  _spawnOverride = { align: false, saved: true, x: s.pose.p[0], y: s.pose.p[1], z: s.pose.p[2], quat: new THREE.Quaternion(...s.pose.q) }
   storySystem.notifyTeleport()
   void _reseatTruckAtSpawn().then(() => {
     _spawnOverride = prev
