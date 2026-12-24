@@ -303,6 +303,20 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   for (let i = 0; i < 20 && d.active; i++) { t += 60; d.tickLive(t); t += 60; if (d.tickLive(t)) turns++ }
   ok(!d.active && turns === framed - 1, `the whole call plays out on its own (${turns + 1} of ${framed})`)
   ok(liveS({ text: 'Hi.' }) === LIVE_MIN_S && liveS({ text: Array(30).fill('word').join(' ') }) > 10, 'liveS: a floor, then longer with the words')
+  { // FEAT-400: a call never lies over an offer or a result card
+    const w = new DialogueSystem(DLG.PHONE); let offer = true; w.covered = () => offer
+    const call = [{ speaker: 'Uncle Larry', phone: true, live: true, text: 'Hey sport!' }]
+    ok(w.waits(call[0]) && w.waits(DLG.LARRY_CALL[0]) && !w.waits(DLG.TUT['tut-joboffer'][0]) && !w.waits(DLG.TUT['tut-handover'][0]), 'a call waits under an open offer; a lesson about the offer does not')
+    offer = false; w.play('c', call); w.tickLive(0)   // ringing, then a job card opens
+    offer = true
+    for (let t = 1; t < 60; t++) w.tickLive(t)
+    ok(w.active && w.waiting && w.progress().n === 1, 'a call the offer opens on stands still under it, for as long as it is up')
+    offer = false; w.tickLive(60)
+    ok(!w.waiting && w.current().call === 'ring' && !w.tickLive(60 + liveS(w.current()) - 0.01) && w.tickLive(60 + liveS(w.current())), 'the offer closed, it is back and has its whole reading time')
+    w.tickLive(100); w.tickLive(200); offer = true
+    ok(w.current().call === 'click', 'at the hang-up'); w.tickLive(201); ok(!w.active, 'a bare "click" does not come back')
+    ok(/const card = dialogueSystem\.waiting \? null/.test(dlgView) && /findIndex\(q => !dialogueSystem\.waits\(q\.cards\[0\]\)\)\n  if \(i < 0\) return/.test(main)
+      && /if \(dialogueSystem\.waiting\) return/.test(main) && /covered = \(\) => \['offer', 'done'\]\.includes\(missionSystem\?\.state\)/.test(main), 'main.js and the view: not drawn, not started, no key taken') }
   ok(!/'tut-drive'/.test(main) && !('tut-drive' in DLG.TUT), "the pedals card ('tut-drive') is retired")
   ok(!/dialogueSystem\.play\(DLG\.momCall/.test(main) && /_tut\(DLG\.momCall, MOM_CALL\)/.test(main), 'no card on "play": mom\'s call is queued by _firstDrive once rolling')
   ok(/if \(dialogueSystem\.tickLive\(_playedS\)\) _renderDialogue\(\)/.test(main), 'live cards turn on _playedS (stops when paused)')

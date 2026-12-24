@@ -136,7 +136,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, knockLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -160,7 +160,7 @@ import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's r
 import { stepRockSlideAudio, playRockBlast } from './rockslide-audio.js'   // FEAT-379: the slides' beds, impacts and the recorded blast
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
-import { makeFragile, makePianoRing, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
+import { makeFragile, makeKnock, makePianoRing, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
 import { loadMenuBake, decodeMenuBake, menuBakeFits } from './menu-bake.js'   // PERF-58: the menu seat's baked road network
@@ -2730,11 +2730,16 @@ const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s
 // when the markup is the same, and the frame then pays a whole-document style recalculation for it (~0.8 ms). The
 // element's serialization is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
 const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
-/** A "park [Space] to …" line for a truck that IS parked: the brake is on, so it has to come off before it can be the answer. */
-const _brakeFirst = (s) => vehicleState.parked ? s.replace(/(^|<br>)park /, '$1release the handbrake, then park ') : s
+/** A "park [Space] to …" line for a truck that IS parked: the first tap lets the brake go, the second parks afresh, which is what the place answers. */
+const _brakeFirst = (s) => { const cap = keycap('Space'); return vehicleState.parked ? s.replace(`park ${cap}`, `tap ${cap} twice`) : s }
 /** The POI prompt's text, plus the way off the pad while the truck sits parked there with no window up (park-badge.js
- *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone. */
-const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${_brakeFirst(s)}<span class="pp-leave">${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}</span>` : s)
+ *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone.
+ *  `done`: nothing is left to do here (the tutorial's shop after the fix): parked, only the way off. */
+const _poiHtml = (el, s, done = false) => {
+  if (!vehicleState.parked || _winOpen()) return _hudHtml(el, s)
+  const leave = leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)
+  _hudHtml(el, done ? leave : `${_brakeFirst(s)}<span class="pp-leave">${leave}</span>`)
+}
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
 // D-10: passes mutable RANGER_PARAMS ref so sliders write directly to the object physics.js reads.
@@ -3505,6 +3510,7 @@ async function _loadFreight (key, massKg, mission = null, health = null) {
   const joint = physicsEngine.createWeldJoint(vehicleChassis, body, _fP)
   _freight = { body, joint, key, massKg, mission, blink: 0, sound: fragile?.sound ?? null,
                ring: fragile?.sound === 'piano' ? makePianoRing(fragile) : null,   // DEC-820
+               knock: makeKnock(),
                health: fragile ? (health ?? makeFragile(fragile, mission?.fragileRed ?? 0)) : null }
 }
 /**
@@ -3644,6 +3650,12 @@ function _fragileStep () {
   const note = f.ring?.step(g)
   if (note) playPianoHit(note)
   const ev = f.health.step(g)
+  const k = f.knock.step(PHYSICS_DT, ev, f.health.health, vehicleState.velocity.length(), vehicleState.wheelDebug.every(w => !(w.fn > 0)))
+  if (k && f.mission) {   // FEAT-400: the blow that cost it, said as it happens; the worst one is kept for the result card
+    _say(knockLine(f.mission.phrase, k))
+    const w = f.mission.worstKnock
+    if (!w || k.from - k.to > w.from - w.to) f.mission.worstKnock = k
+  }
   if (!ev) return
   if (!f.ring) playCargoHit(f.sound, ev.cost)
   f.blink = Math.max(f.blink, Math.min(1, 0.4 + 2 * ev.cost))
@@ -4815,6 +4827,7 @@ _menu('offers', () => (missionSystem?.state === 'offer' && !!missionSystem.missi
 // FEAT-61: the character channel. No deps — it owns a queue and a once-per-run seen set, and this
 // file owns the DOM (the mission-panel pattern).
 const dialogueSystem = new DialogueSystem(PHONE)   // DEC-354: phone calls framed (ring, <click>)
+dialogueSystem.covered = () => ['offer', 'done'].includes(missionSystem?.state) || ['offer', 'done'].includes(paperRouteSystem?.state)   // FEAT-400: the other cards it is placed clear of (tut-gate.js placeCard)
 
 initDialogueView({ dialogueSystem, damageScreen, inventoryScreen, setCardHold: (v) => { _cardHold = v } })   // QUAL-38 step 3: after the screens it shuts exist
 
@@ -5031,7 +5044,7 @@ pad.canThrow = () => {
 }
 pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
 pad.cardHolds = () => dialogueSystem.holding || pad.cardLive()   // FEAT-288: B turns a press-any-key card (gamepad.js)
-pad.cardLive = () => !!dialogueSystem.current()?.live             // FEAT-403 (DEC-804): …and a live one, early, as Enter
+pad.cardLive = () => !!dialogueSystem.current()?.live && !dialogueSystem.waiting             // FEAT-403 (DEC-804): …and a live one, early, as Enter
 let _padReticle = false   // the pad's aim put the reticle up
 // FEAT-389: F2 hides the UI (a screenshot view); F2 again brings it back.
 document.addEventListener('keydown', e => {
@@ -5090,6 +5103,7 @@ document.addEventListener('keyup', e => {
 // driven through, paused out of, or logged over. Cards only appear while parked, but "only" is not
 // a guarantee worth relying on.
 document.addEventListener('keydown', e => {
+  if (dialogueSystem.waiting) return   // FEAT-400: Enter is the offer's
   if (dialogueSystem.current()?.live && serviceScreen.isOpen) return   // FEAT-396: the shopkeeper talks beside the shop's screen; Enter is the screen's
   // FEAT-403 (DEC-804): a live card (read while driving) needs no press; Enter (the pad's B) turns it early, every other
   // key drives on under it.
@@ -6102,11 +6116,13 @@ const _UNTIL = {
   patched: () => !(_momOwes.part && _momOwes.patch) || !serviceScreen.isOpen,
   svcshop: () => serviceScreen.tab === 'shop' || !serviceScreen.isOpen,
 }
+let _callWaited = false   // FEAT-400: a call is off the screen under an offer or a result card
 /** On the HUD poll: clear the card on screen if it waits for an action and that action is done. */
 function _untilTick () {
   const u = dialogueSystem.current()?.until
   if (u && _UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() }
   if (dialogueSystem.tickLive(_playedS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
+  if (dialogueSystem.waiting !== _callWaited) { _callWaited = dialogueSystem.waiting; _renderDialogue() }
 }
 /** FEAT-403 (DEC-775): the tutorial's first drive. No card before it: the key's System prompt while the engine is off, the
  *  pedals' while it runs (each re-flashed here, so it stays up while true and fades once not); once the truck is
@@ -6163,7 +6179,9 @@ function _shopBeat (key) {
 }
 function _pumpTut () {
   if (!_tutQueue.length || dialogueSystem.active || _heldPause() || _pauseOpen || storySystem.isEntering()) return
-  const { key, cards, done } = _tutQueue.shift()
+  const i = _tutQueue.findIndex(q => !dialogueSystem.waits(q.cards[0]))
+  if (i < 0) return   // FEAT-400: a call does not ring over an offer or a result card
+  const { key, cards, done } = _tutQueue.splice(i, 1)[0]
   _cardHold = true
   dialogueSystem.play(key, cards, done)
   if (cards[0].pays === 'topup') economySystem.topUp(TUT_TOPUP)   // DEC-802: mom's spending money, as the card that names it comes up
@@ -6588,6 +6606,7 @@ function _planOne (o, exclude) {
     m.load = s.load
     m.cargoKg = s.load ? s.massKg : null
     m.fragile = s.fragile   // FEAT-97: tolerance + sound, or null
+    m.phrase = s.phrase     // FEAT-400: its name, for knockLine
     m.loose = s.loose ? { kind: s.loose, massKg: s.massKg } : null   // the bed's one loose body
     m.atPickup = s.atPickup   // a fetch's wait at the pickup (the tire change), or null
     // FEAT-65: a demolition job's site — its targets on the shoulder of the route's last km. Placed here,
@@ -7557,7 +7576,7 @@ function _updateParkTriggers (zParked = false) {
     }
     if (poiEl) {
       poiEl.style.display = serviceScreen.isOpen ? 'none' : 'block'
-      if (!serviceScreen.isOpen) _poiHtml(poiEl, parkPrompt(shop.type === 'autoShop' ? 'park for service' : 'park to shop'))   // FEAT-104 [DEFAULT words]
+      if (!serviceScreen.isOpen) _poiHtml(poiEl, parkPrompt(shop.type === 'autoShop' ? 'park for service' : 'park to shop'), _tutDrive() && !_flatOwed() && _dayStop() !== 'snack')   // FEAT-104 [DEFAULT words]
     }
     if (campRow) campRow.style.display = 'none'
     return
@@ -8868,7 +8887,7 @@ function _renderMissionUI () {
           : paid
           ? _payRows({ base: r.base, tip: r.tip, total: r.payout, points: r.points, bonus: m.mission?.bonus, award: r.award,
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
-                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), care: careLine(r.health, r.care), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
+                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0, m.mission?.worstKnock), care: careLine(r.health, r.care), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
                        deedNeed: deedRule(m.mission?.fragile ? 'fragile' : _missionKind(m.mission), m.mission?.deeds, m.mission?.terms?.region),
                        deedWhy: deedMoveLine(r.letter, r.health, r.deedMove), letter: r.letter, offBooks: m.mission?.deeds === 'none' })
@@ -12515,6 +12534,7 @@ function loop (t) {
   // The Pacejka/travel/slip canvases already early-out when hidden (T-03-09 etc.); this just caps their
   // rate when visible — still called once per render pass OUTSIDE the fixed accumulator (constraint #10).
   const _hudNow = performance.now()
+  if (!vehicleState.parked) _prevParkedForPoi = false   // per frame: two quick taps (off, on) between polls are still a fresh park
   if (_hudNow - _lastHudWrite >= 100) {
     _lastHudWrite = _hudNow
 

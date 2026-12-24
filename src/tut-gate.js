@@ -87,7 +87,7 @@ let painted = false
 /** Mark .tut-hi / .tut-locked to match the step; clears them when the step goes. */
 function paint () {
   const s = stepOf()
-  if (!s && !painted) return
+  if (!s && !painted) { placeCard(null, []); return }   // FEAT-400: every card is placed, after the tutorial too
   painted = !!s
   const hi = new Set(s?.hi?.flatMap(q => [...document.querySelectorAll(q)]) ?? [])
   const lock = new Set(s ? [...document.querySelectorAll(`:is(${ZONES}) :is(${LOCKABLE}), #job-cancel`)].filter(el => !allowsEl(el, s)) : [])
@@ -100,7 +100,7 @@ function paint () {
 
 /** FEAT-403 s8: ONE placement rule for the lesson card. It never covers what it teaches: the ringed controls (`hi`) and the
  *  screen each sits in (the offer panel round Accept, the shop round its rows, the gauge cluster). Tries the default spot,
- *  then slid sideways, then the top of the screen; every spot is fully in view (8 px gutter) and the least-overlap one wins. The skip badge is an obstacle too. Rects are viewport px; a card inside the --ui-zoom layer takes
+ *  then slid sideways, then the top of the screen; every spot is fully in view (8 px gutter) and the least-overlap one wins. The skip badge is an obstacle too, and so is every open screen and the status block. Rects are viewport px; a card inside the --ui-zoom layer takes
  *  its translate in zoomed px, so the shift divides by z = rect width / offsetWidth. */
 const FILLS = 0.6   // a screen this much of the viewport (the map, the shop at Big) cannot be cleared
 const ROWS = '#mission-panel'
@@ -109,6 +109,7 @@ let _shift = [0, 0]   // viewport px the card is now moved by (so the next look 
 const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 function placeCard (s, hi) {
   const dp = document.getElementById('dialogue-panel')
+  if (dp && !s && dp.style.display !== 'block' && (_shift[0] || _shift[1])) { _shift = [0, 0]; dp.style.translate = '' }   // the tutorial's last spot is not the first call's
   if (!dp || dp.style.display !== 'block' || dp.getAnimations().length) return
   const me = dp.getBoundingClientRect()
   if (!me.width) return
@@ -122,7 +123,9 @@ function placeCard (s, hi) {
   const teach = [...new Set([...rings, ...rings.map(e => e.closest(SCREEN))].filter(Boolean))]
     .filter(e => e.checkVisibility() && (rings.includes(e) || !fills(e) || e.matches(ROWS))).flatMap(e => rings.includes(e) ? [e] : parts(e))
     .map(e => e.getBoundingClientRect())
-  const prot = teach.concat(['skip-hint', 'hint-toast'].map(id => document.getElementById(id)).filter(e => e?.checkVisibility() && getComputedStyle(e).opacity > 0.1).map(e => e.getBoundingClientRect()))
+  // FEAT-400: nor any open screen it is not about (the camp card), nor the status block at the top right.
+  const open = [...document.querySelectorAll(SCREEN)].filter(e => e.checkVisibility() && !fills(e)).map(e => e.getBoundingClientRect())
+  const prot = teach.concat(open, ['skip-hint', 'hint-toast', 'run-hud'].map(id => document.getElementById(id)).filter(e => e?.checkVisibility() && getComputedStyle(e).opacity > 0.1).map(e => e.getBoundingClientRect()))
   const g = 8, gap = 12, w = home.right - home.left, h = home.bottom - home.top   // g: gutter to the viewport edge, gap: to anything it must not cover
   const clamp = ([dx, dy]) => [Math.min(Math.max(dx, g - home.left), innerWidth - g - w - home.left), Math.min(Math.max(dy, g - home.top), innerHeight - g - h - home.top)]
   const cost = ([dx, dy]) => prot.reduce((n, p) => n + Math.max(0, Math.min(home.right + dx, p.right + gap) - Math.max(home.left + dx, p.left - gap)) * Math.max(0, Math.min(home.bottom + dy, p.bottom + gap) - Math.max(home.top + dy, p.top - gap)), 0)
@@ -130,8 +133,11 @@ function placeCard (s, hi) {
   // spot also comes slid clear of the skip badge (centred at the top) and under it.
   let to = [[0, 0]]
   if (prot.length) {
-    const L = Math.min(...(teach.length ? teach : prot).map(p => p.left)), R = Math.max(...(teach.length ? teach : prot).map(p => p.right)), B = document.getElementById('skip-hint')?.getBoundingClientRect()
+    const by = teach.length ? teach : open.length ? open : prot
+    const L = Math.min(...by.map(p => p.left)), R = Math.max(...by.map(p => p.right)), B = document.getElementById('skip-hint')?.getBoundingClientRect()
     to = [[0, 0], [L - gap - home.right, 0], [R + gap - home.left, 0], [0, g - home.top]]
+    const H = document.getElementById('run-hud')?.getBoundingClientRect()
+    if (H?.width) to.push([H.left - gap - home.right, g - home.top])   // the top, left of the status block
     if (B?.width) to.push([0, B.bottom + gap - home.top], [B.left - gap - home.right, g - home.top], [B.right + gap - home.left, g - home.top])
   }
   to = to.map(clamp).reduce((best, c) => cost(c) < cost(best) ? c : best)

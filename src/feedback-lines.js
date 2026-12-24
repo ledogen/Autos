@@ -2,7 +2,7 @@
 // morning after a sleep, a time skip, food about to rot. PURE: strings from numbers the owning systems hand in (economy.js the
 // pay and the tow, day.js the clock and energy, inventory.js the spoil time). Words are the lane's, awaiting the owner's check (DEC-767).
 import { formatMoney } from './economy.js'
-import { formatDistance } from './units.js'
+import { formatDistance, formatSpeed } from './units.js'
 import { formatGameDuration } from './offer-board.js'
 
 /** Food spoiling within this many game hours is warned about, once, as it crosses the line. */
@@ -10,8 +10,21 @@ export const ROT_WARN_H = 2
 /** A time skip shorter than this stays silent (a 30 min chore, a 10 min pour). */
 export const SKIP_SAY_H = 2
 
-/** DEC-823: a fragile job's damage line, [what, how much]; null when nothing was docked (the card then says nothing). */
-export const damageLine = (dockPct, dock) => dockPct > 0 ? [`−${dockPct} % damage`, `−$${formatMoney(dock)}`] : null
+const pctOf = (h) => `${Math.floor(h * 100)}%`   // as the condition bar prints it (main.js _updateFragileG)
+/** A load's phrase (data/offers.js) at the head of a sentence: "a crate of eggs" → "The crate of eggs", "grandma's vase" → "Grandma's vase". */
+const theLoad = (phrase = 'load') => {
+  const p = phrase.split(',')[0].replace(/^(a|an|the) /, '')
+  return /^\S+'s /.test(p) ? p[0].toUpperCase() + p.slice(1) : `The ${p}`
+}
+const atSpeed = (k) => k.mps > 2 ? ` at ${formatSpeed(k.mps)}` : ''
+/** FEAT-400: one blow took a big share of a fragile load (fragile.js makeKnock's `k`): what happened, how fast, what it cost. [DEFAULT] words. */
+export const knockLine = (phrase, k) => `${theLoad(phrase)} took a hard ${k.landing ? 'landing' : 'knock'}${atSpeed(k)}`
+  + (k.to > 0 ? `: ${pctOf(k.from)} → ${pctOf(k.to)}.` : ' and broke.')
+
+/** DEC-823: a fragile job's damage line, [what, how much]; null when nothing was docked (the card then says nothing). `worst`: the job's
+ *  worst blow (knockLine's `k`), named when there was one. */
+export const damageLine = (dockPct, dock, worst = null) => dockPct > 0 ? [`−${dockPct} % damage`
+  + (worst ? ` (worst ${worst.landing ? 'landing' : 'knock'}: ${pctOf(worst.from)} → ${pctOf(worst.to)}${atSpeed(worst)})` : ''), `−$${formatMoney(dock)}`] : null
 
 /** FEAT-400: how close a time-ranked drive came to the next better rank (par.js gradeRun `next`): "16 s off a B". Null at the
  *  top rank. Rounded up, so a miss never reads 0 s. [DEFAULT] words. */

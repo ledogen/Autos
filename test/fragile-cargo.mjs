@@ -31,7 +31,7 @@ import { gradeRun } from '../src/par.js'
 import { readFileSync } from 'node:fs'
 import { gateLine } from '../src/offer-board.js'
 import { ITEMS } from '../data/items.js'
-import { protectRow, padWarning, makeFragile, makePianoRing, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
+import { protectRow, padWarning, makeFragile, makeKnock, makePianoRing, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
 
 const DT = 1 / 60
 const BED = DEFAULT_VEHICLE_MODEL.bed
@@ -48,6 +48,20 @@ ok(fragile.every(t => t.pools.length > 0 && t.pools.every(k => SOURCES[k]?.famil
   'every fragile thing has a shipper, and each shipper posts fragile')
 
 // ── 2. pay, letter, events ───────────────────────────────────────────────────────────────────
+console.log('knock (FEAT-400):')
+{ const row = THINGS.find(t => t.id === 'vase')
+  // a drive's felt g by step, through the real health and the knock watcher: what was said
+  const said = (gs, { mps = () => 26.8, air = () => false } = {}) => { const h = makeFragile(row), k = makeKnock(), out = []
+    gs.forEach((g, i) => { const ev = h.step(g), r = k.step(DT, ev, h.health, mps(i), air(i)); if (r) out.push(r) }); return out }
+  const quiet = (n) => Array(n).fill(0.2), blow = [2, 4.8, 3, 0.5]
+  const one = said([...quiet(60), ...blow, ...quiet(120)])
+  ok(one.length === 1 && one[0].from === 1 && one[0].from - one[0].to >= 0.1 && Math.round(one[0].mps) === 27 && !one[0].landing, `one big knock is said once (100% to ${one.map(k => k.to.toFixed(2))})`)
+  ok(said([...quiet(9), ...blow, ...quiet(6), ...blow, ...quiet(120)]).length === 1, 'its rebound a tenth of a second later is the same knock')
+  ok(said(Array.from({ length: 1200 }, (_, i) => i % 20 === 0 ? 1.6 : 0.3)).length === 0, 'small ticks say nothing, however many')
+  ok(said([...quiet(60), ...blow, ...quiet(60)], { air: i => i > 30 && i < 60 })[0].landing, 'after a flight it is a landing')
+  ok(said([...quiet(60), ...blow, ...quiet(60)], { mps: i => i < 60 ? 26.8 : 0 })[0].mps > 25, 'a crash reads the speed it was met at')
+  ok(said([...quiet(9), 30, 0.5])[0]?.to === 0, 'the blow that destroys it is said at once') }
+
 console.log('pay:')
 const S = ECONOMY_PARAMS.RANK_TABLE.time[0].S, SLOW = 1.5   // a ratio at the whole tip, and one past the tip's end
 const TIER_IDS = ['veryFragile', 'fragile', 'sturdy']

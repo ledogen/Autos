@@ -113,6 +113,29 @@ export function makeFragile (row, red = 0) {
   return s
 }
 
+/** FEAT-400: a loss this big from one blow is said out loud (main.js): 10 points, the meter's 10 % tick. Hits KNOCK_MERGE_S apart are one blow. */
+export const KNOCK_LOSS = 0.10
+const KNOCK_MERGE_S = 0.5, KNOCK_AIR_S = 0.15   // s; all four wheels off the ground this long makes the blow that follows a landing
+/**
+ * What broke the load. step(dt, ev, health, mps, air) per fixed step: `ev` / `health` are makeFragile's after its own step, `mps` the truck's
+ * speed, `air` no wheel touching. Returns `{ from, to, mps, landing }` once per blow that cost KNOCK_LOSS or more, else null.
+ * The speed is the one the blow was met at: `fast` gives up only 10 m/s² (a hard stop), so a crash does not read 0.
+ */
+export function makeKnock () {
+  let from = 0, left = 0, fast = 0, airS = 0, landS = 0, hit = null
+  return {
+    step (dt, ev, health, mps, air) {
+      fast = Math.max(mps, fast - 10 * dt)
+      airS = air ? airS + dt : 0
+      landS = airS >= KNOCK_AIR_S ? KNOCK_MERGE_S : Math.max(0, landS - dt)
+      if (ev?.cost > 0 && left <= 0) { from = health + ev.cost; left = KNOCK_MERGE_S; hit = { mps: fast, landing: landS > 0 } }
+      if (left <= 0 || ((left -= dt) > 0 && health > 0)) return null
+      left = 0
+      return from - health >= KNOCK_LOSS - 1e-9 ? { from, to: health, ...hit } : null
+    },
+  }
+}
+
 const RING_STEPS = 60   // fixed steps: 1 s
 /**
  * DEC-820: a piano rings on every bump, not only the ones that cost health. The same event tracker as the load's own, from

@@ -49,6 +49,7 @@ export class DialogueSystem {
     /** `phone` (DEC-354): `{ ring, click }`, the two framing cards' words (data/dialogue.js PHONE); see _frame. */
     constructor (phone = null) {
         this._phone = phone
+        this.covered = () => false   // main.js: an offer or a result card is up (see waits)
         this._queue = []
         this._i = 0
         this._onDone = null
@@ -82,6 +83,11 @@ export class DialogueSystem {
      */
     get holding () { return this.active && !this._queue[this._i].until && !this._queue[this._i].live }
 
+    /** FEAT-400: a call (and any card read while driving) never lies over an open offer or result card: it waits until that closes. */
+    waits (card) { return !!(card?.live || card?.phone) && !card.until && this.covered() }
+    /** The card up is one of those: main.js draws nothing and gives it no key. Live only: a card that holds the sim cannot be covered. */
+    get waiting () { const c = this.current(); return !!c?.live && this.waits(c) }
+
     /**
      * FEAT-403 (DEC-775): a `live: true` card is read while driving — it holds neither the sim nor the keys (like `until`)
      * and turns by itself once its reading time (liveS) has run on `nowS`, a clock that stops when the game pauses
@@ -90,6 +96,11 @@ export class DialogueSystem {
     tickLive (nowS) {
         const c = this.current()
         if (!c?.live) { this._liveQ = null; return false }
+        if (this.waiting) {   // read from the start once it is back; a hang-up alone has nothing to come back for
+            this._liveQ = null
+            if (c.call === 'click') this.advance()
+            return false
+        }
         if (this._liveQ !== this._queue || this._liveI !== this._i) { this._liveQ = this._queue; this._liveI = this._i; this._liveT0 = nowS }
         if (nowS - this._liveT0 < liveS(c)) return false
         this.advance()

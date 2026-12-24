@@ -1,12 +1,15 @@
 // FEAT-410 / BUG-334: the System feedback lines (DEC-765, DEC-767) — numbers in, exact words out.
 import { check, done } from './lib/check.mjs'
-import { damageLine, rankGapLine, rankAxisLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText, closedRoadLine } from '../src/feedback-lines.js'
+import { damageLine, knockLine, rankGapLine, rankAxisLine, careLine, deedMoveLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, clockText, closedRoadLine } from '../src/feedback-lines.js'
 import { readFileSync } from 'node:fs'
 import { EconomySystem } from '../src/economy.js'
 import { gradeRun } from '../src/par.js'
 import { bearingWord } from '../src/units.js'
 
 check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is none without a dock', damageLine(20, 2.48).join(' · ') === '−20 % damage · −$2.48' && damageLine(0, 0) === null)
+{ const k = { from: 0.945, to: 0.495, mps: 26.8, landing: false }, l = [knockLine("grandma's vase", k), knockLine('a crate of eggs', { ...k, landing: true, mps: 0 }), knockLine('a framed painting, crated', { ...k, to: 0 }), damageLine(30, 2.5, k)[0]].join('|')
+  check('FEAT-400: a hard knock names the load, the speed and the loss, on the toast and on the result card',
+    l === "Grandma's vase took a hard knock at 60 mph: 94% → 49%.|The crate of eggs took a hard landing: 94% → 49%.|The framed painting took a hard knock at 60 mph and broke.|−30 % damage (worst knock: 94% → 49% at 60 mph)", l) }
 {
   check('FEAT-400: a letter earned by weight or count says so when the clock says another; silent when they agree or the job ranks on time',
     rankAxisLine('freight', 'B', 'C') === 'B for the weight, C on time' && rankAxisLine('haul', 'A', 'B') === 'A for the bundles delivered, B on time'
@@ -24,6 +27,10 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
   check('FEAT-400: both result cards print the gap, a haul or freight card does not',
     main.includes("_missionKind(m.mission) ? '' : _rankGap(r.next)") && main.split('_rankGap(r.next)').length === 3 && main.includes('care: careLine(r.health, r.care)')
     && main.includes('deedWhy: deedMoveLine(r.letter, r.health, r.deedMove)') && src('mission').includes('this.result.deedMove = s.deedMove'))
+  { const fn = (parked) => Function('vehicleState', 'keycap', `return ${main.match(/const _brakeFirst = (.*)/)[1]}`)({ parked }, () => '[Space]')
+    check('FEAT-400: at a place, parked with its card shut: the keys to press, never "release the handbrake, then park"',
+      fn(true)('boss<br>park [Space] for service') === 'boss<br>tap [Space] twice for service' && fn(false)('park [Space] for service') === 'park [Space] for service'
+      && fn(true)('no work here right now') === 'no work here right now' && !main.includes('release the handbrake, then') && /if \(!vehicleState\.parked\) _prevParkedForPoi = false/.test(main)) }
   check('FEAT-400: one wording for a lost item, on the bar and on the card',
     ITEM_LOST === 'Optional item lost' && hud.includes('f.lost ? ITEM_LOST') && main.includes('data-miss>${ITEM_LOST}') && !hud.includes('Bonus lost'))
 }

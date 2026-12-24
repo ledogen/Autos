@@ -317,7 +317,7 @@ export function holdDone (label, t, s0, s, { minMs = 1000, maxMs = 6000 } = {}) 
 /** Run 12-20T23-16-57 fix 1: a shop's or a house's pad ("park Space for service", "park Space to sleep at mom's house"): a
  *  handbrake pull there opens its card, and the Driving AI pulls it as it starts (it holds the handbrake while it cranks and at
  *  a standstill, src/autopilot.js), so the truck is rolled off the pad by hand first. */
-export const onPad = prompt => /\bpark\s+Space\s+(for|to)\b/i.test(prompt ?? '')
+export const onPad = prompt => /\b(park\s+Space|Space\s+twice)\s+(for|to)\b|\bto drive off$/i.test(prompt ?? '')
 /** Run 12-20T23-16-57 fix 4: the line runs back past the truck (its heading > 120° off the line's way at the nearest point):
  *  the Driving AI's turn round on the road fails ("could not turn round"), so the truck is reseated facing along it at once.
  *  line [{x, z}], p {x, z}, fwd {x, z} the truck's nose. */
@@ -617,7 +617,7 @@ if (typeof process !== 'undefined' && process.argv[1]?.endsWith('playtest.mjs') 
     ok(!g.banned.has(dr.key), 'fix 2: a drive is never banned (the caller reseats)')
     const h = {}; let f2 = 0; for (let k = 0; k < 6; k++) if (loopGuard(h, S1, dr)) f2++
     ok(!f2, 'fix 2: drive after drive (the line restarted with nothing between) is no loop') }
-  ok(onPad('park Space for service') && onPad("park Space to sleep at mom's house") && !onPad('park') && !onPad(null), 'fix 1 (12-20T23): onPad')
+  ok(onPad('park Space for service') && onPad("park Space to sleep at mom's house") && onPad('tap Space twice for service hold I to start, then W to drive off') && onPad('hold I to start, then W to drive off') && !onPad('park') && !onPad(null), 'fix 1 (12-20T23): onPad')
   { const L = [0, 10, 20, 30, 40].map(x => ({ x, z: 0 }))
     ok(lineReversed(L, { x: 12, z: 2 }, { x: -1, z: 0 }) && !lineReversed(L, { x: 12, z: 2 }, { x: 1, z: 0.2 }) && !lineReversed(L, { x: 12, z: 2 }, { x: 0, z: 1 }) && lineReversed(L, { x: 41, z: 0 }, { x: -1, z: 0 }), 'fix 4 (12-20T23): lineReversed') }
   { // lane H4 (the 12-22T23 review): the pump of the objective, the reading time, the greyed button, the pack's start
