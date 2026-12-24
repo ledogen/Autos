@@ -493,11 +493,13 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     svc.discard(); keyed.grant('emergencyGas')
     check('…and works again once the cart is empty', keyed.useQuick(runInventory.quick.indexOf('emergencyGas')) && gal === 2)
     // F7: the condition screen's roadside work is not offered over a cart, whose discard would undo it and keep its hours.
-    const shown = (cart) => {
-        const el = {}, fake = { _tabs: [], parts: [], onSwap: () => {}, spare: () => true, workOk: () => !cart, _job: null, screen: { querySelector: (q) => (el[q] ??= { style: {} }) } }
+    const shown = (cart, flat = false) => {
+        const el = {}, fake = { model: { flat: [flat] }, _urge: DamageScreen.prototype._urge, _tabs: [], parts: [], onSwap: () => {}, spare: () => true, workOk: () => !cart, _job: null, screen: { querySelector: (q) => (el[q] ??= { style: {}, on: [], classList: { toggle: (c, on) => { el[q].on = on ? [c] : [] } }, toggleAttribute (a, on) { this[a] = on } }) } }
         DamageScreen.prototype._setTab.call(fake, 0, false)
+        if (flat) return el['.ds-spare'].on.join() + '|' + el['.ds-spare']['data-primary']
         return el['.ds-swap'].style.display + '|' + el['.ds-spare'].style.display
     }
+    check('FEAT-424 (DEC-858): a flat and a spare aboard: "Fit the spare" stands out and takes the cursor; not over a cart', shown(false, true) === 'ds-urge|true' && shown(true, true) === '|false')
     check('F7: "Swap two wheels" and "Fit the spare" hide over an unpaid cart', shown(false) === '|' && shown(true) === 'none|none'
         && main.includes('damageScreen.workOk = () => !serviceCenter.cart.length'))
 }

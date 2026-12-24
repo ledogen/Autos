@@ -26,7 +26,7 @@
 //      mouth) is under 15 % on the pinned seeds, and under 20 % (the ruling's fallback) on the random ones. Census of 25
 //      seeds, 2026-12-12 (test/joint-grade-census.mjs): before, 10 over 15 % and 5 over 20 % (worst 27.4 %); after, none.
 //
-//   6. DEC-836: the people (src/people.js). Everyone the place has (data/people.js AT_POI, the offer board's people) stands
+//   6. DEC-836: the people (src/people.js). Everyone whoAt gives the place (one person at a business, DEC-857) stands
 //      there, wearing the face of their card, solid (their box is in q.collision, so 1 and 4 above see them too), on the
 //      pad, and clear of every ground the truck is put on or driven over: the parking spot, the drop zone, a pump lane, a
 //      lot, the driveway, the tow's seat. Their feet are on what the model draws there (its .glb, rays down over the
@@ -46,7 +46,6 @@ import { TerrainSystem } from '../src/terrain.js'
 import { PoiSystem, POI_PARAMS, satSolid, startSeat, towSeat, dropZoneWorld, mouthGrade } from '../src/poi.js'
 import { whoAt, standPeople } from '../src/people.js'
 import { portraitUrl } from '../src/portraits.js'
-import { AT_POI } from '../data/people.js'
 import { TUTORIAL } from '../data/tutorial.js'
 import { OfferBoard } from '../src/offer-board.js'
 import { padSd, driveAt } from '../src/road-carve.js'
@@ -219,12 +218,13 @@ for (const s of SEEDS) {
   // 6. DEC-836: the people.
   let stood = 0
   for (const q of poi.list()) {
-    const want = [...(AT_POI[q.type] ?? []).map(p => p.name), ...(q.jobs ? board.people(q.id) : [])], got = q.people ?? []
+    const want = whoAt(q, board.people(q.id)), got = q.people ?? []
     stood += got.length
     const at = (b) => { const w = dropZoneWorld(q, b); return { x: w.x, z: w.z, hx: w.halfX, hz: w.halfZ, yaw: w.yaw } }
     const spec = PROP_MODELS[q.modelKey], used = [['its parking spot', q.park], ['its drop zone', q.drop], ['its lot', spec?.lot], ...(q.pumpZones ?? []).map(b => ['a pump lane', b])]
       .filter(([, b]) => b).map(([what, b]) => [what, at(b)]).concat([['the tow', truck(towSeat(q))]])
     const boxes = got.length ? boxesOf(q, POI_PARAMS.poiCubeSize).slice(-got.length) : [], bad = []
+    if (['autoShop', 'gasStation', 'generalStore', 'tackleShop'].includes(q.type) && got.length > 1) bad.push('more than one person on duty')   // FEAT-424 (DEC-857)
     if (got.length !== want.length) bad.push(`${got.length} of ${want.length} people stand there`)
     got.forEach((p, i) => {
       const w = at({ x: p.x, z: p.z, halfX: 0, halfZ: 0 }), b = boxes[i]
@@ -232,7 +232,8 @@ for (const s of SEEDS) {
       if (p.key.split('-')[1] !== portraitUrl(p.name, p.sex).match(/(\w+)\.png/)[1]) bad.push(`${p.name} is ${p.key}, not the face on the card`)
       if (padSd(q, w.x - q.x, w.z - q.z) > -0.3) bad.push(`${p.name} is off the pad`)
       if ((driveAt(q, w.x - q.x, w.z - q.z)?.sd ?? 9) < 0.6) bad.push(`${p.name} stands in the driveway`)
-      for (const [what, r] of used) if (overlap(b, r)) bad.push(`${p.name} stands in ${what}`)
+      for (const [what, r] of used) if (!(what === 'its lot' && p.y > 0) && overlap(b, r))   // FEAT-424: up on a step (the station's walk) no truck comes
+        bad.push(`${p.name} stands in ${what}`)
     })
     for (const p of got) {
       const ys = q.modelKey ? await underfoot(q.modelKey, p.x, p.z) : [0]

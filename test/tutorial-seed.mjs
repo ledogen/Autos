@@ -35,7 +35,8 @@ import { OfferBoard } from '../src/offer-board.js'
 import { towHours } from '../src/fuel-stop.js'
 import { ECONOMY_PARAMS } from '../src/economy.js'
 import { startShelves, shelf } from '../src/shop-stock.js'
-import { TUTORIAL, PACK_TOSS, FLAT, flatDue } from '../data/tutorial.js'
+import { REACH_M, planGap } from '../src/world-items.js'
+import { TUTORIAL, packToss, FLAT, flatDue } from '../data/tutorial.js'
 import { markRoadSurfaces } from '../src/road-surface.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { buildRoadRegion } from './lib/story-region.mjs'
@@ -104,10 +105,24 @@ for (const zn of camp.zones()) {
 check('the camping area nearest the station has a road door', !!campDoor)
 near('the station → the camping area\'s door, by crow', crow(station, campDoor), CROW.stationCamp)
 
-// 2. The pack lands by mom's steps, on her road side and in reach of it (DEC-305).
-const toss = dropZoneWorld(mom, PACK_TOSS), off = (p) => Math.hypot(...(({ point: r }) => [r.x - p.x, r.z - p.z])(road.queryNearest(p.x, p.z, 500)))
-const tossOff = off(toss), homeOff = off({ x: mom.modelX ?? mom.x, z: mom.modelZ ?? mom.z })
-check(`the pack lands on her road side, ${tossOff.toFixed(1)} m off the road (her trailer's middle ${homeOff.toFixed(1)} m) ≤ 15 m`, tossOff < homeOff && tossOff <= 15)
+// 2. The pack lands beside her parking spot, toward her door (DEC-305), and a truck parked anywhere inside the box reaches it
+// without moving (FEAT-424, DEC-850), either way round; it never comes down on one, nor on her yard, her or the trailer.
+{ const FRESH = 0.6   // m: how far past its mark a fresh item is set (main.js _updateWorldItems)
+  const pk = mom.park, t = packToss(pk), p = { x: t.x, z: t.z + FRESH }, L = P.bodyLength / 2, W = P.bodyWidth / 2, d = pk.dyaw ?? 0, k = Math.cos(d), n = Math.sin(d)
+  let worst = 0, least = Infinity
+  for (const slack of [0, 1]) for (const a of [-1, 0, 1]) for (const c of [-1, 0, 1]) {
+    // slack 0: the whole truck inside the box; 1: its centre on the edge the spot still accepts
+    const u = a * (slack ? pk.halfX + 0.3 : pk.halfX - L), v = c * (slack ? pk.halfZ + 0.3 : pk.halfZ - W)
+    const gap = planGap(p, pk.x + u * k + v * n, pk.z - u * n + v * k, { fx: k, fz: -n, front: L, rear: L, half: W })
+    if (!slack) worst = Math.max(worst, gap)
+    least = Math.min(least, gap)
+  }
+  check(`the pack is ${worst.toFixed(1)} m from the farthest truck parked inside mom's box (the pick-up reaches ${REACH_M} m) and ${least.toFixed(1)} m clear of the nearest`, worst <= REACH_M - 0.5 && least >= 0.4)
+  const box = (c, s) => Math.hypot(Math.max(0, Math.abs(p.x - c[0]) - s[0] / 2), Math.max(0, Math.abs(p.z - c[2]) - s[2] / 2))
+  const w = dropZoneWorld(mom, p), near = [...(mom.collision.boxes ?? [{ c: [0, 0, 0], s: mom.collision.size }]).map(b => box(b.c, b.s)),
+    ...mom.satellites.map(s => Math.hypot(s.x - w.x, s.z - w.z))]
+  check(`it lands ${Math.min(...near).toFixed(1)} m clear of her trailer and her yard's pieces`, Math.min(...near) >= 1)
+}
 
 // 3. The legs, in DEC-835's order: each plans to its stop, each within the census's band.
 const legs = {

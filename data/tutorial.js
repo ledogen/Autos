@@ -1,3 +1,5 @@
+import { RANGER_PARAMS } from './ranger.js'
+
 // ── FEAT-184: the tutorial seed ─────────────────────────────────────────────────────────────
 // THE SEED IS THE WHOLE WORLD (as data/scenarios.js). The owner's pick 2026-12-10 (DEC-676) from BUG-315's search of 120
 // random seeds, after the set-back search (DEC-673) re-picked the POIs and moved 2557780911's places: the lowest ground
@@ -18,10 +20,17 @@ export const TUTORIAL = {
     ],
 }
 
-// FEAT-184 (DEC-238): where mom's toss lands Larry's old pack — model-local m on her trailer-home-a (it faces −Z: the door
-// spans x 0.6–1.5, the stoop runs out to z −2.8), out in the yard (FEAT-288, owner 11-20: it used to land 1.6 m off the siding; now ~3 m once settled (the fresh item is set 0.6 m toward the house of where it is dropped), 0.1 m inside the pad's road-side edge at z −5.7), dropped from y m so it falls to the ground.
-// Measured off the GLB; test/tutorial-seed.mjs holds it in reach of the road. dropZoneWorld's box shape (src/poi.js).
-export const PACK_TOSS = { x: 2.2, z: -5.6, y: 1.2 }
+// FEAT-184 (DEC-238), FEAT-424 (DEC-850, owner: "close enough that you can almost definitely pick it up from anywhere in the
+// box"): where mom sets Larry's old pack down, model-local m, from her parking spot `park` (a strip along the road): beside the
+// middle of its long side toward her door, on the flank of a truck parked on the very edge of what the spot accepts (camp.js
+// MOMS_SLACK over the line, half its width over that). A fresh item is set down its own bounding circle past its mark (main.js
+// _updateWorldItems, ~0.6 m), so it never lands on the truck. test/tutorial-seed.mjs holds the reach (world-items.js REACH_M)
+// from every truck inside the box. y: dropped from this high.
+const SPOT_SLACK = 0.3
+export function packToss (park) {
+    const out = park.halfZ + SPOT_SLACK + RANGER_PARAMS.bodyWidth / 2, a = park.dyaw ?? 0
+    return { x: park.x + out * Math.sin(a), z: park.z + out * Math.cos(a), y: 1.2 }
+}
 
 // FEAT-395 part 1 (DEC-713): the tutorial's first job, Larry's pack from mom's to his. Forced (the tutorial gate locks the
 // abandon; a decline re-opens the card) and no-fail (`pay` makes it noFail: it never expires), it pays by its rank on time.
