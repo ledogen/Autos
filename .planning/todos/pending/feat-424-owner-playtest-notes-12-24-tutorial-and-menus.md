@@ -39,6 +39,7 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - **q2uv**: "We need to print the dialogue skip button somewhere on the card. It's probably fine and automatic if A can skip cards, since that's naturally what I press, but for manual transmission, since A is reserved, we should say 'Press B to advance card' or 'Press B to skip'."
 - **kbfq**: "Plus plus speed did not read nearly as clearly as I expected it to. I think the pay range and then to the right it says plus speed tip would be better."
 - **8gzq**: "You can't RV to handbrake in the pause menu, so when you pause and it says park to save an exit, you actually have to close the menu to do that."
+- **pfqa**: "Fragile should say plus speed tip minus damage in line with the cost as I previously mentioned"
 
 ## Tracker
 - [ ] Tutorial, first arrival at the gas station: only the pumps' halo is lit; the shop spot's halo is hidden until it is the goal (uc7d)
@@ -62,6 +63,7 @@ Notes the owner wrote while playing the tutorial and free roam on 12-24. Each ro
 - [ ] The dialogue card prints the button that advances it; A advances where A is free, and with a manual gearbox, where A is taken, the card says B (q2uv)
 - [ ] The offer's pay line reads as the pay range with "+ speed tip" to its right, in place of "++ speed" (kbfq)
 - [ ] The handbrake can be set from the pause menu on the pad, so "park to save and exit" does not send you back out of the menu (8gzq)
+- [ ] A fragile job's pay line reads as the pay range, then "+ speed tip − damage" to its right (pfqa)
 
 ## Log
 - 2026-12-24: minted from the inbox; the notes sat unread for up to 40 minutes because the ping watcher was not re-armed.
