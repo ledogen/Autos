@@ -1,6 +1,6 @@
 ---
 id: DEC-900
-status: standing
+status: superseded
 decided: 2026-12-24
 area: roads
 governs: BUG-343, BUG-130, BUG-171, DEC-069, PERF-43, src/road.js, src/terrain.js, carve, bank, bend, hairpin, inside bank, wheel patch
