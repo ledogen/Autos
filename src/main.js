@@ -87,7 +87,7 @@ import { pad, PAD_PARAMS, BINDINGS, cardButton, steerCurve, padOf, padRoleName, 
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
 import './hud-menu.js'                                     // the pad's B-hold icon menu (registers pad.hudMenu)
 import { initTutGate, stepFor, allows, betweenFor, storeShut } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
-import { createVehicleModel } from './vehicle-model.js'
+import { createVehicleModel, WARM_LAMPS } from './vehicle-model.js'
 import { Map2D } from './map2d.js'                       // FEAT-16: 2D top-down map dev/validation overlay
 import { GaugeCluster } from './cluster.js'              // FEAT-49: 1992 Ranger gauge cluster overlay
 import { MissionSystem, REGION_MARGIN, secPerGameH, routeLeftM, joinLegs } from './mission.js'  // story mode (beta)
@@ -994,7 +994,7 @@ function applyWorldSeed (v) {
   _spawnOverride = null
   _labSavedSpawn = null   // QUAL-41 MAIN-03: a spawn point saved by the lab is the OLD world's; exitLab must not restore it
   _menuWorld = false   // FEAT-365: whatever the menu showed is going
-  _menuBuilt = false   // PERF-58: the next menu world waits for its own scene
+  _menuBuilt = _menuSwept = false   // PERF-58: the next menu world waits for its own scene
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
@@ -1125,7 +1125,7 @@ let _show = null   // the menu world's show while it runs (_menuShow): { fov, ho
 // carved against the adopted network, the far ring, the road tiles and the prop scatter all drained, and the truck settled
 // on it behind the stage (_menuSettle). Latched, so a later re-carve (a quality change on the settings page) never drops the
 // menu back to the stage; every seat and reseed clears it.
-let _menuBuilt = false
+let _menuBuilt = false, _menuSwept = false   // _menuSwept: the shader sweep was asked for this scene (_menuWarm)
 const _menuSceneBuilt = () => (!terrainSystem || (terrainSystem.isRingSettled() && (!terrainSystem._far.R || !!terrainSystem._far.mesh)))
   && !propSystem?.isFilling() && !roadMeshSystem?.isFilling()
 const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit && _menuBuilt
@@ -1372,7 +1372,7 @@ async function _reseatTruckAtSpawnInner () {
   // out from under the show's fixed camera and handed it back fresh (engine running, handbrake off: the held show never
   // runs updateVehicle), so it crept off at ~1 m/s (smoke menuWin, seed 3536081374: 10.3 m in 10 s).
   _menuWorld = !!ov?.menu && ov === _spawnOverride
-  _menuBuilt = false   // PERF-58: shown only once the ground around THIS seat is built (_menuWorldShown)
+  _menuBuilt = _menuSwept = false   // PERF-58: shown only once the ground around THIS seat is built (_menuWorldShown)
 }
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
@@ -11903,7 +11903,7 @@ const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's whe
   return hits
 }
 function _menuSettle () {
-  if (_menuBuilt || !_menuWorld || !_menuOpen || !_worldInit || !_menuSceneBuilt()) return
+  if (_menuBuilt || !_menuWorld || !_menuOpen || !_worldInit || !_menuSceneBuilt() || !_menuWarm()) return
   const vs = vehicleState
   if (!_liftRock) {
     const fl = new THREE.Vector3(_mcLocal.target.x, 0, _mcLocal.target.z).applyQuaternion(vs.quaternion).add(vs.position)
@@ -13005,6 +13005,11 @@ function _shadersWarm () {
     _loadSweep = true; _lampSweepI = _sweepAt = 0; _standIns(true)
   }
   return _lampSweepI < 0
+}
+/** The menu world shows once the lamp states with no point light are built for it: the stage stays up till then, so its first frame waits for no shader. */
+function _menuWarm () {
+  if (!_menuSwept) { _menuSwept = true; _lampSweepI = _sweepAt = 0; return false }   // the scene stands: look it all up again
+  return (_lampSweepI < 0 || _lampSweepI >= WARM_LAMPS.length) && renderer.info.programs.every(p => p.isReady())
 }
 /** Moves while a load's sweep gets anywhere: a slow driver is waited for, a stuck one is not (story.js _pumpHandoff, _startFreeRoam). */
 const _sweepProgress = () => _loadSweep ? renderer.info.programs.reduce((n, p) => n + p.isReady(), 0) + Math.max(0, _lampSweepI - LIGHT_STATE_COUNT) : 0

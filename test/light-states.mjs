@@ -36,5 +36,11 @@ check('the lamps go in and out as pairs', vm.includes('p[0].visible = p[1].visib
 check('the warmed point counts are stand-in lights (the campfire hangs in a hidden group)', /warmPoints\.forEach\(\(p, k\) => \{ p\.visible = k < n \}\)/.test(vm))
 check('a load holds its screen until the shaders are built', /isGroundReady: .*_shadersWarm\(\)/.test(main))
 
+// The bound: a frame that issued a whole state (~50 programs) lost a button press on the PC's menu. What a frame may add is what the driver has room for.
+const cap = n => +main.match(new RegExp(`${n} = \\{ flying: (\\d+)`))?.[1]
+check('the sweep keeps at most 16 programs at the driver behind a loading screen, 1 on the menu and in play', cap('SWEEP_LOAD') <= 16 && cap('SWEEP_PLAY') === 1, `${cap('SWEEP_LOAD')}, ${cap('SWEEP_PLAY')}`)
+check('...and every program it issues counts against that', main.includes('flying < most && _sweepIssue(_lampSweepI, pts, most - flying, ms)') && main.includes('progs.length - n0 < most') && !/compileAsync|renderer\.compile\(/.test(files.filter(f => f !== 'vehicle-model.js').map(src).join('').replace(/\/\/.*/g, '')))
+check('...and a state is drawn only when none is still at the driver', /else if \(!flying && /.test(main))
+
 if (fails) { console.log(`\nlight-states: ${fails} FAIL`); process.exit(1) }
 console.log('\nlight-states: all ok')
