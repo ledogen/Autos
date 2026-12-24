@@ -1420,7 +1420,8 @@
     html[data-ui-scale=big] :is(#mp-body, #pp-body) { padding-top: 12px; }
     .jc-l { color: var(--r-dim); }
     .jc-lead .jc-v { font-size: 22px; }
-    .jc-fx { display: block; font-style: normal; font-size: 14px; color: var(--r-olive); }   /* DEC-821: "+ + speed" / "− − damage" under the pay range */
+    .jc-fx { display: block; font-style: normal; font-size: 14px; color: var(--r-olive); }   /* a line under a row's value */
+    .jc-mv { font-style: normal; font-size: 14px; white-space: nowrap; color: var(--r-olive); }   /* DEC-872: "+ speed tip" / "− damage" right of the pay range */
     .jc-fx-bad { color: var(--r-red); }
     .jc-chip { padding: 1px 8px; border: 2px solid var(--r-ink); }   /* DEC-822: the deed's exception */
     .jc-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
@@ -1520,6 +1521,7 @@
     #jb-panel { position: relative; width: 332px; box-sizing: border-box; pointer-events: none; }
     #job-block:not(.has-job, .objective) #jb-panel { display: none; }
     #job-block.details #jb-panel { width: 418px; }
+    #job-block:not(.details):has(#jb-pays .jc-mv) #jb-panel { width: 376px; }   /* DEC-872: a fragile job's whole pay line, unclipped */
     #jb-band { display: none; justify-content: space-between; padding: 6px 12px; background: var(--r-olive); color: var(--r-white);
       font-weight: 800; letter-spacing: 1px; }
     #jb-band span + span { font-weight: 500; letter-spacing: 0; }
@@ -1547,7 +1549,7 @@
     #jb-sheet .jc-row { grid-template-columns: 112px 1fr; padding: 3px 0; }
     #jb-sheet .jc-lead .jc-v { font-size: 13px; }
     #jb-sheet .jc-mod { font-size: 13px; margin-top: 6px; }
-    #jb-sheet .jc-fx { font-size: 12px; }
+    :is(#jb-sheet .jc-fx, #job-block .jc-mv) { font-size: 12px; }
     #jb-sheet .jc-detail { font-size: 13px; max-width: 250px; }
     #jb-sheet .jb-abandon { margin-top: 6px; color: var(--r-dim); }
     #job-block :is(#rank-timer, #job-promise, #job-g) { background: none; border: 0; border-top: 1px solid var(--r-ink); }
