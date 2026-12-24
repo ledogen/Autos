@@ -148,14 +148,22 @@ const PAR = 180   // the measured day-1 average (economy.js)
       && ![{ ...poi, bundles: 8 }, { ...poi, cargoKg: 400 }, { ...poi, deeds: 'none' }, { ...poi, line: 'fuel' }, {}].some(deedPips))
   {
     // every place the tape can stand (the arrow mid-window, x 0 to 4.5 cells), at run-hud.js's cell and window
-    const W = 251, CELL = 79, full = { whole: 60, half: 74 }, left = (k, p) => p.right - (p.label ? full[k] : 13) + (p.tick ? 0 : 4)
-    const bad = []; let both = 0
-    for (let x = 0; x <= 4.5 * CELL; x += 0.5) {
-      const b = W / 2 - x + 3 * CELL, c = b + CELL, { whole, half } = pipLayout(b, c, W)
-      if (left('whole', whole) < 0 || half.right > W || left('half', half) < whole.right + 2 || (whole.tick && whole.right !== b) || (half.tick && half.right !== c)) bad.push(x)
-      if (whole.label && half.label) both++
+    const W = 251, CELL = 79, full = { whole: 60, half: 74 }, bad = []; let both = 0, words = 0
+    for (const cells of [{ whole: 3, half: 4 }, { whole: 4, half: 5 }, { whole: 0, half: 4 }, { whole: 0, half: 0 }]) for (let x = 0; x <= 4.5 * CELL; x += 0.5) {
+      const at = pipLayout(cells, W / 2 - x, CELL, W), say = (m) => bad.push(`${cells.whole}/${cells.half} x ${x} ${m}`)
+      for (const k in at) {
+        const p = at[k], line = W / 2 - x + cells[k] * CELL, seen = line >= 13 && line <= W - 2
+        if (!cells[k] ? p : seen !== !!p?.tick) say(`${k} drawn off its line`)
+        if (p?.tick && (p.right !== line || p.right - (p.label ? full[k] : 13) < 0)) say(`${k} cut`)
+        if (p && !p.tick) { words++; if (!p.text.startsWith(`${RANK_ORDER[cells[k] - 1]} or better: `) || line <= W - 2) say(`${k} words`) }
+      }
+      if (at.whole && at.half) { both++; if (at.half.right - full.half < at.whole.right || !at.whole.tick) say('overlap') }
     }
-    check('the deed pips: both whole inside the window at every tape position, never overlapping, a tick only on its own line', bad.length === 0 && both > 0, `x = ${bad.slice(0, 5)}`)
+    check('the deed pips: each drawn only on its own line while that line is in view, never cut or overlapping, cared for and smashed too', bad.length === 0 && both > 0 && words > 0, bad.slice(0, 5).join('; '))
+    const s = pipLayout({ whole: 3, half: 4 }, W / 2, CELL, W), c = pipLayout({ whole: 4, half: 5 }, W / 2 - 2.5 * CELL, CELL, W)
+    check('FEAT-400: at the start of S the strip says "B or better: 1 deed" and no half; cared for, 1 deed ends the C cell and 1/2 the D cell',
+      s.whole.text === 'B or better: 1 deed' && !s.half && c.whole.right === W / 2 + 1.5 * CELL && !c.half
+        && pipLayout({ whole: 4, half: 5 }, W / 2 - 4 * CELL, CELL, W).half.right === W / 2 + CELL, JSON.stringify([s, c]))
   }
   {
     // DEC-848: the pips read the result card's own rule (economy.js deedsFor) at the load's condition now
@@ -164,7 +172,7 @@ const PAR = 180   // the measured day-1 average (economy.js)
       at(1, null) === '3/4' && at(1) === '4/5' && at((lines[0] + lines.at(-1)) / 2) === '3/4' && at(lines.at(-1) - 0.01) === '0/4' && at(0) === '0/0', [at(1), at(0.01), at(0)].join())
     check('DEC-848: the bar hands pipCells deedsFor, the job\'s dock lines and the live condition; a pip past its line is struck, one not on offer is off the bar',
       /missionDockLines\(src\.job\), health = lines \? _cargoHealth\(src\.job\)/.test(block) && /pipCells\(l => deedsFor\(l, health, lines\)\)/.test(block)
-        && /_cargoHealth: \(j\) => _freight\?\.mission === j/.test(main) && /toggle\('none', !cells\[k\]\)/.test(block))
+        && /_cargoHealth: \(j\) => _freight\?\.mission === j/.test(main) && /toggle\('none', !p\)/.test(block))
   }
   check('the driver takes its mode from rankBarMode; a tip-only bar carries no gate; demolition is hurried',
     /const mode = rankBarMode\(m\.mission\)/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))

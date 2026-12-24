@@ -54,23 +54,28 @@ export function pipCells (deedOf) {
     return { whole: n(1), half: n(0.5) }
 }
 
-/** The pips' widths, px: a glyph; its tick; each pip with label and tick (12 px JetBrains Mono, index.html .rt-pip); the gap kept between them. */
-const PIP = { glyph: 9, tick: 4, whole: 60, half: 74, gap: 4 }
+/** The pips' widths, px: a bare glyph with its tick; each pip with label and tick (12 px JetBrains Mono, index.html .rt-pip). */
+const PIP = { bare: 13, whole: 60, half: 74 }
+const PIP_TEXT = { whole: '1 deed', half: '1/2 deed' }
 /**
- * Where the two deed pips stand under the bar, so neither is ever cut by its window. A pip ends on its line, tick and all; a line
- * outside the window leaves its pip at that edge without the tick. A label with no room is dropped, its glyph stays.
- * @param {number} b
- * @param {number} c — the B and C lines, px from the window's left edge (one cell apart)
+ * Where the two deed pips stand under the bar. A pip ends on its own line, tick and all, and is drawn ONLY while that line is in the
+ * window: a pip parked at the edge stood under the wrong letter and read "S = 1 deed, A = 1/2" (FEAT-400). Until the first line comes
+ * into view its rule is said in words at the right edge instead ("B or better: 1 deed"). A label with no room is dropped, its glyph stays.
+ * @param {{whole:number, half:number}} cells — pipCells: how many cells from S earn it, 0 = not on offer
+ * @param {number} x0 — where the S cell starts, px from the window's left edge
+ * @param {number} cellW
  * @param {number} w — the window's width, px
- * @returns {{whole:{right:number,label:boolean,tick:boolean}, half:{right:number,label:boolean,tick:boolean}}} `right` = the pip's right edge
+ * @returns {{whole:object|null, half:object|null}} {right: the pip's right edge, label, tick, text}, or null = not drawn
  */
-export function pipLayout (b, c, w) {
-    const edge = w - 2, bOff = b > edge - PIP.glyph - PIP.gap   // the B line leaves no room for the half glyph: both wait at the right
-    const half = c <= edge ? { right: c, label: true, tick: true } : { right: edge, label: bOff, tick: false }
-    const right = bOff ? edge - PIP.half - PIP.gap : b
-    const whole = right >= PIP.whole ? { right, label: true, tick: !bOff }
-        : right >= PIP.glyph + PIP.tick ? { right, label: false, tick: true } : { right: PIP.glyph, label: false, tick: false }
-    return { whole, half }
+export function pipLayout (cells, x0, cellW, w) {
+    const edge = w - 2, first = cells.whole ? 'whole' : 'half'
+    const pip = (k) => {
+        const x = x0 + cells[k] * cellW
+        if (!cells[k] || x < PIP.bare) return null
+        if (x <= edge) return { right: x, label: x >= PIP[k], tick: true, text: PIP_TEXT[k] }
+        return k === first ? { right: edge, label: true, tick: false, text: `${RANK_ORDER[cells[k] - 1]} or better: ${PIP_TEXT[k]}` } : null
+    }
+    return { whole: pip('whole'), half: pip('half') }
 }
 
 export const RANK_TIMER_PARAMS = {

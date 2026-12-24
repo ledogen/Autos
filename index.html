@@ -1059,7 +1059,7 @@
     #rank-timer .rt-gate.lost { border-left-color: var(--line-control); }
     /* DEC-822: the deed rule on the bar. Under the tape, a pip and its worth end on the line they hold to: a whole deed up to the B line, a half
        up to the C line. run-hud.js sets .rt-deeds where the letter earns the deed, and .past on a pip whose line went past (struck). DEC-848: a fragile load's condition moves the lines.
-       It places them per frame (rank-timer.js pipLayout, which holds these widths): .off = the line is outside the window, .bare = no room for the label. */
+       It places them per frame (rank-timer.js pipLayout, which holds these widths): .none = its line is outside the window, .off = the rule in words at the edge, no line yet, .bare = no room for the label. */
     #rank-timer .rt-pip { display: none; position: absolute; top: 32px; left: 0; align-items: center; gap: 3px; height: 14px; padding-right: 2px; border-right: 2px solid var(--text);
       font: 700 12px/14px var(--font); white-space: nowrap; color: var(--text); }
     #rank-timer .rt-pip.off { padding-right: 0; border-right: 0; }
