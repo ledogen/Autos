@@ -234,7 +234,7 @@ console.log('\n── 8. bump start (FEAT-258): already turning above ignitionBu
 
 // 9. FEAT-364: the cluster's warning lamps show the real fault in EVERY key position (the key off no longer
 // blanks them); BRAKE and CHECK ENGINE keep their momentary bulb check at START only.
-console.log('\n── 9. cluster lamps by key position (FEAT-364) ─')
+console.log('\n── 9. cluster lamps by key position (FEAT-364) + the gear (DEC-862) ─')
 {
   // The lamp senders are plain fields, so a canvas that swallows every call is enough to build the cluster.
   const ctx = new Proxy(function () {}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 8 }) : ctx), apply: () => ctx, set: () => true })
@@ -251,6 +251,10 @@ console.log('\n── 9. cluster lamps by key position (FEAT-364) ─')
     check(lamps().join() === [false, false, bulb, bulb, false].join(), `${pos}: no fault, ${bulb ? 'BRAKE+CE bulb check only' : 'all dark'}`)
     cl.setLowFuel(true); cl.setFlat(true); cl.setParkBrake(true); cl.setCheckEngine(true); cl.setOverheat(true)
     check(lamps().every(Boolean), `${pos}: every fault lights its lamp`)
+    const drawn = []   // DEC-862: the gear is drawn in every key position, a manual's and an automatic's
+    const rec = new Proxy({}, { get: (_, k) => k === 'fillText' ? (s) => drawn.push(s) : () => {}, set: () => true })
+    for (const g of ['R', 'N', '5', 'D3']) { cl.setGear(g); cl._drawGear(rec) }
+    check(drawn.join() === 'R,N,5,D3', `${pos}: the gear shows (${drawn.join(' ')})`)
   }
 }
 

@@ -689,10 +689,10 @@ export class GaugeCluster {
   // (FEAT-364, owner 2026-12-04: lamps work with the key off, it reads clearer) a barely-there lens when unlit, and a glowing orange disc when lit.
   _lowLit () { return this._lowFuel }
 
-  // FEAT-126: the gear, a readout not a lamp (dark with the key off, FEAT-364 leaves it), in the tach face above RPM x1000 —
+  // FEAT-126: the gear, in the tach face above RPM x1000, in every key position (DEC-862: the lever is mechanical) —
   // under the needle, which is drawn after it.
   _drawGear (ctx) {
-    if (!this._gear || this._keyPos === 'off') return
+    if (!this._gear) return
     ctx.save()
     ctx.font = 'bold 15px Arial, sans-serif'
     ctx.textAlign = 'center'

@@ -262,11 +262,13 @@ export const RANGER_PARAMS = {
   // break-away clamp holds a spinning tire there, so spin costs no drive here — only tread (wear ∝ slip
   // speed) and lateral grip. test/traction.mjs, 0–30 mph keyboard / pad (off 3.48 s 27.6 m / 3.40 s 56.5 m):
   //   0.30 → 3.57 s 16.8 m / 3.55 s 17.7 m · 0.35 → 3.52 s 19.7 m / 3.50 s 20.7 m · 0.40 → 3.50 s 22.0 m / 3.42 s 22.9 m
-  // (m = rear tread slide, damage.js's wear integrand). Reverse 0–5 m/s: 52 m off → 3.6 m at 0.35.
-  taSlip:           0.35,   // [-] rear slip ratio the throttle assist holds the faster rear under [DEFAULT]
+  //   0.42 → 3.48 s 22.8 m keyboard (m = rear tread slide, damage.js's wear integrand).
+  // Reverse 0–5 m/s, one rear worn to 0.7 grip: 79 m off → 3.0 m at 0.35, 4.2 m at 0.42. On gravel the tire crests at 0.67:
+  // 5.10 s 117 m off, 6.05 s 39 m at 0.35, 5.57 s 47 m at 0.42. DEC-863 (owner 2026-12-24: "a little bit more slip") took 0.42.
+  taSlip:           0.42,   // [-] rear slip ratio the throttle assist holds the faster rear under [DEFAULT]
   taMaxSpeed:       15,     // m/s — above this the throttle assist steps aside (34 mph; owner 2026-11-02: "at low speeds")
   // TC's torque cut. Owner 2026-11-02: 0.15 was "too conservative" (a dry launch to 30 mph took 4.62 s vs
-  // 3.48 off); at 0.35 it matches the throttle assist (3.52 s). Above it the rear brake alone (495 N·m)
+  // 3.48 off); at 0.35 it launches in 3.52 s. Above it the rear brake alone (495 N·m)
   // cannot hold a split-grip spin, so the faster rear past tcSlipHi cuts too (gap 34 → 12.6 m/s).
   tcSlip:           0.35,   // [-] TC cuts torque when the SLOWER rear passes this (both spinning)
   tcSlipHi:         0.6,    // [-] … or the FASTER rear passes this (one wheel spinning past what the brake holds)

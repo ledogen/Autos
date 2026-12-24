@@ -11,6 +11,7 @@
 // `--matrix` prints the owner's table instead: diff × ground × worn rear × forward/reverse × keyboard/pad.
 
 import { RANGER_PARAMS } from '../data/ranger.js'
+import { SURFACES } from '../data/road-surface.js'
 import { drive } from './lib/flat-drive.mjs'
 
 const MPH = 0.44704
@@ -67,6 +68,17 @@ const revOff = await drive({ input: revLaunch(true), until: toRev5 })
 const revOn = await drive({ ta: true, input: revLaunch(true), until: toRev5 })
 console.log(`reverse 0–5 m/s keyboard: off ${r2(revOff.t)} s / slide ${r1(revOff.slide)} m · on ${r2(revOn.t)} s / slide ${r1(revOn.slide)} m`)
 check(revOn.slide <= 0.2 * revOff.slide && revOn.t <= revOff.t * 1.05, `reverse: tread wear ≤ 0.2 × and time ≤ 1.05 × unassisted (${r1(revOn.slide)} vs ${r1(revOff.slide)} m, ${r2(revOn.t)} vs ${r2(revOff.t)} s)`)
+
+// DEC-863: the target sits just under this tire's crest (slip ratio breakaway · vRef / L on asphalt), and the foot holds it. Reverse on
+// a worn tire with the open diff is the case the assist was written for; on gravel the crest is further out.
+const crest = RANGER_PARAMS.tireBreakawaySlip * RANGER_PARAMS.tireSlipVelRef / RANGER_PARAMS.tireRelaxationLength
+check(RANGER_PARAMS.taSlip > 0.9 * crest && RANGER_PARAMS.taSlip < crest, `slip target ${RANGER_PARAMS.taSlip} is just under the tire's crest (${r2(crest)})`)
+const WORN = { muScale: [1, 1, 0.7, 1], input: revLaunch(true), until: toRev5 }, GRAVEL = { surface: SURFACES.gravel, input: fwdLaunch(true), until: to30 }
+const wOff = await drive(WORN), wOn = await drive({ ta: true, ...WORN }), gOff = await drive(GRAVEL), gOn = await drive({ ta: true, ...GRAVEL })
+console.log(`reverse, one worn rear: off ${r2(wOff.t)} s / slide ${r1(wOff.slide)} m · on ${r2(wOn.t)} s / slide ${r1(wOn.slide)} m, spin ${r1(wOn.spinMax)} m/s`)
+console.log(`gravel 0–30 mph: off ${r2(gOff.t)} s / slide ${r1(gOff.slide)} m · on ${r2(gOn.t)} s / slide ${r1(gOn.slide)} m`)
+check(wOn.slide <= 0.1 * wOff.slide && wOn.t <= wOff.t, `reverse on a worn tire: no burnout, no slower (${r1(wOn.slide)} vs ${r1(wOff.slide)} m)`)
+check(gOn.t <= 1.12 * gOff.t && gOn.slide <= 0.5 * gOff.slide, `gravel launch ≤ 1.12 × unassisted at under half the wheelspin (${r2(gOn.t)} vs ${r2(gOff.t)} s)`)
 
 console.log(`burnout (assist off, pad floored at rest): rear spin ${r1(best.spinMax)} m/s over the fronts`)
 check(best.spinMax > 5, `with the assist off a floored launch spins the rears (${r1(best.spinMax)} m/s)`)
