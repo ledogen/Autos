@@ -109,8 +109,8 @@ All 188 models and every parcel, by day and by night, spawned in a live game: 16
 (6 min of tutorial, 2 of free roam): 0 and 0.
 
 ### The slow frames with 2 ms of main thread
-Not the game, and not the GPU: a timer task of 85 to 152 ms holds the main thread between two frames. It is the test driver's search for a flat campsite, 20 samples
-a turn (autoplay.mjs `chSleepIn`). Every cluster in both runs ends in the driver's own teleport, 0 to 6 s after its last slow frame. The driver was idle in all of them.
+Not the game, and not the GPU: a timer task of 70 to 213 ms holds the main thread between two frames. It is the test driver's search for a flat campsite, 20 samples
+a turn (autoplay.mjs `chSleepIn`). Every cluster in both runs ends in the driver's own teleport, 0 to 6 s after its last slow frame. No job was running in any of them.
 `--lows` books that time to the harness now, so those frames no longer count as the player's. Two spots more are the taillights: they cast no shadow, so
 they redraw no shadow map.
 
