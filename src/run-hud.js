@@ -11,7 +11,7 @@ import { formatMass } from './units.js'   // FEAT-408
 import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
-import { RANK_THRESHOLDS_DEFAULT } from './par.js'
+import { RANK_THRESHOLDS_DEFAULT, clockPar } from './par.js'
 import { deedsFor, missionDockLines } from './economy.js'
 import { ITEM_LOST } from './feedback-lines.js'
 import { RANK_TIMER_PARAMS, RANK_ORDER, rankBarMode, deedPips, pipCells, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
@@ -138,7 +138,7 @@ function _rankTimerSource () {
     // DEC-827: a demolition job's clock starts at its first target down, and the bar shows from there (_promiseRows says so till then).
     if (m.mission.rankPar) _rtNear = m.mission.rankT0 != null
     else if (!_rtNear && m.state === 'running') _rtNear = m.routeRemaining() <= Math.max(RT.nearMinM, RT.nearFrac * (m.mission.distance ?? 0))
-    return { key: m.mission, elapsed: m.rankElapsed(), par: m.mission.rankPar || m.mission.par,
+    return { key: m.mission, elapsed: m.rankElapsed(), par: clockPar(m.mission),
              thresholds: m.mission.terms?.thresholds ?? RANK_THRESHOLDS_DEFAULT,
              gate: mode === 'tip' ? null : m.mission.bonus?.gate ?? null, pips: deedPips(m.mission), job: m.mission, near: _rtNear }
   }

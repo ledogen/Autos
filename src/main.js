@@ -142,7 +142,7 @@ import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
 import { _esc, _jobBand, _jobCardHtml, _moves, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip, _doorRow } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
-import { formatTime, amountGrade, gradeRun, rankBand } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
+import { formatTime, amountGrade, gradeRun, rankBand, fragilePar, clockPar } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
@@ -934,7 +934,8 @@ async function _rebuildFullNow () {
         (x, z) => terrainSystem.rawHeightWorld(x, z),  // CR-04 / BUG-74: raw, like the boot-time construction below
         RANGER_PARAMS,
         worldSeed,  // D-03: roadQuality determinism
-        terrainSystem.boreFloorMaterial   // BUG-112: the bore floor wears the terrain's gravel
+        terrainSystem.boreFloorMaterial,   // BUG-112: the bore floor wears the terrain's gravel
+        terrainSystem.groundUniforms   // DEC-882: and so do the gravel roads
       )
       terrainSystem.farRoadMaterial = roadMeshSystem.material   // PERF-59: the road past the last tile
       if (!_labActive) roadMeshSystem.setPhysicsHook(roadPhysics)   // FEAT-48: re-attach after the seed-rebuild swap (exitLab does it in the lab, S-65)
@@ -6716,6 +6717,7 @@ function _planOne (o, exclude) {
     // The contract's board-side terms ride on the mission: which offer it is (complete/cancel),
     // the bonus it carries, and its cash multiplier (a bonus offer pays BONUS_PAY_MULT of the line).
     m.offerId = o.id
+    const barePar = m.par
     m.line = s.line ?? null   // FEAT-103: a requisition line — settles as a line, never pays
     // FEAT-114: a haul's spec pays PER PIECE; the plan assumes the whole stock until the picker
     // sets the real count at accept (bundles + payMult are rewritten there).
@@ -6753,7 +6755,11 @@ function _planOne (o, exclude) {
     m.noFail = !!s.pay
     // The pickup wait (the tire change) runs on the job's clock, so par carries it (owner,
     // 2026-10-22) — and pay rides par like any other par time.
-    if (s.atPickup) m.par += s.atPickup.min / 60 * secPerGameH()
+    const waitS = s.atPickup ? s.atPickup.min / 60 * secPerGameH() : 0
+    // DEC-883 [DEFAULT]: only a fragile job's TIME softens on old asphalt (`softPar`: its rank clock and deadline, stretched for the load
+    // as par is). `par` stays the plain one and prices the pay, the tip and the item.
+    m.softPar = s.fragile ? m.par * fragilePar(m.segments, worldSeed, s.fragile.shockFloorG) / barePar + waitS : null
+    m.par += waitS
     m.bonus = s.bonus && { ...s.bonus, cost: itemPrice(s, m.par, economySystem.terms().payTier, economySystem.terms().region) }   // on the finished par: the card's own figure
   }
   return m
@@ -6875,7 +6881,7 @@ function _updateFetchPrompt (poiEl, pulled) {
     if (near && pulled && missionSystem.acquire(pq.id)) {
       _shopAfterHand = true
       if (at?.min) daySystem.advanceMinutes(at.min)   // the tire change — on the job's timer too; _planOffer put it in par
-      const d = j.fetch ? null : _doorOf(j, pq.id, doorMood(j.family, gradeRun(missionSystem.rankElapsed(), j.rankPar || j.par, j.terms?.thresholds)))   // FEAT-400
+      const d = j.fetch ? null : _doorOf(j, pq.id, doorMood(j.family, gradeRun(missionSystem.rankElapsed(), clockPar(j), j.terms?.thresholds)))   // FEAT-400
       _fetchHomeMsg = `${d ? `${d.who ? `${_esc(d.who)}: ` : ''}<i>&ldquo;${_esc(d.text)}&rdquo;</i><br>` : ''}${at ? `${at.done} — ` : j.fetch ? '' : 'handed over — '}${j.fetch ? 'get back to' : 'next stop:'} ${_esc(_legLabel(j, missionSystem.curLeg()))}!`
       _fetchHomeUntil = now + FETCH_HOME_MSG_S * 1000
     } else if (near) {
@@ -9575,7 +9581,7 @@ function _acceptOffer () {
   const pick = _haulPick(o)   // FEAT-114: the haul's picked count, or null
   if (pick && pick.max < 1) return   // can't afford a piece — the button is disabled too
   if (o && offerBoard && _offerVerdict(o, pick?.n ?? null)?.verdict === 'overload') return   // FEAT-112: the button is disabled too
-  if (o && offerBoard && !offerBoard.take(o.id, daySystem.clockH(), missionSystem.mission?.par)) { _refreshParkedOffers(); return }
+  if (o && offerBoard && !offerBoard.take(o.id, daySystem.clockH(), missionSystem.mission?.softPar ?? missionSystem.mission?.par)) { _refreshParkedOffers(); return }
   if (pick) {
     // The pick becomes the contract BEFORE accept() freezes it: the loader drops `bundles`, settle
     // pays payMult × aboard ÷ bundles, so the pay is per piece delivered (FEAT-138).
@@ -9768,7 +9774,8 @@ roadMeshSystem = new RoadMeshSystem(
   (x, z) => terrainSystem.rawHeightWorld(x, z),  // CR-04: carve-free — no crown/camber/pothole baked into design-grade window
   RANGER_PARAMS,
   worldSeed,  // D-03: roadQuality determinism requires the world seed
-  terrainSystem.boreFloorMaterial   // BUG-112: the bore floor wears the terrain's gravel
+  terrainSystem.boreFloorMaterial,   // BUG-112: the bore floor wears the terrain's gravel
+  terrainSystem.groundUniforms   // DEC-882: and so do the gravel roads
 )
 terrainSystem.farRoadMaterial = roadMeshSystem.material   // PERF-59: the road past the last tile
 roadMeshSystem.setPhysicsHook(roadPhysics)   // FEAT-48: asphalt is a collider, not just a decal

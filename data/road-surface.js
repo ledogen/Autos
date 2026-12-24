@@ -39,6 +39,10 @@ export const SURFACES = {
 export const NEW_ABOVE = 0.66
 export const asphaltOf = (q) => q >= NEW_ABOVE ? SURFACES.new : q >= 0.33 ? SURFACES.aged : SURFACES.old
 
+// The edge of a gravel or dirt road (DEC-881, road.js edgeDrop): rolled off across its outer half, so it runs into the verge.
+export const LOOSE_EDGE_LIP = 0.03    // m it still stands over the dirt beside it (asphalt: roadClearanceMargin, 0.15), or the ground's mesh shows through
+export const LOOSE_EDGE_FADE = 8      // m along the road to come back up to a junction's mouth or a driveway
+
 // Potholes (src/road-potholes.js, DEC-846), asphalt only. Each side of the road is cut into cells along it and a cell holds one
 // hole or none; its chance is HOLE_MAX_CHANCE x (how far the asphalt's quality is under NEW_ABOVE, 0..1) squared. Per lane that is
 // a hole about every 25 m on the worst road, 40 m on the average old one, 300 m on the average aged one, and none on new.

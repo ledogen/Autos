@@ -509,7 +509,8 @@ export class EconomySystem {
         // DEC-823: a fragile job (mission.fragile, its condition in result.health, set by main.js) is docked for damage.
         // DEC-572 (D earns 25 %): `tipZero` was a whole-route D band's end. A demolition job's rank clock (DEC-827) runs over a
         // short site, so a D done before the deadline lies past it: its D keeps the D tip however late.
-        const ratio = mission?.rankPar ? Math.min(result.ratio, ECONOMY_PARAMS.tipZero) : result.ratio
+        // DEC-883 [DEFAULT]: a fragile job's softened time (`softPar`) moves its letter, never its pay: the tip reads the plain par.
+        const ratio = mission?.rankPar ? Math.min(result.ratio, ECONOMY_PARAMS.tipZero) : mission?.softPar ? result.elapsed / mission.par : result.ratio
         const health = result.health ?? undefined, lines = missionDockLines(mission)
         const { base, tip, dock, dockPct, care, total: payout } = splitPayout(mission?.par ?? result.par, ratio, tier, mult, tipMult,
             mission?.terms?.thresholds, health, lines)

@@ -124,7 +124,7 @@ vec3 rsAsphalt(float q, float u, float s, float cracks, float aaL, float aaS) {
     return c;
 }
 // FEAT-423: a loose road. kind 1 gravel, 2 dirt; u, s as above; track 0..1 fades the wheel paths out into a pad, which has no
-// lanes. Flat tones, and loose stones as single-colour angular chips.
+// lanes. Dirt: flat tones, and loose stones as single-colour angular chips.
 float rsLoose = 0.0;   // 1 where the road is loose: it takes the shoulder's bump below
 // One stone per cell, off its middle, a turned square with its corners cut, whole inside its cell. Returns its tone, 0 off it;
 // gone once a cell is a few pixels. (mod: tdHash needs small numbers, a world is kilometers wide.)
@@ -137,34 +137,61 @@ float rsStone(vec2 p, float cell, float some, float px) {
     float r = 0.16 + 0.17 * h / some, e = max(max(d.x, d.y), 0.75 * (d.x + d.y)) - r, aa = 0.5 * px / cell;
     return (1.0 - smoothstep(-aa, aa, e)) * (1.0 - smoothstep(0.2 * cell, 0.5 * cell, px)) * (k > 0.35 ? 0.3 : -0.4);
 }
-vec3 rsLooseRoad(float kind, float u, float s, float track, vec2 p, float px) {
+// DEC-882: gravel is what the POI driveways and the cut banks wear (terrain.js, a fully engineered rock face): the cut's colour,
+// its mottle, and the terrain's own broken-rock maps at the terrain's own scale, so a gravel road in a cut runs on into the bank.
+// The wheel paths are swept: paler, and half as rough. rsNrm: its relief, world xz, added below.
+vec2 rsNrm = vec2(0.0), rsDx = vec2(0.0), rsDy = vec2(0.0);
+vec3 rsGravel(vec2 p, float rut) {
+    vec3 c = uGravel * (1.0 + 0.18 * rut);
+    if (uDetailScale > 0.0) {
+        c *= 1.0 + uMottle * uDetailScale * (tdFbm(p * uNoiseScale) - 0.5);
+        if (uSurfOn > 0.5) {   // the mip derivatives come from outside the branch (rsRoad)
+            float rough = uDetailScale * (1.0 - 0.5 * rut);
+            c *= mix(vec3(1.0), textureGrad(uSurfAlbR, p * uSurfScale.z, rsDx * uSurfScale.z, rsDy * uSurfScale.z).rgb * 4.0, rough);
+            rsNrm = (textureGrad(uSurfNrmR, p * uSurfScale.z, rsDx * uSurfScale.z, rsDy * uSurfScale.z).xy * 2.0 - 1.0) * (uSurfNormal * rough);
+            rsLoose = 0.0;
+        }
+    }
+    return c;
+}
+// cut 0..1: the verge beside it is fill dirt or a cut's broken rock.
+vec3 rsLooseRoad(float kind, float u, float s, float track, float cut, vec2 p, float px) {
     rsLoose = 1.0;
     bool dirt = kind > 1.5;
     float wob = (tdVNoise(vec2(s * 0.09, 17.0)) - 0.5) * 0.8, au = abs(abs(u + wob) - 2.2);   // each lane's two wheel paths: 0.8 m either side of its middle
     float rut = step(abs(au - 0.8) + 0.45 * (tdVNoise(vec2(s * 0.6, u * 1.5)) - 0.5) + 0.5 * (1.0 - track), 0.36);
-    vec3 c = dirt ? uShoulder * 0.8 : vec3(0.36, 0.325, 0.27);
-    c = mix(c, dirt ? uShoulder * 0.55 : vec3(0.425, 0.39, 0.33), rut);   // damp and packed on dirt, swept pale on gravel
-    c *= 1.0 - 0.08 * step(0.55, tdVNoise(p * 0.35));
-    if (dirt) {   // grass down the middle, in broken tufts that thin out toward each stretch's ends
+    vec3 c, verge;
+    if (dirt) {
+        c = uShoulder * mix(0.8, 0.55, rut) * (1.0 - 0.08 * step(0.55, tdVNoise(p * 0.35)));   // the wheel paths damp and packed
+        // grass down the middle, in broken tufts that thin out toward each stretch's ends
         float g = track * smoothstep(0.45, 0.7, tdVNoise(vec2(s * 0.03, 3.0)));
         c = mix(c, vec3(0.2, 0.205, 0.115), step(abs(u + wob) + 0.9 * tdVNoise(p * 2.3), 0.95 * g));
+        // two sizes on two turned grids, so no row shows; the wheels have swept most of them off their paths
+        float some = 0.12 * (1.0 - 0.7 * rut);
+        c *= 1.0 + rsStone(mat2(0.83, 0.56, -0.56, 0.83) * p, 0.13, some, px) + rsStone(mat2(0.36, -0.93, 0.93, 0.36) * p, 0.24, 0.5 * some, px);
+        verge = mix(uShoulder, uGravel, cut);
+    } else {
+        c = rsGravel(p, rut);
+        verge = mix(uShoulder, c, cut);
     }
-    // two sizes on two turned grids, so no row shows; the wheels have swept most of them off their paths
-    float some = (dirt ? 0.12 : 0.75) * (1.0 - 0.7 * rut);
-    c *= 1.0 + rsStone(mat2(0.83, 0.56, -0.56, 0.83) * p, 0.13, some, px) + rsStone(mat2(0.36, -0.93, 0.93, 0.36) * p, 0.24, 0.5 * some, px);
-    // the edge runs out into the shoulder
-    if (track > 0.0) c = mix(c, uShoulder, step(uRoadHalf - abs(u), 0.7 * tdVNoise(vec2(s * 0.8, sign(u) * 3.0 + 80.0)) - 0.1));
+    // the edge runs out into the shoulder: ragged by the meter, crumbled by the hand
+    if (track > 0.0) {
+        float e = step(uRoadHalf - abs(u), 0.8 * tdVNoise(vec2(s * 0.8, sign(u) * 3.0 + 80.0)) + 0.6 * tdVNoise(p * 2.7) - 0.3);
+        c = mix(c, verge, e);
+        rsNrm *= 1.0 - e * (1.0 - cut);
+    }
     return c;
 }
-// The road at this fragment. mark = aMark: (uLat, arcS, 2·kind + q, feather) on a ribbon; on a pad w = -1 and x, y are how far
+// The road at this fragment. mark = aMark: (uLat, arcS, 2·kind + q, feather) on a ribbon (loose: how far its verge is cut, for q); on a pad w = -1 and x, y are how far
 // it is gravel and dirt (1 at a loose road's mouth, 0 one mesh step in), cut by a noise into a ragged edge.
 vec3 rsRoad(vec4 mark, vec2 p, float aaL, float aaS, float px) {
+    rsDx = dFdx(p); rsDy = dFdy(p);
     if (mark.w < -0.5) {
         float n = 0.25 + 0.5 * tdVNoise(p * 1.4), k = mark.x > n ? 1.0 : (mark.y > n ? 2.0 : 0.0);
-        return k > 0.0 ? rsLooseRoad(k, 0.0, 0.0, 0.0, p, px) : rsAsphalt(mark.z, 0.0, 0.0, 0.0, aaL, aaS);
+        return k > 0.0 ? rsLooseRoad(k, 0.0, 0.0, 0.0, 0.0, p, px) : rsAsphalt(mark.z, 0.0, 0.0, 0.0, aaL, aaS);
     }
     float kind = floor(mark.z * 0.5);
-    return kind > 0.0 ? rsLooseRoad(kind, mark.x, mark.y, mark.w, p, px) : rsAsphalt(mark.z, mark.x, mark.y, mark.w, aaL, aaS);
+    return kind > 0.0 ? rsLooseRoad(kind, mark.x, mark.y, mark.w, mark.z - 2.0 * kind, p, px) : rsAsphalt(mark.z, mark.x, mark.y, mark.w, aaL, aaS);
 }
 `
 
@@ -214,8 +241,9 @@ export class RoadMeshSystem {
      * @param {number}          [worldSeed=0] — world seed for roadQuality determinism (D-03)
      * @param {THREE.Material}  [boreFloorMaterial] — BUG-112: the terrain's own material (TerrainSystem.boreFloorMaterial),
      *                                        so a bore's dirt floor wears the cut bench's gravel. Owned by the terrain.
+     * @param {object}          [ground] — DEC-882: the terrain's shader uniforms (TerrainSystem.groundUniforms), for the gravel roads.
      */
-    constructor(scene, roadSystem, terrainRef, params, worldSeed = 0, boreFloorMaterial = null) {
+    constructor(scene, roadSystem, terrainRef, params, worldSeed = 0, boreFloorMaterial = null, ground = null) {
         this._scene      = scene
         this._boreFloorMaterial = boreFloorMaterial
         this._road       = roadSystem
@@ -265,6 +293,14 @@ export class RoadMeshSystem {
             // BUG-28: ribbon half-width drives the per-fragment edge-line distance test.
             uRoadHalf:     { value: params.roadHalfWidth       ?? 5    },
             uShoulder:     { value: new THREE.Vector3(...[16, 8, 0].map((b) => ((params.roadDirtColor >> b) & 0xff) / 255)) },   // = _skirtColor's dirt
+            uGravel:       { value: new THREE.Vector3(...[16, 8, 0].map((b) => (((params.terrainCutoutColor ?? 0x757066) >> b) & 0xff) / 255)) },   // = its cut rock
+            // DEC-882: the terrain's own uniform objects, so its sliders and re-bakes reach the gravel road too.
+            uSurfAlbR:   ground?.uSurfAlbR   ?? { value: null },
+            uSurfNrmR:   ground?.uSurfNrmR   ?? { value: null },
+            uSurfScale:  ground?.uSurfScale  ?? { value: new THREE.Vector3(1, 1, 1 / 8) },
+            uSurfNormal: ground?.uSurfNormal ?? { value: 0 },
+            uSurfOn:     ground?.uSurfOn     ?? { value: 0 },
+            uMottle:     ground?.uMottle     ?? { value: 0 },
         }
         this._material.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, this._roadUniforms)
@@ -281,7 +317,7 @@ export class RoadMeshSystem {
 
             shader.fragmentShader =
                 '#define ON_DECK ( abs( vColor.r - vColor.g ) < 0.002 && abs( vColor.b - vColor.g * 1.1333 ) < 0.002 )\n' +
-                'uniform float uDetailScale, uNoiseScale, uShoulderBump, uRoadHalf;\nuniform vec3 uShoulder;\n' +
+                'uniform float uDetailScale, uNoiseScale, uShoulderBump, uRoadHalf, uSurfOn, uSurfNormal, uMottle;\nuniform vec3 uShoulder, uGravel, uSurfScale;\nuniform sampler2D uSurfAlbR, uSurfNrmR;\n' +
                 'varying vec4 vMark;\n' +
                 // Marking spatial/dash constants baked from the JS module constants above.
                 `const float RS_CENTER_HALF = ${MARK_CENTER_HALF.toFixed(4)};
@@ -310,6 +346,7 @@ export class RoadMeshSystem {
                     if (td_shoulder > 0.001) {
                         ${tdBumpGLSL('vWorldPos.xz * (uNoiseScale * 2.0)', '0.4', 'uShoulderBump * uDetailScale * td_shoulder')}
                     }
+                    normal = normalize(normal + mat3(viewMatrix) * vec3(rsNrm.x, 0.0, rsNrm.y));   // DEC-882: the gravel's relief, as terrain.js adds it
                 }`
             )
 
@@ -327,6 +364,7 @@ export class RoadMeshSystem {
                 // the paint take the same factor, or they glow down a dark tube. ON_DECK: the colour IS the asphalt's, not a skirt's.
                 float boreSh = clamp(vColor.g / 0.15, 0.0, 1.0);
                 if (ON_DECK) diffuseColor.rgb = boreSh * rsRoad(vMark, vWorldPos.xz, max(fwidth(vMark.x), 1e-4), max(fwidth(vMark.y), 1e-4), max(length(fwidth(vWorldPos.xz)), 1e-4));
+                else if (vMark.z >= 1.5) diffuseColor.rgb = mix(uShoulder, uGravel, mod(vMark.z, 2.0));   // DEC-882: a loose road's skirt is its verge, not asphalt fading into it
                 if (vMark.w > 0.003 && vMark.z < 1.5) {
                     // vMark.w is a 0..1 FEATHER, not a binary gate (QUAL-11): 1 on open road,
                     // ramping to 0 over MARK_JUNCTION_FEATHER m into a junction mouth (and 0 on
@@ -496,7 +534,7 @@ export class RoadMeshSystem {
             positions[leftSkirtBase    ] = leftEdgeVx
             positions[leftSkirtBase + 1] = leftEdgeVy - skirtDepth
             positions[leftSkirtBase + 2] = leftEdgeVz
-            this._skirtColor(leftEdgeVx, leftEdgeVy, leftEdgeVz, params, colors, leftSkirtBase)
+            const cutL = this._skirtColor(leftEdgeVx, leftEdgeVy, leftEdgeVz, params, colors, leftSkirtBase)
             for (let c = 0; c < 3; c++) colors[leftSkirtBase + c] *= shade
             // BUG-28: markEnable=0 — the dirt skirt is the vertical shoulder wall; no stripes.
             marks[(i * vertsPerSection + (CROSS_SEGS + 1)) * 4 + 3] = 0
@@ -505,9 +543,15 @@ export class RoadMeshSystem {
             positions[rightSkirtBase    ] = rightEdgeVx
             positions[rightSkirtBase + 1] = rightEdgeVy - skirtDepth
             positions[rightSkirtBase + 2] = rightEdgeVz
-            this._skirtColor(rightEdgeVx, rightEdgeVy, rightEdgeVz, params, colors, rightSkirtBase)
+            const cutR = this._skirtColor(rightEdgeVx, rightEdgeVy, rightEdgeVz, params, colors, rightSkirtBase)
             for (let c = 0; c < 3; c++) colors[rightSkirtBase + c] *= shade
             marks[(i * vertsPerSection + (CROSS_SEGS + 2)) * 4 + 3] = 0
+            // DEC-882: a loose road has no age; its shader reads what the verge on that side is instead (0 fill dirt .. 1 cut rock).
+            if (kind2) {
+                for (let j = 0; j <= CROSS_SEGS; j++) marks[(i * vertsPerSection + j) * 4 + 2] = kind2 + (j * 2 < CROSS_SEGS ? cutL : j * 2 > CROSS_SEGS ? cutR : (cutL + cutR) / 2)
+                marks[(i * vertsPerSection + (CROSS_SEGS + 1)) * 4 + 2] = kind2 + cutL
+                marks[(i * vertsPerSection + (CROSS_SEGS + 2)) * 4 + 2] = kind2 + cutR
+            }
         }
 
         // ── Index buffer: quad strip → 2 triangles per quad (CCW winding) ────────
@@ -686,7 +730,7 @@ export class RoadMeshSystem {
             const vx = posX + rightX * uLat, vz = posZ + rightZ * uLat
             const pY = Math.abs(uLat) < halfWidth ? potholeNoise(vx, vz, q, params) : 0
             out[j * 3] = vx
-            out[j * 3 + 1] = rp.gradeY + crownProfile(uLat, halfWidth, crownH) + uLat * sinCamber + pY
+            out[j * 3 + 1] = rp.gradeY + crownProfile(uLat, halfWidth, crownH) + uLat * sinCamber + (this._road.edgeDrop?.(runKey, arcS, uLat, vx, vz, pY) ?? pY)   // DEC-881
             out[j * 3 + 2] = vz
         }
         return q
@@ -702,6 +746,7 @@ export class RoadMeshSystem {
      * same broken rock as the ballast bench beside it (terrainCutoutColor), not a tan dirt line
      * against it. Same centered depth fade as terrain.js _writeChunkVertexColors: delta = dirt grade
      * − raw hill, cutness = smooth(−F, F, −delta). Shared by the ribbon and the junction skirts.
+     * Returns the cutness.
      */
     _skirtColor(edgeX, edgeY, edgeZ, params, out, o) {
         const dirtHex = params.roadDirtColor ?? 0x6b5a3e
@@ -719,6 +764,7 @@ export class RoadMeshSystem {
             const d = ((dirtHex >> sh) & 0xff) / 255, r = ((cutHex >> sh) & 0xff) / 255
             out[o + c] = d + (r - d) * k
         }
+        return k
     }
 
     /**
@@ -1916,7 +1962,7 @@ export class RoadMeshSystem {
                 // shader only ever reads |uLat|, so the strip and the ribbon agree either way.
                 marks[vi * 4] = off; marks[vi * 4 + 1] = arcS; marks[vi * 4 + 2] = q
                 marks[vi * 4 + 3] = mp ? 1 : 0
-                if (kA === kB) marks[vi * 4 + 2] = 2 * kA + q
+                if (kA === kB) marks[vi * 4 + 2] = 2 * kA + (kA ? 0.5 : q)   // a loose strip has no age: a verge half fill, half cut
                 else {
                     const wB = Math.max(0, Math.min(1, 0.5 + (cum[i] - mp.midCum) / 1.5)), w = (k) => (kA === k ? 1 - wB : 0) + (kB === k ? wB : 0)
                     marks.set([w(1), w(2), q, -1], vi * 4)

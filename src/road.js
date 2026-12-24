@@ -29,7 +29,7 @@
 import * as THREE from 'three'
 import { seedFor, mulberry32 } from './seed.js'
 import { coarseHeight, makeCoarseNoise, CHUNK_SIZE } from './terrain-height.js'   // the raw coarse layer — same function the terrain renders (road grade is amplitude-independent)
-import { crownProfile, potholeNoise, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'
+import { crownProfile, potholeNoise, looseEdge, signedCurvature, DEEP_BANK_TOE_EXTRA, padSd, driveAt, PAD_RIM_HOLD } from './road-carve.js'
 import { ROAD_V2 } from '../data/road-v2.js'   // FEAT-68: the v2 price list (QUAL-37: one copy)
 import { truncatedHeightField, routeEdgeV2, profileSolve, dequantizeProfile, roundCrests, priceProfile, extendBorePortals, boreStopDepth, stationSpeeds, projectProfile, CLS, V2_TRUNC_K, clearReq, nearestOnFlat } from './corridor-router.js'   // FEAT-68: router v2 · BUG-55: bundle solve · FEAT-81: crest rule · FEAT-77: clearance rule · portal placement
 import { PAR_REF } from './par.js'   // FEAT-82: the junction recovery is a vertical curve at par's junction-approach speed
@@ -272,7 +272,7 @@ const POI_ROAD_FEATHER = 2.0
 // quality hook as markings. Importing from road-quality.js (not road-mesh.js) avoids
 // the road-mesh.js → terrain.js → road.js chain issues.
 import { roadQuality } from './road-quality.js'
-import { SURFACES, asphaltOf, HOLE_CELL_M } from '../data/road-surface.js'   // FEAT-423
+import { SURFACES, asphaltOf, HOLE_CELL_M, LOOSE_EDGE_LIP, LOOSE_EDGE_FADE } from '../data/road-surface.js'   // FEAT-423
 import { makeHole, holeDepth } from './road-potholes.js'
 import { perfAdd } from './perf.js'  // ?hitch sub-buckets (D-arc perf triage)
 
@@ -2964,6 +2964,30 @@ export class RoadSystem {
         let h = e._holes.get(k)
         if (h === undefined) e._holes.set(k, h = makeHole(this, runKey, e, i, side))
         return h
+    }
+
+    /**
+     * DEC-881: what lies on a deck's own cross-section at (x, z), `lat` m off the line at arc `arcS`: its waviness `bump`, and on a
+     * gravel or dirt road the edge rolled off to LOOSE_EDGE_LIP over the dirt beside it, where asphalt stands roadClearanceMargin
+     * proud. ONE formula for the ribbon (road-mesh.js _ribbonSection) and the tires (_sampleCarve). The road is whole at a pad's or a
+     * connector's mouth, so they weld as they did, and in front of a driveway, which meets it flush.
+     */
+    edgeDrop(runKey, arcS, lat, x, z, bump = 0) {
+        const p = this._params, hw = p.roadHalfWidth ?? 5
+        if (!SURFACES[this._network?.get(runKey)?.surface]?.loose) return bump
+        let k = looseEdge(lat, hw)
+        if (k === 0) return bump
+        let d = LOOSE_EDGE_FADE   // m to the nearest of those
+        for (const j of this._junctionCarveArcs?.get(runKey) ?? []) d = Math.min(d, Math.abs(arcS - j.arc) - (j.mouth ?? j.cutback ?? this.junctionCutbackDist()))
+        for (const q of this._padsAll ?? []) {
+            if (!q.drive) continue
+            const dx = x - q.x, dz = z - q.z, r = Math.max(q.halfLen + q.halfWid, q.drive.reach ?? 0) + LOOSE_EDGE_FADE
+            if (Math.abs(dx) < r && Math.abs(dz) < r) d = Math.min(d, driveAt(q, dx, dz, false)?.sd ?? d)
+        }
+        if (d <= 0) return bump
+        const t = d / LOOSE_EDGE_FADE
+        k *= t * t * (3 - 2 * t)
+        return bump * (1 - k) - k * (p.roadClearanceMargin - LOOSE_EDGE_LIP)
     }
 
     /** FEAT-423: a junction pad is asphalt of its roads' mean age, unless every road that meets on it is loose: then the first's. */
@@ -9755,9 +9779,8 @@ export class RoadSystem {
             // visibly drove on asphalt — a 0.15 m sink, then a lip back up onto the next leg's ribbon.
             // Potholes stay run-ribbon only: the strip is drawn smooth.
             gradeY = (cs ? cs.gradeY : cs2.gradeY) + clearanceMargin
+            if (onRun) gradeY += this.edgeDrop(runKey, arcSEff, latDist, wx, wz, p.potholeEnabled ? potholeNoise(wx, wz, roadQuality(arcSEff, runKey, this._worldSeed), p) : 0)
             if (onRun && p.potholeEnabled) {
-                const rq = roadQuality(arcSEff, runKey, this._worldSeed)
-                gradeY += potholeNoise(wx, wz, rq, p)
                 const h = this.potholeCell(runKey, Math.floor(arcSEff / HOLE_CELL_M), side)   // DEC-846
                 if (h) gradeY -= holeDepth(h, wx, wz)
             }
@@ -12471,6 +12494,7 @@ export class RoadSystem {
             // wx,wz forwarded so _carveDirtY's QUAL-10 pad-plane inter-leg ruled blend fires (the apron
             // rides the SAME ruled junction surface as the physics carve).
             runTop = this._carveDirtY(signedLat, arcSEff, nr.runKey ?? '', nr.camberSign ?? 1, wx, wz) + clearanceMargin
+            if (Math.abs(signedLat) < (this._params.roadHalfWidth ?? 5) && this._ribbonDrawnAt(nr.runKey, arcSEff)) runTop += this.edgeDrop(nr.runKey, arcSEff, signedLat, wx, wz)   // DEC-881
         }
         // QUAL-16: compose the deg-2 kink CONNECTOR overlay — the SAME dom-blended design grade the
         // carve (_sampleCarveWorld / terrain _buildCarveTable) rides — so the connector ribbon mesh

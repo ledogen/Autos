@@ -11,7 +11,8 @@
  *   - terrain-far.js (the same q on the far-off ribbon)
  *   - road.js       (the waviness' height on the carved surface — D-03 / SURF-06; the terrain mesh
  *                    carve reads it through road.js's shared resolver, not directly)
- *   - mission.js    (a column in the run export; par does NOT read it — a worn road costs no par time)
+ *   - mission.js    (a column in the run export)
+ *   - par.js        (a FRAGILE job's par slows on a worn road, DEC-883; any other job's does not)
  *
  * D-03: same per-stretch roadQuality value drives the look (road-mesh.js) and the
  * waviness (physics+mesh, SURF-06: road-carve.js potholeNoise — smooth lumps) and how often a pothole comes (road-potholes.js, DEC-846).

@@ -27,7 +27,8 @@ import { computeStaticEquilibrium } from '../src/suspension.js'
 import { RUNNING } from '../src/ignition.js'
 import { strapPose } from '../src/debris.js'
 import { splitPayout, payRange, pointsFor, EconomySystem, dockLines, missionDockLines, dockAt, ECONOMY_PARAMS } from '../src/economy.js'
-import { gradeRun } from '../src/par.js'
+import { gradeRun, clockPar, ROUGH_V, WAVE_G } from '../src/par.js'
+import { potholeNoise } from '../src/road-carve.js'
 import { readFileSync } from 'node:fs'
 import { gateLine } from '../src/offer-board.js'
 import { ITEMS } from '../data/items.js'
@@ -73,6 +74,12 @@ const settle = (tier, ratio, health, km = 0, par = 180) => { const j = job(tier,
 const courier = (r, par = 180) => splitPayout(par, r, 1)
 {
   const T = ECONOMY_PARAMS.RANK_TABLE.time[0], RATIOS = [['S', T.S], ['A', T.A], ['B', T.B], ['C', T.C], ['D', 1.2]]
+  // DEC-883: the softened time moves the letter; the pay of the same drive stays the plain par's, to the cent, whatever its letter.
+  ok([1.05, 1.34, 1.73].every(soft => [100, 126, 150, 180, 230, 400].every(t => [1, 0.88, 0.5].every(h => {
+    const run = (softPar) => { const j = { ...job('fragile', 2), par: 180, softPar }, par = clockPar(j), g = gradeRun(t, par, j.terms.thresholds); return { l: g.letter, ...eco.settle({ elapsed: t, par, ...g, health: h }, j) } }
+    const a = run(null), b = run(180 * soft)
+    return b.l === gradeRun(t / soft, 180, eco.terms().thresholds).letter && ['payout', 'base', 'tip', 'dock', 'care'].every(k => a[k] === b[k]) }))),
+    'old asphalt: the letter reads the softened time, the pay does not move by a cent')
   ok(RATIOS.every(([L, r]) => [1, 0.88, 0.5, 0.01].every((h, i) => { const p = settle('sturdy', r, h), by = pointsFor(L)
     return p.letter === L && p.points === [Math.min(1, by + 0.5), by, Math.min(0.5, by), Math.min(0.5, by)][i] })),
     'DEC-822 / DEC-848: the letter is the clock\'s at any condition; the deed is the letter\'s, one step up cared for, at most 1/2 smashed')
@@ -145,7 +152,7 @@ const TIERS = {
 }
 // One scenario, one tier: the truck on a flat ground box (the chassis's crash surface) with the
 // wheels on an analytic road; a load of the tier's real mass welded at strapPose.
-async function run (thing, { amp = 0, speed = 0, drop = 0, roll = 0, steer = 0, wall = 0, steps = 300 }) {
+async function run (thing, { amp = 0, speed = 0, drop = 0, roll = 0, steer = 0, wall = 0, steps = 300, worn = false }) {
   const P = { ...RANGER_PARAMS }
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]
   P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
@@ -160,7 +167,7 @@ async function run (thing, { amp = 0, speed = 0, drop = 0, roll = 0, steer = 0, 
   vs.strutComp = [...eq.strutComp]
   if (roll) vs.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), roll)
   const chassis = createVehicleChassis(engine, vs, P, { bed: BED })
-  const gy = (x, z) => amp * (Math.sin(z * 1.7) + 0.7 * Math.sin(z * 0.53 + x * 0.9))
+  const gy = (x, z) => worn ? potholeNoise(x, z, 0, P) : amp * (Math.sin(z * 1.7) + 0.7 * Math.sin(z * 0.53 + x * 0.9))
   const road = (cx, cy, cz, r) => {
     const d = gy(cx, cz) + r - cy
     return d > 0 ? [{ normal: new THREE.Vector3(0, 1, 0), depth: d, contactPoint: new THREE.Vector3(cx, gy(cx, cz), cz) }] : []
@@ -201,6 +208,11 @@ const SCEN = {
   crest:    { speed: 15, drop: 1 },                 // a 1 m crest landing
   rollover: { speed: 10, drop: 1, roll: 1.4 },      // tipped onto its side from 1 m
   strike:   { speed: 10, wall: 6, steps: 120 },       // BUG-166: a 22 mph head-on into a rigid wall
+}
+// DEC-883: par's reference (src/par.js WAVE_G) is this truck on the waviest road there is: a kilometer's hardest jolt, so 330 m of it is a little under.
+{
+  const at = 18, want = WAVE_G[ROUGH_V.indexOf(at)], { peak } = await run(TIERS.veryFragile, { speed: at, worn: true, steps: 1100 })
+  ok(peak > 0.7 * want && peak < 1.2 * want, `on worn-out waviness at ${(at * 3.6).toFixed(0)} km/h the load feels ${peak.toFixed(2)} g, and par's table says ${want}`)
 }
 const res = {}
 for (const [tk, thing] of Object.entries(TIERS)) {

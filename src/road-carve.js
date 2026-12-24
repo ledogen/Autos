@@ -193,6 +193,16 @@ export function crownProfile(uLat, halfWidth, crownHeight) {
 // the same determinism guarantee and is the only input available at both sites.
 
 /**
+ * DEC-881: how far down a loose road's edge has rolled off, 0..1, at `lat` m from the centerline: nothing over the middle half, a
+ * quarter three quarters of the way out, all of it at the edge. Straight between those: they are the ribbon's own outer columns
+ * (road-mesh.js CROSS_SEGS), so the drawn edge and the one the tires read are the same.
+ */
+export function looseEdge(lat, halfWidth) {
+    const t = 4 * Math.abs(lat) / halfWidth - 2   // 0 at the middle half's edge, 1 a column on, 2 at the road's edge
+    return t <= 0 ? 0 : t <= 1 ? 0.25 * t : t >= 2 ? 1 : 0.75 * t - 0.5
+}
+
+/**
  * Deterministic pothole / crack micro-noise for road surfaces.
  *
  * Returns a small signed Y perturbation (meters) at a world position.

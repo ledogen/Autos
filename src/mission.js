@@ -39,7 +39,7 @@
  * loop. update() is a couple of distance checks per frame.
  */
 
-import { computePar, routeDistance, gradeRun, PAR_REF, PAR_SLACK } from './par.js'
+import { computePar, routeDistance, gradeRun, clockPar, PAR_REF, PAR_SLACK } from './par.js'
 import { roadQuality } from './road-quality.js'
 import { DAY_PARAMS } from './day-params.js'
 import { runLog, scalars } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
@@ -861,7 +861,7 @@ export class MissionSystem {
         // FEAT-65 slice 2: a demolition job is done when its site is CLEARED (main.js sets `cleared` as
         // the last target falls), wherever the truck is — not on arrival, so it can turn back for a miss.
         if (this.mission.targets ? this.mission.cleared : this.distanceToGo() <= ARRIVE_RADIUS) {
-            const par = this.mission.rankPar || this.mission.par, elapsed = this.rankElapsed()   // DEC-827: the bar's own two numbers
+            const par = clockPar(this.mission), elapsed = this.rankElapsed()   // DEC-827: the bar's own two numbers
             // FEAT-53: grade on the thresholds FROZEN at accept (missing terms → day-1 default
             // inside gradeRun — headless gates and free-roam rolls are unchanged).
             this.result = { elapsed, par, ...gradeRun(elapsed, par, this.mission.terms?.thresholds) }
