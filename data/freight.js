@@ -52,3 +52,33 @@ export const FREIGHT = {
   // ── The boss run's load (FEAT-326, DEC-532: "300 kg ... sounds good"): strapped at the take (src/boss-prep.js BOSS_LOAD) ──
   expeditionLoad:    { label: 'Expedition load (the boss run)', model: 'expeditionLoad',   massKg: 300, form: 'boxed' },
 }
+
+/**
+ * FEAT-400 (finding 2): what a small job shows in the bed: a picture strapped to the front wall, no mass and no body (its kilograms
+ * never touched the truck, and still do not). `size` is x, y, z in meters; `model` is a PROP_MODELS key instead of a drawn box.
+ */
+export const PARCELS = {
+  bag:      { size: [0.30, 0.36, 0.20], bag: true },
+  small:    { size: [0.32, 0.18, 0.24] },
+  medium:   { size: [0.44, 0.30, 0.34] },
+  large:    { size: [0.62, 0.36, 0.42] },
+  propane:  { size: [0.31, 0.46, 0.31], model: 'propaneTank' },
+  jerryCan: { size: [0.38, 0.61, 0.28], model: 'jerryCan' },
+}
+const PARCEL_OF = { takeout: 'bag', groceries: 'bag', lunch: 'bag', propaneFull: 'propane', propaneEmpty: 'propane', jerryCan: 'jerryCan' }
+
+/** What the bed shows for job `j` (main.js _planOne's mission) with `leg` of its stops behind it: [PARCELS key, how many]. None for a
+ *  load that is already there (strapped, loose, firewood), a site, a passenger, or a fetch not picked up yet. */
+export function smallLoad (j, leg) {
+  if (!j?.family || j.load || j.loose || j.bundles || j.targets || j.passenger || j.tutPay || j.approach || (j.fetch && !leg)) return [null, 0]
+  return [PARCEL_OF[j.thingId] ?? (j.massKg > 8 && !j.legs ? 'large' : j.massKg > 1.5 ? 'medium' : 'small'), j.legs && !j.fetch ? j.legs.length - leg : j.thingId === 'takeout' ? 2 : 1]   // its card says two bags
+}
+
+/** Where `n` of them stand, body-local bottom centers [x, y, z]: rows of what fits between the bed's walls, from the front wall back. */
+export function parcelSpots (bed, size, n) {
+  const w = size[0] + 0.03, per = Math.max(1, Math.floor((2 * bed.innerHalfW - 0.03) / w))
+  return Array.from({ length: n }, (_, i) => {
+    const row = Math.floor(i / per), inRow = Math.min(per, n - row * per)
+    return [(i % per - (inRow - 1) / 2) * w, bed.floorY + 0.01, bed.frontZ + 0.02 + size[2] / 2 + row * (size[2] + 0.03)]
+  })
+}

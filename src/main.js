@@ -98,7 +98,7 @@ import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGroun
 import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gravel driveway (drawn + collider)
 import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench color for the gravel driveway
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
-import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
+import { FREIGHT, smallLoad } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
 import { PROP_MODELS, knockSpec, satPieces } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
 import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, missionDockLines, dockAt, expeditionGrade, gradePoints, econDayOf, dayTier } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
@@ -127,7 +127,7 @@ import { CampGear, slotXZ, guestView } from './camp-gear.js'   // FEAT-66: the p
 import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
 import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
-import { beatDue, shopBeat } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
+import { beatDue, shopBeat, doorLine, doorMood, rideLine } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
@@ -140,8 +140,8 @@ import { damageLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOS
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
-import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
-import { formatTime, amountGrade, rankBand } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
+import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip, _doorRow } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
+import { formatTime, amountGrade, gradeRun, rankBand } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
@@ -2456,7 +2456,7 @@ const dirtSpraySystem = new DirtSpraySystem(scene, RANGER_PARAMS)
 // Vehicle visual model (body, wheels, lights) + per-frame mesh sync now live in
 // src/vehicle-model.js. syncMeshesToState(state) is called once per render frame below.
 const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode, prewarmLightPrograms,
-  compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook } = createVehicleModel(scene, RANGER_PARAMS)
+  compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels } = createVehicleModel(scene, RANGER_PARAMS)
 FAR_SHADOW_HIDE.push(carGroup)   // BUG-78: the truck never casts into the far shadow cascade
 
 // ── FEAT-16: 2D top-down map (dev/validation overlay, toggle M) ──────────────────
@@ -6148,6 +6148,14 @@ function _beatTick () {
     closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
   if (key) _tut(key, _fillCamp(BEATS[key === 'beat-morning' && m && Math.hypot(m.x - p.x, m.z - p.z) < EVENING_PARK_M ? 'beat-morning-mom' : key]), null, true)
 }
+/** FEAT-400 (finding 8): a passenger talks on the way, in the cab: live cards, no ring, on the beats' own terms. */
+function _rideTick () {
+  const j = missionSystem?.mission
+  if (!_beatsOn() || missionSystem.state !== 'running' || !j?.passenger || !j.person || dialogueSystem.active || _tutQueue.length || vehicleState.parked || _winOpen()) return
+  const leftM = missionSystem.routeRemaining(), card = (text) => [{ speaker: personLabel(j.person), sex: j.person.sex, live: true, text }]
+  const l = rideLine(j.offerId, Math.max(0, j.distance - leftM), leftM, t => dialogueSystem.runS(card(t)), k => dialogueSystem.has(k))
+  if (l) _tut(l.key, card(l.text), null, true)
+}
 /** DEC-715: a shop's beat, in the voice of the person who runs it. */
 function _shopBeat (key) {
   const who = _beatsOn() && key && (_servicePoi.type === 'expeditionCamp' ? BEATS['beat-camp'][0].speaker : personLabel(offerBoard?.people(_servicePoi.id)[0]))
@@ -6600,6 +6608,7 @@ function _planOne (o, exclude) {
     m.thresholdScale = s.thresholdScale
     m.deeds = s.deeds
     m.thingId = s.thingId
+    m.family = s.family; m.person = s.person; m.passenger = !!s.passenger; m.massKg = s.massKg   // FEAT-400: who speaks at the hand-over, and what the bed shows
     m.tutPay = s.pay ?? null   // FEAT-395: the tutorial's job pays its table by letter and cannot be failed
     m.noFail = !!s.pay
     // The pickup wait (the tire change) runs on the job's clock, so par carries it (owner,
@@ -6712,7 +6721,7 @@ let _shopAfterCard = false   // BUG-195: parked through a result card, the shop 
 // then "next stop: …!".
 let _fetchHomeMsg = null, _fetchHomeUntil = 0
 const FETCH_HOME_MSG_S = 4
-const HAND_BEAT_S = 2   // of those, the seconds before the stop's pump / shop opens over it: time to read it, or to drive on and never open it [DEFAULT]
+const HAND_BEAT_S = 3   // of those, the seconds before the stop's pump / shop opens over it: time to read it, or to drive on and never open it [DEFAULT]
 function _updateFetchPrompt (poiEl, pulled) {
   const now = performance.now()
   const pickIds = missionSystem?.pickupPoiIds() ?? []
@@ -6726,7 +6735,8 @@ function _updateFetchPrompt (poiEl, pulled) {
     if (near && pulled && missionSystem.acquire(pq.id)) {
       _shopAfterHand = true
       if (at?.min) daySystem.advanceMinutes(at.min)   // the tire change — on the job's timer too; _planOffer put it in par
-      _fetchHomeMsg = `${at ? `${at.done} — ` : j.fetch ? '' : 'handed over — '}${j.fetch ? 'get back to' : 'next stop:'} ${_legLabel(j, missionSystem.curLeg())}!`
+      const d = j.fetch ? null : _doorOf(j, pq.id, doorMood(j.family, gradeRun(missionSystem.rankElapsed(), j.rankPar || j.par, j.terms?.thresholds)))   // FEAT-400
+      _fetchHomeMsg = `${d ? `${d.who ? `${_esc(d.who)}: ` : ''}<i>&ldquo;${_esc(d.text)}&rdquo;</i><br>` : ''}${at ? `${at.done} — ` : j.fetch ? '' : 'handed over — '}${j.fetch ? 'get back to' : 'next stop:'} ${_esc(_legLabel(j, missionSystem.curLeg()))}!`
       _fetchHomeUntil = now + FETCH_HOME_MSG_S * 1000
     } else if (near) {
       if (poiEl) { poiEl.style.display = 'block'; _poiHtml(poiEl, parkPrompt(at?.park ?? (j.fetch ? 'park to acquire mission item' : 'park to hand it over'))) }
@@ -6734,13 +6744,27 @@ function _updateFetchPrompt (poiEl, pulled) {
     }
   }
   if (_fetchHomeMsg && now < _fetchHomeUntil && missionSystem?.state === 'running') {
-    if (poiEl) { poiEl.style.display = 'block'; _hudText(poiEl, _fetchHomeMsg) }
+    if (poiEl) { poiEl.style.display = 'block'; _hudHtml(poiEl, _fetchHomeMsg) }
     return 'msg'
   }
   _fetchHomeMsg = null
   // Away from the pickup the fetch has nothing to say, and the brake falls through to the pump,
   // the camp and mom's door: a job is player state, not world state (owner, 2026-10-19).
   return false
+}
+
+/** FEAT-400 (finding 8): what the person at the end of a job, or at a multi-drop's stop, says: { who, sex, text } or null (the
+ *  tutorial's job: Larry has his own cards). A fetch and a ride end with the giver; a demolition site has nobody by name. */
+let _doorLast = null   // ponytail: not saved, so the first line after a resume may repeat the one before it
+function _doorOf (j, poiId, mood) {
+  if (j.tutPay) return null
+  const type = poiSystem.list().find(q => q.id === poiId)?.type ?? null
+  const d = doorLine({ id: j.offerId, leg: missionSystem.leg, type: j.passenger || j.fetch ? null : type, family: j.family, thingId: j.thingId, passenger: j.passenger && !j.line, fetch: !!j.fetch, mood }, _doorLast)
+  if (!d) return null
+  _doorLast = d.text
+  if (d.who) return d
+  const p = j.targets ? null : j.fetch || j.passenger ? j.person : offerBoard?.people(poiId)[0]
+  return { ...d, who: p ? personLabel(p) : null, sex: p?.sex ?? null }
 }
 
 /** FEAT-89: where leg `i` of a job ends, as the prompt and the HUD say it — a fetch's home, or a stop. */
@@ -8835,8 +8859,9 @@ function _renderMissionUI () {
       // NO letter on any result card (owner, 2026-10-22 §2b / 2026-10-23 for haul, freight, fragile; Q-3
       // 2026-10-24 for courier too): the letter decides the item and the deeds and lives only on the live
       // rank bar, so every type's card reads the time, then the money, then the deed.
+      if (m.mission?.offerId && r.door === undefined) r.door = _doorOf(m.mission, m.mission.legs ? m.mission.legs[m.curLeg()].poiId : m.mission.endPoiId, doorMood(m.mission.family, r))   // FEAT-400: kept, so a repaint says the same
       const axis = paid && !r.line ? rankAxisLine(_missionKind(m.mission), r.letter, rankBand(r.ratio, m.mission.terms?.thresholds ?? rankTable('time'))) : null   // FEAT-400
-      body.innerHTML = (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
+      body.innerHTML = _doorRow(r.door) + (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
         + (r.line || _missionKind(m.mission) ? '' : _rankGap(r.next))
         + (axis ? `<br><span class="mp-dim">${axis}</span>` : '')
         + (r.line ? _lineRows(r)
@@ -9025,7 +9050,11 @@ function _renderPaperUI () {
         unmountExportRow('paper-panel')
         break
       }
-      body.innerHTML = `<span class="mp-big" style="color:${RANK_COLOR[r.letter] || 'var(--text-bright)'}">${r.letter}</span>`
+      if (r.door === undefined) {   // FEAT-400: the last house
+        r.door = doorLine({ id: `${worldSeed}:${p.offer?.id}`, family: 'papers', mood: doorMood('papers', r) }, _doorLast)
+        _doorLast = r.door.text
+      }
+      body.innerHTML = _doorRow(r.door) + `<span class="mp-big" style="color:${RANK_COLOR[r.letter] || 'var(--text-bright)'}">${r.letter}</span>`
         + ` &nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${formatTime(r.elapsed)}</span>` + _rankGap(r.next)
         // The "+N% early" badge went with the expediency bonus it reported [2026-08-17]. Pace is
         // now paid through the shared margin line, so the letter and the time money already say it
@@ -9301,6 +9330,7 @@ function _renderRunHud () {
   _syncSkipHint()      // FEAT-184: the confirmation reverts to the hold once it times out
   _checkOpeningEnd()   // FEAT-147: Larry's call once the tutorial is over
   if (!storySystem.isActive() || storySystem.isEntering()) return   // FEAT-184: …which may have left for the run's own world
+  _rideTick()          // FEAT-400
   _beatTick()          // FEAT-396
   _pumpTut()           // …and any first-use card waiting its turn
   _checkMidnight()     // FEAT-148: the midnight overlay
@@ -12516,6 +12546,8 @@ function loop (t) {
     if (_loose && (!missionSystem?.isOnJob() || missionSystem.mission !== _loose.mission)) {
       debrisSystem.remove([_loose.body]); _loose = null
     }
+    // FEAT-400 (finding 2): a small job shows in the bed, a picture only.
+    setBedParcels(...(!_freight && missionSystem?.isOnJob() && missionSystem.state !== 'loading' ? smallLoad(missionSystem.mission, missionSystem.leg) : [null, 0]))
     // FEAT-67: a parked offer panel carries a live expiry, and the offer can expire under it.
     if (missionSystem?.state === 'offer' && missionSystem.offer && offerBoard) {
       if (!offerBoard.isLive(missionSystem.offer.id, daySystem.clockH())) _refreshParkedOffers()
