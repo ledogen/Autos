@@ -28,7 +28,7 @@ export const GESTURES = {
   neutral: {},
   hips:    { right: { at: [0.10, -0.33, -0.02], pole: [1, 0, 0.45] }, left: { at: [0.10, -0.33, -0.02], pole: [1, 0, 0.45] } },
   point:   { right: { at: [0.32, -0.03, -0.42], pole: [0.6, -1, 0] } },
-  crossed: { right: { at: [-0.24, -0.215, -0.06], pole: [0.9, -1, 0.5], chest: true }, left: { at: [-0.24, -0.175, -0.10], pole: [0.9, -1, 0.5], chest: true } },
+  crossed: { right: { at: [-0.15, -0.20, -0.045], pole: [1, -0.9, -0.5], chest: true }, left: { at: [-0.15, -0.155, -0.075], pole: [1, -0.9, -0.5], chest: true } },
   /** Not for a card: the wave itself, by the host as the truck parks and leaves, and by somebody hailing it. */
   wave:    { right: { at: [0.24, 0.40, -0.08], pole: [1, -0.3, 0.2], twist: 1.57 } },
 }

@@ -252,7 +252,7 @@ export class Puppet {
     for (let n = 0; n < 4; n++) this.limbs[n].quaternion.copy(this.now[n].slerpQuaternions(this.from[n], to[n], e))
     if (this.waveT >= 0) {   // the hand goes side to side about the elbow, full only while the arm is up
       const up = ease(Math.min(this.waveT, WAVE_S - this.waveT) / RAISE_S)
-      this.limbs[1].quaternion.premultiply(_q.setFromAxisAngle(this.swing ??= V(0, 0, 1).applyQuaternion(this.turns.wave[0].clone().invert()), 0.32 * up * Math.sin(this.waveT * 11)))
+      this.limbs[1].quaternion.premultiply(_q.setFromAxisAngle(this.swing ??= V(0, 0, 1).applyQuaternion(this.turns.wave[0].clone().invert()), 0.4 * up * Math.sin(this.waveT * 11)))
       if ((this.waveT += dt) >= WAVE_S) this.waveT = -1
     }
     // The idle, laid on top, so nothing adds up over a long run.
