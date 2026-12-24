@@ -22,6 +22,6 @@ export const HINTS = [
   { id: 'mapPan', kb: '{mouse} to pan, recenter with {C}', pad: '{LS} to pan, click to recenter' },
   { id: 'mapShop', kb: '{Q} to change to shopping mode, {Enter} to view stock', pad: '{X} to change to shopping mode, {A} to view stock' },
   { id: 'camera', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
-  { id: 'due', text: 'Finish the mission before this timer or it expires.', anchor: '#jb-due' },
+  { id: 'due', text: 'Due in is the deadline, in game time. Past it the job expires.', anchor: '#jb-due' },
   { id: 'paperThrow', kb: 'Hold {F} to aim, release to throw', pad: '{RS} to aim, tap {@throw} to throw', noLoad: true },
 ]

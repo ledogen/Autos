@@ -86,7 +86,15 @@ export function hintLoadingHtml (pad) {
 }
 
 /** Wire the toast element and the settings switch. Call once at boot. */
-export function initHints (el, enabled) { _el = el; _enabled = enabled; globalThis.window?.addEventListener('resize', () => _el.classList.contains('on') && placeHint()) }
+export function initHints (el, enabled) {
+  _el = el; _enabled = enabled
+  const again = () => _el.classList.contains('on') && placeHint()
+  globalThis.window?.addEventListener('resize', again)
+  // FEAT-400: 'due' fires at the accept, a beat before the job block is on screen: with no box to stand by it took the bottom-left
+  // corner, and the block then came up under it. The block changing size (shown, details open or shut) places it again.
+  const jb = globalThis.ResizeObserver && document.getElementById('job-block')
+  if (jb) new ResizeObserver(again).observe(jb)
+}
 
 /** Count a run (called when a story run starts): the clock the "comes back once" rule runs on. */
 export function hintsNewRun () { _st.runs++; _save() }
