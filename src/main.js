@@ -3290,8 +3290,10 @@ const rockslides = new RockslideDirector({ debris: debrisSystem, road: () => roa
 // so compiled, but no pixel. Lazily, the slide's fade shader was one 267 ms
 // frame at the spawn, and the bore lining + portal ring the 44–53 ms "prog 2" frames when the first tunnel streamed in.
 const _bootWarm = new THREE.Group()
-for (const [geo, mat] of [[rockslides._geos[0], rockslides.fadeMaterial()], ...boreMaterials().map(m => [new THREE.PlaneGeometry(), m])]) {
+// BUG-344: and a job's cargo, which loads or is drawn when the job is taken: one of every kind of model material, and the parcels in the bed.
+for (const [geo, mat] of [[rockslides._geos[0], rockslides.fadeMaterial()], ...[...boreMaterials(), ...kindMaterials(), parcelMat].map(m => [new THREE.PlaneGeometry(), m])]) {
   const m = new THREE.Mesh(geo, mat)
+  m.castShadow = m.receiveShadow = true
   m.scale.setScalar(0); m.frustumCulled = false
   _bootWarm.add(m)
 }
@@ -13014,8 +13016,8 @@ function _menuWarm () {
 /** Moves while a load gets anywhere, the ground and the models first, then the sweep: a slow machine is waited for, a stuck one is not (story.js _pumpHandoff, _startFreeRoam). */
 const _loadProgress = () => _loadSweep ? 1000 + renderer.info.programs.reduce((n, p) => n + p.isReady(), 0) + _lampSweepI : -(terrainSystem?.ringReady() ?? 0) - loadedModels().length
 /**
- * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded, every kind
- * of model not loaded yet and the water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
+ * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded and the
+ * water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
  * and gone when it is through, so the first road sign, mailbox or stream beside the road builds no shader.
  */
 let _standInGroup = null
@@ -13051,8 +13053,6 @@ function _standIns (on) {
   })
   // made with their system, drawn only when the first stream, bore or driveway comes in (the bore floor's program is the driveway's too)
   for (const material of [waterRenderer?.material, waterRenderer?.bedMaterial, terrainSystem?.boreFloorMaterial]) if (material) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
-  // a job's cargo loads, or is drawn, when the job is taken: one of every kind of model material, and the parcels in the bed
-  for (const material of [...kindMaterials(), parcelMat]) add({ geometry: new THREE.PlaneGeometry(), material }, true, true)
   scene.add(_standInGroup = group)
 }
 /** What pass 1 looks up: one object per program the scene can need, and one per depth program the shadow passes can. */

@@ -60,7 +60,7 @@ for (const url of new Set(Object.values(PROP_MODELS).map(m => m.url))) {
   }
 }
 check(`every material of the shipped models is one of the ${MODEL_KINDS.length} kinds a load builds`, !missing.size, [...missing].slice(0, 5).join('; '))
-check('...and the load stands in for them and for the parcels in the bed', kindMaterials().length === MODEL_KINDS.length && main.includes('[...kindMaterials(), parcelMat]'))
+check('...and the load stands in for them and for the parcels in the bed', kindMaterials().length === MODEL_KINDS.length && /_bootWarm = new[^}]*\.\.\.kindMaterials\(\), parcelMat\]/.test(main))
 
 if (fails) { console.log(`\nlight-states: ${fails} FAIL`); process.exit(1) }
 console.log('\nlight-states: all ok')
