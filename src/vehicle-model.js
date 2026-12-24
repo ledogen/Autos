@@ -1266,6 +1266,7 @@ float rsBakedShade () {
    * so the same pipelines), which the next frame's render overwrites.
    */
   function _drawWarm (renderer, scene, camera) {
+    renderer.compile(scene, camera)   // sets this state's light counts BEFORE the shadow pass, whose depth programs are keyed on them too (three sets them after it)
     renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1)
     renderer.render(scene, camera)
     renderer.setScissorTest(false)

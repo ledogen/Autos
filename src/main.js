@@ -12934,6 +12934,7 @@ function _lampSweepStep () {
   const pts = [campfire.light, _poiLight]
   if (_lampSweepI < LIGHT_STATE_COUNT) compileLightState(_lampSweepI++, renderer, scene, camera, pts, false)
   else if (progs.every(p => p.isReady())) {
+    if (_loadSweep) renderer.shadowMap.needsUpdate = _farShadowPending = true   // both shadow passes draw in every state too (their depth programs)
     compileLightState(_lampSweepI - LIGHT_STATE_COUNT, renderer, scene, camera, pts)
     if (++_lampSweepI === 2 * LIGHT_STATE_COUNT) _lampSweepI = -1
   }
