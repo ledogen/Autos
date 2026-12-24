@@ -264,9 +264,16 @@ The owner played the tutorial and story by hand from the PC (the play copy: a pr
   frame 3821 to 92 ms, 1 % low 35.2 to 60.4 fps, frames over 1 s 3 to 0. Cost: about +18 s of load. Free play unchanged
   to worse (10 to 30 frames over 100 ms a run): cargo materials built in play, and low-cpu bursts not yet explained.
   Lane HX is on the bounded sweep, cargo and the bursts.
-- Checks on the tip: Mac full smoke PASS (51 steps, zero console errors) and pad ALL OK; gates only as subsets per merge.
-  OWED before main: one full `npm run test:all` on the final tip.
-- Known and open: the PC's pad test misses the first press after boot (the load's shader work on Direct3D); a hard launch
+- Later the same morning (state at 11:45): HX round 2 merged (`ad8d6ae97`: at most 1 shader program a frame on the menu and
+  in play, 16 behind a loading screen; cargo, parcels and the terrain's materials compiled at load; the driver's campsite
+  search booked to the harness) and CW's DEC-902 (`4219f55cc`, supersedes DEC-900: the full suite on c2dc61c5a was 244 of
+  245, `road-carve-walls` red on a 47 degree face inside one bend). Tip `e1738dc0e` = 4219f55cc + the smoke printing its
+  console warnings' count.
+- Checks on `4219f55cc`: full suite 245 of 245; smoke PASS (51 steps, zero console errors) and pad ALL OK on BOTH the Mac
+  and the PC (the PC's pad: 70 FAILED on a095732c3, 14 on c2dc61c5a, 0 here: one run). The play copy on port 3951 serves it.
+  The PC runs `--lows` 6 to 9 on it until 16:38.
+- Known and open: the Direct3D X4000 warning unconfirmed; the map with the offer list open costs 122 to 189 ms frames
+  on the PC (physics 53 to 60 ms + postStream 61 to 67 ms, parked); a hard launch
   on gravel yaws the starting truck 11 to 15 degrees in 5 s in lane, and spins it on the rolled edge (DEC-901's table);
   BUG-343's four leftover leads; FEAT-426 not started.
 - The owner's page: key `morning-1224` in `local-links.md`. Owed cards: `morning-1224-page`, `door-line`,
