@@ -106,7 +106,7 @@ The Mac's CPU throttle does not slow the GPU process, and the unfixed base passe
 | a `MeshPhongMaterial` in the scene, up to 233 ms | a terrain chunk wears one of three materials by its distance from the truck, so which are on the ground hangs on where the truck stands; the bore floor and the driveways have a fourth | all of them have a stand-in |
 
 All 188 models and every parcel, by day and by night, spawned in a live game: 161 programs built and 18 waited for without this, 0 and 0 with it. The drive
-(6 min of tutorial, 2 of free roam): 0 and 0.
+(6 min of tutorial, 2 of free roam): 0 and 0. Free roam in a world whose nearest tunnel is 699 m from the spawn (seed 511), set down at that tunnel: 4 and 1 (the `MeshPhongMaterial`) before, 0 and 0 now.
 
 ### The slow frames with 2 ms of main thread
 Not the game, and not the GPU: a timer task of 70 to 213 ms holds the main thread between two frames. It is the test driver's search for a flat campsite, 20 samples
