@@ -52,8 +52,21 @@ export function solidRects (list, cube, out = []) {
 
 /** A model template's plan half extents about its own origin ({ hx, hz }): the reach of a knockable placed at a
  *  satellite's (x, z). Its debris body stands over that origin (main.js _updateOrnaments), and the hull is the mesh. */
-export function modelHalf (template) {
-  const b = new THREE.Box3().setFromObject(template)
+export function modelHalf (template, belowY = Infinity) {
+  const b = new THREE.Box3()
+  if (belowY === Infinity) b.setFromObject(template)
+  else {   // the reach of the faces that come down below `belowY`: a sign is its post there, its board hangs above
+    template.updateMatrixWorld(true)
+    template.traverse(o => {
+      if (!o.isMesh) return
+      const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count
+      for (let i = 0; i < n; i += 3) {
+        const tri = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld))
+        if (Math.min(...tri.map(v => v.y)) < belowY) for (const v of tri) b.expandByPoint(v)
+      }
+    })
+    if (b.isEmpty()) return { hx: 0, hz: 0 }
+  }
   return { hx: Math.max(-b.min.x, b.max.x), hz: Math.max(-b.min.z, b.max.z) }
 }
 
@@ -69,6 +82,17 @@ export function placedRects (sats, halfOf, out = []) {
     else { const solid = satSolid(s); if (solid) solidRects([solid], 0, out) }
   }
   return out
+}
+
+export const TRUCK_TOP_M = 1.8   // m: the roof over the ground (1.6 m) and a little. What hangs higher does not touch a parked truck.
+
+/** A SAVED pose needs moving only when a knockable stands inside the truck again: it was knocked before the save (DEC-473). Anything
+ *  else was there when the truck parked, so the truck was clear of it, however close. The body itself, no margin; `lowHalfOf(key)` is
+ *  modelHalf below TRUCK_TOP_M, `placed` the knockables ({ key, x, z, yaw }). The put-down test (margin, whole plan reach) slid a
+ *  truck parked beside a standing sign 1 m on resume. */
+export function restoodInside (seat, placed, lowHalfOf, plan) {
+  const t = truckRect(seat.x, seat.z, seat.heading, plan)
+  return placed.some(s => { const h = lowHalfOf(s.key); return !!h && rectsOverlap(t, placedRect(s, h)) })
 }
 
 /** prop-system.js collidables (a trunk or log capsule, a rock's mesh) → plan rectangles. Bushes have no collider. */
