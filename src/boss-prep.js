@@ -38,14 +38,14 @@ export const PREP_TEXT = {
   hud: 'the crew\'s list:',   // over the part rows in the run HUD's corner box, after the first visit
   tag: 'on the crew\'s list',   // a shop row or a job's item that closes, or counts toward, an unmet part row
   window: 'to take the run, come back between midnight and {start}',   // DEC-529: "It should say come back between midnight and 6:30" (the start hour, DEC-527)
-  suspension: { rec: 'heavy-duty or off-road springs and shocks: the load is heavy', met: 'fitted', not: '{n} of 4 are not', short: 'stronger springs and shocks, {n} / 4' },
+  suspension: { rec: 'heavy-duty or off-road springs and shocks', met: 'fitted', not: '{n} of 4 are not', short: 'stronger springs and shocks, {n} / 4' },
   power: { rec: 'at least the V6\'s power, {hp} hp, from any engine', met: '{have} hp', not: '{have} hp', short: '{hp} hp, any engine (now {have})' },
   lift: { rec: 'a lift kit: the rubble is rough', met: 'fitted', not: 'not fitted', short: 'a lift kit' },
   tires: { rec: 'all-terrain tires, all four', met: 'fitted', not: '{n} of 4 are not', short: 'all-terrain tires, {n} / 4' },
   tireCond: { rec: 'tires in good shape', met: 'good', not: 'the worst is at {pct}%' },
   engine: { rec: 'an engine in good shape', met: 'good', not: 'at {pct}%' },
   body: { rec: 'a body in good shape', met: 'good', not: 'at {pct}%' },
-  fuel: { rec: 'at least three-quarters of a tank', met: '{gal} aboard', not: '{gal} aboard, want {need}' },
+  fuel: { rec: 'at least three-quarters of a tank', met: '{gal} aboard', not: '{gal}, want {need}' },
   food: { rec: 'a full stomach', met: 'fed', not: 'hungry soon' },
   rest: { rec: 'rest for the whole run', met: 'rested', not: 'tired' },
   charges: { rec: 'charges: the crew issues {n} when you take the run' },
