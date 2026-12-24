@@ -10315,7 +10315,7 @@ export class RoadSystem {
                 // ordinary cross-section, while ≤ 1/2 (two or more co-dominant legs) is fully flat — the
                 // crease line carries NO cross-slope jump at all. Both purity and fade are position-continuous.
                 const pur = wMax / wSum
-                const k = 1 - fade * (1 - Math.max(0, 2 * pur - 1))
+                const k = 1 - fade * tMax * (1 - Math.max(0, 2 * pur - 1))
                 crownY *= k; tiltY *= k
             }
         }
