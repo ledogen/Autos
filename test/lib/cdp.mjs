@@ -46,6 +46,9 @@ export function launchChrome (url, { port = 9222, headed = false, audio = false,
     `--user-data-dir=${userDir}`,
     `--use-angle=${ANGLE}`,
     `--window-size=${windowSize}`,
+    // A headless Chrome takes its device scale from whatever the OS calls the primary display at launch: on a scale-2 display a
+    // 1400x900 window is a 684 px page, cards wrap, and a layout step fails for no fault of the game (PC, 2026-12-24). Pin it.
+    ...(headed || extraArgs.some(a => a.startsWith('--force-device-scale-factor')) ? [] : ['--force-device-scale-factor=1']),
     ...extraArgs,
     url,
   ]
