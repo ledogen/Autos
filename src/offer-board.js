@@ -1096,10 +1096,10 @@ export class OfferBoard {
                 sentence.push({ t: ' needs ' }, { t: sp.phrase, b: true },
                               { t: ' hauled to ' }, { t: dest, b: true }, { t: '.' })
             } else if (sp.targets) {
-                // FEAT-65: "Earl needs his old drums crushed along the Miller place."
+                // FEAT-65: "Earl needs his old drums crushed along the road by the Miller place."
                 // FEAT-256: the count is in the sentence ("needs 10 old signs knocked down"), rolled from the offer's own stream.
                 sentence.push({ t: ' needs ' }, { t: sp.phrase.replace('{n}', route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)), b: true },
-                              { t: ' along ' }, { t: dest, b: true }, { t: '.' })
+                              { t: ' along the road by ' }, { t: dest, b: true }, { t: '.' })
             } else {
                 // A passenger is the poster themselves: "Earl needs a ride to Rust Belt Auto." A fetch
                 // names its pickup: "Earl needs a full jerry can fetched from Pump & Go."
@@ -1267,7 +1267,7 @@ export class OfferBoard {
             // A template literal for "from": test/offer-board.mjs's import scan. FEAT-65: the demolition line
             // names its site, not a source — the camp gives it.
             sentence: [{ t: 'The expedition camp', b: true }, { t: ' needs ' }, { t: sp.phrase.replace('{n}', sp.targets ? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`) : ''), b: true },
-                       ...(sp.targets ? [{ t: ' along ' }, { t: route?.placeName ?? sp.placeName, b: true }]
+                       ...(sp.targets ? [{ t: ' along the road by ' }, { t: route?.placeName ?? sp.placeName, b: true }]
                            : [{ t: ` from ` }, { t: this.placeLabel(offer.poiId) ?? 'its source', b: true }]), { t: '.' }],
             dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['mission timer: none'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", or the letter.

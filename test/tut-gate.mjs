@@ -281,7 +281,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
 // 6. FEAT-403 (DEC-775): the first drive. Mom's call is live cards (read while driving): none holds the sim or the keys,
 //    each turns by itself after liveS on a pausable clock, the framing click is live too, and no card plays before the
 //    first control (the key and the pedals are System prompts, index.html #ignition-hint / #drive-hint).
-{ const { liveS, LIVE_MIN_S } = await import('../src/dialogue.js')
+{ const { liveS, shownS, LIVE_MIN_S } = await import('../src/dialogue.js')
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   ok(DLG.MOM_CALL.every(c => c.live && c.phone && !c.until && !c.allow), 'DEC-775: every MOM_CALL card is live, on the phone, waits for nothing')
   ok(DLG.MOM_CALL[0].answered && !/how's everything going/.test(DLG.MOM_CALL.map(c => c.text).join(' ')), 'DEC-775: Billy called her (no ring), as if he just told her')
@@ -313,6 +313,13 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
     ok(w.active && w.waiting && w.progress().n === 1, 'a call the offer opens on stands still under it, for as long as it is up')
     offer = false; w.tickLive(60)
     ok(!w.waiting && w.current().call === 'ring' && !w.tickLive(60 + liveS(w.current()) - 0.01) && w.tickLive(60 + liveS(w.current())), 'the offer closed, it is back and has its whole reading time')
+    { // …and a card already shown whole is not said again: the call goes on with the next; one cut off mid-line is
+      const two = [{ speaker: 'Uncle Larry', phone: true, live: true, text: 'one two three four five six' }, { speaker: 'Uncle Larry', phone: true, live: true, text: 'the second card' }]
+      const from = (shown) => { const d = new DialogueSystem(DLG.PHONE); let up = false; d.covered = () => up; d.play('p', two)
+        d.tickLive(0); d.tickLive(liveS(d.current())); d.tickLive(10); d.tickLive(10 + shown); up = true
+        for (let t = 10 + shown + 0.1; t < 60; t++) d.tickLive(t)
+        up = false; d.tickLive(60); return d.current().text }
+      ok(from(shownS(two[0]) - 0.2) === two[0].text && from(shownS(two[0])) === two[1].text && shownS(two[0]) < liveS(two[0]), 'a call back from under an offer: a card cut off mid-line again, one shown whole never again') }
     w.tickLive(100); w.tickLive(200); offer = true
     ok(w.current().call === 'click', 'at the hang-up'); w.tickLive(201); ok(!w.active, 'a bare "click" does not come back')
     ok(/const card = dialogueSystem\.waiting \? null/.test(dlgView) && /findIndex\(q => !dialogueSystem\.waits\(q\.cards\[0\]\)\)\n  if \(i < 0\) return/.test(main)
@@ -392,8 +399,7 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
   ok(beatDue({ ...idle, day: 3, hour: 8, deedsMet: true, oneShort: true }, k => k === 'beat-deeds') === null, 'beat: no "one more deed" and no "one of these days" once the camp takes him')
   ok(/expedition/.test(B['beat-morning3'].map(c => c.text).join()) && /expedition/.test(B['beat-oneshort'].map(c => c.text).join()), 'FEAT-400: both late calls say "expedition"')
   ok(/^\{deeds\} good deeds/.test(DLG.CAMP_GATE) && /expedition/.test(DLG.CAMP_GATE) && /CAMP_GATE\.replace\('\{deeds\}', ECONOMY_PARAMS\.campDeeds\)/.test(mainSrc), 'FEAT-400: the camp turns him away with the number and where they are going')
-  ok(B['beat-prices'].length <= 2 && /drying up/.test(B['beat-prices'][0].text) && /every day/.test(B['beat-prices'][0].text) && /never going to be cheaper/.test(B['beat-prices'][1].text)
-    && /won't pay any more/.test(B['beat-prices'][1].text) && /payTier: 1,/.test(readFileSync(new URL('../src/economy.js', import.meta.url), 'utf8'))
+  ok(B['beat-prices'].length <= 2 && /drying up/.test(B['beat-prices'][0].text) && /every day/.test(B['beat-prices'][0].text) && /^It won't stop until that new supply route opens\. .*never going to be cheaper/.test(B['beat-prices'][1].text)
     && /pricesUp: economySystem\.tierNow\(\) > dayTier\(1\)/.test(mainSrc), 'the prices call: two cards at most, why, that it goes on, and that waiting costs; off the live cost curve')
   ok(beatDue({ ...idle, day: 9, hour: 14, pricesUp: true, bossTaken: true }, k => k === 'beat-final') === null, 'beat: no prices call once the boss run is taken')
   const said = new Set(), buy = (spend, ...lines) => { const k = shopBeat(lines, spend, x => said.has(x)); if (k) said.add(k); return k }
@@ -419,15 +425,20 @@ ok(/go\.disabled = _firingDay\(\) && /.test(main) && !/cp-sleep-go[^\n]*disabled
     if (!doorLine({ id: 'x', type, family: t.family, thingId: t.id, passenger: t.passenger, fetch, mood })?.text) silent.push(`${t.id} ${mood} ${type}`)
   ok(!silent.length, `door: every job kind in data/offers.js has a line, however it went (${silent.slice(0, 3)})`)
   const job = { family: 'delivery', thingId: 'note', type: 'residence', mood: 'good' }
-  let last = null, twice = 0; const said = new Set()
-  for (let i = 0; i < 400; i++) { const o = { ...job, id: `p#0#${i}`, leg: i % 3, mood: i % 5 ? 'good' : 'late' }, d = doorLine(o, last)
-    if (d.text === last || doorLine(o, last).text !== d.text) twice++; last = d.text; said.add(last) }
+  let last = null, twice = 0; const said = new Set(), heard = new DialogueSystem(DLG.PHONE), doors = () => heard.seen().map(k => k.slice(5))
+  for (let i = 0; i < 400; i++) { const o = { ...job, id: `p#0#${i}`, leg: i % 3, mood: i % 5 ? 'good' : 'late' }, d = doorLine(o, doors())
+    if (d.text === last || doorLine(o, doors()).text !== d.text) twice++; last = d.text; said.add(last); heard.hear('door:' + last) }
   ok(!twice && said.size === 7, `door: the same hand-over says the same line, never the one before it, and all ${said.size} are heard`)
+  for (const mood of ['good', 'late']) { const run = [], pool = DLG.DOOR.kind.freight[mood]; for (let i = 0; i < 9; i++) run.push(doorLine({ family: 'freight', type: 'farm', id: `f#${i * 7}`, mood }, run).text)
+    ok(pool.length === 2 && run.every((t, i) => !run.slice(Math.max(0, i - pool.length + 1), i).includes(t)), `door: freight, ${mood}: no line twice until the pool is used up`) }
+  { const run = []; for (let i = 0; i < 5; i++) run.push(doorLine({ ...job, id: `q#${i}`, leg: 0 }, run).text)
+    ok(new Set(run.slice(0, 4)).size === 4 && run[4] === run[0], 'door: a pool of four says four lines, then the oldest again') }
+  ok(mainSrc.split('_doorSaid())').length === 3 && mainSrc.split("dialogueSystem.hear('door:'").length === 3, 'main.js: what was said at the doors is kept for the run, in the save')
   ok(doorLine({ ...job, type: 'momsHouse' }) === null, "door: nobody speaks at mom's (DEC-714)")
   for (const [type, c] of Object.entries(DLG.DOOR.cast)) ok(c.good && c.late && c.rough && (type === 'larrysHouse' || AT_POI[type][0].name === c.who), `door: ${c.who} answers at his own place, every way it can go`)
   const lines = [...Object.values(DLG.DOOR.cast), ...Object.values(DLG.DOOR.kind)].flatMap(r => ['good', 'late', 'rough'].flatMap(m => r[m] ?? [])).concat(Object.values(DLG.DOOR.place))
   ok(new Set(lines).size === lines.length && lines.every(l => /[.!?]$/.test(l) && l.split(' ').length <= 14 && !/[<&]/.test(l)), `door: ${lines.length} lines, no two the same, one breath each`)
-  ok(doorMood('delivery', { letter: 'B' }) === 'good' && doorMood('delivery', { letter: 'C' }) === 'late' && doorMood('freight', { letter: 'D' }) === 'good'
+  ok(doorMood('delivery', { letter: 'B' }) === 'good' && doorMood('delivery', { letter: 'C' }) === 'late' && doorMood('freight', { letter: 'C' }) === 'late' && doorMood('freight', { letter: 'B' }) === 'good'
     && doorMood('fragile', { letter: 'S', dockPct: 10 }) === 'rough' && doorMood('haul', { letter: 'A', aboard: 11, loaded: 12 }) === 'rough' && doorMood('haul', { letter: 'D', aboard: 12, loaded: 12 }) === 'good'
     && doorMood('papers', { letter: 'S', meanAccuracy: 0.3 }) === 'rough' && doorMood('delivery', { letter: 'D', line: { delivered: false } }) === 'late', 'door: late is the clock, rough is the load')
   // a ride driven at 10 Hz, at two paces: three lines, in order, spaced, over before the stop; a resume repeats none; a short one says less

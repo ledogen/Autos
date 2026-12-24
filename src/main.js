@@ -6774,13 +6774,14 @@ function _updateFetchPrompt (poiEl, pulled) {
 
 /** FEAT-400 (finding 8): what the person at the end of a job, or at a multi-drop's stop, says: { who, sex, text } or null (the
  *  tutorial's job: Larry has his own cards). A fetch and a ride end with the giver; a demolition site has nobody by name. */
-let _doorLast = null   // ponytail: not saved, so the first line after a resume may repeat the one before it
+/** The lines said at the doors this run, oldest first: kept in the dialogue system's heard set, so a new run starts clean and the save carries them. */
+const _doorSaid = () => dialogueSystem.seen().filter(k => k.startsWith('door:')).map(k => k.slice(5))
 function _doorOf (j, poiId, mood) {
   if (j.tutPay) return null
   const type = poiSystem.list().find(q => q.id === poiId)?.type ?? null
-  const d = doorLine({ id: j.offerId, leg: missionSystem.leg, type: j.passenger || j.fetch ? null : type, family: j.family, thingId: j.thingId, passenger: j.passenger && !j.line, fetch: !!j.fetch, mood }, _doorLast)
+  const d = doorLine({ id: j.offerId, leg: missionSystem.leg, type: j.passenger || j.fetch ? null : type, family: j.family, thingId: j.thingId, passenger: j.passenger && !j.line, fetch: !!j.fetch, mood }, _doorSaid())
   if (!d) return null
-  _doorLast = d.text
+  dialogueSystem.hear('door:' + d.text)
   if (d.who) return d
   const p = j.targets ? null : j.fetch || j.passenger ? j.person : offerBoard?.people(poiId)[0]
   return { ...d, who: p ? personLabel(p) : null, sex: p?.sex ?? null }
@@ -6928,7 +6929,7 @@ function _campPromptState () {
   if (!_campSeek) return { collapsed: true }
   // FEAT-308 (DEC-451): at speed the card still says whether this is camping ground (the disc scan is
   // cheap); only the grading ray waits for the slow-down.
-  const zone = !!campSystem.zoneAt(vehicleState.position.x, vehicleState.position.z)
+  const zone = campSystem.campable(vehicleState.position.x, vehicleState.position.z)
   if (Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) * 3.6 > CAMP_PROMPT_KPH) return { fast: true, fastZone: zone }
   if (!zone) return { truck: true }
   const g = campSystem.evaluate(vehicleState.position.x, vehicleState.position.z)
@@ -7685,7 +7686,7 @@ function _updateParkTriggers (zParked = false) {
     : site      ? _brakeFirst(parkPrompt('park to make camp'))
     : moms      ? why
     : onRoad    ? `${why}<br>park on the shoulder to sleep in the truck`
-    :             `${why}<br>${parkPrompt('park to sleep in the truck')}`)
+    :             _brakeFirst(`${why}<br>${parkPrompt('park to sleep in the truck')}`))
 }
 
 /** An unmade camp card is up — the cab's (its sleep timer too), or a site previewed but not dug. */
@@ -9070,8 +9071,8 @@ function _renderPaperUI () {
         break
       }
       if (r.door === undefined) {   // FEAT-400: the last house
-        r.door = doorLine({ id: `${worldSeed}:${p.offer?.id}`, family: 'papers', mood: doorMood('papers', r) }, _doorLast)
-        _doorLast = r.door.text
+        r.door = doorLine({ id: `${worldSeed}:${p.offer?.id}`, family: 'papers', mood: doorMood('papers', r) }, _doorSaid())
+        dialogueSystem.hear('door:' + r.door.text)
       }
       body.innerHTML = _doorRow(r.door) + `<span class="mp-big" style="color:${RANK_COLOR[r.letter] || 'var(--text-bright)'}">${r.letter}</span>`
         + ` &nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${formatTime(r.elapsed)}</span>` + _rankGap(r.next)

@@ -319,7 +319,7 @@ export const BEATS = {
     ],
     'beat-prices': [   // DEC-026: why everything costs more each day, and that it does not stop. [DEFAULT]
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Hey sport! Did you see the price tags today? The supplies are drying up around here, so everything costs a little more every day.` },
-        { speaker: 'Uncle Larry', phone: true, live: true, text: `It won't stop until that new supply route opens, and the jobs around here won't pay any more for it. Whatever you want for that truck, it's never going to be cheaper than it is today.` },
+        { speaker: 'Uncle Larry', phone: true, live: true, text: `It won't stop until that new supply route opens. Whatever you want for that truck, it's never going to be cheaper than it is today.` },
     ],
     'beat-halfway': [   // Larry's, like the third morning: 3 of the 6 deeds
         { speaker: 'Uncle Larry', phone: true, live: true, text: `Hey sport! I hear you're halfway to that expedition already.` },
@@ -395,7 +395,9 @@ export const DOOR = {
             good: [`It's all in one piece! I was holding my breath.`, `You must have gone easy on the bumps. Thank you.`],
             late: [`You took your time, and it's in one piece. I'll take that.`],
             rough: [`Well, most of it made it.`, `It was in better shape when it left, wasn't it?`] },
-        freight: { good: [`Set it down right here. I'll take it from there.`, `It's all here. That truck of yours earned its keep.`] },
+        freight: {
+            good: [`Set it down right here. I'll take it from there.`, `It's all here. That truck of yours earned its keep.`],
+            late: [`That's a lot to haul. I figured it would take a while.`, `There you are. I was starting to think it was too heavy.`] },
         haul: {
             good: [`It's all here! That'll keep the stove going.`, `You didn't lose a single piece. I counted.`],
             rough: [`I was told there'd be a little more than that.`, `Some of it's still out on the road, isn't it?`] },

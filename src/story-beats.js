@@ -42,7 +42,7 @@ export function shopBeat (lines, spend, has) {
     return null
 }
 
-const TIMED = new Set(['delivery', 'fragile', 'demolition', 'papers'])   // the families whose letter is the clock's (haul and freight count the load)
+const TIMED = new Set(['delivery', 'fragile', 'freight', 'demolition', 'papers'])   // the families whose letter is the clock's (haul counts the load)
 /** How a hand-over went: 'rough' (the load), else 'late' (a C or a D on the clock), else 'good'. `r`: { letter, dockPct, aboard,
  *  loaded, line, meanAccuracy }, a job's or a paper round's result, or { letter } at a stop part-way. */
 export function doorMood (family, r) {
@@ -52,17 +52,17 @@ export function doorMood (family, r) {
 }
 
 /** FEAT-400 (finding 8): what the person at the door says, or null (mom's house: DEC-714).
- *  Seeded on the job and the stop (`id`, `leg`): the same hand-over always says the same line, unless it is `last`, the one said
- *  just before, and then the next in the pool. `type`: the place's POI type, null at a roadside spot. Returns { who, text },
+ *  Seeded on the job and the stop (`id`, `leg`): the same hand-over after the same lines always says the same one. `said`: this
+ *  run's lines, oldest first; none comes twice while its pool holds one not said yet, then the one said longest ago. `type`: the place's POI type, null at a roadside spot. Returns { who, text },
  *  who null unless the place has a cast of its own. */
-export function doorLine ({ id, leg = 0, type = null, family, thingId = null, passenger = false, fetch = false, mood }, last = null) {
+export function doorLine ({ id, leg = 0, type = null, family, thingId = null, passenger = false, fetch = false, mood }, said = []) {
     if (type === 'momsHouse') return null
     const cast = DOOR.cast[type], row = cast ?? DOOR.kind[passenger ? 'ride' : fetch ? 'fetch' : DOOR.kind[thingId] ? thingId : family]
     const at = row === DOOR.kind.delivery && mood === 'good' ? DOOR.place[type ?? 'roadside'] : null
     const pool = [...(row?.[mood] ?? row?.good ?? []), ...(at ? [at, at] : [])]   // the place's own line at double weight
     if (!pool.length) return null
     const i = Math.floor(rngFor(`door:${id}:${leg}`)() * pool.length)
-    return { who: cast?.who ?? null, text: [...pool.slice(i), ...pool].find(t => t !== last) ?? pool[i] }
+    return { who: cast?.who ?? null, text: [...pool.slice(i), ...pool.slice(0, i)].reduce((a, b) => said.lastIndexOf(b) < said.lastIndexOf(a) ? b : a) }
 }
 
 export const RIDE_AT = [0.12, 0.4, 0.66]   // [DEFAULT] of the way there: a passenger's three lines
