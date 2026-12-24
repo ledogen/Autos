@@ -4377,5 +4377,5 @@ if (errors.length) {
   process.exit(1)
 }
 if (failed) { console.log(`FAIL in step "${failed.step}": ${failed.msg}`); process.exit(1) }
-console.log(`PASS: ${STEPS.length} steps, zero console errors`)
+console.log(`PASS: ${times.length} steps${ONLY ? " of " + STEPS.length + " (SMOKE_STEPS)" : ""}, zero console errors`)
 process.exit(0)
