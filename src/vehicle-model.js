@@ -7,7 +7,7 @@
  *
  * Public surface:
  *   createVehicleModel(scene, params) -> { carGroup, wheelMeshes, syncMeshesToState, syncDashCluster, setBodyColor,
- *     addLightGui, setNightFactor, setHeadlightMode, prewarmLightPrograms }
+ *     addLightGui, setNightFactor, setHeadlightMode }
  *
  *   - carGroup            parent Object3D; position/quaternion driven each frame
  *   - wheelMeshes         [FL, FR, RL, RR] wheel Groups (tire + steelie rim children)
@@ -863,7 +863,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     // lit material in the scene (terrain, all prop meshes, road, water) — 6 spots + 2 cookie samples
     // paid on every pixel with the lamps dark. visible=false removes them from the light state, so
     // the common lamps-off program has zero spotlights. The light-count program variants this
-    // toggling switches between are precompiled at boot (prewarmLightPrograms) — after that a
+    // toggling switches between are precompiled behind a load (main.js _lampSweepStep) — after that a
     // toggle is just a cached-program bind, not the shader recompile the old design avoided.
     for (const p of [headlightSpots, tailSpots, reverseSpots]) p[0].visible = p[1].visible = pairLit(p[0].intensity, p[1].intensity)
 
@@ -1154,7 +1154,8 @@ float rsBakedShade () {
   function _bedSolid (boxes, color, name) {
     const geom = mergeGeometries(boxes.map(([x0, x1, y0, y1, z0, z1]) =>
       new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)).map((g) => g.toNonIndexed()))
-    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, flatShading: true }))
+    geom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geom.attributes.position.array.length).fill(1), 3))   // white: with vertex colors it wears the parcels' shader program (BUG-344)
+    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }))
     mesh.name = name; mesh.receiveShadow = true
     shadeInBore(mesh)
     carGroup.add(mesh)
@@ -1185,6 +1186,9 @@ float rsBakedShade () {
   // FEAT-400 (finding 2): a small job's parcels, a picture in the bed (data/freight.js PARCELS). A drawn one is a single merged box
   // mesh with its colors on the vertices: a kraft box with a tape line under a strap that runs down to the floor, or a paper bag with a folded top.
   let parcels = null, parcelKey = ''
+  // BUG-344: one material for every drawn parcel, kept: a new one per job, disposed with it, built its shader again at each job
+  const parcelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })
+  shadeInBore(new THREE.Mesh(undefined, parcelMat))
   const KRAFT = 0xb98d5a, KRAFT_DARK = 0x8f6a40, TAPE = 0xd8c08a, STRAP = 0xc4551f
   function _parcelGeom ({ size: [w, h, d], bag }) {
     const box = (x0, x1, y0, y1, z0, z1, hex) => {
@@ -1203,15 +1207,14 @@ float rsBakedShade () {
     const key = kind && n > 0 ? `${kind}:${n}` : ''
     if (key === parcelKey || !spec.bed) return
     parcelKey = key
-    if (parcels) { carGroup.remove(parcels); parcels.traverse(o => { if (o.userData.drawn) { o.geometry.dispose(); o.material.dispose() } }); parcels = null }
+    if (parcels) { carGroup.remove(parcels); parcels.traverse(o => { if (o.userData.drawn) { o.geometry.dispose() } }); parcels = null }
     if (!key) return
     const p = PARCELS[kind], at = parcelSpots(spec.bed, p.size, n)
     if (p.model) {
       parcels = new THREE.Group()
       for (const s of at) { const m = spawnModel(p.model, { receiveShadow: true }); m.position.set(...s); parcels.add(m) }
     } else {
-      parcels = new THREE.Mesh(mergeGeometries(at.map(s => _parcelGeom(p).translate(...s))),
-        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }))
+      parcels = new THREE.Mesh(mergeGeometries(at.map(s => _parcelGeom(p).translate(...s))), parcelMat)
       parcels.castShadow = true; parcels.userData.drawn = true
       shadeInBore(parcels)
     }
@@ -1246,21 +1249,6 @@ float rsBakedShade () {
   }
 
   /**
-   * PERF-21: precompile every light state's program variants. Spot visibility changes the light count
-   * in every lit material's program — compiling those lazily would hitch the first brake or headlight
-   * toggle of a session. Call once at boot, after the scene is populated; async
-   * (KHR_parallel_shader_compile) so it never blocks a frame.
-   * @param {THREE.Light[]} points  the point lights that toggle (see LAMP_STATES)
-   */
-  async function prewarmLightPrograms (renderer, scene, camera, points = []) {
-    for (let i = 0; i < LIGHT_STATE_COUNT; i++) {
-      const restore = _lightState(i, points)
-      try { await renderer.compileAsync(scene, camera); _drawWarm(renderer, scene, camera) } catch (_) { /* prewarm is best-effort */ }
-      restore()
-    }
-  }
-
-  /**
    * BUG-175: compiling a variant is not enough. Its FIRST DRAW still made the GPU driver build the draw's pipeline
    * on the spot: the first headlights of a session hitched 150 ms with +0 programs (headless Metal, cold driver
    * cache). So every warm-up also DRAWS the state, into one scissored pixel of the canvas (the same framebuffer,
@@ -1274,17 +1262,14 @@ float rsBakedShade () {
   }
 
   /**
-   * The same, for ONE state, synchronously — for materials that arrive after boot (streamed terrain,
-   * road tiles, props, the truck's own .glb), which the boot prewarm never saw and which would
-   * otherwise compile the first time each lamp state appears (the "first headlights lag").
-   * Synchronous so no rendered frame ever sees the borrowed light state. It draws (BUG-175, _drawWarm), which
-   * compiles too. draw = false only issues the compile (renderer.compile never waits on the driver), so a caller
-   * can draw once the programs are ready (BUG-186, main.js _lampSweepStep).
+   * Light state i for the shader sweep (main.js _lampSweepStep), synchronously, so no rendered frame ever sees the borrowed
+   * lights. With `part` (anything with the scene's traverse()) it only issues the compile of those objects, which never waits
+   * on the driver; without, it draws the whole scene (BUG-175, _drawWarm), once the programs are ready (BUG-186).
    */
-  function compileLightState (i, renderer, scene, camera, points = [], draw = true) {
+  function compileLightState (i, renderer, scene, camera, points = [], part = null) {
     const restore = _lightState(i, points)
-    if (draw) _drawWarm(renderer, scene, camera)
-    else renderer.compile(scene, camera)
+    if (part) renderer.compile(part, camera, scene)
+    else _drawWarm(renderer, scene, camera)
     restore()
   }
 
@@ -1322,5 +1307,5 @@ float rsBakedShade () {
 
   shadeInBore(carGroup)   // BUG-112: the procedural parts (the wheels)
   return { carGroup, syncDashCluster, wheelMeshes, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
-    prewarmLightPrograms, compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels }   // BUG-133: the billboards read the head spots
+    compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels, parcelMat }   // BUG-133: the billboards read the head spots
 }

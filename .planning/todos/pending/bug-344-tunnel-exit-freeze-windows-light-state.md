@@ -12,7 +12,7 @@ lane: HX
 # BUG-344: Windows: a 2 to 4 s freeze leaving a tunnel by day with the headlights on
 
 ## Next steps
-Orchestrator: land the branch and bundle it for the PC. The PC runs `node test/autoplay.mjs --lows` and compares the frames over 100 ms.
+Orchestrator: land round 2 and bundle it for the PC. The PC runs its pad test (70 failed on the first fix) and `node test/autoplay.mjs --lows`.
 
 ## Summary
 Leaving a tunnel by day with the headlights on put the scene into a light state no load had compiled, so every material in view got
@@ -73,6 +73,50 @@ The Mac cannot show the Direct3D time, so the proof is the count.
 
 The camp row set the fire and the gear directly, not through the camp card. The "before" drive is the 6 minutes only.
 
+### The lost button press (round 2)
+The first fix made the PC's pad test fail: a press on the menu half a second after it came up was never seen. The boot's own prewarm was the
+cause, not the load's sweep. It runs while the menu is already up, and the first fix gave it real work for the states it used to skip: 18 states
+of ~50 programs, each state issued in one frame and then drawn. "Issued" is not free: the next frame waits behind the translation.
+
+There is one sweep now (`_lampSweepStep`), and it is paced by what the driver still has to do:
+- At most 16 programs are out at the driver at once behind a loading screen, 1 on the menu and in play. A frame looks materials up for at most 16 ms or 2 ms.
+- The boot prewarm is gone. The menu is up at once; the sweep has a head start under it and is finished behind the load.
+- Nothing is drawn while a program is unready, so three's reads of the program log and link status never wait. Two things broke that before: the shadow
+  pass's own programs were first asked for in the draw (their key has no fog in it), and an unlit material was left on the program just issued.
+- The menu's world shows once its own lamp states are ready; the menu's truck stage stands until then.
+
+**A machine that needs longer than 15 s.** The 15 s were wall time, and at a sixth of the speed they ran out: the states not reached by then were left to
+play, where each could still freeze it. Now the 15 s only count while nothing moves (no chunk, no model, no program ready), with 120 s in all. If a load does
+give up, the stand-ins stay in the scene and the sweep goes on in play, one program at a time; a light state it has not reached can still freeze play once.
+
+The Mac's CPU throttle does not slow the GPU process, and the unfixed base passes the pad test at 6x on it: the PC's own pad test is the proof.
+
+| Mac, headless | Before (b57a8d8df) | After |
+|---|---|---|
+| Menu, first 3 s, 6x throttle: programs in one frame, gaps over 120 ms | 53, 10 | 4, 3 |
+| Menu, first 3 s, unthrottled: programs in one frame, waited for | 57, 26 | 4, 5 |
+| Load, unthrottled, two runs each: programs, waited for, start to live | 476 to 478, 92, 30.4 to 30.5 s | 289, 2, 30.5 to 30.9 s |
+
+### What the PC's runs 3 and 4 still built in play
+| What | Why the load missed it | Now |
+|---|---|---|
+| `Strap` on the tomato pallet, 126 ms | a job's cargo loads when the job is taken, and no loaded model had that kind of material (two-sided, vertex colors) | one stand-in per kind of material the .glbs hold (`MODEL_KINDS`, 10 kinds; gate `light-states` reads the .glbs) |
+| `bed-parcels`, 124 to 158 ms, at every small job again | each job made its own material and threw it away, its programs with it | one material, kept; the bed mat and the liner wear its program |
+| a `ShaderMaterial` in the second frame, 130 ms | the exposure meter's own scene | asked for at boot |
+| a `MeshPhongMaterial` in the scene, up to 233 ms | a terrain chunk wears one of three materials by its distance from the truck, so which are on the ground hangs on where the truck stands; the bore floor and the driveways have a fourth | all of them have a stand-in |
+
+All 188 models and every parcel, by day and by night, spawned in a live game: 161 programs built and 18 waited for without this, 0 and 0 with it. The drive
+(6 min of tutorial, 2 of free roam): 0 and 0. Free roam in a world whose nearest tunnel is 699 m from the spawn (seed 511), set down at that tunnel: 4 and 1 (the `MeshPhongMaterial`) before, 0 and 0 now.
+
+### The slow frames with 2 ms of main thread
+Not the game, and not the GPU: a timer task of 70 to 213 ms holds the main thread between two frames. It is the test driver's search for a flat campsite, 20 samples
+a turn (autoplay.mjs `chSleepIn`). Every cluster in runs 3, 4 and 5 ends in the driver's own teleport, 0 to 7 s after its last slow frame. No job was running in any of them.
+`--lows` books that time to the harness now, so those frames no longer count as the player's. Two spots more are the taillights: they cast no shadow, so
+they redraw no shadow map. Checked on the Mac at 6x: 41 of 41 long frames of such a search marked, 0 of 41 unbooked.
+
+Left over, one place in five runs (run 5, minute 26): parked with the map and the offers open, four frames of 122 to 189 ms of real work, `frame.postStream` 61 to 67 ms and
+`frame.physics` 53 to 60 ms (one: `frame.ribbon.sync` 55 ms), 10 s after a teleport, no program built. Not looked into; a performance ticket if it comes back.
+
 ### Why the counts are not fixed instead
 One fixed count (lights parked at intensity 0) would need the station light in the scene everywhere. That costs 3.1 to 4.1 % GPU per point light
 (FEAT-227, Mac) and DEC-300 rules it out. Keeping only the tails in, dark, by day was built and measured: about 5 % of a world draw
@@ -98,3 +142,4 @@ HUD is up when the frame ends.
 
 ## Log
 - 2026-12-24: fixed in 89c86ffd6; the stand-ins and the depth programs in 7bc403b63, f0e99af8a and fd9fd377c.
+- 2026-12-24: round 2, the paced sweep, the cargo's and the terrain's stand-ins, and the campsite search booked to the harness.

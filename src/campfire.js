@@ -28,8 +28,7 @@
 //
 // THE LIGHT IS A SHADER-PROGRAM VARIANT. three.js compiles the number of point lights into every lit
 // material's shader, so the first frame the fire light is visible would recompile terrain, props,
-// road and water mid-game. prewarm() compiles that variant at boot, the same way PERF-21's
-// prewarmLightPrograms does for the vehicle lamps. While no camp is up the light is visible=false,
+// road and water mid-game. The shader sweep (main.js _lampSweepStep) builds that variant behind a load. While no camp is up the light is visible=false,
 // which removes it from the light loop entirely — zero per-pixel cost when you are not camped.
 //
 // Render-only module: main.js hands it a pad position and a nightFactor, and nothing in the story
@@ -191,7 +190,7 @@ export class CampfireFx {
     this._s = new THREE.Vector3()
     this._smokeAt = new THREE.Vector3()
 
-    const live = getModel('campfire').then((rec) => {
+    getModel('campfire').then((rec) => {
       const inst = rec.template.clone(true)
       inst.updateMatrixWorld(true)
       inst.traverse((o) => {
@@ -215,14 +214,13 @@ export class CampfireFx {
     })
     // ASSET-90: the burnt-out model (ashes, no logs), swapped in by setDead. Same ring, seat and anchor as the
     // live one, so the rig position read above holds for both. Nothing in it glows, so its materials stay shared.
-    const dead = getModel('campfireDead').then((rec) => {
+    getModel('campfireDead').then((rec) => {
       const inst = rec.template.clone(true)
       inst.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
       inst.visible = this._dead
       this._deadModel = inst
       this.root.add(inst)
     })
-    this._ready = Promise.all([live, dead])
   }
 
   /**
@@ -352,20 +350,6 @@ export class CampfireFx {
     }
     this._embers.count = live
     this._embers.instanceMatrix.needsUpdate = true
-  }
-
-  /**
-   * Compile the fire-lit shader variant at boot (see header). Waits for the .glb so the coal material
-   * is compiled too; restores everything after. Best-effort — a failure just means one hitch later.
-   */
-  async prewarm (renderer, scene, camera) {
-    await this._ready
-    const rootVis = this.root.visible, lightVis = this.light.visible
-    this.root.visible = true
-    this.light.visible = true   // lit or not: the program variant must be compiled once
-    try { await renderer.compileAsync(scene, camera) } catch (_) { /* best-effort */ }
-    this.root.visible = rootVis
-    this.light.visible = lightVis
   }
 
   addGui (gui) {

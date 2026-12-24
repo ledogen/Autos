@@ -1243,6 +1243,15 @@ export class TerrainSystem {
         return true
     }
 
+    /** How many chunks of that ring are ready: moves while a load gets anywhere (main.js _loadProgress). */
+    ringReady() {
+        if (this._lastCcx === undefined) return 0
+        const r = this._ringRadius
+        let n = 0
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) n += this.isChunkReady(this._lastCcx + dx, this._lastCcz + dz)
+        return n
+    }
+
     /** PERF-33: deadline for `capMs` of work — capped by the shared frame budget when one is wired. */
     _deadline(capMs) {
         return this._budget ? this._budget.deadline(capMs) : performance.now() + capMs

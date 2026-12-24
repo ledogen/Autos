@@ -572,6 +572,9 @@ const PAGE = (seed) => String.raw`(async () => {
   }
   const chServiceOrWear = () => NP.flatDue(needState()) ? chFlat() : wornNow().length ? chWear() : chService()
   const chSleep = async () => { try { return await chSleepIn() } finally { if (document.getElementById('camp-icon')?.classList.contains('on') && !shown('camp-panel')) key('z', 'KeyZ') } }
+  // --lows: the search below runs 20 samples a timer turn, 100 to 150 ms on the PC, while the truck rolls. Its time is booked to the frame, so that frame is the harness's and
+  // not the player's (BUG-344: nearly every slow frame of the PC's free play was this search).
+  const booked = (o, k) => ({ [k]: (window.__lowsWrap ?? (f => f))(o[k].bind(o)) })
   const chSleepIn = async () => {   // the truck's own card, 9 m off the ribbon (the cab needs the truck's center off it): Z, the brake, sleep in the truck
     const nr = road().queryNearest(vs.position.x, vs.position.z, 600)
     if (!nr?.point) return 'no road to pull off'
@@ -580,7 +583,7 @@ const PAGE = (seed) => String.raw`(async () => {
     // FEAT-400 fix 6: a flat camp within 600 m of the road (run 5b fix 5: 250 m never found one in three nights) is the better bed (the card: "campsites provide more rest than your truck"), the
     // truck's shoulder is the fallback. The site is graded as the camp's own prompt grades it (camp.js evaluate), as the tutorial's hunt does.
     let site = null
-    { const C = window.__campSys(), R = road(), p = vs.position
+    { const C = booked(window.__campSys(), 'evaluate'), R = booked(road(), 'queryNearest'), p = vs.position
       let ns = 0, best = -1, found = 0   // run 5g fix 10: the best vibe of the first 6 flat sites, not the first one (camps at 24, 8 and 31 %)
       for (let r = 0; r <= 600 && found < 6; r += 12) for (let a = 0; a < 6.28 && found < 6; a += r ? 12 / r : 7) {
         if (++ns % 20 === 0) await wait(16)   // run 5d fix 5: ~8000 samples in one go froze a frame 3.65 s; every 20 a timer turn lets the page draw
@@ -1351,7 +1354,7 @@ const PT_PAGE = () => String.raw`(async () => {
     const h = Math.atan2(r.x - k.x, r.z - k.z); await tp(k.x + 3 * Math.sin(h), k.z + 3 * Math.cos(h), h); return true
   }
   pt.toCampsite = async () => {   // a flat site in the camping area, graded as the camp's own prompt grades it (camp.js evaluate)
-    const C = window.__campSys(), R = window.__roadSys(), d = window.__tutorial?.()?.camp ?? window.__vs.position
+    const book = window.__lowsWrap ?? (f => f), C0 = window.__campSys(), R0 = window.__roadSys(), C = { evaluate: book(C0.evaluate.bind(C0)) }, R = { queryNearest: book(R0.queryNearest.bind(R0)) }, d = window.__tutorial?.()?.camp ?? window.__vs.position
     const seen = new Set(), sites = []; let ns = 0   // lane H4: every flat site within 300 m, the best vibe first (the first that passed scored 26 % twice)
     for (let r = 0; r <= 300; r += 12) for (let a = 0; a < 6.28; a += r ? 12 / r : 7) {
       if (++ns % 20 === 0) await wait(0)

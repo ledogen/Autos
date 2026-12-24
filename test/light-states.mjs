@@ -36,5 +36,31 @@ check('the lamps go in and out as pairs', vm.includes('p[0].visible = p[1].visib
 check('the warmed point counts are stand-in lights (the campfire hangs in a hidden group)', /warmPoints\.forEach\(\(p, k\) => \{ p\.visible = k < n \}\)/.test(vm))
 check('a load holds its screen until the shaders are built', /isGroundReady: .*_shadersWarm\(\)/.test(main))
 
+// The bound: a frame that issued a whole state (~50 programs) lost a button press on the PC's menu. What a frame may add is what the driver has room for.
+const cap = n => +main.match(new RegExp(`${n} = \\{ flying: (\\d+)`))?.[1]
+check('the sweep keeps at most 16 programs at the driver behind a loading screen, 1 on the menu and in play', cap('SWEEP_LOAD') <= 16 && cap('SWEEP_PLAY') === 1, `${cap('SWEEP_LOAD')}, ${cap('SWEEP_PLAY')}`)
+check('...and every program it issues counts against that', main.includes('flying < most && _sweepIssue(_lampSweepI, pts, most - flying, ms)') && main.includes('progs.length - n0 < most') && !/compileAsync|renderer\.compile\(/.test(files.filter(f => !['vehicle-model.js', 'exposure.js'].includes(f))   /* the meter's own one program, at boot */
+  .map(src).join('').replace(/\/\/.*/g, '')))
+check('...and a state is drawn only when none is still at the driver', /else if \(!flying && /.test(main))
+check('a load asks for the first stream, bore and driveway too, and for all three faces of a terrain chunk', ['waterRenderer?.material', 'waterRenderer?.bedMaterial', 'terrainSystem?.boreFloorMaterial', 'terrainBake?.chunkMaterials()'].every(m => main.slice(main.indexOf('function _standIns')).split('scene.add(_standInGroup')[0].includes(m)))
+
+// Every kind of material in the shipped .glbs has a stand-in at the load, so a job's cargo, which loads in play, builds no shader there.
+const { MODEL_KINDS, kindMaterials } = await import('../src/model-service.js')
+const { PROP_MODELS } = await import('../data/prop-models.js')
+const missing = new Set()
+for (const url of new Set(Object.values(PROP_MODELS).map(m => m.url))) {
+  const b = readFileSync(new URL('../' + url, import.meta.url)), g = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)))
+  for (const p of (g.meshes ?? []).flatMap(m => m.primitives)) {
+    const m = g.materials?.[p.material] ?? {}, pbr = m.pbrMetallicRoughness ?? {}, col = p.attributes.COLOR_0
+    const kind = (m.doubleSided ? '2' : '') + (m.alphaMode === 'BLEND' ? 'b' : '') + (pbr.baseColorTexture ? 'm' : '') + (col !== undefined ? 'c' : '')
+    const odd = [m.alphaMode === 'MASK' && 'cut-out', m.normalTexture && 'normal map', pbr.metallicRoughnessTexture && 'roughness map', m.emissiveTexture && 'emissive map',
+      p.attributes.NORMAL === undefined && 'no normals', p.attributes.TANGENT !== undefined && 'tangents', col !== undefined && g.accessors[col].type !== 'VEC3' && 'vertex alpha',
+      ...Object.keys(m.extensions ?? {})].filter(Boolean)
+    if (odd.length || !MODEL_KINDS.includes(kind)) missing.add(`${url}: ${m.name} is "${kind}" ${odd}`)
+  }
+}
+check(`every material of the shipped models is one of the ${MODEL_KINDS.length} kinds a load builds`, !missing.size, [...missing].slice(0, 5).join('; '))
+check('...and the load stands in for them and for the parcels in the bed', kindMaterials().length === MODEL_KINDS.length && /_bootWarm = new[^}]*\.\.\.kindMaterials\(\), parcelMat\]/.test(main))
+
 if (fails) { console.log(`\nlight-states: ${fails} FAIL`); process.exit(1) }
 console.log('\nlight-states: all ok')

@@ -132,6 +132,29 @@ function _fallbackTemplate () {
   return group
 }
 
+function _finish (m) {
+  if (m.side === THREE.DoubleSide) m.shadowSide = THREE.BackSide
+  if (!m.transparent && !m.alphaTest) m.alphaToCoverage = true   // the built-edge dissolve (sky.js)
+  return m
+}
+
+/**
+ * BUG-344: every KIND of material the shipped .glbs hold (two-sided, see-through, textured, vertex-colored). A kind is what a shader
+ * program is keyed on, so one stand-in of each (main.js _standIns) builds the shaders of a model that loads in the middle of a
+ * run, a job's cargo above all, behind the loading screen. Gate light-states reads the .glbs against this list.
+ */
+export const MODEL_KINDS = ['', '2', 'c', '2c', 'm', '2m', 'mc', 'b', '2b', 'bc']   // 2 sides, b(lend), m(ap), c(olors)
+let _kindMats = null   // kept: a program lives as long as a material that uses it
+export function kindMaterials () {
+  if (_kindMats) return _kindMats
+  const map = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+  map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true
+  return (_kindMats = MODEL_KINDS.map(k => _finish(new THREE.MeshStandardMaterial({
+    side: k.includes('2') ? THREE.DoubleSide : THREE.FrontSide, transparent: k.includes('b'), depthWrite: !k.includes('b'),
+    map: k.includes('m') ? map : null, vertexColors: k.includes('c'),
+  }))))
+}
+
 export const loadedModels = () => [..._loaded.values()]   // the records loaded so far (BUG-344: main.js warms their shaders)
 export const modelsPending = () => _loaded.size < _records.size
 
@@ -160,10 +183,7 @@ export function getModel (key) {
       // is unchanged. Set before buildPalette so variant clones inherit it.
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return
-        for (const m of [].concat(o.material)) {
-          if (m.side === THREE.DoubleSide) m.shadowSide = THREE.BackSide
-          if (!m.transparent && !m.alphaTest) m.alphaToCoverage = true   // the built-edge dissolve (sky.js)
-        }
+        for (const m of [].concat(o.material)) _finish(m)
       })
       resolve({
         key, spec, template: gltf.scene, collision: spec.collision ?? null, failed: false,
