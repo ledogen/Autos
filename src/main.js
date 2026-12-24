@@ -179,7 +179,7 @@ import { installShadowEdgeFade, installNearShadowCoupling } from './shadow-fade.
 import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuning folder (self-contained)
 import { lampsOn, homeLamps, shopLamps, setGlow, PORCH, porchOn, addPorchLamp } from './poi-night.js'   // FEAT-214: POI night lights; DEC-844: mom's porch
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
-import { loadedModels, spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
+import { loadedModels, modelsPending, spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
 import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf, restoodInside, TRUCK_TOP_M } from './landing.js'   // BUG-286: put-downs land clear
 import { siteTargets, siteStops, sitePar, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
@@ -12924,7 +12924,10 @@ function loop (t) {
 let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATE_COUNT issue, the next as many draw; -1 = done
 /** Behind a loading screen: starts the sweep, then true once it is through. */
 function _shadersWarm () {
-  if (!_loadSweep) { _loadSweep = true; _lampSweepI = 0; _standIns(true) }
+  if (!_loadSweep) {
+    if (modelsPending()) return false   // the roadside models asked for while the world was placed
+    _loadSweep = true; _lampSweepI = 0; _standIns(true)
+  }
   return _lampSweepI < 0
 }
 /**
