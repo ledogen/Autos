@@ -591,6 +591,19 @@ if (skyGlare.w > 0.5) {
   #else
   #define NO_EDGE_K
   #endif
+  #ifdef BORE_OPEN
+  // FEAT-425 (owner, 12-24: "filled in dark so that you don't see the bright sky behind the center of the dark tunnel"):
+  // deep in a tube nothing dissolves onto the sky. It stays solid and goes black over the same band, and the black plug
+  // across the tube (road-mesh.js, BORE_CAP) comes in over it, so past the built edge the bore is simply dark.
+  float boreIn = 1.0 - BORE_OPEN;
+  float boreDark = skyEdge.y > skyEdge.x ? smoothstep(skyEdge.x, skyEdge.y, length(fogW.xz)) : 0.0;
+  #ifndef NO_EDGE_K
+  edgeK = max(edgeK, boreIn);
+  #ifdef BORE_CAP
+  if (BORE_CAP) edgeK = boreDark;
+  #endif
+  #endif
+  #endif
   #ifndef NO_EDGE_K
   // HOW IT DISSOLVES (polish P1): through alpha, so it reads as translucent, not as a dot screen. A transparent material
   // blends; an opaque one with alphaToCoverage hands alpha to the MSAA (the hardware keeps that share of the pixel's 4
@@ -611,6 +624,10 @@ if (skyGlare.w > 0.5) {
   // τ = d·(near + (far − near)·u^p / (p + 1)); opacity max·(1 − e^−τ). fogDensity is only the on/off (Disable fog).
   float fogD = length(vFogView), fogTau = fogD * (skyFogCurve.x + (skyFogCurve.y - skyFogCurve.x) * pow(fogD / skyFogCurve.w, skyFogCurve.z) / (skyFogCurve.z + 1.0));
   fogFactor = fogDensity > 0.0 ? max(skyFogTint.w * (1.0 - exp(-fogTau)), smoothstep(skyFog.x, skyFog.y, length(fogW.xz))) : 0.0;
+  #endif
+  #ifdef BORE_OPEN
+  fogFactor *= BORE_OPEN;   // no daylit air deep in a tube
+  gl_FragColor.rgb *= 1.0 - boreIn * boreDark;
   #endif
   // Under one 8-bit step of fog (the near field: < ~30 m on Normal, DEC-759) skips the sky lookup — most of the screen.
   if (fogFactor > 0.004) gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(textureCube(skyFogCube, fogW).rgb, 1.0)).rgb, fogFactor);

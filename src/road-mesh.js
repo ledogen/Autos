@@ -183,7 +183,14 @@ export function boreMaterials () {
         side: THREE.DoubleSide, vertexColors: true,
     })
     // BUG-259: the arch's vertex color IS the bore shade (the foot's apron tint reads it 20 % low, so darker)
-    lining.onBeforeCompile = (sh) => { sh.fragmentShader = gateSunInBore(sh.fragmentShader, 'vColor.r') }
+    // FEAT-425: color 0 is the plug (buildTunnelTube's cap), drawn only in the built edge's last 64 m (sky.js BORE_CAP). A plug
+    // nearer than that is dropped whole in the vertex shader, so it costs no fill; every fragment of a triangle that straddles
+    // the 20 m margin still lies inside the band's start (the plug is 8 m in radius), where the fragment shader discards it.
+    lining.onBeforeCompile = (sh) => {
+        sh.fragmentShader = '#define BORE_CAP ( vColor.r < 0.01 )\n' + gateSunInBore(sh.fragmentShader, 'vColor.r')
+        sh.vertexShader = 'uniform vec2 skyEdge;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n' +
+            '\tif (color.r < 0.01 && length((mvPosition.xyz * mat3(viewMatrix)).xz) < skyEdge.x - 20.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);')
+    }
     lining.customProgramCacheKey = () => 'bug259-bore-lining'
     // Portal ring: procedural running-bond masonry (stone blocks + recessed mortar joints).
     const tex = makeMasonryTextures(7130)
@@ -1134,7 +1141,7 @@ export class RoadMeshSystem {
                         const t = this.buildTunnelTube(runKey, a, b, sp, this._params)
                         // BUG-112: the lining shades the bore — no sun on the deck or the truck inside it; the
                         // floor wears the terrain's own material (the lining's when none was handed, headless).
-                        if (t) { addTMesh(t.tube, this._getTunnelMaterial(), true); addTMesh(t.floor, this._boreFloorMaterial ?? this._getTunnelMaterial()) }
+                        if (t) { addTMesh(t.tube, this._getTunnelMaterial(), true); addTMesh(t.floor, this._boreFloorMaterial ?? this._getTunnelMaterial()); addTMesh(t.cap, this._getTunnelMaterial()) }
                     }
                     if (sp.s0 >= sLo && sp.s0 < sHi) addTMesh(this.buildPortalRing(runKey, sp.s0, -1, this._params), this._getPortalMaterial())
                     if (sp.s1 >= sLo && (sp.s1 < sHi || lastSlice)) addTMesh(this.buildPortalRing(runKey, sp.s1, +1, this._params), this._getPortalMaterial())
@@ -1300,7 +1307,7 @@ export class RoadMeshSystem {
      * cut bench gets there (terrainCutoutColor, aSurf rock + engineered), so the shoulder's gravel outside the mouth
      * runs on into the bore; it darkens by the same ramp (vertex color × boreShade).
      *
-     * @returns {{tube: THREE.BufferGeometry|null, floor: THREE.BufferGeometry|null}|null}
+     * @returns {{tube: THREE.BufferGeometry|null, floor: THREE.BufferGeometry|null, cap: THREE.BufferGeometry|null}|null}
      */
     buildTunnelTube(runKey, sA, sB, span, params) {
         const road = this._road
@@ -1540,7 +1547,24 @@ export class RoadMeshSystem {
             floor.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4))
             floor.computeVertexNormals()
         }
-        return { tube, floor }
+        // FEAT-425: a black plug across the tube at each end that is not a mouth (a slice boundary, a node underground). The
+        // lining's material draws it only past the band where content dissolves (boreMaterials above), so the bore ends in the
+        // dark wherever the built tiles stop, and never shows the sky through the undrawn inside of the hill.
+        // NO INDEX, on purpose: RoadPhysics colliders are built from indexed geometry only, and this must never stop a truck.
+        const cpos = []
+        for (const [plug, r] of [[!extA || lipA === R, 0], [!extB || lipB === R, rings - 1]]) {
+            if (!plug) continue
+            const at = (k) => { const i = (r * vpr + k) * 3; return [pos[i], pos[i + 1], pos[i + 2]] }
+            for (let k = 1; k < vpr - 2; k++) cpos.push(...at(0), ...at(k), ...at(k + 1))
+        }
+        let cap = null
+        if (cpos.length) {
+            cap = new THREE.BufferGeometry()
+            cap.setAttribute('position', new THREE.Float32BufferAttribute(cpos, 3))
+            cap.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cpos.length), 3))
+            cap.computeVertexNormals()
+        }
+        return { tube, floor, cap }
     }
 
     /**
