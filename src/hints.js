@@ -92,8 +92,9 @@ export function initHints (el, enabled) {
   globalThis.window?.addEventListener('resize', again)
   // FEAT-400: 'due' fires at the accept, a beat before the job block is on screen: with no box to stand by it took the bottom-left
   // corner, and the block then came up under it. The block changing size (shown, details open or shut) places it again.
-  const jb = globalThis.ResizeObserver && document.getElementById('job-block')
-  if (jb) new ResizeObserver(again).observe(jb)
+  if (!globalThis.ResizeObserver) return
+  const ro = new ResizeObserver(again)
+  for (const id of ['job-block', 'camp-panel']) ro.observe(document.getElementById(id))
 }
 
 /** Count a run (called when a story run starts): the clock the "comes back once" rule runs on. */
