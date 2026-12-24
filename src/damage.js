@@ -175,7 +175,9 @@ export const DAMAGE_PARAMS = {
   // The 0% anchor is untouched — a bald tire is still a bald tire, it just takes longer to get there.
   tireMuExp:         4,
   tireMuAtZero:      0.55,   // paved:  μ multiplier at 0% condition
-  tireMuAtZeroDirt:  0.35,   // dirt:   worse, per the ratified rule (loose surface, no tread bite)
+  // Gravel and dirt roads (DEC-880): the stones shear against each other under the patch, so tread counts for less than on
+  // pavement. 0.65 × their grip 0.85 = 0.55: a bald tire has the same μ there as on new asphalt, and never more at any wear.
+  tireMuAtZeroLoose: 0.65,
 
   // ── Wear rates (insult per unit → condition) ────────────────────────────────────────────────────
   // Each `dur*` is a DURABILITY in the integrated units of that track's signal. Condition falls by
@@ -993,10 +995,10 @@ export class DamageModel {
 
   // ── Effect multipliers (what the physics stack reads) ───────────────────────────────────────────
 
-  /** Per-tire friction multiplier. `dirt` selects the harsher loose-surface falloff. */
-  tireMuScale (wheelIndex, dirt = false) {
+  /** Per-tire friction multiplier. `loose`: on a gravel or dirt road, where wear costs less. */
+  tireMuScale (wheelIndex, loose = false) {
     const id = TIRE_IDS[wheelIndex]
-    const atZero = dirt ? DAMAGE_PARAMS.tireMuAtZeroDirt : DAMAGE_PARAMS.tireMuAtZero
+    const atZero = loose ? DAMAGE_PARAMS.tireMuAtZeroLoose : DAMAGE_PARAMS.tireMuAtZero
     const c = this.get(id)
     const shaped = 1 - Math.pow(1 - Math.max(0, Math.min(1, c)), DAMAGE_PARAMS.tireMuExp)
     const worn = atZero + (1 - atZero) * shaped
@@ -1424,6 +1426,8 @@ export class DamageModel {
     const mu = params._tireMuScale || (params._tireMuScale = [1, 1, 1, 1])
     // × the fitted tire's grip against the stock one (src/parts.js publishes params._tireGrip per corner).
     for (let i = 0; i < 4; i++) mu[i] = this.collapsed(i) ? DAMAGE_PARAMS.wheelCollapseMu : this.tireMuScale(i) * (params._tireGrip?.[i] ?? 1)
+    const lw = params._tireLooseWear || (params._tireLooseWear = [1, 1, 1, 1])   // DEC-880: loose road over pavement (tire.js surfaceGrip)
+    for (let i = 0; i < 4; i++) lw[i] = this.collapsed(i) ? 1 : this.tireMuScale(i, true) / this.tireMuScale(i)
     params._brakeScaleFront  = this.brakeScale(false)
     params._brakeScaleRear   = this.brakeScale(true)
     params._springScaleFront = this.springScale(false)
