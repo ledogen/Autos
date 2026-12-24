@@ -19,16 +19,18 @@ export const PAVED_POIS = ['foodVendor', 'momsHouse', 'larrysHouse', 'gasStation
 const LOOSE_TIRE = { pacejkaB: 7.1, pacejkaC: 1.0901, pacejkaE: -0.95084, pacejkaD: 1.0312, tireBreakawaySlip: 0.27 }
 
 /**
- * grip   × the tire's friction (frictionCoeff 0.8): dry figures. New asphalt is exactly 1.
+ * grip   × the tire's friction (frictionCoeff 0.8): dry figures. New asphalt is exactly 1. Gravel is never under dirt (DEC-880,
+ *        owner 2026-12-24; it was 0.75): μ 0.67 on a Standard tire, 0.61 on an Old one. Measured roads: 0.5-0.65 loose, 0.6-0.7 packed.
  * roll   × rollingResistanceCoeff (0.015): gravel about 0.025, dirt about 0.035.
  * loose  the tire's own loose-ground share applies too (data/parts.js `looseGrip`).
+ * tire   a loose road's own curve; a worn tire also loses less there (damage.js tireMuAtZeroLoose).
  * kind   what the road shader draws: 0 asphalt, 1 gravel, 2 dirt (road-mesh.js aMark).
  */
 export const SURFACES = {
     new:    { id: 'new',    kind: 0, grip: 1,    roll: 1 },
     aged:   { id: 'aged',   kind: 0, grip: 0.97, roll: 1 },
     old:    { id: 'old',    kind: 0, grip: 0.92, roll: 1 },
-    gravel: { id: 'gravel', kind: 1, grip: 0.75, roll: 0.025 / 0.015, loose: true, tire: LOOSE_TIRE },
+    gravel: { id: 'gravel', kind: 1, grip: 0.85, roll: 0.025 / 0.015, loose: true, tire: LOOSE_TIRE },
     dirt:   { id: 'dirt',   kind: 2, grip: 0.85, roll: 0.035 / 0.015, loose: true, tire: LOOSE_TIRE },
     // Off the road: only the tire's loose-ground share. Its own grip, curve and rolling stay asphalt's, as they always were.
     ground: { id: 'ground', kind: 0, grip: 1,    roll: 1, loose: true },

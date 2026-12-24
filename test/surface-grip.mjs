@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { stepPhysics } from '../src/physics.js'
 import { computeStaticEquilibrium } from '../src/suspension.js'
 import { computeTireForces, optimalSlipAngle, surfaceGrip, tireOn } from '../src/tire.js'
+import { DamageModel } from '../src/damage.js'
 import { computePar } from '../src/par.js'
 import { createAutopilot, makeRoute } from '../src/autopilot.js'
 import { RANGER_PARAMS as R } from '../data/ranger.js'
@@ -29,16 +30,24 @@ const top = force(null, 0.9)
 console.log('  slip angle  asphalt  gravel (÷ new asphalt\'s peak)   each ÷ its own peak')
 for (const a of [2, 4, 6, 8, 10, 14, 18, 24, 34, 45]) {
   const f = force(null, a / deg) / top, g = force(S.gravel, a / deg) / top
-  console.log(`  ${String(a).padStart(6)}°     ${f.toFixed(3)}    ${g.toFixed(3)}                         ${f.toFixed(2)}  ${(g / 0.75).toFixed(2)}`)
+  console.log(`  ${String(a).padStart(6)}°     ${f.toFixed(3)}    ${g.toFixed(3)}                         ${f.toFixed(2)}  ${(g / S.gravel.grip).toFixed(2)}`)
 }
-for (const [k, want] of [['new', 1], ['aged', 0.97], ['old', 0.92], ['gravel', 0.75], ['dirt', 0.85]]) check(`peak force on ${k} is ${want} of new asphalt's`, near(force(S[k], 0.9) / top, want, 0.002), (force(S[k], 0.9) / top).toFixed(4))
+for (const [k, want] of [['new', 1], ['aged', 0.97], ['old', 0.92], ['gravel', 0.85], ['dirt', 0.85]]) check(`peak force on ${k} is ${want} of new asphalt's`, near(force(S[k], 0.9) / top, want, 0.002), (force(S[k], 0.9) / top).toFixed(4))
 check('asphalt and no surface keep the vehicle\'s own curve', tireOn(R, null) === R && tireOn(R, S.old) === R)
 check('the loose peak is further out', optimalSlipAngle(tireOn(R, S.gravel)) > optimalSlipAngle(R) + 2 / deg, `${optimalSlipAngle(tireOn(R, S.gravel)) * deg} ${optimalSlipAngle(R) * deg}`)
 // A tire's params as src/parts.js publishes them on all four corners.
 const on = (id) => ({ ...R, _tireLooseGrip: Array(4).fill(PARTS[id].looseGrip / PARTS[id].grip), _tireMuScale: Array(4).fill(PARTS[id].grip) })
 const OLD = 'tireOld', STD = 'tireStandard', SPORT = 'tireSport', AT = 'tireOffroad'
 const eff = (id, surf) => PARTS[id].grip * surfaceGrip(on(id), 0, surf)
-for (const [id, l] of [[OLD, 0.9], [STD, 0.98], [SPORT, 0.9], [AT, 1.15]]) check(`${id}: ${l} on loose ground, ${PARTS[id].grip} on asphalt`, near(eff(id, S.gravel), 0.75 * l, 1e-9) && near(eff(id, S.ground), l, 1e-9) && near(eff(id, S.new), PARTS[id].grip, 1e-9))
+for (const [id, l] of [[OLD, 0.9], [STD, 0.98], [SPORT, 0.9], [AT, 1.15]]) check(`${id}: ${l} on loose ground, ${PARTS[id].grip} on asphalt`, near(eff(id, S.gravel), 0.85 * l, 1e-9) && near(eff(id, S.ground), l, 1e-9) && near(eff(id, S.new), PARTS[id].grip, 1e-9))
+// DEC-880: worn tires, through the damage model's own publish.
+for (const id of [OLD, STD, SPORT]) {
+  const mu = (c, k) => { const P = { ...on(id), _tireGrip: Array(4).fill(PARTS[id].grip) }, d = new DamageModel(); d.set('tireFL', c); d.publish(P); return 0.8 * P._tireMuScale[0] * surfaceGrip(P, 0, S[k]) }
+  const cs = Array.from({ length: 21 }, (_, i) => i / 20)
+  check(`${id}: gravel is never under dirt nor over new asphalt, new to bald`, cs.every(c => mu(c, 'gravel') >= mu(c, 'dirt') && mu(c, 'gravel') <= mu(c, 'new') * 1.006))
+  check(`${id}: bald on gravel ${mu(0, 'gravel').toFixed(3)}, at 10 % ${mu(0.1, 'gravel').toFixed(3)}: still a loose road, not ice`, mu(0, 'gravel') > 0.39 && mu(0.1, 'gravel') > 0.46)
+  check(`${id}: pavement and off the road wear as they did`, near(mu(0, 'new'), 0.55 * mu(1, 'new'), 1e-9) && near(mu(0, 'ground'), 0.55 * mu(1, 'ground'), 1e-9))
+}
 
 // 2. the truck, up a slope of `g` (forward is −z). Wheels only: the chassis has no ground under it.
 async function ride (surface, { g = 0, v0 = 0, T = 8, thr = 0, brk = 0, P: over = R, until = () => false } = {}) {
@@ -67,9 +76,9 @@ async function ride (surface, { g = 0, v0 = 0, T = 8, thr = 0, brk = 0, P: over 
   const stop = async (surf, P) => (await ride(surf, { v0: 20, T: 12, brk: 1, P, until: (v) => v.velocity.z > -0.3 })).m
   const asph = await stop(S.new, on(STD)), grav = await stop(S.gravel, on(STD)), gAT = await stop(S.gravel, on(AT))
   console.log(`  72 km/h to rest: new asphalt ${asph.toFixed(1)} m, gravel ${grav.toFixed(1)} m (Standard), ${gAT.toFixed(1)} m (All-terrain)`)
-  // On gravel all four slide: μ 0.8 × 0.75 × 0.98 = 0.588 plus 0.025 rolling and a little drag. On asphalt the rear brakes stop short of the grip.
+  // Gravel holds μ 0.8 × 0.85 × 0.98 = 0.666 plus 0.025 rolling and a little drag; the rear brakes stop just short of that, and further short on asphalt.
   const dg = 20 * 20 / 2 / grav / 9.81
-  check(`a full stop on gravel pulls its μ (${dg.toFixed(3)} g for 0.588 + 0.025)`, near(dg, 0.613, 0.02) && grav > 1.15 * asph)
+  check(`a full stop on gravel pulls its μ (${dg.toFixed(3)} g for 0.666 + 0.025)`, dg > 0.65 && dg < 0.7 && grav > 1.05 * asph)
   check('All-terrain tires shorten it by about 0.98 / 1.15', near(gAT / grav, 0.98 / 1.15, 0.06), (gAT / grav).toFixed(3))
   const coast = async (surf) => { const r = await ride(surf, { v0: 8, T: 3 }); return (8 - r.v) / r.t / 9.81 }
   const c0 = await coast(S.new), cg = await coast(S.gravel), cd = await coast(S.dirt)
@@ -85,7 +94,7 @@ async function ride (surface, { g = 0, v0 = 0, T = 8, thr = 0, brk = 0, P: over 
   const road = (L, surface) => ({ centerline: { length: L, curvatureAt: () => 1 / 40, tangentAt: () => ({ x: 1, z: 0 }), surface }, gradeAt: () => 0, s0: 0, s1: L })
   const T = (s) => computePar([road(1200, s)]).time, t0 = T(), tg = T(S.gravel), td = T(S.dirt)
   console.log(`  par, 1.2 km at R 40 m: asphalt ${t0.toFixed(1)} s, dirt ${td.toFixed(1)} s, gravel ${tg.toFixed(1)} s`)
-  check('a bend\'s par grows as 1 / √grip', near(tg / t0, 1 / Math.sqrt(0.75), 0.02) && near(td / t0, 1 / Math.sqrt(0.85), 0.02), `${(tg / t0).toFixed(3)} ${(td / t0).toFixed(3)}`)
+  check('a bend\'s par grows as 1 / √grip', near(tg / t0, 1 / Math.sqrt(0.85), 0.02) && near(td / t0, 1 / Math.sqrt(0.85), 0.02), `${(tg / t0).toFixed(3)} ${(td / t0).toFixed(3)}`)
   const mid = (s) => computePar([road(400), road(400, s), road(400)]).time
   check('a third of it gravel costs about a third of that', near((mid(S.gravel) - mid()) / (tg - t0), 1 / 3, 0.06), ((mid(S.gravel) - mid()) / (tg - t0)).toFixed(3))
 }
@@ -109,6 +118,6 @@ async function ride (surface, { g = 0, v0 = 0, T = 8, thr = 0, brk = 0, P: over 
     return sum / n
   }
   const v0 = lap(null), vg = lap(S.gravel)
-  check(`the bot rounds a 60 m bend at ${(vg * 3.6).toFixed(0)} km/h on gravel, ${(v0 * 3.6).toFixed(0)} on asphalt (√0.75 = 0.87)`, near(vg / v0, Math.sqrt(0.75), 0.05), (vg / v0).toFixed(3))
+  check(`the bot rounds a 60 m bend at ${(vg * 3.6).toFixed(0)} km/h on gravel, ${(v0 * 3.6).toFixed(0)} on asphalt (√0.85 = 0.92)`, near(vg / v0, Math.sqrt(0.85), 0.05), (vg / v0).toFixed(3))
 }
 done()
