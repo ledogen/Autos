@@ -55,5 +55,10 @@ check(_upgradeRows((a, b, c) => `[${a}|${b}|${c}]`) === '[truck|stock|true]', 'u
   check((main.match(/_payRows\(\{ base: r\.base, tip: r\.tip, total: r\.payout,/g) ?? []).length === 2 && main.includes('_totalLine(total + (spot ?? 0))'), 'both result cards hand the total line settle\'s payout')
 }
 
+// FEAT-424 (DEC-851): the ACCEPTED stamp is a child of the job card and drawn only with a job on it, the map closed; no fallback spot.
+{ const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), panel = page.slice(page.indexOf('<div id="jb-panel">'), page.indexOf('<div id="job-stack">'))
+  check(panel.includes('id="accept-stamp"') && page.split('id="accept-stamp"').length === 2 && page.includes('#accept-stamp { display: none; position: absolute;')
+    && page.includes('\n    body:not(.map-open) #job-block.has-job #accept-stamp.on { display: block;'), 'the ACCEPTED stamp is on the job card and never on screen without it') }
+
 if (fails.length) { console.error(`\n${fails.length} FAILED`); process.exit(1) }
 console.log('\njob-card: all checks passed')

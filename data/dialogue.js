@@ -123,6 +123,10 @@ export const LARRY_PACK = [
         + `Then close the map: <span class="dlg-key">M</span>.` },
 ]
 
+/** FEAT-424 (DEC-854): the map shut before he was through (main.js _lessonShut): the lesson goes on from the same card once it is
+ *  open again. [DEFAULT] words. */
+export const MAP_AGAIN = { speaker: 'Uncle Larry', until: 'map', allow: [], text: `Hold on, sport, I wasn't done. Open your map back up: <span class="dlg-key">M</span>.` }
+
 /**
  * The tutorial's cards: each plays once, the first time the player meets the thing, and only while the tutorial is on
  * (DEC-442: no tip after it). They play once no other card is up and hold the sim while they are (main.js _tut).
@@ -168,10 +172,11 @@ export const TUT = {
     // the flat corner (DEC-422's route out through Esc and the inventory is gone). The first sentence is the old card's; the
     // second is [DEFAULT] words (the owner's to change).
     'tut-damage': [
-        { speaker: 'Mom', until: 'spare', allow: ['damage screen', '#camp-panel', '.ds-row', '.ds-part', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking'],
-            hi: ['#dmg-screen .ds-row[data-track="tire{tire}"]', '#dmg-screen .ds-part[data-track="tire{tire}"]', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking .ds-pbtn[data-track="tire{tire}"]'],
+        { speaker: 'Mom', until: 'spare', allow: ['damage screen', '#camp-panel', '.ds-row', '.ds-part', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking',
+            'inventory', '.inv-slot[data-id="spareTire"]', '#inv-screen:has(.inv-slot.sel[data-id="spareTire"]) [data-act="use"]'],   // FEAT-424: the way he went works too
+            hi: ['#dmg-screen .ds-row[data-track="tire{tire}"]', '#dmg-screen .ds-part[data-track="tire{tire}"]', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking .ds-pbtn[data-track="tire{tire}"]', '.inv-slot[data-id="spareTire"]', '#inv-screen:has(.inv-slot.sel[data-id="spareTire"]) [data-act="use"]'],
             text: `That's your truck, part by part: green is fine, red is trouble. Your {corner} tire was worn past half, and a worn tire pops a lot easier. `
-            + `Put your spare on right here: <span class="dlg-key">Fit the spare</span>, then the {corner}.` },
+            + `Your spare goes on from this screen: <span class="dlg-key">Fit the spare</span>, up top, then the {corner}. It's in your inventory too.` },
     ],
     'tut-spareflat': [{ speaker: 'Mom', until: 'recovery', allow: ['recovery', '#camp-panel'], hi: ['#hud-b-hint', '#recovery-icon'], text: `The spare's flat too? Of course it is. Call a tow, it's on me: `
         + `<span class="kc-kb"><span class="dlg-key">X</span> is the tow truck</span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick Tow truck</span>.` }],
@@ -190,17 +195,17 @@ export const TUT = {
                 '#svc-screen:not(:has([data-act="checkout"])) .sv-line[data-id="{tire}"].on + .sv-kids > .sv-line[data-id="tire"]:not(.on)',
                 '#svc-screen:not(:has([data-act="checkout"])) [data-act="patch"][data-track="tire{tire}"]',
                 '#svc-screen [data-act="checkout"]'],
-            text: `The shop fixes what you broke, and every repair has a price. This one's on me, honey. Patch that {corner} tire: <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span> and <span class="dlg-key">Enter</span></span>`
-            + `<span class="kc-pad">the <span class="dlg-key">D-pad</span> and <span class="dlg-key">A</span></span> down the list, then check out at the counter.` },
+            text: `The shop fixes what you broke, and every repair has a price. This one's on me, honey. Patch that {corner} tire: `
+            + `open <span class="dlg-key">Tires, Wheels, Brakes and Suspension</span>, then <span class="dlg-key">Tires and Wheels</span>, the {corner}, its <span class="dlg-key">Tire</span>, and <span class="dlg-key">patch</span>. `
+            + `The next one to press is always ringed. Then check out.` },
         { speaker: 'Mom', until: 'svcshop', allow: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="tab"]'], hi: ['#svc-screen [data-act="shop"]', '#svc-screen [data-act="tab"][data-tab="shop"]'],
             text: `A patch won't last forever. The shop has tire plugs, and even new tires. `
             + `<span class="kc-kb"><span class="dlg-key">E</span></span><span class="kc-pad"><span class="dlg-key">RB</span></span> shows you what's on the shelf. Then come home, it's late.` },
     ],
     // Stage 5: the night drive home after the shop. It speaks over the open shop, whose free tire it must not gray out.
-    'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: ['#svc-screen'], text: `It's pitch dark out there. `
-        + `<span class="kc-kb"><span class="dlg-key">L</span> turns</span><span class="kc-pad">the <span class="dlg-key">left stick</span> click turns</span> `
+    'tut-lights': [{ speaker: 'Mom', until: 'lights', allow: ['#svc-screen'], text: `<span class="kc-kb"><span class="dlg-key">L</span> turns</span><span class="kc-pad">the <span class="dlg-key">left stick</span> click turns</span> `
         + `the headlights on. Follow the line home.` },
-        { speaker: 'Mom', live: true, allow: ['#svc-screen'], text: `And remember, honey: slowing down is the best way to avoid crashing.` }],   // DEC-325; FEAT-403 (DEC-804): read on the move
+        { speaker: 'Mom', live: true, allow: ['#svc-screen'], text: `It's dark out there. Take your time and make sure you get home safe.` }],   // the owner's words (DEC-859); FEAT-403 (DEC-804): read on the move
     'tut-park': [{ speaker: 'Mom', until: 'park', allow: [], hi: ['#poi-prompt'], text: `Pull over and park out front, in the marked spot. Come to a full stop, then `
         + `<span class="kc-kb">tap <span class="dlg-key">Space</span></span><span class="kc-pad">tap <span class="dlg-key" data-pad="brake">RB</span></span> to set the handbrake.` }],
     // At hers that night, when her sleep card opens: glad you're home safe (DEC-325), then hunger and energy (DEC-315: the
@@ -238,6 +243,8 @@ export const TUT = {
     // DEC-835: her call on the way there, read on the move; she stays on the line for the next one.
     'tut-abandon': [{ speaker: 'Mom', phone: true, live: true, holds: true, hi: ['#job-block'], text: `And if a job gets away from you, honey, you can drop it. No harm done, but you won't get paid. `
         + `<span class="kc-kb">Park and press <span class="dlg-key">J</span> twice.</span><span class="kc-pad">Park, hold <span class="dlg-key" data-pad="menu">B</span> and pick abandon job, then <span class="dlg-key">A</span>.</span>` }],
+    // FEAT-424 (DEC-853): …and THIS one is not for dropping (main.js, on the gate's refusal). The owner's words.
+    'tut-nodrop': [{ speaker: 'Mom', phone: true, answered: true, holds: true, live: true, text: `No, not this one, honey.` }],
     // …and further on, the job details folded away: how to bring them back. [DEFAULT] words (the dive's t-details is unanswered).
     'tut-details': [{ speaker: 'Mom', phone: true, answered: true, until: 'details', allow: ['#jobdet-row'], hi: ['#hud-b-hint', '#jobdet-row'],
         text: `Forget where you're going? <span class="kc-kb">Press <span class="dlg-key">N</span></span><span class="kc-pad">Hold <span class="dlg-key" data-pad="menu">B</span> and pick job details</span> to see the job again.` }],
@@ -282,8 +289,8 @@ export const TUT = {
     // The pump to mom's: mom, what the clock on a job means, before the first one starts.
     'tut-callrank': [
         { speaker: 'Mom', phone: true, live: true, text: `It's me again. I've got a little job for you when you get here, honey, and it pays.` },
-        { speaker: 'Mom', phone: true, live: true, text: `It works like every job around here: there's a clock. You start out on an S, and an S gets you the whole tip.` },
-        { speaker: 'Mom', phone: true, live: true, text: `Every time it drops a letter, some of that money is gone.` },
+        { speaker: 'Mom', phone: true, live: true, text: `It works like every job around here: there's a clock, and you'll get your score in the form of a rank. S rank is the best, and it gets you the whole tip.` },
+        { speaker: 'Mom', phone: true, live: true, text: `You start out with an S. Every time it drops a letter, some of that money is gone.` },
         { speaker: 'Mom', phone: true, live: true, text: `But don't you go flying off the road over it.` },
     ],
     // …and further along the same drive, Katie: what a good deed is and what counts as one, minutes in instead of a job later.
