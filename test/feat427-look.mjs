@@ -71,8 +71,11 @@ try {
 
   await seat(poi('momsHouse'), 20); await sleep(3000); await unpark()   // short of her spot: she hails
   await strip('03-mom-hails', at('momsHouse'), { every: 700 })
-  await seat(poi('momsHouse')); await unpark(); await sleep(3500)
-  await strip('04-mom-wave-arrival', at('momsHouse'), { n: 10, every: 330, during: park }); await shot('04-mom-game')
+  // Rolled in from there and braked in her spot, as a player arrives (a teleport into the spot lands parked, and is waved at then).
+  await strip('04-mom-wave-arrival', at('momsHouse'), { n: 14, every: 400, during: async () => { await js(`(async () => { const s = window.__towSeat(${poi('momsHouse')}), v = window.__vs
+    for (let i = 0; i < 100; i++) { const dx = s.x - v.position.x, dz = s.z - v.position.z, d = Math.hypot(dx, dz); if (d < 1) break
+      v.velocity.set(dx / d * 8, v.velocity.y, dz / d * 8); await new Promise(r => setTimeout(r, 50)) }
+    v.velocity.set(0, 0, 0) })()`); await tap(' '); console.log('parked:', await js('!!window.__vs.parked')) } }); await shot('04-mom-game')
   await closeDialogues(ctl); await sleep(500)
   await strip('05-mom-idle', at('momsHouse'), { n: 10 }); await strip('05-mom-idle-side', at('momsHouse'), { n: 4, side: -1.3, every: 1000 })
   const turn = async () => { await sleep(900); await tap('Enter'); await sleep(150); await tap('Enter') }   // the words whole, then the next card
