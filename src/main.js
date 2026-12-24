@@ -12926,6 +12926,7 @@ let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATE_COUN
 function _shadersWarm () {
   if (!_loadSweep) {
     if (modelsPending()) return false   // the roadside models asked for while the world was placed
+    syncDashCluster(_clusterCanvas, true, gaugeCluster.paints)   // the cockpit's cluster exists before the first look at it; the next frame hides it
     _loadSweep = true; _lampSweepI = 0; _standIns(true)
   }
   return _lampSweepI < 0
@@ -12936,27 +12937,37 @@ function _shadersWarm () {
  * and gone with the loading screen, so the first road sign, mailbox or stream beside the road builds no shader.
  */
 let _standInGroup = null
+const _standInWhite = new THREE.Color(1, 1, 1)
+// three shares one depth material between all casters and looks its program up again only when a caster differs in kind from the one before, so
+// which program a light state got hung on the draw order: a mailbox beside a tunnel exit was the first to ask for its own. Ask for every one.
+const _freshDepth = (r, o, c, sc, g, depthMaterial) => { depthMaterial.needsUpdate = true }
 function _standIns (on) {
   if (!on) {
-    _standInGroup?.traverse(o => { if (o.isMesh) o.geometry.dispose() })
+    _standInGroup?.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.() } })
     if (_standInGroup) scene.remove(_standInGroup)
     _standInGroup = null; return
   }
   const seen = new Set(), geos = new Map(), group = new THREE.Group()
   const add = (o, cast, receive) => {
-    const at = o.geometry.attributes, sig = Object.keys(at).map(k => k + at[k].itemSize).join()   // what a program's key reads off a geometry
+    const at = o.geometry.attributes, sig = Object.keys(at).map(k => k + at[k].itemSize).join(), inst = o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0   // what a program's key reads off a mesh
     for (const mat of [].concat(o.material)) {
-      const key = [mat.uuid, sig, cast, receive].join()
+      const key = [mat.uuid, sig, inst, cast, receive].join()
       if (seen.has(key)) continue
       seen.add(key)
       if (!geos.has(sig)) { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * at[k].itemSize), at[k].itemSize)); geos.set(sig, g) }
-      const m = new THREE.Mesh(geos.get(sig), mat)
+      const m = inst ? new THREE.InstancedMesh(geos.get(sig), mat, 1) : new THREE.Mesh(geos.get(sig), mat)
+      if (inst === 2) m.setColorAt(0, _standInWhite)
+      m.onBeforeShadow = _freshDepth
       m.castShadow = cast; m.receiveShadow = receive; m.customDepthMaterial = o.customDepthMaterial; m.frustumCulled = false; m.scale.setScalar(0)
       group.add(m)
     }
   }
-  scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh) add(o, o.castShadow, o.receiveShadow) })
-  for (const rec of loadedModels()) rec.template.traverse(o => { if (o.isMesh) for (const receive of [false, true]) add(o, true, receive) })
+  scene.traverse(o => { if (o.isMesh && !o.isBatchedMesh && !o.isSkinnedMesh) add(o, o.castShadow, o.receiveShadow) })
+  for (const rec of loadedModels()) rec.template.traverse(o => {
+    if (!o.isMesh) return
+    if (/SignFace/.test(o.material.name)) _retroSignFace(o.material)   // FEAT-72: its own program, patched on the first sign's spawn until now
+    for (const receive of [false, true]) add(o, true, receive)
+  })
   if (waterRenderer) for (const material of [waterRenderer.material, waterRenderer.bedMaterial]) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
   scene.add(_standInGroup = group)
 }
