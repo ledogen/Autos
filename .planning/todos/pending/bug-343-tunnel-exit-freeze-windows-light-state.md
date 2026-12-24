@@ -16,14 +16,15 @@ Orchestrator: land the branch and bundle it for the PC. The PC runs `node test/a
 
 ## Summary
 Leaving a tunnel by day with the headlights on put the scene into a light state no load had compiled, so every material in view got
-a new shader program in one frame. Fixed: that state no longer exists, and a load compiles all the others behind its screen.
+a new shader program in one frame. Fixed: that state is on the list now, and a load compiles the whole list behind its screen.
 
 ## Description
 ### The trigger
 three.js keys each lit material's program on the number of lights of each kind in the scene. `LAMP_STATES` (vehicle-model.js) lists the
 lamp combinations that are compiled ahead. Since a07e9639e (2026-12-22, FEAT-75) the red pool behind the truck is `× nightFactor`,
 so by day the tail spots reach intensity 0 and leave the scene. With the headlights on that leaves two headlights alone, which was not in
-the list. In a tunnel `nightFactor` is above 0, the tails are back (a warmed state), and the freeze came at the exit.
+the list. In a tunnel `nightFactor` is above 0, the tails are back (a warmed state), and the freeze came at the exit. One trigger, both freezes: the first on the way to the gas station (its light in the
+scene: 1 point), the second on the way back (0 points), the one the owner named. The tunnel has no lights of its own.
 
 The PC pre-flight (f26a6535, RTX 4070 SUPER, Direct3D 11) caught it twice, once per station-light count:
 | Where | Lights | New programs | Frame |
@@ -36,21 +37,25 @@ long frame's work was booked to the frame before it. `prog 28` is right: program
 
 Two smaller holes of the same kind:
 - Each headlight left the scene on its own, so one dead or flickering lamp was also a count nobody compiled. The pairs now go together.
+- The shadow pass's own programs are keyed on the light counts too, and no sweep ever drew them. The load's does now, off-screen objects
+  included.
 - Materials that arrive after boot were compiled for the 15 states in the first seconds of PLAY. A light that switched before that was
   done waited for the rest. A load now does it behind the loading screen, up to its existing 15 s limit.
 
 ### Why the counts are not fixed instead
 One fixed count (lights parked at intensity 0) would need the station light in the scene everywhere. That costs 3.1 to 4.1 % GPU per point light
-(FEAT-227, Mac) and DEC-300 rules it out. Parking the spots was PERF-21's reason to hide them. The price of the fix is two dark
-spotlights by day while the headlights are on, which is what ran before 2026-12-22. Not measured on the PC.
+(FEAT-227, Mac) and DEC-300 rules it out. Keeping only the tails in, dark, by day was built and measured: about 5 % of a world draw
+(0.05 of 0.9 ms, Mac, `readPixels` after every 8 draws, one busy machine). So the sixth state is compiled instead: no cost in play, 18 states
+to compile at a load, not 15. Not measured on the PC.
 
 ### The 1.9 s first frame of the intro
-1497 ms of `preStream` is `StorySystem._goLive` → `onRegionLive`: the POIs, pads and signs built once. The loading screen was lifted in the
-same call, so the frame counted as play. The hand-over now comes at least 30 frames later, behind the screen.
+1497 ms of `preStream` is `map2d.preload()` in `_exitStageLoad` (PERF-52: the map's first-open work), timed at 1618 ms on the Mac. It runs on
+purpose in the loading screen's last frame: the player sees the loading screen stand still, not the world. `--lows` counts it because the
+HUD is up when the frame ends.
 
 ## Tracker
 - [x] Trigger named
-- [x] The state cannot occur; gate `light-states`
+- [x] Every state a drive reaches is warmed; gate `light-states`
 - [ ] Before / after counts in the game (headless, Mac)
 - [ ] The PC's `--lows` shows no frame over 1 s at a tunnel exit
 
