@@ -180,8 +180,8 @@ const GRADE_N = 5
 // be fed a rounded position (PERF-24/25's never-quantize-the-query lesson), because two truck
 // positions 10 cm apart would then grade DIFFERENT ground and the score would pop as you crept. So
 // the memo holds the exact position the ladder was graded at and re-grades once the truck has left a
-// CAMP_RESAMPLE_M ball around it — same query, just less often. The road SIDE is part of the memo
-// key too: crossing the centerline flips which way the ray points, and that is a different ladder.
+// CAMP_RESAMPLE_M ball around it — same query, just less often. The road SIDE is not part of the key:
+// both sides are graded each time (FEAT-309), so crossing the centerline inside the ball changes no site.
 const CAMP_RAY_STEP_M = 2
 const CAMP_RESAMPLE_M = 1.5
 // items.md §2c (owner, 2026-10-16): no pack reaches further than this past the shoulder.
@@ -720,6 +720,12 @@ export class CampSystem {
     // Grading and pad still describe the same ground, which is the whole point: the score has to be
     // a promise about what gets built, and now also about WHERE.
 
+    /** Is (x, z) camping ground: in an area, or within the ball a site was graded in from inside one (see evaluate)? */
+    campable (x, z) {
+        const m = this._eval
+        return !!this.zoneAt(x, z) || !!(m?.inZone && m.rev === this._rev && Math.hypot(m.qx - x, m.qz - z) < CAMP_RESAMPLE_M)
+    }
+
     /**
      * Grade the campsite the player would make from (x,z). The one function behind the prompt, the
      * vibe bar, the world marker and the pad.
@@ -733,9 +739,9 @@ export class CampSystem {
      * }}
      *
      * Cadence: the ~10 Hz prompt poll. The ladder is graded only when the truck has left the
-     * CAMP_RESAMPLE_M ball it was last graded in (or crossed the centerline); on a memo hit the four
-     * CHEAP fields — zone membership, road lateral, tether, has-road — are refreshed anyway, so the
-     * prompt's gating stays live at 10 Hz while only the expensive judgment is held still.
+     * CAMP_RESAMPLE_M ball it was last graded in. FEAT-400: inside that ball a site once in reach stays
+     * so — a truck on a grade rolls between the tap that frees the brake and the tap that parks it, and
+     * on the camping area's edge a 10 cm roll took back the camp the prompt had just offered.
      */
     evaluate (x, z) {
         const zone = this.zoneAt(x, z)
@@ -743,13 +749,13 @@ export class CampSystem {
         const tether = this.tetherM(), reach = this.reachM()
 
         const m = this._eval
-        if (m && m.rev === this._rev && m.side === nr.side && m.reach === reach   // a new pack: a new ladder
+        if (m && m.rev === this._rev && m.reach === reach   // a new pack: a new ladder
             && Math.hypot(m.qx - x, m.qz - z) < CAMP_RESAMPLE_M) {
             // NB: qx/qz are NOT advanced here. They anchor the ball the ladder was graded in — creep
             // the anchor along with the truck and it would never re-grade at all.
-            m.inZone = !!zone
+            m.inZone ||= !!zone
             m.lateral = nr.lateral
-            m.withinTether = nr.lateral <= tether
+            m.withinTether ||= nr.lateral <= tether
             m.hasRoad = isFinite(nr.lateral)
             return m
         }
@@ -769,7 +775,7 @@ export class CampSystem {
         // truck's own side only, so a flat meadow across the road was invisible unless the player
         // parked over there. Now one ladder runs out each way and the better site wins by the score
         // the prompt already shows (sideBeats). TIE → the truck's own side: no crossing the road for
-        // nothing. The memo still keys on the truck's side because the tie rule reads it.
+        // nothing.
         const own = this._gradeSide(nr, P, reach)
         const far = this._gradeSide({ ...nr, side: -nr.side, nx: -nr.nx, nz: -nr.nz }, P, reach)
         const r = sideBeats(far, own) ? far : own

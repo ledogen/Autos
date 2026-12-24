@@ -6928,7 +6928,7 @@ function _campPromptState () {
   if (!_campSeek) return { collapsed: true }
   // FEAT-308 (DEC-451): at speed the card still says whether this is camping ground (the disc scan is
   // cheap); only the grading ray waits for the slow-down.
-  const zone = !!campSystem.zoneAt(vehicleState.position.x, vehicleState.position.z)
+  const zone = campSystem.campable(vehicleState.position.x, vehicleState.position.z)
   if (Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) * 3.6 > CAMP_PROMPT_KPH) return { fast: true, fastZone: zone }
   if (!zone) return { truck: true }
   const g = campSystem.evaluate(vehicleState.position.x, vehicleState.position.z)
@@ -7685,7 +7685,7 @@ function _updateParkTriggers (zParked = false) {
     : site      ? _brakeFirst(parkPrompt('park to make camp'))
     : moms      ? why
     : onRoad    ? `${why}<br>park on the shoulder to sleep in the truck`
-    :             `${why}<br>${parkPrompt('park to sleep in the truck')}`)
+    :             _brakeFirst(`${why}<br>${parkPrompt('park to sleep in the truck')}`))
 }
 
 /** An unmade camp card is up — the cab's (its sleep timer too), or a site previewed but not dug. */

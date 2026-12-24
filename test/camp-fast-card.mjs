@@ -18,8 +18,11 @@ ok(!/slow down/.test(campFastLine(false)) && /no camping/.test(campFastLine(fals
 
 const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
 const fn = src.slice(src.indexOf('function _campPromptState ('), src.indexOf('\n}\n', src.indexOf('function _campPromptState (')))
-const iZone = fn.indexOf('campSystem.zoneAt('), iFast = fn.indexOf('return { fast: true, fastZone: zone }')
+const iZone = fn.indexOf('campSystem.campable('), iFast = fn.indexOf('return { fast: true, fastZone: zone }')
 ok(iZone > 0 && iFast > iZone, '_campPromptState reads the zone, then returns { fast, fastZone } above the prompt speed')
+{ const trig = src.slice(src.indexOf('function _updateParkTriggers ('), src.indexOf('const _campCardUnmade'))
+  ok(trig.split('_campPromptState()').length === 2 && /if \(site\) \{\n\s*_campUi = \{ mode: 'confirm', site/.test(trig) && /: site\s+\? _brakeFirst\(parkPrompt\('park to make camp'\)\)/.test(trig)
+    && /_brakeFirst\(`\$\{why\}<br>/.test(trig), 'FEAT-400: "make camp" and the card the brake opens read the same site') }
 ok(/camp\.fast\s*\?\s*campFastLine\(camp\.fastZone\)/.test(src), 'the card\'s fast line is campFastLine(camp.fastZone)')
 
 console.log(fails ? `FAIL (${fails})` : 'PASS')

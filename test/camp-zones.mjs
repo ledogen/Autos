@@ -106,6 +106,22 @@ const REGION_R = 2500
   const t = sys.tetherM()
   check('zoneAt: on its road, and within the tether beside it', sys.zoneAt(900, 0) === a && sys.zoneAt(1000, 140) === a && sys.zoneAt(900, t - 0.5) === a)
   check('zoneAt: past the tether, and on road beyond the area', sys.zoneAt(900, t + 0.5) === null && sys.zoneAt(1000, 200 + t + 1) === null && sys.zoneAt(300, 0) === null)
+
+  // FEAT-400: the prompt and the camp it opens read one grade (main.js _campPromptState), and it holds through the roll between two
+  // taps of the brake: a paved 23 % climb, the truck on the area's very edge (AI playtest 12-24, 49:54: three tries, no card).
+  const flatBeside = (x, z) => Math.abs(z) < 8 ? -0.23 * x : 100   // the road climbs; the ground beside it is level
+  const at = () => { const s = mkCamp(6); s._list = [a]; s._eval = null
+    s._d.getRoad = () => ({ queryNearest: (x, z, r) => Math.abs(z) <= r ? { point: { x, y: 0, z: 0 }, tangent: { x: 1, z: 0 } } : null, poiPadBlocked: () => false })
+    s._d.getTerrain = () => ({ analyticHeight: flatBeside, rawHeightWorld: flatBeside })
+    s._d.getWater = () => null; s._d.treesNear = () => 0
+    return { s, grade: (x, z) => { const g = s.campable(x, z) && s.evaluate(x, z); return !!g && g.inZone && g.withinTether && g.flat && !!g.pad } } }
+  let edge = 900; while (sys.zoneAt(edge, 0)) edge -= 0.05
+  edge += 0.05
+  const e = at()
+  check('a legal spot in the area is offered', at().grade(900, 0.01))
+  check('steep, on the edge: offered, and still the same camp after a 0.4 m roll out and over the centerline', e.grade(edge, 0.01)
+    && sys.zoneAt(edge - 0.4, -0.05) === null && e.grade(edge - 0.4, -0.05) && e.s.evaluate(edge - 0.4, -0.05).pad.z === e.s._eval.pad.z)
+  check('driven on past the edge it is gone; and it is never offered from outside', !e.grade(edge - 2, 0) && !at().grade(edge - 0.4, 0))
 }
 
 console.log(fails === 0 ? '\nPASS camp-zones' : `\nFAIL camp-zones (${fails})`)
