@@ -600,7 +600,7 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     v.paths = {}; v.tab = 'shop'; v.target = {}; v.nowH = () => 0; v.store = true; v.path = ['0']
     v.service = { stock: () => [{ id: 'spareTire', cond: 0.7, expiresAt: Infinity }], shelfPrice: () => 12.69, buyQuote: () => ({ price: 12.69, hours: 0 }), betterTire: () => null, cart: [], parts: { fitted: () => null }, damage: { flat: [] } }
     const row = text(v._shop())
-    check('shelf row: a mounted tire names its tire, and open its tire and its wheel', /Mounted tire Standard tire T 70% W 100%/.test(row) && /Tire · Standard tire 70% Wheel · Steel wheel 100%/.test(row), row)
+    check('shelf row: a mounted tire names its tire, and open its tire and its wheel', /Mounted tire Standard T 70% W 100%/.test(row) && /Tire · Standard tire 70% Wheel · Steel wheel 100%/.test(row), row)
 }
 
 // BUG-345: a shelf tire's look holds one corner. Judged off the previewed truck, the worst corner moved on every frame.

@@ -266,8 +266,8 @@ export function fitNotes (d, manual) {
 }
 /** The light flywheel's inertia is only in the manual gearbox's engine-speed state (drivetrain.js stepManual). */
 const AUTO_NOTHING = 'It does nothing with your automatic gearbox, only with a manual.'
-/** BUG-347: which tire a mounted one is, dim after its name on a closed row as the corner lines do (DEC-384); '' for any other part. */
-const mountedTire = (r) => { const m = PARTS[r.id]?.mounted; return m ? ` <span class="sv-desc">${PARTS[r.tire ?? m.tire].name}</span>` : '' }
+/** BUG-347: which tire a mounted one is, dim after its name on a closed row as the corner lines do (DEC-384), less the word "tire" (the row clips); '' for any other part. */
+const mountedTire = (r) => { const m = PARTS[r.id]?.mounted; return m ? ` <span class="sv-desc">${PARTS[r.tire ?? m.tire].name.replace(/ tire$/, '')}</span>` : '' }
 /** A mounted tire's two parts, each with its own wear (owner, 2026-10-23): a shelf's or My items' (a shelf's wheel is new). */
 const pairRows = (r) => {
   const m = PARTS[r.id].mounted
