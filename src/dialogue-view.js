@@ -100,7 +100,7 @@ export function _dlgFill () {
 export function _renderDialogue () {
   const panel = document.getElementById('dialogue-panel')
   if (!panel) return
-  const card = dialogueSystem.current()
+  const card = dialogueSystem.waiting ? null : dialogueSystem.current()   // FEAT-400: a call under an offer or a result card is off the screen until that closes
   // FEAT-305 (owner: the inventory stayed open under Katie's talk, and B could not shut it): a card that owns every key
   // shuts the screens under it first — nothing can work them while it is up (Katie's talk, after the peanuts; mom's
   // send-off, after breakfast).
@@ -110,7 +110,7 @@ export function _renderDialogue () {
   panel.classList.toggle('dlg-waits', !!(card?.until || card?.live))   // DEC-359: menu-nav.js lets the pad work the card under a waiting one (FEAT-403: or a live one)
   if (card !== _dlg.card && _dlg.card?.hangs) playPhoneShut()   // DEC-835: the caller hangs up as her last card goes
   if (card?.call !== 'ring' && !card?.rings) stopRing()   // FEAT-288 P7: any other card, or none (skip, pause, run end), ends the ringer
-  if (!card) { setCardHold(false); clearInterval(_dlg.timer); Object.assign(_dlg, { card: null, words: null, timer: 0 }); return }
+  if (!card) { if (!dialogueSystem.active) setCardHold(false); clearInterval(_dlg.timer); Object.assign(_dlg, { card: null, words: null, timer: 0 }); return }
   const sp = document.getElementById('dlg-speaker')
   const tx = document.getElementById('dlg-text')
   const mo = document.getElementById('dlg-more')
