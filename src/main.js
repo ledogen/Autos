@@ -131,7 +131,7 @@ import { beatDue, shopBeat, doorLine, doorMood, rideLine } from './story-beats.j
 import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
-import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
+import { TUTORIAL, PACK_TOSS, flatDue, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
 import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
@@ -1912,6 +1912,7 @@ const SELECTORS = {
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
+  quality:      { name: 'quality', opts: [['Low', 'low'], ['Normal', 'normal'], ['High', 'high'], ['Ultra', 'ultra']] },   // owner, 2026-12-24 (QUALITY_PRESETS)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
   // FEAT-363: a circuit scenario's laps and layout, on its options page (FEAT-366) only; the board shown follows them. Page
   // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
@@ -1974,6 +1975,7 @@ function _cycleSelector (b, dir) {
   saveSettings(_settings)
   if (_LIVE[key]) _LIVE[key][key] = _settings[key]
   if (key === 'uiScale') _applyUiScale(next)
+  if (key === 'quality') applyQuality(next)
   if (key === 'padLayout') _syncPadLayout()
   if (key === 'screenShake') setShakeOn(next)
   if (key === 'units') { setUnits(next); gaugeCluster.repaintUnits() }
@@ -5428,10 +5430,10 @@ const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
 const TUT_STAMPS = { pack: 8, larry: 8, camp: 10, home: 17, bed: 21.5, morning: 31 }   // morning: 07:00 (FREE_WILL), DEC-357
 let _waypoint = null  // FEAT-211: { x, z, door, route } while one is set: the road point, its planner stop, the line to it (see _setWaypoint)
 let _evePump = null   // { q, done }: the early fill-up's pump (FEAT-403, DEC-776) while it is due, or null (saved: `eve` in _runSnapshot)
-// FEAT-184 stage 4: the flat on the drive home. _eveFlatR is the crow radius round mom's inside which it goes off, once
-// (data/tutorial.js flatRadius: FLAT.alongM along the drive home's line, FEAT-288 P4). Both flags are saved
+// FEAT-184 stage 4: the flat on the drive home. _eveFromM is the line's meters left where the truck set off from the camp
+// (data/tutorial.js flatDue: FLAT.alongM on from there, FEAT-424). All three are saved
 // (`eve` in _runSnapshot): re-derived on a resume, the flat came back on a mended tire.
-let _eveFlatR = null, _eveFlat = false, _eveTowed = false   // _eveTowed: stage 5 — the tow happened, it's night
+let _eveFromM = null, _eveFlat = false, _eveTowed = false   // _eveTowed: stage 5 — the tow happened, it's night
 // FEAT-184 (DEC-151): the evening's tire is on mom — the part once and its fitting once (ServiceCenter onMom). Saved with the
 // flags above: owed again on a resume, a tire she had paid for never brought the headlights' lesson.
 const _momOwes = { part: true, labour: true, patch: true }   // patch: FEAT-217, the first flat patched at the shop
@@ -5447,7 +5449,7 @@ window.__tutorial = () => ({ phase: _tutCardOpen ? 'card' : _firingDay() ? (dial
   live: !!dialogueSystem.current()?.live,   // FEAT-403: the card up is a live one (it turns by itself; no press does)
   wpt: _waypoint && { x: _waypoint.x, z: _waypoint.z } })   // FEAT-288 P3b: the player's own pin (the map also draws the leg's, P4)
 // dev handle — test/cdp-smoke.mjs walks the worst day's beats
-window.__worstDay = () => ({ pump: _evePump && { id: _evePump.q.id, done: _evePump.done, sale: fuelStop.sale }, pumpsShut: _pumpsShut(), flatR: _eveFlatR, flat: _eveFlat, towed: _eveTowed, held: damageModel.held,
+window.__worstDay = () => ({ pump: _evePump && { id: _evePump.q.id, done: _evePump.done, sale: fuelStop.sale }, pumpsShut: _pumpsShut(), fromM: _eveFromM, flat: _eveFlat, towed: _eveTowed, held: damageModel.held,
   snackLock: (id) => _snackLock({ id }) })   // DEC-356's shelf guard (the smoke: her cards lock the rows it would refuse)
 
 /** The burger joint: the region's one foodVendor (poi.js POI_ROSTER), or null. */
@@ -5838,9 +5840,11 @@ function _eveningLessons (q, v, stop) {
   // Stage 4: on the drive home from the camping area (DEC-304), FLAT.alongM along its line (FEAT-288 P4: before the
   // tunnel), the most worn tire goes flat — once. Then V shows it. DEC-835: under half its life, as the condition screen says
   // of a tire that pops (the jalopy rolls 40 to 60 %, so one truck in sixteen has none that worn: that one is worn down to it).
-  if (stop === 'home') {
-    _eveFlatR ??= flatRadius(_homeGuide()?.poly, q)
-    if (!_eveFlat && _eveFlatR != null && Math.hypot(q.x - v.x, q.z - v.z) < _eveFlatR) {
+  const line = stop === 'home' && !_eveFlat && !_campUi && !_atPoi() && _tutLine(_homeGuide())
+  if (line?.poly?.length) {
+    const leftM = routeLeftM(line, v.x, v.z), u = vehicleState.velocity
+    _eveFromM = Math.max(_eveFromM ?? 0, leftM)
+    if (flatDue({ fromM: _eveFromM, leftM, speed: vehicleState.parked ? 0 : Math.hypot(u.x, u.z), onRoad: _truckOnRibbon(), atCamp: campSystem.zoneAt(v.x, v.z) === _campDoor()?.zone })) {
       _eveFlat = true
       if (!damageModel.flat.some(Boolean)) {
         const cond = _CORNER.map(k => damageModel.get(`tire${k}`)), c = cond.indexOf(Math.min(...cond))
@@ -5987,7 +5991,7 @@ function _resetRunLocals () {
   _closeMenus()   // BUG-183: every registered menu, through its own close
   fuelStop.reset(); _pumpReceiptT = 0; _showResetCountdown(0)
   _waypoint = null
-  _evePump = null; _eveFlatR = null; _eveFlat = false; _eveTowed = false; _eveSpare = null; _eveOffAt = null
+  _evePump = null; _eveFromM = null; _eveFlat = false; _eveTowed = false; _eveSpare = null; _eveOffAt = null
   _momOwes.part = _momOwes.labour = _momOwes.patch = true; _skipArmedUntil = 0; _stampTo = -Infinity
   exitFreecam()
 }
@@ -7431,7 +7435,7 @@ function _updateRecovery () {
   const row = document.getElementById('recovery-row')
   if (!row) return
   const show = storySystem.isActive() && !storySystem.isEntering() && !_runEnded && !fuelStop.isOpen && !serviceScreen.isOpen
-    && (!_atPoi() || recoveryCard(_recoveryState()).call)   // a POI's ground does the work, unless the truck is stuck on it
+    && (!_atPoi() || (_flatOwed() && !_eveTowed) || recoveryCard(_recoveryState()).call)   // a POI's ground does the work, unless the truck is stuck on it (FEAT-424: or the lesson's tow is still to call)
   row.style.display = show ? 'flex' : 'none'
   const live = show && !!vehicleState.parked && !damageScreen.blocked
   const icon = document.getElementById('recovery-icon')
@@ -7556,7 +7560,7 @@ function _updateParkTriggers (zParked = false) {
   // FEAT-50: a pump zone. The brake there opens the pump and nothing else — an open pump owns the
   // brake until it is released (which pays), so no other parking action can answer it.
   // A truck stuck there on more than its tank skips the pump: the brake is what the tow's card waits for.
-  const island = fuelStop.isOpen ? null : _pumpInReach(), pump = island && !recoveryCard(_recoveryState()).call ? island : null
+  const island = fuelStop.isOpen ? null : _pumpInReach(), pump = island && !_flatOwed() && !recoveryCard(_recoveryState()).call ? island : null
   if (fuelStop.isOpen || pump) {
     damageScreen.blocked = true
     if (pump && (pulled || _towOwed || _shopAfterCard || _shopAfterHand)) {
@@ -9802,7 +9806,7 @@ perfMark('init: systems created, before spawn reseat')  // D-arc
 // held by convention; Normal now differs (resHeight 1200, shadow 1536@±160), so the preset must
 // actually run. Idempotent for the fields that do match; systems exist at this point, so the
 // ring/radius calls are real (and no-ops at the default ring).
-applyQuality('Normal')
+applyQuality(_settings.quality)   // the saved tier (settings screen); an unknown name falls back to Normal
 // Seat the truck (top-level await — main.js is a module, so everything below, including the
 // render loop start, waits). resolveSpawn builds each band it needs on the network Worker before
 // touching it, so the cold load is an event-loop-friendly wait rather than a synchronous block.
@@ -11365,7 +11369,7 @@ function _runSnapshot () {
     dialogueSeen: dialogueSystem.seen(), campPads: campSystem.camps(), board: _boardLog,
     camp: campSystem.camps().includes(_campUi?.site?.pad) ? { site: _campUi.site, fireOut: !!_campUi.fireOut } : null,   // the made camp the truck is held at
     // the worst day's own flags (FEAT-184): what the seen keys and the truck cannot say
-    eve: { pump: _evePump && { done: _evePump.done }, flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes },
+    eve: { pump: _evePump && { done: _evePump.done }, fromM: _eveFromM, flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes },
     job: _jobSnapshot(), paper: paperRouteSystem.snapshot(),   // FEAT-42 part 2: work in hand
     boss: _bossLive() || _bossLost,   // FEAT-326: an attempt is live; nothing more of it is saved (_bossTick)
     playedS: _playedS,   // FEAT-146: the summary's playtime
@@ -11403,7 +11407,7 @@ function _restoreRun (s) {
   if (s.eve) {
     const q = s.eve.pump && _gasShop()
     _evePump = q ? { q, done: s.eve.pump.done } : null
-    _eveFlat = s.eve.flat; _eveTowed = s.eve.towed; _eveSpare = s.eve.spare
+    _eveFromM = s.eve.fromM ?? null; _eveFlat = s.eve.flat; _eveTowed = s.eve.towed; _eveSpare = s.eve.spare
     Object.assign(_momOwes, s.eve.momOwes)
   }
   if (s.camp) for (const pad of s.campPads) {   // no camp up, no bench: a leftover one is free flat ground (_closeCampUi)

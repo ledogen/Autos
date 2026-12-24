@@ -159,19 +159,21 @@ export const TUT = {
     // item"): V (or the B menu's vehicle condition) and only that; then the screen to look at, its swap locked, until you
     // back out; then the inventory and the spare only, onto a corner in the picker; then the recovery menu's tow to the shop
     // (main.js _TUT_TOW). The pad's halves name hold B (kc-pad, FEAT-174).
-    'tut-flat': [{ speaker: 'Mom', until: 'damage', allow: ['damage screen'], hi: ['#hud-b-hint', '#dmg-icon'], text: `Was that a bang? That's a flat, honey. Pull over, come to a full stop, set the handbrake, `
+    // FEAT-424: every card of the flat leaves the camp card free. In a camp the pad has no B menu (B is the card's back), so with
+    // "break camp" locked it had no way to the damage screen at all.
+    'tut-flat': [{ speaker: 'Mom', until: 'damage', allow: ['damage screen', '#camp-panel'], hi: ['#hud-b-hint', '#dmg-icon'], text: `Was that a bang? That's a flat, honey. Pull over, come to a full stop, set the handbrake, `
         + `and <span class="kc-kb">press <span class="dlg-key">V</span></span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick Truck</span> to look at it.` }],
     // {tire} / {corner}: the corner that went flat, the most worn one (main.js _fillTire).
     // FEAT-403 (DEC-781: "swap from the condition screen"): one screen, the fix beside the trouble — its "Fit the spare", then
     // the flat corner (DEC-422's route out through Esc and the inventory is gone). The first sentence is the old card's; the
     // second is [DEFAULT] words (the owner's to change).
     'tut-damage': [
-        { speaker: 'Mom', until: 'spare', allow: ['damage screen', '.ds-row', '.ds-part', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking'],
+        { speaker: 'Mom', until: 'spare', allow: ['damage screen', '#camp-panel', '.ds-row', '.ds-part', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking'],
             hi: ['#dmg-screen .ds-row[data-track="tire{tire}"]', '#dmg-screen .ds-part[data-track="tire{tire}"]', '#dmg-screen [data-act="spare"]', '#dmg-screen.picking .ds-pbtn[data-track="tire{tire}"]'],
             text: `That's your truck, part by part: green is fine, red is trouble. Your {corner} tire was worn past half, and a worn tire pops a lot easier. `
             + `Put your spare on right here: <span class="dlg-key">Fit the spare</span>, then the {corner}.` },
     ],
-    'tut-spareflat': [{ speaker: 'Mom', until: 'recovery', allow: ['recovery'], hi: ['#hud-b-hint', '#recovery-icon'], text: `The spare's flat too? Of course it is. Call a tow, it's on me: `
+    'tut-spareflat': [{ speaker: 'Mom', until: 'recovery', allow: ['recovery', '#camp-panel'], hi: ['#hud-b-hint', '#recovery-icon'], text: `The spare's flat too? Of course it is. Call a tow, it's on me: `
         + `<span class="kc-kb"><span class="dlg-key">X</span> is the tow truck</span><span class="kc-pad">hold <span class="dlg-key" data-pad="menu">B</span> and pick Tow truck</span>.` }],
     // FEAT-184 (DEC-151): the fix is on mom — the patch, or a mounted tire and its fitting — paid at the cart's check out
     // (FEAT-212). FEAT-305 (owner: "It should show you what buttons to click like any other menu. It should direct you to fix

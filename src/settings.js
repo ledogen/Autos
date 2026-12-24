@@ -41,6 +41,7 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   screenShake: true,        // FEAT-367 (DEC-651): the small camera shake on a hit (src/hit-feedback.js); the edge flash has no toggle
   vibration: 1,             // RUMBLE_PARAMS.vibration — controller vibration master: 0 off · 0.5 low · 1 normal · 1.5 high (FEAT-247)
   uiScale: 100,             // FEAT-355 (DEC-622): the 2D layer's size, percent, 50–160 in 10s. 100 = the size drawn (was 'small'), 140 = was 'big' (DEC-464). main.js _applyUiScale
+  quality: 'Normal',        // the master Quality tier (main.js QUALITY_PRESETS): 'Low' · 'Normal' · 'High' · 'Ultra' (owner, 2026-12-24: on the settings screen)
   frameCap: 60,             // PERF-48 (DEC-185): render frames per second — 60 · 30 · 90 · 120 · 0 = the display's own rate (BUG-169, DEC-224). Physics is not capped
   // FEAT-184 (DEC-148, owner 2026-11-14: "no setting", "there is no more flag"): not a choice and not on any page — the
   // one mark of "this browser has played an opening before" (finished or skipped: main.js _markPlayed). Until it is set,

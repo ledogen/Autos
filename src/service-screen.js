@@ -821,8 +821,11 @@ export class ServiceScreen {
 
   /** FEAT-400: what fitting shelf entry `e` takes off, condition against condition ("On the truck: front 62% rear 71% · this
    *  one 41%"), then the part it replaces when that is not the stock one. An untracked socket has no wear to compare. */
-  _against (e, sockets) {
-    const s = this.service, d = s.damage, many = sockets.length > 1
+  _against (e, all) {
+    const s = this.service, d = s.damage, many = all.length > 1
+    // a cart line is on the truck already, unpaid: those sockets say nothing of the truck
+    const sockets = all.filter(k => !(s.parts.fitted(k) === e.id && s.cart?.some(l => l.fits?.includes(k))))
+    if (all.length && !sockets.length) return `<div class="sv-row"><span class="sv-name sv-desc">This is in your cart.</span></div>`
     const worn = sockets.filter(k => SLOTS[k].tracks.length)
     const have = haveLine(sockets, sockets.filter(k => s.parts.fitted(k) === e.id), k => SLOTS[k].tracks.length > 0 && (e.cond ?? 1) > s.condNow(k))
     const spare = s.betterTire(e.id, e.cond), swaps = this._replaces(e.id), less = worn.filter(k => (e.cond ?? 1) < s.condNow(k))

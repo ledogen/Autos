@@ -3513,6 +3513,10 @@ const STEPS = [
       return nr?.point ? { x: nr.point.x, z: nr.point.z, h: Math.atan2(-nr.tangent.x, -nr.tangent.z) } : null })()`)
     check(half, 'no road halfway home')
     await tp(half.x, half.z, half.h)
+    await simFor(1)
+    check(!(await wd()).flat, 'FEAT-424: the flat went off under a truck at rest')
+    await crank(); if (await js('window.__vs.parked')) await tap(' ')
+    await hold('w', 3)
     check(await until(async () => (await wd()).flat && await js('window.__damage.flat.includes(true)'), 3000), `halfway home, no flat: ${JSON.stringify(await wd())}`)
     // DEC-835: the most worn tire is the one that pops, whichever corner that is on this run's truck, and the cards name it.
     const CC = ['FL', 'FR', 'RL', 'RR'], fc = await js('window.__damage.flat.indexOf(true)'), C = CC[fc], word = ['front left', 'front right', 'rear left', 'rear right'][fc], rest = JSON.stringify(CC.filter(c => c !== C))
