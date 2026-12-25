@@ -119,7 +119,7 @@ import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, s
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
-import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, itemPrice, deedRule, personLabel, PAY_UP } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
+import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, itemPrice, deedRule, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
 import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, vibeParts, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
 import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
@@ -2759,7 +2759,9 @@ const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s
 // PERF-48: the same for markup, for the prompts the 10 Hz poll rewrites. An innerHTML write replaces the children even
 // when the markup is the same, and the frame then pays a whole-document style recalculation for it (~0.8 ms). The
 // element's serialization is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
-const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
+// FEAT-435: the menu cursor's own classes (menu-nav.js) are no reason to rewrite: they were, so the 10 Hz poll wiped the cursor off a
+// job card's expandable fact a moment after it landed there, and its detail never opened on a controller.
+const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML.replace(/ nav-(focus|rest)/g, '') === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
 /** A "park [Space] to …" line for a truck that IS parked: the first tap lets the brake go, the second parks afresh, which is what the place answers. */
 const _brakeFirst = (s) => { const cap = keycap('Space'); return vehicleState.parked ? s.replace(`park ${cap}`, `tap ${cap} twice`) : s }
 /** The POI prompt's text, plus the way off the pad while the truck sits parked there with no window up (park-badge.js
@@ -6608,11 +6610,11 @@ function _syncHaulPick (pick) {
   const t = document.getElementById('mp-pick-text'), note = document.getElementById('mp-pick-note')
   // R-14: the slider states the PROFIT — what the drive banks after the stock is paid for — rather than
   // leaving "base $5.83 · costs $2.99" for the player to subtract ("profit", owner 2026-10-24; "nets"
-  // was ambiguous). The range, then what moves it (DEC-872).
+  // was ambiguous). The range alone (DEC-872).
   const net = (v) => `$${formatMoney(Math.max(0, v - pick.cost))}`
   if (t) t.innerHTML = pick.max < 1 ? '<span class="mp-bad">can&rsquo;t afford the stock</span>'
     : `<b>${pick.n}</b> bundles &middot; cost $${formatMoney(pick.cost)} &middot; profit <span class="mp-pay">${net(pick.base)}</span>`
-      + ` &ndash; <span class="mp-pay">${net(pick.maxPay)}</span> ${PAY_UP}`
+      + ` &ndash; <span class="mp-pay">${net(pick.maxPay)}</span>`
   // R-25 (bug, owner 2026-10-24): the warnings used to be appended to the same line, so dragging under
   // the item's count grew the text, widened the panel, moved the slider under the pointer, changed the
   // value, dropped the warning — a stutter loop. They live on their OWN fixed-height line now (CSS
