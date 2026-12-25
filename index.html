@@ -569,7 +569,8 @@
        can never eat a drag, and no transition: it must appear the instant F goes down or it lies
        about when aiming started. */
     /* top: 25% matches AIM_RETICLE_Y in main.js — the aim direction is unprojected THROUGH this
-       point, so the two must move together or the reticle starts lying. */
+       point, so the two must move together or the reticle starts lying. The cockpit view writes its own left / top
+       (main.js _placeReticle: the spot the throw lands on). */
     #aim-reticle {
       display: none;
       position: fixed;
@@ -1215,6 +1216,9 @@
        zoom with the stack. */
     :is(#spawn-toast, #say-toast, #ignition-hint, #drive-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
     #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
+    /* While an alert shows, the throw's read-out (its own row starts at 25 % + 28 px) stands under it; while the aim ring is up at 25 %, the alert stands under the ring. */
+    body:has(#aim-reticle[style*="block"]) #machine-word { top: max(25% + 14px, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
+    body:has(#machine-word[style*="opacity: 1"]) #throw-readout { top: max(25% + 24px, var(--job-stack-b, 0px) + 40px, var(--dock-b, 0px) + 40px); }
     #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px, var(--dock-b, 0px) + 60px); }
     /* FEAT-395 (DEC-694): a first-time hint is a System line (olive bar), at the bottom so it never sits on the job stack; 12 px floor. */
     #hint-toast { bottom: 14px; left: 14px; transform: none; white-space: normal; max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 560px)); z-index: 101;  /* bottom-left corner, left of the gauge cluster (515 css px wide at the right edge): the owner's bottom-middle / middle-left stay free for FEAT-396's story beats (DEC-695) */  /* over the pause card and every window: a hint is about the window it came from, never hidden by it (unlike the toasts above) */ font: 700 14px/18px var(--font); border-left: 6px solid var(--r-olive); }

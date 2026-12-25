@@ -363,10 +363,13 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   }
 
   // Brake/running casters: one red spot at each tail-lens corner (sx*0.66, matching the tail panels).
+  // Behind the step bumper's face (z 2.65), not at the lens: these cast no shadow, and from inside the body (z 2.25 until
+  // 2026-12-25) they shone through the bed floor onto the inside of the tailgate, a bright line under it from the cockpit.
+  const REAR_LAMP_Z = 2.66
   const tailSpots = []
   for (const sx of [-1, 1]) {
     const s = new THREE.SpotLight(TAIL_RED, 0, REAR_TUNE.tailDistance, REAR_TUNE.tailAngle, REAR_TUNE.tailPenumbra, REAR_TUNE.decay)
-    s.position.set(sx * 0.66, -0.02, 2.25)
+    s.position.set(sx * 0.66, -0.02, REAR_LAMP_Z)
     s.target.position.set(sx * 0.66, REAR_TUNE.aimY, REAR_TUNE.aimZ)
     carGroup.add(s, s.target)
     tailSpots.push(s)
@@ -375,7 +378,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const reverseSpots = []
   for (const sx of [-1, 1]) {
     const s = new THREE.SpotLight(0xffffff, 0, REAR_TUNE.reverseDistance, REAR_TUNE.reverseAngle, REAR_TUNE.reversePenumbra, REAR_TUNE.decay)
-    s.position.set(sx * 0.40, -0.10, 2.25)
+    s.position.set(sx * 0.40, -0.10, REAR_LAMP_Z)
     s.target.position.set(sx * 0.40, REAR_TUNE.aimY, REAR_TUNE.aimZ)
     carGroup.add(s, s.target)
     reverseSpots.push(s)

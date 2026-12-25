@@ -13,6 +13,7 @@
 //       0–15 m/s it slides ≤ 2 m from where it first touched;
 //   (6) A PAPER THAT NEVER RESTS (off a cliff) is settled at maxFlightS, flagged timedOut, its body gone;
 //   (7) BOUNDED — twelve throws in a burst never hold more than liveCap bodies, and once all rest none is left.
+//   (8) THE COCKPIT AIM RING (BUG-354): throw.js landingSpot is within 20 px of the paper's first touch on screen.
 // Cost per live paper per step is REPORT-only (wall clock).
 //
 // Run: node test/paper-throw.mjs
@@ -29,7 +30,7 @@ const _warn = console.warn
 console.warn = (...a) => { if (!String(a[0]).includes("'newsRoll' GLB load failed")) _warn(...a) }
 const { createPhysicsEngine } = await import('../src/physics-engine.js')
 const { DebrisSystem } = await import('../src/debris.js')
-const { THROW_PARAMS: P, PaperThrows, launchVelocity } = await import('../src/throw.js')
+const { THROW_PARAMS: P, PaperThrows, launchVelocity, landingSpot } = await import('../src/throw.js')
 
 const DT = 1 / 60
 let fail = 0
@@ -190,6 +191,30 @@ console.log('(7) twelve throws in a burst:')
   ms = (t8 - t0) / 8; paperSteps = 90
   console.log(`  · report: ${(ms * 1000).toFixed(1)} µs per live paper per step (engine + drag + rest clock; ${paperSteps} steps, 8 papers vs none, wall clock)`)
   w.engine.dispose()
+}
+
+// ── (8) the cockpit's ring marks the landing ─────────────────────────────────────────────────────────────────────
+console.log('(8) throw.js landingSpot (the cockpit aim ring, BUG-354) is where the engine lands the paper, in screen pixels at 1080p:')
+{
+  let worst = 0
+  for (const wall of [false, true]) for (const u of [0, 5, 10]) for (const yaw of [70, 90]) {
+    const w = await world(() => 0, wall ? [{ c: { x: 8.5, y: 3, z: 0 }, h: { x: 0.5, y: 3, z: 25 } }] : [])
+    w.engine.step(DT, 4)
+    // The driver's eye, looking `yaw` degrees right of ahead (−Z) and 4.6 down; the aim is a quarter down the frame (main.js).
+    const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 1000)
+    cam.position.set(-0.355, 1.4, 0.32); cam.rotation.set(-0.08, -yaw * Math.PI / 180, 0, 'YXZ'); cam.updateMatrixWorld()
+    const aim = new THREE.Vector3(0, 0.5, 0.5).unproject(cam).sub(cam.position).normalize()
+    const p0 = { x: 1.3, y: 1.4, z: 0.1 }, v0 = launchVelocity(aim, { x: 0, y: 0, z: -u })
+    const at = landingSpot(p0, v0, (a, b) => w.engine.castRay(a, { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, 1)?.point ?? null)
+    const f = w.pt.throw(p0, v0)
+    let c = null
+    run(w, 12, () => { if (!c && f.contactT != null) { c = new THREE.Vector3(); w.engine.getTransform(f.body, c, new THREE.Quaternion()) } })
+    const px = (p) => new THREE.Vector3(p.x, p.y, p.z).project(cam)
+    const r = px(at), t = px(c)
+    worst = Math.max(worst, Math.hypot((r.x - t.x) * 960, (r.y - t.y) * 540))
+    w.engine.dispose()
+  }
+  ok(worst < 20, `12 throws (truck 0–10 m/s, ground and wall): worst ${worst.toFixed(0)} px between the ring and the first touch (< 20; the paper is about 40 px long there)`)
 }
 
 console.log(fail ? '\nPAPER-THROW: FAIL' : '\nPAPER-THROW: ALL CHECKS PASSED')

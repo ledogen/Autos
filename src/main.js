@@ -23,7 +23,7 @@ import { RANGER_PARAMS } from '../data/ranger.js'
 import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry, CHASSIS_PROFILE } from './physics.js'
 import { HiLift, basin, rollDeg } from './hilift.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero truck's open-bed collider
-import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
+import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD, GROUP_TERRAIN } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
 import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
@@ -134,7 +134,7 @@ import { DialogueSystem, liveS } from './dialogue.js'   // FEAT-61: sequential c
 import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, MAP_AGAIN, SKIP_HOME, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
 import { TUTORIAL, packToss, flatDue, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
-import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
+import { landingSpot, launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
@@ -5015,6 +5015,40 @@ function _launchPoint (out, up) {
   return at.applyQuaternion(q).add(p)
 }
 
+// Aim THROUGH the reticle, not along the camera's own forward axis. The reticle sits a quarter of
+// the way down the screen, so those two directions are ~15° apart — using the camera axis is what
+// made the throw land short of everything you were pointing at.
+function _takeAim () { _aimDir.set(0, 1 - 2 * AIM_RETICLE_Y, 0.5).unproject(camera).sub(camera.position).normalize() }
+
+/**
+ * BUG-354: from the cockpit a quarter down the screen is the roof lining, so there the reticle marks the spot the throw will
+ * land on, seen through the glass; the throw itself is the same. The truck's speed carries that spot forward, so it can leave
+ * the frame: the reticle then waits at the edge it left by. A spot below the window sill (a bank falling away) keeps it on the
+ * sill, never on the door or the seat. Every other view keeps the fixed point (index.html).
+ */
+const WINDOW_X = 0.85, WINDOW_SILL_Y = 0.47   // m, body space: the door glass, and a ring's radius above its lower edge
+const _ringAt = new THREE.Vector3(), _ringEye = new THREE.Vector3(), _ringQ = new THREE.Quaternion()
+const _ringRay = { collidesWith: GROUP_TERRAIN | GROUP_ROAD | GROUP_STATIC }
+const _solidBetween = (a, b) => physicsEngine.castRay(a, { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, 1, _ringRay)?.point ?? null
+function _placeReticle () {
+  const rt = document.getElementById('aim-reticle')
+  if (!rt || rt.style.display !== 'block') return
+  if (getCameraMode() !== 'cockpit') { rt.style.left = rt.style.top = ''; return }
+  camera.updateMatrixWorld()
+  _takeAim()
+  const paper = !bossSlide.active && (RANGER_PARAMS.throwProjectile ?? 'paper') === 'paper'
+  _ringAt.copy(landingSpot(_launchPoint(), launchVelocity(_aimDir, vehicleState.velocity), _solidBetween, paper ? THROW_PARAMS.dragK : 0))
+    .sub(camera.position).applyQuaternion(_ringQ.copy(vehicleState.quaternion).invert())   // from the eye, body space
+  _ringEye.copy(camera.position).sub(vehicleState.position).applyQuaternion(_ringQ)
+  const at = (Math.sign(_ringAt.x) * WINDOW_X - _ringEye.x) / _ringAt.x   // how far along that sight line the side window is
+  if (at < 1) _ringAt.y = Math.max(_ringAt.y, (WINDOW_SILL_Y - _ringEye.y) / at)
+  _ringAt.applyQuaternion(vehicleState.quaternion).add(camera.position).applyMatrix4(camera.matrixWorldInverse)
+  _ringAt.z = Math.min(_ringAt.z, -0.1)   // behind the eye: off the side it is on
+  _ringAt.applyMatrix4(camera.projectionMatrix)
+  const pct = (v) => `${Math.min(97, Math.max(3, 50 + 50 * v))}%`
+  rt.style.left = pct(_ringAt.x); rt.style.top = pct(-_ringAt.y)
+}
+
 /**
  * Throw a roll from the truck along the camera's aim. FEAT-277: it is an engine body now (throw.js PaperThrows),
  * so it hits walls, porches and props, slides, and scores where it comes to REST (_paperStep).
@@ -5026,10 +5060,7 @@ function _launchPoint (out, up) {
  */
 function _throwRoll () {
   hintUse('paperThrow')   // FEAT-395
-  // Aim THROUGH the reticle, not along the camera's own forward axis. The reticle sits a quarter of
-  // the way down the screen, so those two directions are ~15° apart — using the camera axis is what
-  // made the throw land short of everything you were pointing at.
-  _aimDir.set(0, 1 - 2 * AIM_RETICLE_Y, 0.5).unproject(camera).sub(camera.position).normalize()
+  _takeAim()
 
   // FEAT-326 PROTOTYPE: while a boss slide stands, the throw is a charge (no paper spent, nothing scored).
   if (bossSlide.active) {
@@ -12903,6 +12934,7 @@ function loop (t) {
     const rt = document.getElementById('aim-reticle')
     if (rt && (_padReticle || !_fHeld)) rt.style.display = _padReticle ? 'block' : 'none'
   }
+  _placeReticle()
 
   // FEAT-16: redraw the 2D map overlay only while it's open (off the hot path otherwise).
   if (map2d.isOpen()) { _pumpLarryTour(2); map2d.render() }   // FEAT-67: Larry's hover tour, sliced
