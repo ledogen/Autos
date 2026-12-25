@@ -390,6 +390,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // the beam SHAPE (distance/angle/aim) to the mode; the cast INTENSITY is set per-frame in
   // syncMeshesToState so it can scale with the day/night factor (and pick up GUI edits live).
   let headlightMode = 0
+  const dashBulbsU = { value: 0 }   // FEAT-434 (DEC-864): the cockpit dash's bulbs, on this same switch. A uniform: toggling builds no shader
 
   // SM-3 damage flicker. damage.js publishes params._headlightFlicker = [left, right], 0 = steady,
   // 1 = worst. A damaged lamp is a loose connection: it burns steady at rest and on smooth road, and
@@ -445,6 +446,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const applyHeadlights = () => {
     const on = headlightMode !== 0
     const high = headlightMode === 2
+    dashBulbsU.value = on ? 1 : 0
     const lensHex = HEAD_TUNE.color
     const lensIntensity = on ? (high ? HEAD_TUNE.lensHigh : HEAD_TUNE.lensLow) : 0
     // Imported-model headlight lens (front split of the shared white-lens material).
@@ -1215,10 +1217,10 @@ float rsBakedShade () {
       const w = Math.min(c.x1 - c.x0, (c.y1 - c.y0) * aspect)   // fit the canvas in the face, its aspect kept
       const map = new THREE.CanvasTexture(canvas)
       map.colorSpace = THREE.SRGBColorSpace
-      // DEC-864: the markings, needles and lit lamps are backlit and read the same day or night, untone-mapped as the 2D
-      // overlay; the faces and the housing are plastic, lit by the scene like the dash around them.
+      // DEC-864: a lit warning lamp, and with the headlights on the markings and needles, read the same day or night, untone-mapped
+      // as the 2D overlay; the faces and the housing are plastic, lit by the scene like the dash around them.
       const mat = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.95 })
-      mat.onBeforeCompile = (sh) => { sh.fragmentShader = dashGlowShader(sh.fragmentShader) }
+      mat.onBeforeCompile = (sh) => { sh.uniforms.uDashBulbs = dashBulbsU; sh.fragmentShader = dashGlowShader(sh.fragmentShader) }
       mat.customProgramCacheKey = () => 'dash-cluster'
       cabinMats.push([mat, mat.color, mat.color])   // no color of its own: takes the cabin's shadow offset
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w / aspect), mat)
