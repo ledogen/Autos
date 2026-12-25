@@ -1753,8 +1753,9 @@ async function freeRoam (client, js, port) {
     a.resetWhenStuck = true; a.pace = 0.75; const h = a._h.teleport; a._h.teleport = (...r) => { window.__ptSeatAt = Date.now(); return h(...r) }; a.setOn(true); window.__lows.roam = true })()`)
   if (has('f11')) {   // PERF-63: the page takes the fullscreen itself (the window's own --start-fullscreen is the browser's). Asked for directly, as a user gesture:
     // an F11 key sent over CDP never reached the game's handler in a real Windows window (PC runs 13 and 14), so this proves the mechanism, not the key.
+    await client.cmd('Page.bringToFront')   // PC run 21: 'refused: TypeError: not granted' with focus false (the window was never the foreground one)
     const fs = await client.cmd('Runtime.evaluate', { expression: 'document.documentElement.requestFullscreen().then(() => "taken", e => "refused: " + e)', userGesture: true, awaitPromise: true, returnByValue: true })
-    console.log(`   --f11: ${fs?.result?.value ?? JSON.stringify(fs)} · fullscreenElement ${await js('document.fullscreenElement ? document.fullscreenElement.tagName : "none"')} · focus ${await js('document.hasFocus()')} · visibility ${await js('document.visibilityState')}`)
+    console.log(`   --f11: ${fs?.result?.result?.value ?? fs?.result?.value ?? JSON.stringify(fs)} · fullscreenElement ${await js('document.fullscreenElement ? document.fullscreenElement.tagName : "none"')} · focus ${await js('document.hasFocus()')} · visibility ${await js('document.visibilityState')}`)
     await up('the page as the fullscreen element', 'document.fullscreenElement === document.documentElement', 10000)
   }
   console.log(`   free roam: seed ${seed}, ${ROAM} min`); if (lowsNow) lowsNow.meta.roamSeed = seed
