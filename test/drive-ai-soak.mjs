@@ -107,7 +107,11 @@ function jobRoute (net, road) {
   while (net.path.at(-1).s < KM * 1000 + 300 && net.extend()) { /* grow */ }
   const P = net.path, i0 = !FROM ? 0 : P.reduce((b, q, i) => Math.hypot(q.x - FROM[0], q.z - FROM[1]) < Math.hypot(P[b].x - FROM[0], P[b].z - FROM[1]) ? i : b, 0)
   const step = JOB === 'map' ? 25 : 4, pts = []
-  for (let s = P[i0].s, j = i0; j < P.length - 1; s += step) {
+  // every `step` m, and at each junction's node point (the one before the mark), as the game's own segments end there
+  const at = Array.from({ length: Math.ceil((P.at(-1).s - P[i0].s) / step) }, (_, k) => P[i0].s + k * step)
+    .concat(JOB === 'deck' ? P.filter((q, k) => k >= i0 && P[k + 1]?.turn !== undefined).map(q => q.s) : []).sort((a, b) => a - b)
+  let j = i0
+  for (const s of at) {
     while (j < P.length - 1 && P[j + 1].s < s) j++
     const a = P[j], b = P[Math.min(j + 1, P.length - 1)], t = b.s > a.s ? clamp01((s - a.s) / (b.s - a.s)) : 0, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
     pts.push(JOB === 'map' ? { x, y: 0, z } : { x, y: road.sampleRoadTopY(x, z) ?? 0, z })

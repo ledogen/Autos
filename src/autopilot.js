@@ -206,14 +206,18 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
       const arc = Array.from({ length: nArc + 1 }, (_, k) => { const an = a0 + ph * k / nArc; return { x: Cx + R * Math.cos(an), z: Cz + R * Math.sin(an) } })
       // the whole line, 0.5 m apart, with 1 m of deck either side; a gentle turn's 3.5 m on the right (−dz, dx), where the
       // lane runs (FEAT-388: a wide arc that cut the inside of a right turn put the lane off the pad)
-      const side = sharp ? 1 : 3.5
       const line = [a, TA, ...arc.slice(1, -1), TB, b]
-      let ok = true
-      for (let k = 0; k < line.length - 1 && ok; k++) {
-        const p = line[k], q = line[k + 1], l = hyp(p.x, p.z, q.x, q.z), m = Math.max(1, Math.ceil(l / 0.5)), nx = -(q.z - p.z) / (l || 1), nz = (q.x - p.x) / (l || 1)
-        for (let j = 0; j <= m && ok; j++) { const x = p.x + (q.x - p.x) * j / m, z = p.z + (q.z - p.z) * j / m; ok = deck(x, z) && deck(x + nx * side, z + nz * side) && deck(x - nx, z - nz) }
+      const clear = (side) => {
+        let ok = true
+        for (let k = 0; k < line.length - 1 && ok; k++) {
+          const p = line[k], q = line[k + 1], l = hyp(p.x, p.z, q.x, q.z), m = Math.max(1, Math.ceil(l / 0.5)), nx = -(q.z - p.z) / (l || 1), nz = (q.x - p.x) / (l || 1)
+          for (let j = 0; j <= m && ok; j++) { const x = p.x + (q.x - p.x) * j / m, z = p.z + (q.z - p.z) * j / m; ok = deck(x, z) && deck(x + nx * side, z + nz * side) && deck(x - nx, z - nz) }
+        }
+        return ok
       }
-      if (ok) return { a, b, pts: [TA, ...arc.slice(1, -1), TB], R, mid: sharp && ph > 0 }
+      // mid (BUG-352): a sharp turn driven ON its arc, not in the lane right of it (relax): every right one, whose arc is already
+      // 1 m off the inside edge, and a left one with no deck for the lane outside it
+      if (clear(sharp ? 1 : 3.5)) return { a, b, pts: [TA, ...arc.slice(1, -1), TB], R, mid: sharp && (ph > 0 || !clear(3.5)) }
     }
     return sharp ? false : null
   }
@@ -379,8 +383,9 @@ export function createAutopilot ({ car, route, inBore = () => false, surfaceAt =
       if (kc < 0) { hi[k] = Math.min(hi[k], 1 / -kc - RT); lo[k] = Math.min(lo[k], hi[k]) }
       else if (kc > 0) { lo[k] = Math.max(lo[k], RT - 1 / kc); hi[k] = Math.max(hi[k], lo[k]) }
     }
-    // BUG-352: a sharp RIGHT turn's pad arc is the widest its deck holds, 1 m off the inside edge: the lane, 2.5 m further in, cut
-    // it down to a full-lock crawl off the deck. The arc itself is the line there, reached and left at MID_SLOPE m per m.
+    // BUG-352: a sharp turn's pad arc is the widest its deck holds, 1 m off the inside edge: the lane, 2.5 m right of it, cut a
+    // right turn's R 8 down to 6 (full lock, 4 m/s, a second off the deck) and ran a left turn off the outside. There (padArc's
+    // mid) the arc itself is the line, reached and left at MID_SLOPE m per m.
     for (let k = 0; k < n; k++) if (rec[k]?.mid) for (let i = 0; i < n; i++) { hi[i] = Math.min(hi[i], MID_SLOPE * Math.abs(ss[i] - ss[k])); lo[i] = Math.min(lo[i], hi[i]) }
     if (!D.line) { for (let k = 0; k < n; k++) if (rec[k]) { sd[k] = rec[k].d = clamp(lane, lo[k], hi[k]); put(k) } return }   // its lane, as far as the bend allows
     // ponytail: ~40 µs a step at line > 0 (the passes); an AI car in traffic would relax every few frames.
