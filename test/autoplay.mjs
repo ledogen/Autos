@@ -42,6 +42,7 @@
 //                                                              runs whole; on the Mac add --fake-audio), nothing filmed (--film brings the pictures back); lows/ in the package. --cap=0 (the frame rate setting: 0 = display rate, what the
 //                                                              owner plays at), then --roam=<a quarter of --minutes> minutes of FREE ROAM on a random seed in the same window, side by side (0 = none);
 //                                                              --windowed: a maximised window, not fullscreen, and --audio: sound on (how a person plays; owner 12-24: his own Chrome felt choppy where the fullscreen muted run did not)
+//                                                              --f11: a real F11 press in free roam, so the page is its own fullscreen element (PERF-63's A/B: run with and without)
 //                                                              --roam-only: the free roam alone (--seed= pins its world, printed and kept in lows.json); --trace: Chrome's own trace of the seconds
 //                                                              before each free-roam frame over 100 ms, the first 3 (lows/stall-<n>.json.gz, PERF-62): --lows --roam-only --roam=10 --trace
 //                                                              --minutes=3 is a pre-flight; the last line is LOWS OK or LOWS STOPPED and why. --headless = no window (a check of the mode, or a machine somebody is using)
@@ -1750,6 +1751,10 @@ async function freeRoam (client, js, port) {
   await up('free roam', 'getComputedStyle(document.getElementById("main-menu")).display === "none" && !document.body.classList.contains("stage-on")', 120000)
   await js(`(() => { const a = window.__autoDrive, tp = window.__teleport; window.__teleport = (...r) => { window.__ptSeatAt = Date.now(); return tp(...r) }; window.__ptSeatAt = Date.now()
     a.resetWhenStuck = true; a.pace = 0.75; const h = a._h.teleport; a._h.teleport = (...r) => { window.__ptSeatAt = Date.now(); return h(...r) }; a.setOn(true); window.__lows.roam = true })()`)
+  if (has('f11')) {   // PERF-63: a real F11 press, so the page takes the fullscreen itself (the window's own --start-fullscreen is the browser's)
+    for (const type of ['rawKeyDown', 'keyUp']) await client.cmd('Input.dispatchKeyEvent', { type, key: 'F11', code: 'F11', windowsVirtualKeyCode: 122 })
+    await up('the page as the fullscreen element', 'document.fullscreenElement === document.documentElement', 10000)
+  }
   console.log(`   free roam: seed ${seed}, ${ROAM} min`); if (lowsNow) lowsNow.meta.roamSeed = seed
   // --trace: the seat's own cold build is over before the ring starts
   let ring = null, saved = 0, seenAt = null
@@ -1766,6 +1771,7 @@ async function freeRoam (client, js, port) {
       if (!a.on) { const v = window.__vs.position, p = [...window.__roadSys()._network.values()].flatMap(e => e.points.map((q, i) => [q, e.points[i + 1] ?? e.points[i - 1]])).sort((a, b) => Math.hypot(a[0].x - v.x, a[0].z - v.z) - Math.hypot(b[0].x - v.x, b[0].z - v.z))[0]
         if (p) window.__teleport(p[0].x, p[0].z, Math.atan2(-(p[1].x - p[0].x), -(p[1].z - p[0].z))) } })()`)
   }
+  if (lowsNow) lowsNow.meta.pageFullscreen = await js('!!document.fullscreenElement')   // read at the end: true in a run without --f11 = something took it, no A
   watch?.kill()
   if (ring) console.log(`   ${await ring.save(join(OUT, 'lows', seenAt ? `stall-${++saved}.json.gz` : 'clean.json.gz'), true)} MB of trace: ${seenAt ? 'a stall just before the end' : 'the last seconds of the drive, no stall in them (to compare with)'}`)
 }
