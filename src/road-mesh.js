@@ -182,6 +182,9 @@ vec3 rsLooseRoad(float kind, float u, float s, float track, float cut, vec2 p, f
     }
     return c;
 }
+// The surface kind in aMark.z = 2·kind + (0..1). BUG-351: on a fill the 0..1 is exactly 0, and the GPU hands a pixel 2.0 back as 1.9999999 now and
+// then, so a bare floor drew dark asphalt dots on gravel that came and went with the camera. A quarter of slack each way.
+float rsKind(float z) { return floor(z * 0.5 + 0.25); }
 // The road at this fragment. mark = aMark: (uLat, arcS, 2·kind + q, feather) on a ribbon (loose: how far its verge is cut, for q); on a pad w = -1 and x, y are how far
 // it is gravel and dirt (1 at a loose road's mouth, 0 one mesh step in), cut by a noise into a ragged edge.
 vec3 rsRoad(vec4 mark, vec2 p, float aaL, float aaS, float px) {
@@ -189,9 +192,9 @@ vec3 rsRoad(vec4 mark, vec2 p, float aaL, float aaS, float px) {
     // One return, and the pad folded into the ribbon's arguments: Direct3D's compiler warned X4000 (a result it could not see set on every path)
     // on each of this shader's programs when the pad returned early.
     bool pad = mark.w < -0.5;
-    float kind = floor(mark.z * 0.5);
+    float kind = rsKind(mark.z);
     if (pad) { float n = 0.25 + 0.5 * tdVNoise(p * 1.4); kind = mark.x > n ? 1.0 : (mark.y > n ? 2.0 : 0.0); }
-    vec4 m = pad ? vec4(0.0) : vec4(mark.x, mark.y, mark.w, mark.z - 2.0 * kind);
+    vec4 m = pad ? vec4(0.0) : vec4(mark.x, mark.y, mark.w, max(0.0, mark.z - 2.0 * kind));
     vec3 c;
     if (kind > 0.0) c = rsLooseRoad(kind, m.x, m.y, m.z, m.w, p, px);
     else c = rsAsphalt(mark.z, m.x, m.y, m.z, aaL, aaS);
@@ -368,7 +371,7 @@ export class RoadMeshSystem {
                 // the paint take the same factor, or they glow down a dark tube. ON_DECK: the colour IS the asphalt's, not a skirt's.
                 float boreSh = clamp(vColor.g / 0.15, 0.0, 1.0);
                 if (ON_DECK) diffuseColor.rgb = boreSh * rsRoad(vMark, vWorldPos.xz, max(fwidth(vMark.x), 1e-4), max(fwidth(vMark.y), 1e-4), max(length(fwidth(vWorldPos.xz)), 1e-4));
-                else if (vMark.z >= 1.5) diffuseColor.rgb = mix(uShoulder, uGravel, mod(vMark.z, 2.0));   // DEC-882: a loose road's skirt is its verge, not asphalt fading into it
+                else if (vMark.z >= 1.5) diffuseColor.rgb = mix(uShoulder, uGravel, clamp(vMark.z - 2.0 * rsKind(vMark.z), 0.0, 1.0));   // DEC-882: a loose road's skirt is its verge, not asphalt fading into it
                 if (vMark.w > 0.003 && vMark.z < 1.5) {
                     // vMark.w is a 0..1 FEATHER, not a binary gate (QUAL-11): 1 on open road,
                     // ramping to 0 over MARK_JUNCTION_FEATHER m into a junction mouth (and 0 on

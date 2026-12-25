@@ -99,7 +99,7 @@ try {
   const spots = await js(`(() => {
     const r = window.__roadSys(), t = window.__terrain(), best = {}
     for (const [k, e] of r._network) {
-      const L = e.polyCum.at(-1), f = (s) => r.runFrameAt(s, k, {}), P = (s, lat = 0) => { const p = r.runPointAt(k, s), q = f(s), x = p.x + q.tz * lat, z = p.z - q.tx * lat; return [x, r.sampleRoadTopY(x, z) ?? q.gradeY, z] }
+      const L = e.polyCum.at(-1), f = (s) => r.runFrameAt(s, k, {}), P = (s, lat = 0) => { const p = r.runPointAt(k, s), q = f(s), x = p.x + q.tz * lat, z = p.z - q.tx * lat; const y = r.sampleRoadTopY(x, z); return [x, Number.isFinite(y) ? y : q.gradeY, z] }
       const kind = e.surface ?? 'asphalt'
       if (e.tunnelSpans?.length) continue
       const put = (what, score, s, back = s - 7, at = s, ahead = s + 18, lat = 2.2) => { const n = kind + '-' + what, a = f(s); if (Number.isFinite(score) && !(best[n]?.score >= score)) best[n] = { score, key: k, s, at: P(at, lat), back: P(back, lat), ahead: P(ahead, 0.5), h: Math.atan2(-a.tx, -a.tz) } }
