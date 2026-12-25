@@ -442,7 +442,7 @@ export class Map2D {
      *          status(poiId) → { source:boolean, family:string|null, families:string[] }   (FEAT-271: no stock timer under the icon)
      *          sells(poi) → true for a place with a shelf or a pump (FEAT-428: it has a card, work or no work)
      *          view(poiId, idx) → { count, idx, source, card, poly, start, end, nextText, sells, shelfNext, shelf } | null
-     *            shelf: null, or one row per thing for sale (null = an empty slot):
+     *            shelf: null, or one row per thing for sale:
      *            { name, price, cond:?number, color:?string (a `var(--token)`), left }; a pump's gas is a row of it
      *          name(poiId) → string; clock() → string (the legend's band)
      *        `card` is OfferBoard.card()'s view-model; `nextText` is the time to the next turnover,
@@ -456,8 +456,7 @@ export class Map2D {
      *        (null); true if it acted (main.js snaps it to a road and plans the line)
      * @param {() => ?{x:number, z:number, name:string}} [o.getNextStop] — FEAT-400: the place the tutorial's map lesson is about,
      *        a place of its own to point at or step to, or null
-     * @param {() => boolean} [o.hoverLocked] — true while the player is parked at a giver browsing its
-     *        offers: no other POI's hover card (offers or shelf) then, so an accidental icon hover never
+     * @param {() => number} [o.hoverLocked] — how many offers the giver the player is parked at has up, else 0. While it is not 0, no other POI's hover card (offers or shelf), so an accidental icon hover never
      *        claims the mouse or distracts from the panel (owner, 2026-10-30).
      */
     constructor({ canvas, getSeed, getParams, getCar, onTeleport, canTeleport, getMission, getRegion, getBarriers, getPois, getCustomers, getCampZones, getWater, getRouteState, getBoard, onCycle, hoverLocked, getWaypoint, onWaypoint, getNextStop }) {
@@ -494,7 +493,7 @@ export class Map2D {
         // FEAT-67: the mission board view + the parked-panel cycle hook (see the constructor doc).
         this._getBoard = getBoard || (() => null)
         this._onCycle = onCycle || null
-        this._hoverLocked = hoverLocked || (() => false)
+        this._hoverLocked = hoverLocked || (() => 0)
         this._getWaypoint = getWaypoint || (() => null)
         this._onWaypoint = onWaypoint || (() => false)
         this._getNextStop = getNextStop || (() => null)
@@ -2950,12 +2949,15 @@ export class Map2D {
         // Base units (k = 1).
         // Body 13 → 11 for full names (owner, 2026-09-28): measured over 174 k sentences on 30 seeds, 11 is
         // the largest size at which no sentence needs a fourth line (11.5 overflowed 44).
-        const B = { W: 340, PAD: 14, LH: 17, HEAD: 16, FS: 11, FSS: 10.5, BAR: 6, INSET: 4, BONUS: 42, TITLE: 18, DIST: 1.3 }
+        const B = { W: 340, PAD: 14, LH: 17, HEAD: 16, FS: 11, FSS: 10.5, BAR: 6, INSET: 4, BONUS: 42, TITLE: 18, DIST: 1.3, JOB: 26 }   // JOB: the job type's row, as tall as its diamond
+        // The optional item wraps inside the padding; each line past the first makes its form a line taller.
+        const bonusRows = c?.bonus ? this._wrapRuns(ctx, [{ t: c.bonus.replace(/^Optional item:\s*/, ''), b: true }], (B.W - 2 * B.PAD - B.BAR) * 0.98, '', `700 ${B.FS}px ${MAP_LABEL_FONT}`) : []
+        B.BONUS += Math.max(0, bonusRows.length - 1) * B.LH
         const titleH = v.name ? B.TITLE : 0     // FEAT-328: the POI's name, the card's title line
         // FEAT-359 (owner, 2026-12-03): the body is distance (a size larger), the facts, the clocks, the deed, in one ink.
         // A card with no offer says so at a giver; a shop or a pump that gives no work is its name over what it sells (FEAT-428).
         const bodyRows = c ? (c.dist ? B.DIST : 0) + (c.facts?.length ?? 0) + (c.times?.length ? 1 : 0) + (c.deed ? 1 : 0) + (c.verdict ? 1 : 0) : 0
-        const baseH = B.PAD * 2 + titleH + (c ? B.HEAD + 3 * B.LH + 4 + bodyRows * B.LH : v.source ? B.HEAD + 5 * B.LH : 0)
+        const baseH = B.PAD * 2 + titleH + (c ? B.JOB + 3 * B.LH + 4 + bodyRows * B.LH : v.source ? B.HEAD + (v.nextText ? B.LH : 0) : 0)
         const baseFull = baseH + B.BONUS
         // BUG-251: the WHOLE card, every row and the shelf included, fits the sheet's height with its margins (12 base units top
         // and bottom): a tall card is drawn smaller, below k = 1 if it must. A shelf that would shrink it past reading (the
@@ -3013,8 +3015,8 @@ export class Map2D {
         this._cardCorner = best
         const [x, y] = corners[best]
 
-        // ── the shelf (FEAT-137), the last form at the bottom: what is for sale, its condition, its price and how long it stays,
-        //    or an empty slot. You rang them, the way you know about the jobs. FEAT-428: every shop's, and a pump's gas.
+        // ── the shelf (FEAT-137), the last form at the bottom: what is for sale, its condition, its price and how long it stays.
+        //    You rang them, the way you know about the jobs. FEAT-428: every shop's, and a pump's gas.
         if (v.shelf) {
             const sy = y + H + (c?.bonus ? B.BONUS * k : 0) - 1.5 * k
             this._cardFrame(ctx, x, sy, FW, shelfBase(cols) * k + 1.5 * k, k, EMPTY_DIAMOND_COLOR)
@@ -3029,9 +3031,8 @@ export class Map2D {
                 const cx = x + Math.floor(i / perCol) * W, inL = cx + PAD + B.BAR * k, inR = cx + W - PAD
                 const ly = sy + PAD + HEAD + (i % perCol) * LH, priceR = inR - 68 * k, bar = 24 * k, barL = priceR - 42 * k - bar
                 ctx.textAlign = 'left'
-                ctx.font = e ? fB : fN; ctx.fillStyle = e ? '#1a1a1a' : '#777'
-                ctx.fillText(e ? this._clip(ctx, e.name, (e.cond == null ? priceR - 42 * k : barL) - 5 * k - inL) : 'empty', inL, ly)
-                if (!e) return
+                ctx.font = fB; ctx.fillStyle = '#1a1a1a'
+                ctx.fillText(this._clip(ctx, e.name, (e.cond == null ? priceR - 42 * k : barL) - 5 * k - inL), inL, ly)
                 if (e.cond != null) {
                     ctx.fillStyle = tokenInk(e.color); ctx.fillRect(barL, ly + 3 * k, bar * e.cond, 6 * k)
                     ctx.strokeStyle = CARD_INK; ctx.lineWidth = Math.max(1, 0.7 * k); ctx.strokeRect(barL, ly + 3 * k, bar, 6 * k)
@@ -3067,15 +3068,15 @@ export class Map2D {
         if (c?.badge) {
             // The job-type badge (OfferBoard jobBadge): the map's mission diamond in the family color,
             // its letters kept inside as the reminder (FEAT-210, owner 2026-11-13; was a letter box).
-            const r = (ctx.measureText(c.badge).width + B.FSS * k) / 2 + 3 * k
-            const cy = ty + B.FSS * k / 2
+            const r = (ctx.measureText(c.badge).width + B.FSS * k) / 2, cy = ty + B.JOB * k / 2
             this._drawDiamond(ctx, hx + r, cy, r, [accent])
             ctx.fillStyle = '#1a1a1a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
             ctx.fillText(c.badge, hx + r, cy + 0.5)
             ctx.fillStyle = CARD_INK; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
             hx += 2 * r + 6 * k
         }
-        ctx.fillText(c ? (FAMILY_LABEL[c.family] ?? c.family.toUpperCase()) : 'NO WORK', hx, ty)   // R-08: COURIER, not DELIVERY
+        const hy = c ? ty + (B.JOB - B.FSS) * k / 2 : ty
+        ctx.fillText(c ? (FAMILY_LABEL[c.family] ?? c.family.toUpperCase()) : 'NO WORK', hx, hy)   // R-08: COURIER, not DELIVERY
         if (v.count > 1) {
             // "offer 2 / 3", then the Q and E keys drawn as KEYCAPS — as bare text the counter and
             // the prompt ran together into one string of letters and numbers. The keys sit TUCKED INTO
@@ -3096,16 +3097,14 @@ export class Map2D {
             }
             ctx.textBaseline = 'top'
             ctx.textAlign = 'right'; ctx.fillStyle = '#6a6458'
-            ctx.fillText(`offer ${v.idx + 1} / ${v.count}`, kx - 10 * k, ty)
+            ctx.fillText(`offer ${v.idx + 1} / ${v.count}`, kx - 10 * k, hy)
             ctx.textAlign = 'left'
         }
-        ty += HEAD
+        ty += c ? B.JOB * k : HEAD
         if (!c) {
-            ctx.font = fB; ctx.fillStyle = '#1a1a1a'
-            ctx.fillText('No work here right now.', inL, ty + LH * 0.5)
             if (v.nextText) {
                 ctx.font = fN; ctx.fillStyle = '#555'
-                ctx.fillText(`New offer in ${v.nextText}`, inL, ty + LH * 1.7)
+                ctx.fillText(`New offer in ${v.nextText}`, inL, ty)
             }
             ctx.textBaseline = 'alphabetic'
             return
@@ -3142,8 +3141,7 @@ export class Map2D {
             this._cardFrame(ctx, x, by, W, B.BONUS * k + 1.5 * k, k, '#d4a017')
             ctx.font = fS; ctx.fillStyle = CARD_INK
             ctx.fillText('OPTIONAL ITEM' + (c.bonusTag ? ` · ${c.bonusTag.toUpperCase()}` : ''), inL, by + 9 * k)
-            ctx.font = fB; ctx.fillStyle = CARD_INK
-            ctx.fillText(c.bonus.replace(/^Optional item:\s*/, ''), inL, by + 23 * k)
+            bonusRows.forEach((l, i) => this._drawRuns(ctx, l, inL, by + 23 * k + i * LH, fN, fB, CARD_INK))
         }
         ctx.textBaseline = 'alphabetic'
     }
@@ -3374,7 +3372,7 @@ export class Map2D {
     }
 
     /** What the legend shows that can change under it: the device, a card in the way of the map's keys, the run's clock. */
-    _legendState() { return `${pad.active}|${!!this._hoverLocked()}|${this._getBoard()?.clock?.() ?? ''}` }
+    _legendState() { return `${pad.active}|${this._controlRows().length}|${document.body.classList.contains('card-away')}|${this._getBoard()?.clock?.() ?? ''}` }
 
     /**
      * The legend is its own small canvas (#map-legend) in the sheet's top-right corner (DEC-337), painted on a resize or a
@@ -3512,8 +3510,10 @@ export class Map2D {
     // face buttons and sticks are round.
     _controlRows() {
         if (this._hoverLocked()) {   // BUG-219: the card is up, so WASD, the arrows and N / Y are not the map's: only what answers
-            return pad.active ? [['pan', ['L']], ['zoom', ['R']], ['offers', ['LB', 'RB']]]
-                : [['pan', ['drag']], ['zoom', ['wheel']], ['offers', ['Q', 'E']]]
+            const away = document.body.classList.contains('card-away'), P = pad.active   // the card's "go to map": put away, Esc / B brings it back
+            return [['pan', [P ? 'L' : away ? 'WASD' : 'drag']], ['zoom', [P ? 'R' : 'wheel']],
+                ...(this._hoverLocked() > 1 ? [['offers', P ? ['LB', 'RB'] : ['Q', 'E']]] : []),   // one offer: nothing to flip
+                ...(away ? [['back to the offer', [P ? 'B' : 'Esc']]] : [])]
         }
         return pad.active
             ? [['pan', ['L']], ['zoom', ['R']], ['places', ['D-pad']], ['waypoint', ['Y']], ['offers', ['LB', 'RB']]]
