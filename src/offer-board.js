@@ -1162,8 +1162,9 @@ export class OfferBoard {
         // The offer card's own words (DEC-554, DEC-412), so one job reads the same on both cards. No time limit on a requisition line.
         const times = []
         const expiresInH = offer.expiresH - nowH
-        if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock in' : 'available for'}: ${formatGameDuration(expiresInH)}`)
-        if (!sp.line && par > 0) times.push(`time limit: ${formatGameDuration(this.deadlineH(offer, timePar))}`)
+        // FEAT-359: the map card's labels are the owner's words, "new stock" / "mission timer" (the giver's card says "New stock in" / "Time limit").
+        if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock' : 'available for'}: ${formatGameDuration(expiresInH)}`)
+        if (!sp.line && par > 0) times.push(`mission timer: ${formatGameDuration(this.deadlineH(offer, timePar))}`)
         // FEAT-342 (DEC-554): the Roamer card's table, additive to the fields below (the map's hover card still reads those).
         // `lead` marks the type's own fact, set larger; `detail` is what its expand box shows. A fact the type lacks is no row.
         // DEC-822: only haul and freight state a deed line; a job ranked by letter has its rule on the bar and wears a chip for an exception.
@@ -1280,7 +1281,7 @@ export class OfferBoard {
             sentence: [{ t: 'The expedition camp', b: true }, { t: ' needs ' }, { t: sp.phrase.replace('{n}', sp.targets ? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`) : ''), b: true },
                        ...(sp.targets ? [{ t: ' along the road by ' }, { t: route?.placeName ?? sp.placeName, b: true }]
                            : [{ t: ` from ` }, { t: this.placeLabel(offer.poiId) ?? 'its source', b: true }]), { t: '.' }],
-            dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['time limit: none'], bonus: null,
+            dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['mission timer: none'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", or the letter.
             deed,
             verdict: verdictLine(verdict),

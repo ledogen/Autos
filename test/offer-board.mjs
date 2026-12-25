@@ -491,17 +491,17 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
         formatMass(100) === '220 lb' && formatSpeed(20) === '45 mph' && formatVolume(2) === '2.0 gal'
         && (setUnits('metric'), formatMass(100) === '100 kg' && formatSpeed(20) === '72 km/h' && formatVolume(1) === '3.8 L' && formatDistance(2400) === '2.4 km' && formatDistance(50) === '50 m')
         && (setUnits('imperial'), formatDistance(2400) === '1.5 mi'))
-    check('the card states distance, then weight and pay, then "available for:" and "time limit:" on their own row (R-10; FEAT-359)',
+    check('the card states distance, then weight and pay, then "available for:" and "mission timer:" on their own row (R-10; FEAT-359)',
         cp.dist === '1.5 mi' && /^[\d.]+ lb$/.test(cp.facts[0]) && /^pays: /.test(cp.facts[1]) && cp.times.length === 2
         && cp.times[0] === `available for: ${formatGameDuration(plain.o.expiresH - plain.t)}`
-        && cp.times[1] === `time limit: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [cp.dist, ...cp.facts, ...cp.times].join(' | '))
+        && cp.times[1] === `mission timer: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [cp.dist, ...cp.facts, ...cp.times].join(' | '))
     // The look review of 2026-12-25: one job, one wording. Both cards print the same range and limit, a softened time included, and no "0 lb".
     { let bad = '', soft = 0
       for (let t = T0; t < T0 + 24 * 10; t += 6) for (const id of b.sources()) for (const o of b.offers(id, t)) {
         const sp = b.spec(o); if (sp.line || sp.family === 'papers') continue
         const c = b.card(o, { nowH: t, route: { par: 360, softPar: sp.fragile ? 450 : null, distance: 2400, endPoiId: null } }), row = (l) => c.rows.find(r => r.label === l)?.value
-        const limit = `time limit: ${row('Time limit')}`, range = /\$[\d.]+ – \$[\d.]+/.exec(c.facts.join('|'))?.[0]
-        if (!c.times.includes(limit) || limit !== `time limit: ${formatGameDuration(b.deadlineH(o, sp.fragile ? 450 : 360))}`) bad ||= `limit: ${c.times} / ${limit}`
+        const limit = `mission timer: ${row('Time limit')}`, range = /\$[\d.]+ – \$[\d.]+/.exec(c.facts.join('|'))?.[0]
+        if (!c.times.includes(limit) || limit !== `mission timer: ${formatGameDuration(b.deadlineH(o, sp.fragile ? 450 : 360))}`) bad ||= `limit: ${c.times} / ${limit}`
         if (!range || (!sp.stock && !row('Pays').startsWith(range))) bad ||= `range: ${c.facts}`
         if (/"0 lb|\b0 lb|""/.test(JSON.stringify([c.rows, c.facts]))) bad ||= `weight: ${JSON.stringify([c.rows, c.facts])}`
         if (sp.fragile) soft++
@@ -740,7 +740,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             if (Math.abs(sp.payMult - want) > 1e-12
                 || card.facts.join('|') !== wantFacts
                 || card.dist !== '1.9 mi'
-                || card.times.join('|') !== `new stock in: ${formatGameDuration(o.expiresH - t)}|time limit: ${formatGameDuration(b.deadlineH(o, 300))}`) badPay++   // BUG-162; FEAT-272: the yard's stock clock reads "new stock" (FEAT-359)
+                || card.times.join('|') !== `new stock: ${formatGameDuration(o.expiresH - t)}|mission timer: ${formatGameDuration(b.deadlineH(o, 300))}`) badPay++   // BUG-162; FEAT-272: the yard's stock clock reads "new stock" (FEAT-359)
             // §6: a gate the stock can't meet never rolls; the card prints the count behind it.
             if (sp.bonus) {
                 gated++
