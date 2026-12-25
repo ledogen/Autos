@@ -240,7 +240,7 @@
     /* FEAT-432 (DEC-980): the fps counter, a 14 px paper tag in the margin every HUD block leaves at the screen's edge, so it covers
        nothing; over every screen. Paper because no one ink reads over both snow and night. */
     #fps-counter { position: fixed; top: 0; right: 14px; z-index: 221; padding: 0 6px; background: var(--hud-bg); color: var(--text);
-      font: 12px/14px var(--font); white-space: pre; pointer-events: none; }
+      font: 12px/14px var(--font); white-space: pre; pointer-events: none; zoom: var(--dock-zoom, var(--ui-zoom)); }   /* the dock's own zoom: its margin is the one this fits */
     #fps-counter:empty { display: none; }
 
     /* FEAT-41 main menu. Not opaque — the whole point is the stage behind it (src/stage.js): the

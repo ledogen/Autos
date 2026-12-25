@@ -25,7 +25,7 @@ the map and the pause screen. It sits in the 14 px margin the HUD blocks leave a
 ## Tracker
 - [x] The row, saved with the other settings, off by default
 - [x] The readout, refreshed twice a second
-- [ ] Works in the production build, checked in play, on the map, on the menu and paused
+- [x] Works in the production build, checked in play, on the map, on the menu and paused
 - [ ] Landed
 
 ## Decisions
@@ -33,3 +33,8 @@ the map and the pause screen. It sits in the 14 px margin the HUD blocks leave a
 
 ## Files
 `src/frame-cap.js` · `src/main.js` · `src/settings.js` · `index.html` · `test/frame-cap.mjs` · `test/cdp-smoke.mjs`
+
+## Log
+- 2026-12-24: built. Production bundle checked headless at 1920x1080 and 900x600: menu, play, map, pause, and UI size 160 % in play;
+  nothing under the tag. Gates `frame-cap`, `menu-nav`, `privacy-scrub`; smoke `boot,settings`. The story HUD was forced on in free
+  roam, not reached by playing a run.
