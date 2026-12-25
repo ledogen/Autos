@@ -83,3 +83,13 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
 ## Log
 - 2026-12-25: built and checked in headless Chrome 159: a real F11 and a click inside the browser's fullscreen both make `<html>` the fullscreen element; a pad's synthetic key right after a user activation does too; a windowed click and a synthetic key with no activation do not; a tap of Esc reaches the page and does not leave. Smoke boot step and privacy-scrub. NOT checked: a physical pad, the frame rate itself (no fast display here), Esc in a real Windows window.
 - 2026-12-25: the owner's relaunch with the feature off fixed it, which confirms cause A. The settings row added and checked in headless Chrome (on, off, and the label follows the browser). No-damage throttle ruled out by a forced-on run.
+- 2026-12-25 00:57: **the line above is withdrawn: the switch was not isolated, and a plain restart is also smooth.** The owner closed
+  Chrome and reopened it from the taskbar. Read from outside on the PC: a new browser process (started 00:51:23), command line with no
+  `--disable-features`, the same variations seed version as the two-day-old browser it replaced (`20261218-114224.623000-production`),
+  nothing left over from the old process. The game is smooth in it: the renderer's main thread at 63 % of a core and the compositor at
+  51 % (choppy session: 44 to 51 % and about 19 %), the GPU process's unnamed thread quiet (was 68 to 75 %), the card at 960 to 1575 MHz
+  (was about 420 to 650). So what cleared it was the restart. Not known: why the old process ran at half rate. The symptom still matches
+  cause A exactly (half rate, full rate at once under a pointer lock), but the same seed in a fresh process does not show it. Other
+  candidates: state in a browser up since 12-22 (the display changed 143 to 165 Hz during that uptime), or the driver's power setting,
+  changed minutes before the first relaunch and applied at process start. The PC's forced-on A / B proves the fix against the feature,
+  not what the owner had. If it returns: do NOT restart; sample the bad state first.
