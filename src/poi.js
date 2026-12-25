@@ -233,7 +233,7 @@ export const POI_ROSTER = [
     // main.js branches on the type, because he is the only POI whose offer is a different mission.
     //
     // ASSET-32: his van stands outside (owner, 2026-10-29). `parked` is a vehicle on the pad, in the
-    // MODEL's frame (_withParked). It fits the plain 14 x 8 lay-by, no bigger pad: the trailer is
+    // MODEL's frame (withStanding). It fits the plain 14 x 8 lay-by, no bigger pad: the trailer is
     // seated 1.7 m back, which leaves a 3.65 m road-side strip, split by the door path (x 0.25..1.85)
     // into 7.15 m and 5.05 m. The van, parallel to the road, takes the long strip — nose to the pad's
     // -X end, open doors toward Larry's door (x -6.01..-0.31 bumper to doors), body 0.98 m off the
@@ -325,7 +325,9 @@ export const POI_ROSTER = [
     { type: 'doctor',       count: 1, model: 'doctorsOffice', siting: 'any' },
     // The pad is permanent (worldgen); the broken-down car shows ONLY while the motorist has a job
     // open (FEAT-102, `showWhileJob` — main.js _updatePoiPresence). Idle, it is an empty lay-by.
-    { type: 'strandedMotorist', count: 1, model: 'brokenCar', siting: 'any', showWhileJob: true },
+    // FEAT-400: `layByFirst` — a site on the shoulder before a set-back one. A dead car is pulled off the road, not up a
+    // driveway: on a set-back, angled pad it and its driver stood 15 m to the side of the parked truck, out of every frame.
+    { type: 'strandedMotorist', count: 1, model: 'brokenCar', siting: 'any', showWhileJob: true, layByFirst: true },
 ]
 
 /**
@@ -397,8 +399,12 @@ const layByBay = q => q.type === 'autoShop' && !(q.setback > 0) && !!q.park
 const SOLID_SPOT_CLEAR = 0.3   // m — and the marker's own boxes (a building, Larry's van)
 const SPOT_CLEAR = 0.1   // m from the paved edge (the lane's edge line) to the strip: it never overlaps the travel lane
 
-/** FEAT-318: a yard piece's plan reach from its center, m: its collision's radius or half-diagonal. */
-const satReach = (key) => { const c = PROP_MODELS[key]?.collision; return c ? c.radius ?? Math.hypot(c.size[0], c.size[2]) / 2 : 0.5 }
+/** FEAT-318: a yard piece's plan reach from its center, m: its collision's radius or half-diagonal, or its `stack`'s if
+ *  that is wider (a bird bath's bowl). */
+export const satReach = (key) => {
+    const c = PROP_MODELS[key]?.collision
+    return Math.max(c ? c.radius ?? Math.hypot(c.size[0], c.size[2]) / 2 : 0.5, ...(PROP_MODELS[key]?.stack ?? []).filter(p => p.key !== key).map(p => satReach(p.key)))
+}
 
 /** FEAT-318: is (x, z) on POI `q`'s ground — its pad, or its parking spot grown by `slack`? What "at a POI" means
  *  wherever no single spot is meant (the camp prompt and the tow stand down there; main.js _atPoi). Pure. */
@@ -601,7 +607,7 @@ export function dressYard (q, seed, yard) {
         const have = out.reduce((n, o) => n + (o.key === key), 0)
         if (spec.yardMax != null && have >= spec.yardMax) continue
         const col = spec.collision
-        const r = col.radius ?? Math.hypot(col.size[0], col.size[2]) * 0.5
+        const r = satReach(key)
         // A sphere's origin is its centre (the beach ball), so it stands on its radius.
         const lift = col.shape === 'sphere' ? col.radius : 0
         const [gMin, gMax] = spec.yardGroup ?? [1, 1]
@@ -648,17 +654,19 @@ export function poiTopY (q) {
 }
 
 /**
- * ASSET-32: a model's collision plus the vehicles its roster slot parks on the pad (`parked`, each
- * { key, x, z, yaw } in the model's frame). A collider box carries no yaw of its own, so a parked
- * vehicle stands at a quarter turn to the model: its boxes then stay axis-aligned, x and z swapped.
+ * ASSET-32: a model's collision plus what stands on its pad (`placed`, each { key, x, y?, z, yaw } in the model's frame, its
+ * boxes in `table`): the vehicles its roster slot parks, and its people (DEC-836, src/people.js). A collider box carries no
+ * yaw of its own, so each is boxed at the nearest quarter turn to the model: its boxes then stay axis-aligned, x and z
+ * swapped. `col` null = the placeholder cube.
  */
-function _withParked (col, parked) {
-    const boxesOf = c => c.boxes ?? [{ c: [0, c.size[1] * 0.5, 0], s: c.size }]
+export function withStanding (col, placed, table = PROP_MODELS) {
+    const boxesOf = c => c.boxes ?? [{ c: [0, c.size[1] * 0.5, 0], s: c.size }], cube = POI_PARAMS.poiCubeSize
+    col ??= { shape: 'box', size: [cube, cube, cube] }
     const boxes = [...boxesOf(col)]
-    for (const v of parked) {
-        const cs = Math.round(Math.cos(v.yaw)), sn = Math.round(Math.sin(v.yaw))
-        for (const b of boxesOf(PROP_MODELS[v.key].collision)) {
-            boxes.push({ c: [v.x + cs * b.c[0] + sn * b.c[2], b.c[1], v.z - sn * b.c[0] + cs * b.c[2]],
+    for (const v of placed) {
+        const q = Math.round(v.yaw / (Math.PI / 2)) * Math.PI / 2, cs = Math.round(Math.cos(q)), sn = Math.round(Math.sin(q))
+        for (const b of boxesOf(table[v.key].collision)) {
+            boxes.push({ c: [v.x + cs * b.c[0] + sn * b.c[2], (v.y ?? 0) + b.c[1], v.z - sn * b.c[0] + cs * b.c[2]],
                          s: sn ? [b.s[2], b.s[1], b.s[0]] : b.s })
         }
     }
@@ -725,13 +733,13 @@ const padsClash = (a, b, spacing) => a.edge === b.edge && Math.abs(a.s - b.s) < 
 export const POI_COUNT = POI_ROSTER.reduce((n, s) => n + s.count, 0)
 
 // BUG-315 (DEC-673): the POI types that keep a lay-by where the road is flat (poiLaybyFlatGrade): the pad's `layBy`.
-const LAYBY_TYPES = new Set(['gasStation', 'generalStore'])
+const LAYBY_TYPES = new Set(['gasStation', 'generalStore', 'strandedMotorist'])
 // BUG-315: _siteAt skips a side's slides and angles when its square pads all need more than this x the earthwork cap.
 const SEARCH_HOPE = 1.5
 // BUG-320: a driveway shape stands only where every mouth's road end is this far off the pad front, its surface no steeper
 // than DRIVE_GRADE_MAX (test/poi-driveway.mjs: the drivetrain-climb gate has the truck climb 30 % from a stop) and no
 // cross slope over DRIVE_TILT_MAX (or the road's own grade + 2.5 %).
-const DRIVE_END_MIN = 1.0, DRIVE_GRADE_MAX = 0.25, DRIVE_TILT_MAX = 0.15
+const DRIVE_END_MIN = 1.0, DRIVE_GRADE_MAX = 0.25, DRIVE_TILT_MAX = 0.15, DRIVE_RAMP_W = 1.7   // the last: m, BUG-341, the truck's width
 
 // Footprint sampling for the earthwork test: a 3 × 5 lattice over the pad, plus the center.
 const CUTFILL_NU = 5, CUTFILL_NV = 3
@@ -1174,6 +1182,10 @@ export class PoiSystem {
                 // DRIVE_GRADE_MAX), and no cross slope over DRIVE_TILT_MAX or the road's own grade at the mouth + 2.5 %
                 // (test/poi-driveway.mjs reads the same limits on the carved ground).
                 const v0 = edgeAt(p.u), L = Math.hypot(v1 - v0, p.shear), ex = p.shear / L, ev = (v1 - v0) / L
+                // BUG-341: the ramp is as wide as the truck, square across its run. D is the depth at the pad's MIDDLE; at the near
+                // end of a 30° pad the road is a third as far, and the same slant ran the ramp 75° off straight-in: a 1 m strip
+                // on the side of its own fill (60 % across on the ground, which this design surface does not show). Then D / 2.
+                if (2 * p.hw * ev < DRIVE_RAMP_W) d.ok = false
                 const y = (u, v) => { const dr = driveAt(t, q.tx * u + q.nx * v, q.tz * u + q.nz * v, false); return dr.y - P.roadClearanceMargin * dr.s }
                 const gMax = fit === 'parallel' ? (P.poiRampGrade ?? 0.15) : DRIVE_GRADE_MAX
                 const roadG = Math.abs(d.ys.at(-1) - d.ys[0]) / ((d.us.at(-1) - d.us[0]) || 1)
@@ -1743,6 +1755,10 @@ export class PoiSystem {
                     if (picks.length >= n) return picks
                 }
             }
+            if (slot.layByFirst) {
+                const picks = pickChecked(cands.filter(q => q.layBy || !(q.setback > 0)), n, salt, slot)
+                if (picks.length >= n) return picks
+            }
             return pickChecked(cands, n, salt, slot)
         }
         const pickChecked = (cands, n, salt, slot) => {
@@ -1811,7 +1827,7 @@ export class PoiSystem {
         // ASSET-32: a vehicle the slot parks on the pad (Larry's van). Its boxes join the model's,
         // so the wheels (queryContact), the chassis (PoiPhysics) and the yard solver all see it.
         q.parked = spec ? slot.parked ?? null : null
-        if (q.parked) q.collision = _withParked(q.collision, q.parked)
+        if (q.parked) q.collision = withStanding(q.collision, q.parked)
         // The yaw the MODEL stands at, as opposed to q.yaw's "this pad faces the road".
         // Assets whose length runs down their own -Z (vehicles) are quarter-turned so the
         // long axis lies along the pad's 14 m rather than across its 8 m — see yawOffset
@@ -2509,7 +2525,7 @@ export class PoiSystem {
         cands.sort((a, b) => a[0].score - b[0].score)
         // BUG-320: and its driveway stands (the middle mouth every POI falls back to, _driveway): a candidate whose
         // mouth breaks the limits fails here, so the search moves on (or the site stays a lay-by), never keeps it.
-        let best = cands.find(([c, K]) => !this._wet(road, c, K) && this._driveway(road, c, K)?.fit !== 'none')?.[0] ?? null
+        let best = cands.find(([c, K]) => !this._onRoad(road, c, ed.key, c.s, K) && !this._wet(road, c, K) && this._driveway(road, c, K)?.fit !== 'none')?.[0] ?? null
         if (!best || best.flat) {
             const lay = layBy()
             if (!best) return lay
@@ -2621,7 +2637,7 @@ export class PoiSystem {
             // The mission start point: ON the road at this arc position, facing along the edge.
             roadX: cp.x, roadZ: cp.z,
         }
-        return dry && this._wet(road, rec, P) ? null : rec
+        return dry && (this._onRoad(road, rec, ed.key, s, P) || this._wet(road, rec, P)) ? null : rec
     }
 
     /**
@@ -2669,6 +2685,22 @@ export class PoiSystem {
     }
 
     /**
+     * 5b. ON a road (BUG-341): asphalt under pad `c`'s footprint, or its OWN road's shoulder edge past the stretch it faces.
+     * _otherRoadNear passes the pad's own road, and one that bends back on itself (1510380470) ran its other leg through a
+     * motorhome's pad, its fill lifting the pad 1 m. A pure reject, on a ~5 m lattice (the asphalt is 10 m wide).
+     */
+    _onRoad (road, c, runKey, s, P) {
+        const halfW = P.roadHalfWidth ?? 5, reach = halfW + (P.roadShoulderWidth ?? 2.5)
+        for (const [x, z] of this._footprint(c.x, c.z, c.tx, c.tz, c.nx, c.nz, P, 4, 3)) {
+            const hit = road.queryNearest(x, z, reach)
+            if (!hit?.point) continue
+            if (Math.hypot(hit.point.x - x, hit.point.z - z) < halfW) return true
+            if (hit.runKey === runKey && Math.abs(hit.arcS - s) > P.poiPadHalfLen + 30) return true
+        }
+        return false
+    }
+
+    /**
      * 6. ON water — pond no-go (radius + skirt) or a stream channel under pad `c`'s footprint. LAST (FEAT-105, measured):
      * the water probes cost ~15x the earthwork lattice and the cap rejects most candidates, so testing it first skips them
      * on doomed sites; BUG-315's search runs it only down its ranking. A pure reject, so the order changes the cost and never
@@ -2690,6 +2722,11 @@ export class PoiSystem {
             const hl = P.poiPadHalfLen * cy + P.poiPadHalfWid * sy + (P.poiDriveFlare ?? 0), v0 = P.roadHalfWidth, v1 = lat - P.poiPadHalfWid * cy
             for (let a = -hl; a <= hl; a += 1) for (let b = v0; b <= v1; b += 1)
                 if (wet(c.roadX + c.rtx * a + c.rnx * b, c.roadZ + c.rtz * a + c.rnz * b)) return true
+            // BUG-341: an ANGLED pad's mouth runs along the pad's normal, not the road's, and up to 30 m out of that band
+            // (1799637907: a shop's drive crossed a stream by the asphalt): the same band again in the pad's own frame.
+            if (c.padYaw) for (let u = -P.poiPadHalfLen - (P.poiDriveFlare ?? 0); u <= P.poiPadHalfLen + (P.poiDriveFlare ?? 0); u += 1)
+                for (let v = this._edgeV(c, P, u); v <= -P.poiPadHalfWid; v += 1)
+                    if (wet(c.x + c.tx * u + c.nx * v, c.z + c.tz * u + c.nz * v)) return true
         }
         return false
     }

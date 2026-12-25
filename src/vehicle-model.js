@@ -7,11 +7,11 @@
  *
  * Public surface:
  *   createVehicleModel(scene, params) -> { carGroup, wheelMeshes, syncMeshesToState, syncDashCluster, setBodyColor,
- *     addLightGui, setNightFactor, setHeadlightMode, prewarmLightPrograms }
+ *     addLightGui, setNightFactor, setHeadlightMode }
  *
  *   - carGroup            parent Object3D; position/quaternion driven each frame
  *   - wheelMeshes         [FL, FR, RL, RR] wheel Groups (tire + steelie rim children)
- *   - syncMeshesToState(state)  call once per render frame; updates transforms + lights, and
+ *   - syncMeshesToState(state, t)  call once per render frame; updates transforms + lights, and
  *                         re-bakes any tire whose runout (slider or SM-3 wheel condition) moved
  *
  * Coordinate frame (carGroup local space): origin = CG, forward = -Z, right = +X,
@@ -38,11 +38,14 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'
+import { PARCELS, parcelSpots } from '../data/freight.js'
+import { spawnModel } from './model-service.js'
 import { CHUNK_SIZE } from './terrain-height.js'   // FEAT-223: the prop-shadow atlas tiles one chunk each
 import { camberLean, toeOffset } from './alignment.js'
 import { carcassRadialOffset, wheelRunoutOf, runoutAtContact, wheelRadiusOf } from './suspension.js'
 import { createContactShadow, CONTACT_SHADOW } from './contact-shadow.js'
 import { REV_THRESHOLD } from './drivetrain.js'
+import { dashGlowShader } from './cluster.js'   // FEAT-425: which of the dash's cluster glows
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore
 
 // The body is the imported GLB (described by a spec from data/vehicle-models.js). Until it loads there is
@@ -163,13 +166,17 @@ function splitRearGroup (mesh, rearZ) {
 // hz and zeta are the only knobs. f comes from the mount's WORLD position differenced twice, so body
 // roll/pitch about the CG drives it too, not just CG acceleration. At 1.8 Hz a 1 g corner leans the
 // tip ~0.12 m (8°). FEAT-236: air drag is one more specific-force term (dragK·|v|·v on the mount's own
-// velocity, so reversing and sideways slip bend it the other way for free). The bend follows the uniform-load deflection curve (6ξ² − 4ξ³ + ξ⁴)/3.
+// velocity, so reversing and sideways slip bend it the other way for free). BUG-356: every rate here is differenced over
+// the POSE's own clock (`t`, the sim time the pose was drawn at), never the wall clock: 1 ms of disagreement between the
+// two is a 6% velocity error at 60 fps, i.e. a ~100 m/s² phantom kick at 100 km/h. The bend follows the uniform-load deflection curve (6ξ² − 4ξ³ + ξ⁴)/3.
 // Visual only — never reaches physics or a replay.
 const ANTENNA_TUNE = {
   hz: 1.8, zeta: 0.06,
   segments: 6, tipRadius: 0.45,   // ring count along the mast; tip radius as a fraction of the base's
   dragK: 0.025,                   // 1/m: air drag on the whip, a = dragK·|v|·v (FEAT-236); tip lean ≈ 3.8° / 15° / 31° at 30 / 60 / 90 mph
-  maxAccel: 60,                   // m/s², clamps a teleport's (reset, story entry) one-frame spike
+  maxAccel: 60,                   // m/s², so a crash cannot fold the mast
+  maxSpeed: 100,                  // m/s: a base that moved faster was placed there (reset, load, tow), not driven
+  maxGap: 0.5,                    // s: a longer gap between poses is a change of clock, not a frame
 }
 
 // Headlight beam patterns (relative candela at azimuth/elevation in degrees off the level aim axis), read by
@@ -229,16 +236,16 @@ export function createAntenna (a, material) {
   const d = new THREE.Vector2(), dv = new THREE.Vector2()
   const pPrev = new THREE.Vector3(), vPrev = new THREE.Vector3()
   const p = new THREE.Vector3(), v = new THREE.Vector3(), f = new THREE.Vector3(), qInv = new THREE.Quaternion()
-  let tPrev = -1, primed = false
-  const step = (state) => {
-    const now = performance.now()
-    const dt = tPrev < 0 ? 0 : Math.min(0.05, (now - tPrev) / 1000)
-    tPrev = now
+  let tPrev = null, primed = false
+  /** One drawn frame. `t`: the sim time (s) `state`'s pose belongs to. */
+  const step = (state, t) => {
+    const dt = tPrev === null ? 0 : t - tPrev
+    tPrev = t
     p.copy(base).applyQuaternion(state.quaternion).add(state.position)
-    if (dt <= 0) { pPrev.copy(p); return }
-    // BUG-190: a base jump of more than a few mast lengths is a teleport (spawn, load, reset, tow), not motion.
+    // BUG-190: a base jump no truck could drive is a teleport (spawn, load, reset, tow), not motion.
     // Differencing it gives a 10^4 m/s velocity and a drag force that flings the tip; snap to rest instead.
-    if (p.distanceTo(pPrev) > 5 * L) { pPrev.copy(p); d.set(0, 0); dv.set(0, 0); primed = false; geom.attributes.position.array.set(rest); geom.attributes.position.needsUpdate = true; geom.computeVertexNormals(); return }
+    if (dt < 0 || dt > ANTENNA_TUNE.maxGap || p.distanceTo(pPrev) > ANTENNA_TUNE.maxSpeed * dt) { pPrev.copy(p); d.set(0, 0); dv.set(0, 0); primed = false; geom.attributes.position.array.set(rest); geom.attributes.position.needsUpdate = true; geom.computeVertexNormals(); return }
+    if (dt === 0) return   // a held sim: the whip holds with it
     v.subVectors(p, pPrev).divideScalar(dt)
     pPrev.copy(p)
     if (!primed) { vPrev.copy(v); primed = true; return }   // the first velocity has nothing to difference against
@@ -248,10 +255,13 @@ export function createAntenna (a, material) {
     f.addScaledVector(v, ANTENNA_TUNE.dragK * v.length())   // drag decelerates the mast along -v, so its specific force gains +dragK|v|v; the spring does the rest
     f.applyQuaternion(qInv.copy(state.quaternion).multiply(mesh.quaternion).invert())   // into the mast frame
     const w = 2 * Math.PI * ANTENNA_TUNE.hz
-    // Semi-implicit Euler: stable while w·dt < 2 (0.57 at the 50 ms dt cap).
-    dv.x += (-w * w * d.x - 2 * ANTENNA_TUNE.zeta * w * dv.x - 1.545 * f.x) * dt
-    dv.y += (-w * w * d.y - 2 * ANTENNA_TUNE.zeta * w * dv.y - 1.545 * f.z) * dt
-    d.addScaledVector(dv, dt)
+    // Semi-implicit Euler, in substeps of at most 1/60 s so a long frame stays stable (it needs w·h < 2).
+    const n = Math.ceil(dt * 60), h = dt / n
+    for (let i = 0; i < n; i++) {
+      dv.x += (-w * w * d.x - 2 * ANTENNA_TUNE.zeta * w * dv.x - 1.545 * f.x) * h
+      dv.y += (-w * w * d.y - 2 * ANTENNA_TUNE.zeta * w * dv.y - 1.545 * f.z) * h
+      d.addScaledVector(dv, h)
+    }
     const pos = geom.attributes.position
     for (let i = 0; i < shape.length; i++) {
       pos.setXYZ(i, rest[3 * i] + shape[i] * d.x, rest[3 * i + 1], rest[3 * i + 2] + shape[i] * d.y)
@@ -334,9 +344,8 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // ── Cast lighting (real SpotLights, parented to carGroup) ──────────────────
   // One spot per lens, at the lens corner (NOT centered) so the cast pool emanates from where the
   // lamp visibly is. Headlights aim forward (-Z) and slightly down; rear lamps aim back (+Z) for a
-  // wide soft pool. Positions/targets are carGroup children so the beams track the body. All six
-  // stay in the scene at intensity 0 when off (toggling intensity, not scene membership, avoids a
-  // shader recompile). Shadows default off for the iGPU budget — addLightGui() can enable them.
+  // wide soft pool. Positions/targets are carGroup children so the beams track the body. Off =
+  // intensity 0; which are in the scene is light-set.js's. Shadows default off for the iGPU budget — addLightGui() can enable them.
   const headlightSpots = []
   for (const sx of [-1, 1]) {
     const s = new THREE.SpotLight(HEAD_TUNE.color, 0, HEAD_TUNE.lowDistance, HEAD_TUNE.lowAngle, HEAD_TUNE.lowPenumbra, HEAD_TUNE.decay)
@@ -354,10 +363,13 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   }
 
   // Brake/running casters: one red spot at each tail-lens corner (sx*0.66, matching the tail panels).
+  // Behind the step bumper's face (z 2.65), not at the lens: these cast no shadow, and from inside the body (z 2.25 until
+  // 2026-12-25) they shone through the bed floor onto the inside of the tailgate, a bright line under it from the cockpit.
+  const REAR_LAMP_Z = 2.66
   const tailSpots = []
   for (const sx of [-1, 1]) {
     const s = new THREE.SpotLight(TAIL_RED, 0, REAR_TUNE.tailDistance, REAR_TUNE.tailAngle, REAR_TUNE.tailPenumbra, REAR_TUNE.decay)
-    s.position.set(sx * 0.66, -0.02, 2.25)
+    s.position.set(sx * 0.66, -0.02, REAR_LAMP_Z)
     s.target.position.set(sx * 0.66, REAR_TUNE.aimY, REAR_TUNE.aimZ)
     carGroup.add(s, s.target)
     tailSpots.push(s)
@@ -366,7 +378,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const reverseSpots = []
   for (const sx of [-1, 1]) {
     const s = new THREE.SpotLight(0xffffff, 0, REAR_TUNE.reverseDistance, REAR_TUNE.reverseAngle, REAR_TUNE.reversePenumbra, REAR_TUNE.decay)
-    s.position.set(sx * 0.40, -0.10, 2.25)
+    s.position.set(sx * 0.40, -0.10, REAR_LAMP_Z)
     s.target.position.set(sx * 0.40, REAR_TUNE.aimY, REAR_TUNE.aimZ)
     carGroup.add(s, s.target)
     reverseSpots.push(s)
@@ -388,6 +400,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // the beam SHAPE (distance/angle/aim) to the mode; the cast INTENSITY is set per-frame in
   // syncMeshesToState so it can scale with the day/night factor (and pick up GUI edits live).
   let headlightMode = 0
+  const dashBulbsU = { value: 0 }   // FEAT-434 (DEC-864): the cockpit dash's bulbs, on this same switch. A uniform: toggling builds no shader
 
   // SM-3 damage flicker. damage.js publishes params._headlightFlicker = [left, right], 0 = steady,
   // 1 = worst. A damaged lamp is a loose connection: it burns steady at rest and on smooth road, and
@@ -443,6 +456,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const applyHeadlights = () => {
     const on = headlightMode !== 0
     const high = headlightMode === 2
+    dashBulbsU.value = on ? 1 : 0
     const lensHex = HEAD_TUNE.color
     const lensIntensity = on ? (high ? HEAD_TUNE.lensHigh : HEAD_TUNE.lensLow) : 0
     // Imported-model headlight lens (front split of the shared white-lens material).
@@ -482,8 +496,8 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // ── Wheels (steelie) ───────────────────────────────────────────────────────
   // Two shared geometries, built ONCE and referenced by all four wheels:
   //   tireGeom — near-black P235/75R15 carcass: one lathed profile (outboard sidewall annulus, so
-  //              the rim can sit DOWN inside it, rounded shoulders, tread) + inboard end caps that
-  //              stop you seeing through the wheel
+  //              the rim can sit DOWN inside it, rounded shoulders, tread, closed inboard sidewall)
+  //              + a liner disc that stops you seeing through the wheel
   //   rimGeom  — merged steel "steelie": barrel + dished disc with 5 lightening HOLES + hub boss
   //              + 5 lug nuts. The holes are the point: they are arc-interrupted detail, so
   //              wheel spin is legible (a smooth cylinder reads as stationary at any speed).
@@ -505,25 +519,24 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const SHOULDER_SEGS = 4
 
   // Lathe profile (x = radius, y = axial), ordered inboard → outboard so faces point outward:
-  // inboard shoulder, tread, outboard shoulder, then down the outboard sidewall to the bead.
-  const profile = []
+  // inboard sidewall (a full disc, so the wheel is solid seen from under the truck), inboard shoulder, tread,
+  // outboard shoulder, then down the outboard sidewall to the bead. ONE surface: as a separate disc 1 mm inboard of
+  // the shoulder's edge, the sidewall let daylight through that slot (BUG-357).
+  const profile = [new THREE.Vector2(0, -HALF_W)]
   const shoulder = (cy, a0) => {
     for (let k = 0; k <= SHOULDER_SEGS; k++) {
       const a = a0 + (k / SHOULDER_SEGS) * (Math.PI / 2)
       profile.push(new THREE.Vector2(wRad - SHOULDER_R + SHOULDER_R * Math.cos(a), cy + SHOULDER_R * Math.sin(a)))
     }
   }
-  shoulder(-HALF_W + SHOULDER_R, -Math.PI / 2)   // inboard: from the cap edge up to the tread
+  shoulder(-HALF_W + SHOULDER_R, -Math.PI / 2)   // inboard: from the sidewall up to the tread
   shoulder(HALF_W - SHOULDER_R, 0)               // outboard: from the tread over to the sidewall
   profile.push(new THREE.Vector2(RIM_R, HALF_W))
-  const capR = wRad - SHOULDER_R
 
   const tireParts = [
     new THREE.LatheGeometry(profile, 24),
-    // Inboard end, closed both ways: the +Y-facing disc is what the lightening holes look through
-    // (dark, not sky), the -Y-facing one keeps the wheel solid when seen from under the truck.
-    new THREE.CircleGeometry(capR, 24).rotateX(-Math.PI / 2).translate(0, -HALF_W, 0),
-    new THREE.CircleGeometry(capR, 24).rotateX(Math.PI / 2).translate(0, -HALF_W - 0.001, 0),
+    // The inboard sidewall's other face: what the lightening holes look through (dark, not sky).
+    new THREE.CircleGeometry(wRad - SHOULDER_R, 24).rotateX(-Math.PI / 2).translate(0, -HALF_W, 0),
   ]
   const tireGeom = mergeGeometries(tireParts.map((g) => (g.index ? g.toNonIndexed() : g)))
   tireGeom.rotateZ(-Math.PI / 2)
@@ -687,7 +700,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     const tire = new THREE.Mesh(tireGeoms[corner], tireMat)
     const rim  = new THREE.Mesh(rimGeoms[corner], rimMat)
     // Both geometries face outboard = +X, correct for the right-hand wheels. Mirror the WHOLE
-    // assembly (tire is asymmetric too: open outboard annulus vs closed inboard caps) for the left
+    // assembly (tire is asymmetric too: open outboard annulus vs closed inboard sidewall) for the left
     // (negative X) side via an inner group, keeping the outer group's quaternion free for steer∘spin.
     const assembly = new THREE.Group()
     if (offset.x < 0) assembly.rotation.y = Math.PI
@@ -718,12 +731,14 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const _swRest = new THREE.Quaternion(), _swQ = new THREE.Quaternion()
   let dash = null                 // the cockpit's cluster quad — syncDashCluster
   const cabinMats = []            // [material, its .glb color, its cockpit-view color], from the spec's `cabin`
+  const glassMats = []            // [material, its .glb opacity, its cockpit-view opacity], from the spec's `glass`
 
   // ── Mesh sync ──────────────────────────────────────────────────────────────
   // Called every render frame to update mesh transforms from vehicleState.
   // carGroup carries world position and quaternion — body and wheels inherit it (Bug 5 fix).
   // Do NOT use Euler rotation for body orientation (Pitfall 3 / CLAUDE.md).
-  function syncMeshesToState (state) {
+  // `t` is the sim time (s) of the pose being drawn (BUG-356: the antenna's clock).
+  function syncMeshesToState (state, t) {
     // SM-3: a wheel bent by damage is visibly out of round, and its condition creeps while driving.
     // This is a no-op on all but the rare frame where a corner has actually changed (see the
     // 0.5 mm threshold), so the per-frame cost is four subtractions.
@@ -818,7 +833,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     const castScale = LIGHT_ENV.dayScale + (1 - LIGHT_ENV.dayScale) * nightFactor
     const headCast = headlightMode === 0 ? 0 : (headlightMode === 2 ? HEAD_TUNE.highIntensity : HEAD_TUNE.lowIntensity)
     stepLampFlicker(state)
-    antenna?.step(state)
+    antenna?.step(state, t)
     // Per-lamp output = flicker level × the wear dimming damage.js publishes (absent = a stock lamp).
     const dim = params._headlightBrightness
     const lampGain = (i) => lampLevel[i] * (dim?.[i] ?? 1)
@@ -839,15 +854,6 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     // Parked counts as braking, so a tenth of 120 cd stood as a pink pool behind the truck at noon. The lenses light by day.
     for (const s of tailSpots) s.intensity = tailCast * nightFactor
     for (const s of reverseSpots) s.intensity = (reversing ? REAR_TUNE.reverseIntensity : 0) * castScale
-    // PERF-21: a spotlight at intensity 0 still occupies the per-fragment spotlight loop of EVERY
-    // lit material in the scene (terrain, all prop meshes, road, water) — 6 spots + 2 cookie samples
-    // paid on every pixel with the lamps dark. visible=false removes them from the light state, so
-    // the common lamps-off program has zero spotlights. The light-count program variants this
-    // toggling switches between are precompiled at boot (prewarmLightPrograms) — after that a
-    // toggle is just a cached-program bind, not the shader recompile the old design avoided.
-    for (const s of headlightSpots) s.visible = s.intensity > 1e-4
-    for (const s of tailSpots) s.visible = s.intensity > 1e-4
-    for (const s of reverseSpots) s.visible = s.intensity > 1e-4
 
     // Imported model: drive the GLB rear-lamp material's emissive. Bright red on brake,
     // a dim glow as a running light when headlights are on, otherwise dark (the lens base
@@ -956,11 +962,15 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // 2–2.6 cm (main.js tiers) and the light has no bias, which the ground never needed. A truck-only normal offset,
   // ~2 texels, so the ground and the truck's shadow on it are untouched. FEAT-223 pictures: 0 still streaked the bed.
   const TRUCK_SHADOW_NORMAL_BIAS = 0.05   // m
-  // The cabin's own offset, 0 in the cockpit view: 5 cm up from the dash is outside the raked windshield, so the sun leaked in
-  // as a sawtooth band along the glass's foot (and over the visors).
-  const bodyBiasU = { value: TRUCK_SHADOW_NORMAL_BIAS }, cabinBiasU = { value: TRUCK_SHADOW_NORMAL_BIAS }
+  // BUG-353: no sun inside the cab in the cockpit view. The panes cast into the map like the roof does, so the cab is all shade
+  // there too, but at half a meter one texel is 40 pixels: wherever the offset or the filter reached past a pane, the sun leaked
+  // in as a sawtooth down the A-pillar and along the dash. So inside the four panes' planes (world space, n·p + d < 0) the shader
+  // drops the sun outright, whatever the map says. n = 0, d = 1: nothing is inside, the other views.
+  const CAB_SHADE_OUT = 0.015   // m past the glass: the pillars' trim stands 12 mm proud of the windshield
+  const cabU = { uRsCab: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) } }
+  const cabPanes = [], _cabPlane = new THREE.Plane()   // the panes' planes in the .glb scene's frame, facing out
   const NB_HOOK = 'directionalLightShadows[ i ].shadowNormalBias'
-  const BAKED_FN = `
+  const SHADE_FN = `
 uniform sampler2D uRsAtlas; uniform float uRsAtlasN, uRsTilePx, uRsShadeK, uRsGroundY; uniform vec2 uRsShear; varying vec3 vRsWorld;
 float rsBakedShade () {
   if (!receiveShadow || uRsShadeK <= 0.0) return 1.0;
@@ -970,6 +980,12 @@ float rsBakedShade () {
   vec2 off[5]; off[0] = vec2(0.0); off[1] = vec2(stp, 0.0); off[2] = vec2(-stp, 0.0); off[3] = vec2(0.0, stp); off[4] = vec2(0.0, -stp);
   for (int i = 0; i < 5; i++) a += texture2D(uRsAtlas, (tile + clamp(inT + off[i], htx, 1.0 - htx)) / uRsAtlasN).r;
   return 1.0 - min(1.0, 0.2 * a * uRsShadeK);
+}
+uniform vec4 uRsCab[4];
+float rsOutsideCab () {
+  vec4 p = vec4(vRsWorld, 1.0);
+  float s = max(max(dot(uRsCab[0], p), dot(uRsCab[1], p)), max(dot(uRsCab[2], p), dot(uRsCab[3], p)));
+  return clamp(s / max(fwidth(s), 1e-5) + 0.5, 0.0, 1.0);
 }`
   function shadeInBore (root) {
     root.traverse((o) => {
@@ -982,20 +998,19 @@ float rsBakedShade () {
         m.onBeforeCompile = (sh, r) => {
           prev.call(m, sh, r)
           sh.uniforms.uBoreShade = boreShadeU
-          sh.uniforms.uTruckBias = cabinMats.some((c) => c[0] === m) ? cabinBiasU : bodyBiasU
           sh.fragmentShader = 'uniform float uBoreShade;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= uBoreShade;')
           // FEAT-223: the baked tree shade, on the far cascade only (index 1 = sunFar, as terrain.js).
           const LFB = THREE.ShaderChunk.lights_fragment_begin
           if (!LFB.includes(LFB_HOOK)) { console.warn('[vehicle-model] lights_fragment_begin shape changed — no baked tree shade on the truck'); return }
-          Object.assign(sh.uniforms, bakedU)
-          sh.vertexShader = 'uniform float uTruckBias;\nvarying vec3 vRsWorld;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
+          Object.assign(sh.uniforms, bakedU, cabU)
+          sh.vertexShader = 'varying vec3 vRsWorld;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
             '#include <worldpos_vertex>\n\tvRsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
             .replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace(NB_HOOK,
-              '( ' + NB_HOOK + ' + uTruckBias )'))
+              `( ${NB_HOOK} + ${TRUCK_SHADOW_NORMAL_BIAS} )`))
           sh.fragmentShader = sh.fragmentShader
-            .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + BAKED_FN)
-            .replace('#include <lights_fragment_begin>', 'float rsBaked = rsBakedShade();\n' + LFB.replace(LFB_HOOK,
-              LFB_HOOK + '\n\t\t#if UNROLLED_LOOP_INDEX == 1\n\t\tdirectLight.color *= rsBaked;\n\t\t#endif'))
+            .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + SHADE_FN)
+            .replace('#include <lights_fragment_begin>', 'float rsBaked = rsBakedShade(), rsCabSun = rsOutsideCab();\n' + LFB.replace(LFB_HOOK,
+              LFB_HOOK + '\n\t\t#if NUM_DIR_LIGHT_SHADOWS > 0\n\t\tdirectLight.color *= rsCabSun;\n\t\t#endif\n\t\t#if UNROLLED_LOOP_INDEX == 1\n\t\tdirectLight.color *= rsBaked;\n\t\t#endif'))
           sh.fragmentShader = gateSunInBore(sh.fragmentShader, 'uBoreShade')   // BUG-259: no sun on the truck deep in a bore
         }
         m.customProgramCacheKey = () => key0 + '|bore'
@@ -1039,6 +1054,7 @@ float rsBakedShade () {
     )
 
     const lensMeshes = []
+    let cabGlass = null
     let antennaMat = null
     root.traverse((o) => {
       if (!o.isMesh) return
@@ -1050,6 +1066,8 @@ float rsBakedShade () {
         if (spec.tail && m.name.includes(spec.tail) && !modelTailMats.includes(m)) modelTailMats.push(m)
         if (spec.reverse && m.name.includes(spec.reverse.material)) lensMeshes.push(o)
         if (spec.cabin?.[m.name] && !cabinMats.some((c) => c[0] === m)) cabinMats.push([m, m.color.clone(), new THREE.Color(...spec.cabin[m.name])])
+        if (spec.glass?.[m.name] != null) cabGlass ??= o
+        if (spec.glass?.[m.name] != null && !glassMats.some((c) => c[0] === m)) glassMats.push([m, m.opacity, spec.glass[m.name]])
         if (spec.antenna && !antennaMat && m.name.includes(spec.antenna.material)) antennaMat = m
       }
     })
@@ -1093,6 +1111,17 @@ float rsBakedShade () {
     steeringWheel = root.getObjectByName('SteeringWheel') ?? null
     if (steeringWheel && spec.steeringRatio) _swRest.copy(steeringWheel.quaternion)
     else steeringWheel = null
+    if (cabGlass) {   // BUG-353: two triangles a pane, whose planes face out of the cab
+      const p = cabGlass.geometry.toNonIndexed().attributes.position, at = (i) => new THREE.Vector3().fromBufferAttribute(p, i)
+      const inside = new THREE.Box3().setFromBufferAttribute(p).getCenter(new THREE.Vector3())
+      for (let i = 0; i < p.count; i += 6) {
+        const pl = new THREE.Plane().setFromCoplanarPoints(at(i), at(i + 1), at(i + 2))
+        if (pl.distanceToPoint(inside) > 0) pl.negate()
+        pl.constant -= CAB_SHADE_OUT
+        cabPanes.push(pl)
+      }
+      if (cabPanes.length !== 4) { console.warn('[vehicle-model] the cab glass is not four flat panes: no cab shade in the cockpit view'); cabPanes.length = 0 }
+    }
     modBody = root   // FEAT-204: AFTER the strip above, which would hide a small root child
     setMods(modWant)
     setBedLook(...bedWant)   // FEAT-231
@@ -1135,7 +1164,8 @@ float rsBakedShade () {
   function _bedSolid (boxes, color, name) {
     const geom = mergeGeometries(boxes.map(([x0, x1, y0, y1, z0, z1]) =>
       new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)).map((g) => g.toNonIndexed()))
-    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0, flatShading: true }))
+    geom.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geom.attributes.position.array.length).fill(1), 3))   // white: with vertex colors it wears the parcels' shader program (BUG-344)
+    const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }))
     mesh.name = name; mesh.receiveShadow = true
     shadeInBore(mesh)
     carGroup.add(mesh)
@@ -1163,101 +1193,82 @@ float rsBakedShade () {
     if (bedMat) bedMat.visible = mat && !liner
   }
 
-  // PERF-21: every light-COUNT state the lamps can put the scene in. A lit material's program is
-  // keyed on counts (spots, spots carrying a cookie map — the headlights — and point lights), not on
-  // which lamp is which, so this list is by count: reverse alone = tails alone, for instance.
-  // Tails + reverse (braking while reversing by day: 4 spots, no maps) was missing until 2026-10-29
-  // and compiled mid-drive. × 0, 1 or 2 point lights (the campfire, lit only at camp, where the lamps may
-  // still be in any of these states; the POI light, in the scene only near a station: FEAT-227 light cull).
-  const LAMP_STATES = [
-    [],                                                       // everything off (daytime coasting)
-    tailSpots,                                                // braking, lamps off (daytime brake)
-    [...tailSpots, ...reverseSpots],                          // braking while reversing, by day
-    [...headlightSpots, ...tailSpots],                        // lamps on (night driving)
-    [...headlightSpots, ...tailSpots, ...reverseSpots],       // lamps on + reversing
-  ]
-  const LAMPS = [...headlightSpots, ...tailSpots, ...reverseSpots]
-  const MAX_POINTS = 2   // the campfire + the POI light; a program is keyed on the count, not on which
-  const LIGHT_STATE_COUNT = LAMP_STATES.length * (MAX_POINTS + 1)
-
-  /** Put the lights in state i (see LAMP_STATES), returning a function that puts them back. */
-  function _lightState (i, points) {
-    const saved = [...LAMPS, ...points].map(l => l.visible)
-    const on = LAMP_STATES[i % LAMP_STATES.length]
-    for (const s of LAMPS) s.visible = on.includes(s)
-    const n = Math.floor(i / LAMP_STATES.length)
-    points.forEach((p, k) => { p.visible = k < n })
-    return () => [...LAMPS, ...points].forEach((l, k) => { l.visible = saved[k] })
-  }
-
-  /**
-   * PERF-21: precompile every light state's program variants. Spot visibility changes the light count
-   * in every lit material's program — compiling those lazily would hitch the first brake or headlight
-   * toggle of a session. Call once at boot, after the scene is populated; async
-   * (KHR_parallel_shader_compile) so it never blocks a frame.
-   * @param {THREE.Light[]} points  the point lights that toggle (see LAMP_STATES)
-   */
-  async function prewarmLightPrograms (renderer, scene, camera, points = []) {
-    for (let i = 0; i < LIGHT_STATE_COUNT; i++) {
-      const restore = _lightState(i, points)
-      try { await renderer.compileAsync(scene, camera); _drawWarm(renderer, scene, camera) } catch (_) { /* prewarm is best-effort */ }
-      restore()
+  // FEAT-400 (finding 2): a small job's parcels, a picture in the bed (data/freight.js PARCELS). A drawn one is a single merged box
+  // mesh with its colors on the vertices: a kraft box with a tape line under a strap that runs down to the floor, or a paper bag with a folded top.
+  let parcels = null, parcelKey = ''
+  // BUG-344: one material for every drawn parcel, kept: a new one per job, disposed with it, built its shader again at each job
+  const parcelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })
+  shadeInBore(new THREE.Mesh(undefined, parcelMat))
+  const KRAFT = 0xb98d5a, KRAFT_DARK = 0x8f6a40, TAPE = 0xd8c08a, STRAP = 0xc4551f
+  function _parcelGeom ({ size: [w, h, d], bag }) {
+    const box = (x0, x1, y0, y1, z0, z1, hex) => {
+      const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).toNonIndexed()
+      const c = new THREE.Color(hex), n = g.attributes.position.count
+      g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: 3 * n }, (_, i) => [c.r, c.g, c.b][i % 3]), 3))
+      return g
     }
+    const x = w / 2, z = d / 2, e = 0.006
+    return mergeGeometries(bag
+      ? [box(-x, x, 0, h * 0.82, -z, z, KRAFT), box(-x, x, h * 0.82, h, -z * 0.35, z * 0.35, KRAFT_DARK)]
+      : [box(-x, x, 0, h, -z, z, KRAFT), box(-x - e, x + e, h * 0.7, h + e / 2, -0.03, 0.03, TAPE),
+         box(-0.025, 0.025, 0, h + e, -z - e, z + e, STRAP)])
+  }
+  function setBedParcels (kind, n) {
+    const key = kind && n > 0 ? `${kind}:${n}` : ''
+    if (key === parcelKey || !spec.bed) return
+    parcelKey = key
+    if (parcels) { carGroup.remove(parcels); parcels.traverse(o => { if (o.userData.drawn) { o.geometry.dispose() } }); parcels = null }
+    if (!key) return
+    const p = PARCELS[kind], at = parcelSpots(spec.bed, p.size, n)
+    if (p.model) {
+      parcels = new THREE.Group()
+      for (const s of at) { const m = spawnModel(p.model, { receiveShadow: true }); m.position.set(...s); parcels.add(m) }
+    } else {
+      parcels = new THREE.Mesh(mergeGeometries(at.map(s => _parcelGeom(p).translate(...s))), parcelMat)
+      parcels.castShadow = true; parcels.userData.drawn = true
+      shadeInBore(parcels)
+    }
+    parcels.name = 'bed-parcels'
+    carGroup.add(parcels)
   }
 
-  /**
-   * BUG-175: compiling a variant is not enough. Its FIRST DRAW still made the GPU driver build the draw's pipeline
-   * on the spot: the first headlights of a session hitched 150 ms with +0 programs (headless Metal, cold driver
-   * cache). So every warm-up also DRAWS the state, into one scissored pixel of the canvas (the same framebuffer,
-   * so the same pipelines), which the next frame's render overwrites.
-   */
-  function _drawWarm (renderer, scene, camera) {
-    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1)
-    renderer.render(scene, camera)
-    renderer.setScissorTest(false)
-  }
-
-  /**
-   * The same, for ONE state, synchronously — for materials that arrive after boot (streamed terrain,
-   * road tiles, props, the truck's own .glb), which the boot prewarm never saw and which would
-   * otherwise compile the first time each lamp state appears (the "first headlights lag").
-   * Synchronous so no rendered frame ever sees the borrowed light state. It draws (BUG-175, _drawWarm), which
-   * compiles too. draw = false only issues the compile (renderer.compile never waits on the driver), so a caller
-   * can draw once the programs are ready (BUG-186, main.js _lampSweepStep).
-   */
-  function compileLightState (i, renderer, scene, camera, points = [], draw = true) {
-    const restore = _lightState(i, points)
-    if (draw) _drawWarm(renderer, scene, camera)
-    else renderer.compile(scene, camera)
-    restore()
-  }
+  // BUG-344: whether they are in the scene at all is main.js's call, together with the point lights (light-set.js)
+  const lamps = [...headlightSpots, ...tailSpots, ...reverseSpots]
+  lamps.forEach((s, k) => { s.visible = false; s.name = ['headlight', 'tail', 'reverse'][k >> 1] + 'LR'[k & 1] })
 
   /**
    * The cockpit's live cluster: `canvas` (#cluster, src/cluster.js) as a texture on a quad at the spec's `cluster` face.
-   * Per frame from main.js. Built on the first frame it is wanted; re-uploaded only when `paints` (the cluster's repaint
+   * Per frame from main.js. Built, hidden, on the first frame after the .glb lands (so the lamp sweep
+   * compiles its programs, not the first cockpit frame); re-uploaded only when `paints` (the cluster's repaint
    * count) moved, so a parked or cruising truck costs nothing. Hidden whenever `on` is false. No-op without a face.
    */
   function syncDashCluster (canvas, on, paints) {
     if (!dash) {
-      if (!on || !modBody || !spec.cluster) return
+      if (!modBody || !spec.cluster) return
       const c = spec.cluster, aspect = canvas.width / canvas.height
       const w = Math.min(c.x1 - c.x0, (c.y1 - c.y0) * aspect)   // fit the canvas in the face, its aspect kept
       const map = new THREE.CanvasTexture(canvas)
       map.colorSpace = THREE.SRGBColorSpace
-      // Unlit and untone-mapped, as the 2D overlay: the cluster is backlit, and reads the same day or night.
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w / aspect),
-        new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }))
+      // DEC-864: a lit warning lamp, and with the headlights on the markings and needles, read the same day or night, untone-mapped
+      // as the 2D overlay; the faces and the housing are plastic, lit by the scene like the dash around them.
+      const mat = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.95 })
+      mat.onBeforeCompile = (sh) => { sh.uniforms.uDashBulbs = dashBulbsU; sh.fragmentShader = dashGlowShader(sh.fragmentShader) }
+      mat.customProgramCacheKey = () => 'dash-cluster'
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w / aspect), mat)
       mesh.position.set((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, c.z)   // PlaneGeometry faces +z: toward the driver
       modBody.add(mesh)
+      shadeInBore(mesh)
       dash = { mesh, map, paints: -1 }
     }
     dash.mesh.visible = on
     for (const [m, dark, lit] of cabinMats) m.color.copy(on ? lit : dark)   // `cabin` (data/vehicle-models.js)
-    cabinBiasU.value = on ? 0 : TRUCK_SHADOW_NORMAL_BIAS
+    for (const [m, tinted, clear] of glassMats) m.opacity = on ? clear : tinted   // `glass`: the driver does not look through the tint
+    if (on) modBody.updateWorldMatrix(true, false)
+    cabPanes.forEach((pl, i) => { if (on) { _cabPlane.copy(pl).applyMatrix4(modBody.matrixWorld); cabU.uRsCab.value[i].set(..._cabPlane.normal, _cabPlane.constant) } else cabU.uRsCab.value[i].set(0, 0, 0, 1) })
     if (on && paints !== dash.paints) { dash.paints = paints; dash.map.needsUpdate = true }
   }
 
   shadeInBore(carGroup)   // BUG-112: the procedural parts (the wheels)
   return { carGroup, syncDashCluster, wheelMeshes, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
-    prewarmLightPrograms, compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook }   // BUG-133: the billboards read the head spots
+    setBoreShade, setBakedShade, headlightSpots, lamps, setMods, setBedLook, setBedParcels, parcelMat }   // BUG-133: the billboards read the head spots
 }

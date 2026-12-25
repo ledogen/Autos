@@ -22,7 +22,7 @@
 // THREE is imported only for the placement section — its scene graph is renderer-free, so the
 // real GpsSystem runs headlessly and the arrow/chevron transforms can be asserted, not eyeballed.
 import * as THREE from 'three'
-import { GpsSystem, bakeRoute, advanceProgress, sampleRoute, markCoverage, startBoardGone, START_GONE_M } from '../src/gps.js'
+import { GpsSystem, bakeRoute, advanceProgress, sampleRoute, markCoverage, startBoardGone, START_GONE_M, ARROW_NEAR, ARROW_GONE } from '../src/gps.js'
 import { AlertCycle, ALERT_CYCLE_S } from '../src/alerts.js'
 
 let fails = 0
@@ -316,6 +316,11 @@ const seg = (centerline, s0, s1, gradeAt = level) => ({ centerline, gradeAt, s0,
       `size (${(b.max.x - b.min.x).toFixed(1)}, ${(b.max.y - b.min.y).toFixed(1)}, ${(b.max.z - b.min.z).toFixed(1)}), minY=${b.min.y.toFixed(2)}`)
   }
 
+  // FEAT-400: it never fills the view: full at ARROW_NEAR, fading, gone from ARROW_GONE through the junction and after it.
+  const at = (x, z = 0) => { car.x = x; car.z = z; gps.update(1 / 60); return gps._arrow.visible ? gps._arrowMat.opacity : 0 }
+  const full = at(-ARROW_NEAR), mid = at(-(ARROW_NEAR + ARROW_GONE) / 2), gone = [at(-ARROW_GONE), at(-3), at(0), at(0, 6)]
+  check('the turn arrow fades out before the truck is at the junction', full > 0.99 && Math.abs(mid - 0.5) < 0.01 && gone.every(a => a === 0), JSON.stringify({ full, mid, gone }))
+
   // Approaching the drop: the destination ring appears; disabling kills the whole overlay.
   car.x = 0; car.z = 200
   gps.update(1 / 60)
@@ -426,6 +431,43 @@ const seg = (centerline, s0, s1, gradeAt = level) => ({ centerline, gradeAt, s0,
   b.close('b')
   check('a closed alert drops out at once; the next one shows', b.tick(0)?.text === 'C')
   b.close('a'); b.close('c'); check('all closed: nothing shows', b.tick(1) === null)
+}
+
+// ── FEAT-400 / DEC-287: "Wrong way" is for a truck GOING the wrong way ─────────────────────────────
+// The recorded hairpin (run pc 2026-12-23, play 1802-1813 s): two legs 17 m apart, the truck turning wide through it.
+{
+  const P = []   // down the left leg, round a half circle of 8.5 m, back up: the legs' own spacing
+  for (let z = -120; z < 0; z += 2) P.push([0, z])
+  for (let a = 0; a <= 180; a += 10) P.push([8.5 - 8.5 * Math.cos(a * Math.PI / 180), 8.5 * Math.sin(a * Math.PI / 180)])
+  for (let z = -2; z >= -120; z -= 2) P.push([17, z])
+  const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))
+  const L = cum.at(-1), at = (s) => { let i = 0; while (i < P.length - 2 && cum[i + 1] < s) i++
+    const k = (s - cum[i]) / (cum[i + 1] - cum[i]); return { x: P[i][0] + (P[i + 1][0] - P[i][0]) * k, z: P[i][1] + (P[i + 1][1] - P[i][1]) * k } }
+  const mission = { segments: [{ centerline: { pointAt: at, length: L }, gradeAt: () => 0, s0: 0, s1: L }] }
+  const drive = (path, inArea = null) => {   // [x, z] steps, the truck pointing along its own path; the points where the alert is up
+    const car = { x: 0, y: 0, z: 0 }; let f = { x: 0, z: 1 }
+    const gps = new GpsSystem(new THREE.Scene(), { getRoute: () => mission, getCar: () => car, getSpeed: () => 5, getFwd: () => f, inArea })
+    const up = []
+    for (let i = 0; i < path.length - 1; i++) {
+      const dx = path[i + 1][0] - path[i][0], dz = path[i + 1][1] - path[i][1], m = Math.hypot(dx, dz)
+      car.x = path[i][0]; car.z = path[i][1]; f = { x: dx / m, z: dz / m }
+      gps.update(1 / 60); if (gps.wrongWay) up.push(path[i].map(v => +v.toFixed(1)))
+    }
+    return up
+  }
+  const steps = (a, b, n = 40) => Array.from({ length: n }, (_, i) => [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n])
+  // As driven: across toward the far leg while still pointing down and out, then the turn itself.
+  const wide = [...steps([0, -100], [0, -14]), ...steps([0, -14], [13, -1]), ...steps([13, -1], [17, -12], 10), ...steps([17, -12], [17, -100])]
+  const up = drive(wide)
+  check('a hairpin cut across, on the route: no "Wrong way"', up.length === 0, JSON.stringify(up.slice(0, 4)))
+  const back = drive([...wide, ...steps([17, -100], [17, -4]), ...steps([17, -4], [0, -4]), ...steps([0, -4], [0, -100])])
+  check('the same road driven backwards: "Wrong way" on both legs', back.some(p => p[0] === 17 && p[1] < -30) && back.some(p => p[0] === 0 && p[1] < -30), `${back.length} up`)
+  check('17 m off the road (a shop pad), rolling out against the line: no "Wrong way" yet', drive(steps([-17, -50], [-17, -76])).length === 0)
+  check('...and on the road it is up', drive(steps([-4, -50], [-4, -76])).length > 0)
+  check('driven off the wrong way from the line\'s first point: it is up, and stays up', drive(steps([0, -120], [0, -160])).length > 20)
+  check('a truck turning round on the road (a paper thrown, 10 m against the line): no "Wrong way"',
+    drive([...steps([-3, -50], [-3, -60]), ...steps([-3, -60], [3, -60], 10), ...steps([3, -60], [3, -20])]).length === 0)
+  check('among a demolition job\'s targets, driven against its line: no "Wrong way"', drive(steps([0, -40], [0, -100]), () => true).length === 0)
 }
 
 console.log(fails === 0 ? '\nPASS gps-route' : `\nFAIL gps-route (${fails})`)

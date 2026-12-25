@@ -38,12 +38,21 @@ export const CAMP_SLOTS = {
   bed:      { u: 0, v: 1.3 },
   shelter:  { u: 0, v: 1.3 },
   shade:    { u: 0, v: 1.1 },    // a little forward of the bed, so the tarp's low edge clears the tent's ridge
+  guest:    { u: 1.15, v: -1.3 },   // DEC-836: somebody sitting by the fire, facing it (Katie, at the picnic)
 }
 
 /** World x/z of a slot on a pad. */
 export function slotXZ (pad, slot) {
   const s = CAMP_SLOTS[slot]
   return { x: pad.x + s.u * pad.tx + s.v * pad.nx, z: pad.z + s.u * pad.tz + s.v * pad.nz }
+}
+
+/** FEAT-400: the camera's focus while somebody sits by the fire: { p, theta } for setCameraFocus. It looks at their seat, low,
+ *  so they stand above the cards at the bottom of the screen, from across the fire and the bed's side: their face, and never
+ *  off the flat pad (the default radius ends inside it), whichever way the truck pulled in. */
+export function guestView (pad, groundAt) {
+  const { x, z } = slotXZ(pad, 'guest')
+  return { p: { x, y: groundAt(x, z) + 0.1, z }, theta: Math.atan2(pad.nx - pad.tx, pad.nz - pad.tz) }
 }
 
 /** The yaw that turns a model's front (−Z) toward the road (−n). */
@@ -195,14 +204,22 @@ export class CampGear {
     parent.add(this.root)
     this._last = null
     this._made = []   // the draped bed's own geometries (stackBed), disposed on hide
+    this.guest = null   // the person by the fire, for main.js _updateFigures
     this._gen = 0     // bumped by hide(): a bed still loading for an old dressing drops itself
   }
 
-  /** Dress a pad with the packed gear. `groundAt(x, z)` returns the ground's height there. */
-  show (pad, packedIds, groundAt) {
+  /** Dress a pad with the packed gear. `groundAt(x, z)` returns the ground's height there. `guest`: the model key of the
+   *  person by the fire, or null; no collider, like the gear (the truck is held while camped). */
+  show (pad, packedIds, groundAt, guest = null) {
     this.hide()
-    this._last = { pad, groundAt }
+    this._last = { pad, groundAt, guest }
     const yaw = padYaw(pad)
+    if (guest) {
+      const { x, z } = slotXZ(pad, 'guest'), m = spawnModel(guest, { receiveShadow: true })
+      m.position.set(x, groundAt(x, z), z)
+      m.rotation.y = Math.atan2(pad.tx, pad.tz)   // its front (−Z) along −t: the fire
+      this.root.add(this.guest = m)
+    }
     for (const [slot, items] of Object.entries(slotModels(packedIds))) {
       const { x, z } = slotXZ(pad, slot)
       const y = groundAt(x, z)
@@ -233,11 +250,12 @@ export class CampGear {
 
   /** Packing changed: re-dress the camp that is up, if there is one. */
   refresh (packedIds) {
-    if (this._last) this.show(this._last.pad, packedIds, this._last.groundAt)
+    if (this._last) this.show(this._last.pad, packedIds, this._last.groundAt, this._last.guest)
   }
 
   hide () {
     this._last = null
+    this.guest = null
     this._gen++
     this.root.clear()   // clones share the template's geometry and materials — all but the draped bed's own
     for (const g of this._made) g.dispose()

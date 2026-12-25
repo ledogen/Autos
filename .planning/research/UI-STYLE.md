@@ -183,7 +183,7 @@ band; do not invent a number between bands.
 | Band | z | Members |
 |---|---|---|
 | World chrome | 86–89 | gauge cluster 86, HUD readouts / dock / prompts 88, pump face 89 |
-| Map | 90 | the map window (FEAT-211: its list head repeats the run HUD's clock, so the HUD no longer lifts over it) |
+| Map | 90 | the map window (its legend's band repeats the run HUD's clock, so the HUD no longer lifts over it) |
 | Story cards | 95–97 | cards 95, dialogue / quick-job / toasts 96, aim reticle + throw readout 97 |
 | Pause | 100 | pause menu |
 | Full-screen fades | 150–160 | doze lids 150, camp fade 160 |
@@ -249,10 +249,10 @@ The role tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...; §
   toward the next cell is the only warning. The last cell is open-ended and the arrow stops mid-cell. Colour owners:
   `STAGE_COLOR` / `HUNGER_COLOR` / `RANK_COLOR` (src/ui-colors.js). The tape fades out at both edges of its window (a CSS mask, DEC-567). The rank scroller keeps the offer's gold gate mark and the
   "optional item lost" / "too slow" word. Where the letter earns the deed the bar also draws its rule (DEC-822): a pip and "1 deed" ending on the B line, a half pip
-  and "1/2 deed" on the C line, under the tape; a line gone past strikes its pip. Neither pip is ever cut: one whose line is outside the window waits at that edge
-  without its tick, and a label with no room is dropped, the glyph stays (`pipLayout`, src/rank-timer.js).
+  and "1/2 deed" on the C line, under the tape; a line gone past strikes its pip. A pip is drawn only while its own line is in the window, never parked under another
+  letter; until the first line comes into view the rule is words at the right edge, "B or better: 1 deed" (`pipLayout`, src/rank-timer.js).
 - **Rows** (job block): every row is ONE line and never wraps. A dim 13 px label in sentence case and a bold ink 13 px value, in one
-  two-column grid (`7ch` label column) shared by `#jb-rows` (Due in, Pays) and `#job-promise` (Clock "S rank - 02:56", Cargo); a value
+  two-column grid (`7ch` label column) shared by `#jb-rows` (Due in, Pays) and `#job-promise` (Clock "S rank - 02:56 real time", Cargo); a value
   that is too long is clipped. **Objective** (no job, a destination on the readout): the same olive band reading OBJECTIVE, the text
   only the distance and the place ("1.5 mi - Mom's"), one line in the lighter 15 px / 600 `mh-obj` type (DEC-785); on arrival the action alone ("take the pack"); one 2 px rule under it. "leave the green circle to start" is the lighter
   15 px / 500 `mh-sub` line.
@@ -281,7 +281,7 @@ The role tokens (`--card-bg`, `--text*`, `--line*`, `--accept`, `--bad`, ...; §
   wallet right, line 2 date and time, line 3 energy, line 4 hunger; the side column sits under it. Every scroller's label (Energy, Hunger, Rank) is centred on the WHOLE scroller (window plus its arrow), not on the
   tape. The tutorial's "hold M to skip" prompt is top centre (`#skip-hint`, centred on the screen).
 - **Fragile readout** (DEC-568, style A): two rows in the rows' grammar inside the block: "Cargo 95% [bar]" (the load's condition, olive
-  to red; under it "next dock under 90%", then "−10% pay · next dock under 85%", the line marked on the bar, DEC-823) and "Shock [track marked where one hit costs 1 %, 10 %, 100 %]" (the felt g of the latest hit, held 1 s, log scale,
+  to red; under it "pay drops below 90%", then "−10% pay · next cut below 85%", the line marked on the bar, DEC-823) and "Shock [track marked where one hit costs 1 %, 10 %, 100 %]" (the felt g of the latest hit, held 1 s, log scale,
   mustard past the 1 % mark, red at the break). Same nodes as the free-roam tall bars, driven by `--jg-v` / `--jg-pos` / `--jg-h`.
 - **Vehicle diagnostics** (DEC-568, style A): the damage screen's four bands read olive (80-100), mustard (50-80), orange (30-50), red
   (0-30) (`--ds-sound/-worn/-damaged/-failing`, src/damage-screen.js), every part outlined in ink, the legend bar the same four. Whether the

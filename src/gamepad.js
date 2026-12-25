@@ -57,7 +57,7 @@ export const PAD_PARAMS = {
   // (src/camera-orbit.js). Settings sliders; the defaults are the old feel.
   orbitHold: 1.0,         // s  (settings "orbit re-centre time": 0–5 s; settings.js ORBIT_HOLD_NEVER = never)
   orbitReturnSpeed: 90,   // deg/s (settings "orbit re-centre speed": 30 slow … 600 fast; owner default 2026-12-02)
-  reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up
+  reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up, the cockpit's head looks out the back (FEAT-436)
   // FEAT-175: with the map open the LEFT stick pans the map under a fixed center cursor (map2d.js), and
   // the right stick's vertical zooms about it.
   scrollRate:    600,     // FEAT-369: CSS px/s a menu's list scrolls at full right-stick deflection
@@ -101,6 +101,14 @@ export const padBByMotion = () => roleBtn(1) !== 1
 /** The button name of a driving role in the chosen layout — 'menu' (the side menu), 'brake' (handbrake / park tap) or 'throw' (the paper throw). */
 export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB') : NAMES[roleBtn({ menu: 1, brake: 5 }[role])]
 
+/** FEAT-424 (DEC-870): the button that turns a dialogue card, and the one it prints: A where A is free, else B. `under`: a live card
+ *  over an open card or the map, whose A is that screen's. In a drive layout A is taken as the handbrake, or as a shift with a
+ *  manual gearbox; B is taken only as a manual's upshift (Ventura Highway), and then it is the side menu's button. */
+export const cardButton = (manual, under = false) => {
+  const taken = (i) => { const r = swap()[i] ?? i; return r === 5 || (manual && (r === 0 || r === 2)) }
+  return under ? 'B' : !taken(0) ? 'A' : !taken(1) ? 'B' : padRoleName('menu')
+}
+
 // menuActive: set by src/menu-nav.js — true while a menu owns the screen (the pad then speaks MENU_KEYS).
 // menuDrives: set by src/menu-nav.js — that menu is the pause menu (its settings page, the give-up card): the truck still drives.
 // cardActive: set by src/menu-nav.js — true while an in-game card is up (the pad then speaks CARD_KEYS).
@@ -118,7 +126,7 @@ export const padRoleName = (role) => role === 'throw' ? (aThrows() ? 'A' : 'RB')
 export const pad = { filming: null, active: false, present: false, mouseLive: true, throttle: 0, brake: 0, steer: 0, lookX: 0, lookY: 0, panX: 0, panY: 0, zoom: 0, scrollY: 0, scrollBox: () => null,
   menuActive: () => false, menuDrives: () => false, cardActive: () => false, cardTabs: () => false, cardDrive: () => false,
   mapActive: () => false, canThrow: () => false, throwReady: () => false,
-  abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, cardLive: () => false, hudMenu: null,
+  abandonArmed: () => false, abandonConfirm: null, pumpActive: () => false, skipHold: () => false, cardHolds: () => false, cardLive: () => false, cardTurn: () => false, cardKey: () => 'A', cardUnder: () => false, hudMenu: null,
   // DEC-465 (Ventura Highway): atRest — the truck is parked or under PARK_SPEED (the result card's B is back, else the
   // upshift); pumpClose — B closes the pump and pays (set by main.js; a no-op under mom's forced fill-up)..
   atRest: () => true, pumpClose: null }
@@ -152,10 +160,8 @@ export const BINDINGS = [
   { action: 'pause',                 key: 'Escape',    pad: 'Start', button: 9 },
   { action: 'back (menus, cards, map)', key: 'Esc',     pad: 'B', padVentura: 'B (pump: pays · result card: parked)' },
   { action: 'map',                   key: 'm',         pad: '◂ Back (tap)' },   // FEAT-305 (owner: "I call it the back button or select"): Xbox's View, named the way he does [DEFAULT]
-  { action: 'map: prev / next offer', key: '← / →',     pad: 'LB / RB (map open)' },
-  { action: 'map: Missions / Shopping', key: 'Q / E (mouse: click the tab)', pad: 'X (map open)' },
-  { action: 'map: walk the list',    key: '↑ / ↓ (mouse: hover)', pad: 'D-pad ↑ / ↓ (map open)' },
-  { action: 'map: open / close a shop', key: 'Enter (mouse: click)', pad: 'A (map open)' },
+  { action: 'map: prev / next offer', key: 'Q / E',     pad: 'LB / RB (map open)' },
+  { action: 'map: step from place to place', key: 'arrows (mouse: hover)', pad: 'D-pad (map open)' },
   { action: 'map: back on the truck', key: 'c',        pad: 'left stick click (map open)' },
   { action: 'map: drop / clear the waypoint', key: 'N (mouse: click)', pad: 'Y (map open)' },
   { action: 'tabs (service shop)',   key: 'Q / E',    pad: 'LB / RB (shop open)' },
@@ -181,21 +187,20 @@ const BUTTON_KEYS = Object.fromEntries(BINDINGS.filter(b => b.button != null).ma
 // instead: A = Enter, B = Escape (back), Start = Escape (unpause), D-pad and left stick = arrows with
 // hold-to-repeat. Every other button is silent, so A cannot upshift and B cannot pump behind a menu.
 const MENU_KEYS = { 0: 'Enter', 1: 'Escape', 9: 'Escape' }
-// FEAT-133: while the map is open, the bumpers are Q / E and A / X never shift a manual gearbox. FEAT-211: the
-// bumpers swap the list's Missions / Shopping tabs (a card over the map still pages its offers with them), A is
-// Enter (open or close the highlighted shop, map2d.js _onKeyDown), and the D-pad
-// is the list's arrows (with the menus' hold-to-repeat), and the left stick's click is c, back on the
+// DEC-873 (owner: "when you pause and it says park to save an exit, you actually have to close the menu to do that"): on the pause
+// menu the truck still drives (DEC-477), so RB is its handbrake there in every layout; A, the brake in two of them, selects.
+const PAUSE_KEYS = { ...MENU_KEYS, 5: ' ' }
+// FEAT-133: while the map is open, the bumpers are Q / E, the offers of the card that is up, as at a POI (DEC-337), and A / X
+// never shift a manual gearbox: X is silent, A is Enter (a dialogue card over the map turns on it). FEAT-428: the D-pad is the
+// map's arrows (with the menus' hold-to-repeat), stepping from place to place, and the left stick's click is c, back on the
 // truck (map2d.js _onKeyDown) — no pick-up, spawn, headlights or reset behind the map. FEAT-211: Y is n, the waypoint
 // (drop / clear at the cursor), so it never holds the ignition behind the map. The rest of the
 // layout drives as usual. FEAT-175 (owner, 2026-11-06): the sticks are the map's — the left pans
 // (pad.panX/Y), the right's vertical zooms (pad.zoom) — and the triggers stay the truck's pedals, always.
 // View, which opens the map, sits under the left thumb, so that thumb is off the stick by then: there is
 // no steering to hand over. B is Escape there, the general back (owner, 2026-10-20): it closes the map.
-// FEAT-239 (owner, 2026-11-16, DEC-337): the shoulders flip the map's cards, as at a POI (they send the arrows the
-// keyboard flips with), X is the Missions / Shopping tab (it sends Q, the keyboard's tab), and the D-pad's ← / →
-// bind nothing here (poll's NAV skips them) — only ↑ / ↓ walk the list.
-const MAP_KEYS = { ...BUTTON_KEYS, 0: 'Enter', 1: 'Escape', 2: 'q', 3: 'n', 4: 'ArrowLeft', 5: 'ArrowRight', 10: 'c' }
-for (const i of [13, 14]) delete MAP_KEYS[i]
+const MAP_KEYS = { ...BUTTON_KEYS, 0: 'Enter', 1: 'Escape', 3: 'n', 4: 'q', 5: 'e', 10: 'c' }
+for (const i of [2, 13, 14]) delete MAP_KEYS[i]
 // FEAT-133: while an in-game card is up (offer, result, camp, inventory… — menu-nav.js cardContainer)
 // the D-pad moves its highlight, A presses it and B is Escape (back: closes the inventory and damage
 // screens). X goes silent with A. Unlike a menu the truck still drives — triggers, stick, RB, LB.
@@ -302,7 +307,7 @@ function poll () {
   const L = LAYOUT_KEYS[PAD_PARAMS.padLayout] ?? LAYOUT_KEYS.Professor
   const menuBtn = roleBtn(1), rbMenu = menuBtn === RB   // DEC-431: the side menu's button; RB's drive role is the menu
   const rbKey = L.drive[RB]   // RB's drive key: Space (Professor), E (do not be late), none (Ventura Highway: the menu)
-  let keys = pad.filming ? [] : menu ? MENU_KEYS   // FEAT-399: filming mode (src/film-cam.js) reads A / B / the sticks itself; no button is a drive or menu key
+  let keys = pad.filming ? [] : menu ? (menuHolds ? MENU_KEYS : PAUSE_KEYS)   // FEAT-399: filming mode (src/film-cam.js) reads A / B / the sticks itself; no button is a drive or menu key
     : card ? (pad.cardDrive() ? L.result : pad.cardTabs() ? CARD_MAP_KEYS : map ? CARD_MAP_KEYS : L.card)
     : map ? MAP_KEYS : L.drive
   const drive = keys === L.drive
@@ -343,8 +348,7 @@ function poll () {
     // makes a held deflection one step, as the D-pad's is.
     if (gp.buttons[menuBtn]?.pressed) { if (gp.axes[1] < -NAV_STICK) dpad |= 1; if (gp.axes[1] > NAV_STICK) dpad |= 2 }
     if (gp.buttons[RIGHT]?.pressed) rightDown = true
-    const mapOnly = map && !card   // FEAT-239: the map's own layout leaves D-pad ← / → spare (the shoulders flip)
-    if (menu || card || map) for (const [k, b] of NAV) if (!(mapOnly && (b === 14 || b === 15)) && gp.buttons[b]?.pressed) nav.add(k)
+    if (menu || card || map) for (const [k, b] of NAV) if (gp.buttons[b]?.pressed) nav.add(k)
     if (menuHolds) {   // the left stick navigates a menu that holds the truck; on a card and the pause menu it is still steering
       const ax = gp.axes[0], ay = gp.axes[1]
       if (ay < -NAV_STICK) nav.add('ArrowUp'); if (ay > NAV_STICK) nav.add('ArrowDown')
@@ -394,6 +398,9 @@ function poll () {
     }
     if (drive && i === 0 && pad.abandonArmed()) { pad.abandonConfirm(); pad.active = true; k = null }   // DEC-574: A confirms an armed abandon, silent as a drive key
     else if (drive && i === 0 && L.aThrow && pad.throwReady()) { sendKey('keydown', 'f'); sendKey('keyup', 'f'); pad.active = true; k = null }   // DEC-616: while aiming A throws and is silent as a drive key (no handbrake / park from this press)
+    // FEAT-424 (DEC-855, DEC-870): the button a live dialogue card prints turns it, ahead of its own role; B over an open card or the
+    // map. B as the drive layout's menu button is read below (cardHolds).
+    else if (((i === 1 && (card || map || menu)) || (drive && NAMES[i] === pad.cardKey() && i !== menuBtn)) && pad.cardTurn()) { pad.active = true; k = null }
     if (k == null || (drive && bDown && i === DOWN)) k = null
     held.set(i, k)
     if (k != null) { sendKey('keydown', k); pad.active = true; pad.mouseLive = false }

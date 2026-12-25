@@ -18,7 +18,7 @@
 // for the fluttering map-prop (ticket "Future") without a rewrite.
 
 import * as THREE from 'three'
-import { formatDistance, isMetric, FT_PER_M, M_PER_MI } from './units.js'   // FEAT-332 (DEC-519)
+import { isMetric, FT_PER_M, M_PER_MI } from './units.js'   // FEAT-332 (DEC-519)
 import { RoadSystem } from './road.js'
 import { POI_ICONS, POI_ICON_PX, NEWSPAPER, FAMILY_COLOR, FAMILY_LABEL, EMPTY_DIAMOND_COLOR } from '../data/map-icons.js'   // FEAT-60/67: map glyphs; R-08 family labels
 // R-21 (owner, 2026-10-24, tentative): the POI title and HUD wear the story blue (FEAT-359: the card body no longer does — CARD_INK) — the paper
@@ -33,7 +33,7 @@ import { REGION_MARGIN } from './mission.js'   // BUG-103: the map's edge is the
 import { POI_PARAMS } from './poi.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { pad, PAD_PARAMS } from './gamepad.js'   // FEAT-133: the right stick drives a virtual cursor
-import { _esc } from './job-card.js'
+import { portraitUrl } from './portraits.js'
 
 // Streamed radius of the map's own RoadSystem around the pan cursor. Sized by the AREA it covers,
 // not the radius: the streamed band carries a wide margin, so 2200 actually built a 6.3 × 6.2 km
@@ -123,6 +123,7 @@ const CONTOUR_W     = 0.5         // px — intermediate contour weight
 const INDEX_W       = 0.85        // px — index contour weight
 const ROAD_INK      = '#0b0b0b'   // roads — solid black, for maximum contrast against the sheet
 const ROAD_W        = 2.2         // px — road stroke weight
+const LOOSE_DASH = [6, 5]         // FEAT-423: a gravel or dirt road (the round caps take 2 px of each gap)
 // Bored stretches — the road, seen through the hill. OPAQUE on purpose: as 38%-black alpha this
 // took its color from whatever happened to be underneath, so the moment another layer painted
 // road-black under it (the camp-zone casing pass did exactly that) the bore rendered solid black
@@ -139,6 +140,7 @@ const CAMP_CASING   = 'rgba(248,226,54,0.55)'
 const CAMP_CASING_W = 10          // px — BUG-208 (owner pick, 2026-11-24: 'wider yellow casing, about 10 px, both lines'): wider than the 7 px job halo, so yellow shows either side
 const MAP_INK       = '#1a1a1a'   // rules — neatline, collar ticks, scale bar
 const LEGEND_CTL_ROW = 22   // FEAT-327: one controls row in the legend
+const STEP = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }   // FEAT-428: a step's direction on the map (x east, z south)
 /**
  * FEAT-342 (DEC-566): the Roamer palette, read off the page's `--r-*` tokens (no hex typed here). The paper look is on always (DEC-637),
  * so this never returns null.
@@ -146,6 +148,12 @@ const LEGEND_CTL_ROW = 22   // FEAT-327: one controls row in the legend
 function roamerInk() {
     const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim()
     return { paper: v('--r-paper'), ink: v('--r-ink'), olive: v('--r-olive'), white: v('--r-white'), gap: parseFloat(v('--r-dr-gap')) || 1.5 }
+}
+/** A `var(--token)` color (damage-screen.js bandColor) as a canvas can fill with it; read once each. */
+const tokenInks = new Map()
+function tokenInk(c) {
+    if (!tokenInks.has(c)) tokenInks.set(c, getComputedStyle(document.body).getPropertyValue(c.slice(4, -1)).trim())
+    return tokenInks.get(c)
 }
 // Lettering is deliberately LIGHTER than the rules it sits between. On a sheet this dense the
 // type is reference, not content: full-strength black pulled the eye to the margin and away from
@@ -432,11 +440,11 @@ export class Map2D {
      * @param {() => ?object} [o.getBoard] — FEAT-67: the mission board as a VIEW (main.js builds it;
      *        this module stays economy-free). null outside story mode. Shape:
      *          status(poiId) → { source:boolean, family:string|null, families:string[] }   (FEAT-271: no stock timer under the icon)
-     *          view(poiId, idx) → { count, idx, card, poly, start, end, nextText } | null
-     *          name(poiId) → string; clock() → string (FEAT-211, the list's head)
-     *          shop(poi, open) → FEAT-211, the Shopping row of a POI that sells (null for one that doesn't):
-     *            { price:?string (a pump's, "$3.12/gal"), next:?string ("new stock in 5 h"), opens:boolean,
-     *              items: (open && opens ? [{ name, price, cond:?number, color:?string, left, desc }] : null) }
+     *          sells(poi) → true for a place with a shelf or a pump (FEAT-428: it has a card, work or no work)
+     *          view(poiId, idx) → { count, idx, source, card, poly, start, end, nextText, sells, shelfNext, shelf } | null
+     *            shelf: null, or one row per thing for sale:
+     *            { name, price, cond:?number, color:?string (a `var(--token)`), left }; a pump's gas is a row of it
+     *          name(poiId) → string; clock() → string (the legend's band)
      *        `card` is OfferBoard.card()'s view-model; `nextText` is the time to the next turnover,
      *        already formatted ("18 min") — main.js owns the one duration format.
      * @param {(delta:number)=>void} [o.onCycle] — FEAT-67: Q/E pressed while a card is up over the map —
@@ -446,26 +454,23 @@ export class Map2D {
      *        is not the player's (the tutorial's leg, FEAT-288 P4) — a press on it drops a waypoint there, never clears
      * @param {(p:?{x:number,z:number}) => boolean} [o.onWaypoint] — FEAT-211: drop the waypoint at world p, or clear it
      *        (null); true if it acted (main.js snaps it to a road and plans the line)
-     * @param {() => boolean} [o.hoverLocked] — true while the player is parked at a giver browsing its
-     *        offers: no other POI's hover card (offers or shelf) then, so an accidental icon hover never
+     * @param {() => ?{x:number, z:number, name:string}} [o.getNextStop] — FEAT-400: the place the tutorial's map lesson is about,
+     *        a place of its own to point at or step to, or null
+     * @param {() => number} [o.hoverLocked] — how many offers the giver the player is parked at has up, else 0. While it is not 0, no other POI's hover card (offers or shelf), so an accidental icon hover never
      *        claims the mouse or distracts from the panel (owner, 2026-10-30).
      */
-    constructor({ canvas, getSeed, getParams, getCar, onTeleport, canTeleport, getMission, getRegion, getBarriers, getPois, getCustomers, getCampZones, getWater, getRouteState, getBoard, onCycle, hoverLocked, getWaypoint, onWaypoint }) {
+    constructor({ canvas, getSeed, getParams, getCar, onTeleport, canTeleport, getMission, getRegion, getBarriers, getPois, getCustomers, getCampZones, getWater, getRouteState, getBoard, onCycle, hoverLocked, getWaypoint, onWaypoint, getNextStop }) {
         this._canvas    = canvas
         this._ctx       = canvas.getContext('2d')
         // BUG-182: a GPU reset blanks every 2D canvas (contextrestored fires on each): the cached tiles and background
         // rebuild through the path new water takes (setWaterNoGo), and the legend repaints.
         canvas.addEventListener('contextrestored', () => { this._tileMemo.clear(); this._bgJob = null; this._bgDirty = true; this._paintLegend() })
-        // FEAT-211: the window the canvas sits in, and its list column (index.html #map-window).
+        // FEAT-211: the window the canvas sits in, and the legend in its corner (index.html #map-window).
         this._win       = document.getElementById('map-window')
-        this._list      = document.getElementById('map-list')
         this._legendEl  = document.getElementById('map-legend')
-        this._side      = document.getElementById('map-side')
-        this._atGiver   = false    // BUG-219 (DEC-587): parked at a giver browsing its offers — no list column, the legend in a corner of the sheet
-        this._legendOpen = true    // FEAT-327: open by default; a click on its green band folds it away to the bottom of the column
+        this._legendOpen = true    // FEAT-327: open by default; a click on its green band folds it away
         this._legendEl?.addEventListener('click', (e) => { if (e.offsetY < this._legendBox().HEAD) { this._legendOpen = !this._legendOpen; this._paintLegend() } })
         this._legendEl?.addEventListener('mousemove', (e) => { this._legendEl.style.cursor = e.offsetY < this._legendBox().HEAD ? 'pointer' : '' })
-        this._clockEl   = document.getElementById('map-clock')
         this._getSeed   = getSeed
         this._getParams = getParams
         this._getCar    = getCar
@@ -488,11 +493,12 @@ export class Map2D {
         // FEAT-67: the mission board view + the parked-panel cycle hook (see the constructor doc).
         this._getBoard = getBoard || (() => null)
         this._onCycle = onCycle || null
-        this._hoverLocked = hoverLocked || (() => false)
+        this._hoverLocked = hoverLocked || (() => 0)
         this._getWaypoint = getWaypoint || (() => null)
         this._onWaypoint = onWaypoint || (() => false)
+        this._getNextStop = getNextStop || (() => null)
         pad.mapActive = () => this._open   // FEAT-133: the pad switches to its map layout (gamepad.js MAP_KEYS)
-        this._hoverPoi = null      // the source POI under the cursor, or null
+        this._hoverPoi = null      // the place whose card is up (stepped to, or under the cursor), or null
         this._hoverIdx = 0         // which of its live offers the card shows (Q / E)
         this._hoverView = null     // this frame's board view for it (card + route)
         // FEAT-45: story-mode dispersed-camping zones (camp.js zones(): runs of road), empty outside
@@ -524,14 +530,9 @@ export class Map2D {
         this._streamTimer = 0            // pan-debounce handle
         this._paramTimer  = 0            // road-slider-change debounce handle (live rebuild while open)
         // FEAT-211: the map opens centered on the truck and follows it, until a pan input (stick, WASD, drag) or a
-        // list pick lets go; the center key ('c', the pad's stick click) takes it back.
+        // step to a place lets go; the center key ('c', the pad's stick click) takes it back.
         this._tracking   = false
-        this._listId     = null          // the row the list has highlighted (a POI id; a shop's item is 'id#n'), or null
-        this._rows       = []            // the list's rows as last built: { id, x, z, poi, shop }, nearest first
-        this._tab        = 'missions'    // FEAT-211: the list's mode, 'missions' | 'shopping' (pad X, Q on the keyboard)
-        this._openShop   = null          // the POI id of the shop the Shopping list has open, or null
-        this._listHtml   = ''            // what #map-list holds, so it is written only on a change
-        this._listT      = 0             // performance.now() the rows were last rebuilt
+        this._stepId     = null          // FEAT-428: the place the arrows / D-pad stand on (a POI id, or 'next'), or null: the cursor's
         this._panKeys    = new Set()     // WASD held on the map (keyboard pan)
 
         // Progressive (chunked) streaming state — see MAP_RADIUS_STEPS.
@@ -569,7 +570,8 @@ export class Map2D {
         this._sheetRect = this._computeSheet(0, 0)   // the drawable sheet; real values set in _resize
         this._bgPanX  = 0                // transform the cached bg was rendered at
         this._bgPanZ  = 0
-        this._bgZoom  = 0
+        this._bgZoom  = 0                // 0 = no valid sheet: render() blits nothing until a rebuild swaps one in
+        this._bgBox   = null             // { cx, cy, x, y, w, h }: the canvas the cached bg was drawn FOR, CSS px (its sheet center, the bitmap's corner and size)
         this._bgTimer = 0                // settle-redraw debounce handle
         this._bgNext  = document.createElement('canvas')   // the rebuild in progress — see GROUND_TEX
         this._bgJob   = null             // { panX, panZ, zoom, rect, lv, step, glyphs, todo, done, work } while one is in flight
@@ -582,6 +584,7 @@ export class Map2D {
 
         // FEAT-133: true while _hoverX/_hoverY belong to the pad's virtual cursor, not the mouse.
         this._padCursor = false
+        this._letGo      = false         // B let go of a place: no card at the cursor until the next pan or real mouse move (the pad's cursor still stands on that place)
         this._padT = 0                   // performance.now() of the last _padStep, for its dt
 
         // Bound listeners (so show/hide can add+remove the exact same refs).
@@ -593,21 +596,6 @@ export class Map2D {
         this._onKey   = this._onKeyDown.bind(this)
         this._onKeyUp = (e) => this._panKeys.delete(e.key.toLowerCase())
         this._onWinResize = () => this._measure()
-        this._list?.addEventListener('mouseover', (e) => {   // hovering a row picks it, as the D-pad does
-            if (pad.cardActive() || pad.menuActive() || !pad.mouseLive) return   // …unless a card is up over the map: it owns the screen; FEAT-255: or the pad has it
-            const id = e.target.closest?.('[data-key]')?.dataset.key
-            if (id && id !== this._listId) this._pickRow(id)
-        })
-        // FEAT-211: a click on a Shopping row opens or closes its shop (A / Enter on the pad and keyboard); a click on a
-        // tab in the head swaps the list (pad X).
-        this._list?.addEventListener('click', (e) => {
-            const id = e.target.closest?.('[data-key]')?.dataset.key
-            if (id && !(pad.cardActive() || pad.menuActive())) { this._pickRow(id); this._toggleShop() }
-        })
-        document.getElementById('map-list-head')?.addEventListener('click', (e) => {
-            const tab = e.target.closest?.('[data-tab]')?.dataset.tab
-            if (tab && tab !== this._tab) this._swapTab()
-        })
         this._onLeave = () => { this._hoverX = undefined; this._hoverPoi = null }
     }
 
@@ -789,35 +777,14 @@ export class Map2D {
 
     isOpen() { return this._open }
 
-    /**
-     * BUG-219 (DEC-587, owner 2026-12-02): while the player is parked at a giver browsing its offers (hoverLocked: the
-     * mission system is in state 'offer', its card up over the map) there is no Missions / Shopping column, so no tab
-     * to switch: the column is display:none and the legend moves to the sheet's top-right corner (index.html
-     * #map-legend.corner). The map's own hover or list-picked cards are NOT this state: the lists stay there.
-     * Returns true when the layout changed (the caller re-measures).
-     */
-    _syncGiver() {
-        const g = !!this._hoverLocked()
-        if (g === this._atGiver || !this._side) return false
-        this._atGiver = g
-        this._side.style.display = g ? 'none' : ''
-        const el = this._legendEl
-        if (el) { (g ? this._win : this._side).appendChild(el); el.classList.toggle('corner', g) }
-        this._measure()
-        this._paintLegend()
-        return true
-    }
-
     toggle() { this._open ? this.hide() : this.show() }
 
     show() {
         if (this._open) return
         this._open = true
         this._win.style.display = 'flex'
-        this._syncGiver()
         this._measure()
-        // Resize only when the window actually changed: assigning canvas.width wipes the cached
-        // background even at the same size, and _resize marks it dirty for exactly that case.
+        // Resize only when the window actually changed: _resize asks for a new background.
         if (this._sizeStale()) this._resize()
 
         // Rebuild the map's RoadSystem only when the seed or a road param actually changed (so the
@@ -831,8 +798,7 @@ export class Map2D {
         const car = this._getCar()
         this._panX = car.x; this._panZ = car.z
         this._tracking = true
-        this._listId = null
-        this._listT = 0
+        this._stepId = null; this._letGo = false
         // BUG-68: cover the story region before the stream decision below reads the lock.
         this._syncRegionWindow()
         // Resume/begin the chunked stream unless the anchor is already fully streamed — or the
@@ -960,21 +926,17 @@ export class Map2D {
      * stopped key is the map's alone: Q / E never shift a manual gearbox, WASD never drives). The pad reaches the
      * same keys through gamepad.js MAP_KEYS.
      *
-     * FEAT-67: Q / E (the pad's bumpers) while a card or menu is up over the map — previous / next offer: they go to
-     * main.js, which steps the parked offer panel the map is open behind. FEAT-211 (owner, 2026-11-13, the approved
-     * scheme), only while no card or menu is up over the map (menu-nav.js owns the arrows, Enter and Esc then, and
-     * WASD is the truck's):
-     *   Q / E (pad X)    swap the list between Missions and Shopping (FEAT-239: the pad's LB / RB send ← / →)
+     * Q / E (the pad's bumpers) flip offers: at a giver, or with a card up over the map, they go to main.js, which steps the
+     * parked offer panel the map is open behind (FEAT-67); else they flip the highlighted place's card. The rest only while no
+     * card or menu is up over the map (menu-nav.js owns the arrows, Enter and Esc then, and WASD is the truck's):
      *   WASD             pan the map (the keyboard's stick)
-     *   ↑ / ↓            walk the list; the map snaps to the row's place
-     *   ← / → (pad LB / RB) flip the offers at the highlighted (or hovered) POI; the pad's D-pad ← / → send nothing here
-     *   Enter (pad A)    Shopping: open or close the highlighted shop (a pump has nothing to open). FEAT-234: it no
-     *                    longer drops the waypoint — that is N / Y / a click alone
-     *   N (pad Y)        drop the waypoint under the cursor (the pad's is the sheet center, so a highlighted row's
-     *                    place), or clear it when the cursor is on it (_waypointAt). A click on the sheet does the same.
-     *   Esc (pad B)      close the open shop; else leave the list — the highlight clears and the map stays put; with
-     *                    neither it falls through to main.js, which closes the map
+     *   arrows (D-pad)   FEAT-428: step from place to place (_step); the map centers on it and its card shows
+     *   N (pad Y)        drop the waypoint on the place stepped to, else under the cursor (the pad's is the sheet center),
+     *                    or clear it when that is on the pin (_waypointAt). A click on the sheet does the same.
+     *   Esc (pad B)      let go of the place stepped to, the map staying put; with none it falls through to main.js,
+     *                    which closes the map
      *   c (stick click)  back to centered on the truck, tracking
+     * The pad's A sends Enter, which is not the map's: a dialogue card over it turns on Enter.
      */
     _onKeyDown(e) {
         if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -989,8 +951,9 @@ export class Map2D {
             // FEAT-133: on the map Q / E never reach the gearbox — autorepeats are stopped too.
             take()
             if (e.repeat) return
-            if (pad.cardActive() || pad.menuActive() || this._hoverLocked()) this._onCycle?.(k === 'q' ? -1 : 1)
-            else this._swapTab()
+            const d = k === 'q' ? -1 : 1
+            if (pad.cardActive() || pad.menuActive() || this._hoverLocked()) this._onCycle?.(d)
+            else this._flip(d)
             return
         }
         if (pad.cardActive() || pad.menuActive()) return
@@ -998,47 +961,31 @@ export class Map2D {
         if (k === 'w' || k === 'a' || k === 's' || k === 'd') { take(); this._panKeys.add(k); return }
         if (k === 'c') { take(); if (!e.repeat) this._centre(); return }
         if (k === 'n') { take(); if (!e.repeat) this._waypointAt(); return }
-        if (k === 'ArrowUp' || k === 'ArrowDown') { take(); this._stepList(k === 'ArrowUp' ? -1 : 1); return }
-        if (k === 'ArrowLeft' || k === 'ArrowRight') { take(); if (this._hoverPoi) this._flip(k === 'ArrowLeft' ? -1 : 1); return }
-        // Taken only when it opened or closed a shop: a dialogue card over the map (menu-nav does not count it as a card)
-        // advances on Enter, and a map that ate every Enter held the tutorial's cards for ever (cdp-smoke, "opening").
-        if (k === 'Enter' && this._toggleShop()) { take(); return }
-        if (k === 'Escape' && this._openShop) { take(); this._listId = this._openShop; this._openShop = null; this._listT = 0; return }
-        if (k === 'Escape' && this._listId) { take(); this._leaveList() }
+        if (k in STEP) { take(); this._step(...STEP[k]); return }
+        if (k === 'Escape' && this._stepId) { take(); this._stepId = null; this._letGo = true }
     }
 
-    /** The list's tab, 'missions' | 'shopping' (FEAT-288 P3b: the tutorial's map lesson waits on it). */
-    get tab() { return this._tab }
-
-    /** FEAT-211: Missions ↔ Shopping. The new list starts with nothing highlighted, the map where it is. */
-    _swapTab() {
-        this._tab = this._tab === 'missions' ? 'shopping' : 'missions'
-        this._leaveList()
-        this._list?.scrollTo?.(0, 0)
-    }
-
-    /** FEAT-211: open the highlighted shop's items in line, or close them (the header again). False if there is nothing
-     *  to open: not the Shopping list, no highlight, a pump, or one of the open shop's item rows. */
-    _toggleShop() {
-        const r = this._tab === 'shopping' && this._rows.find(q => q.id === this._listId)
-        if (!r?.shop?.opens || r.id !== r.poi) return false
-        this._openShop = this._openShop === r.poi ? null : r.poi
-        this._listT = 0
-        return true
-    }
+    /** A shop's shelf is on the sheet now (its card is up). The tutorial's map lesson waits on it (main.js _UNTIL.shelf). */
+    get shelfUp() { return this._open && !!this._hoverView?.sells }
 
     /**
-     * FEAT-211: drop the waypoint at screen (sx, sy) — default the cursor (the mouse's, or the pad's at the sheet center),
-     * else the sheet center — or clear it when that point is on the pin (WAYPOINT_HIT_PX). True if main.js acted.
+     * FEAT-211: drop the waypoint at screen (sx, sy) — default the place stepped to, else the cursor (the mouse's, or
+     * the pad's at the sheet center), else the sheet center — or clear it when that point is on the pin (WAYPOINT_HIT_PX). True if main.js acted.
      */
-    _waypointAt(sx = this._hoverX ?? this._sheet().cx, sy = this._hoverY ?? this._sheet().cy) {
+    _waypointAt(sx = this._cursor()[0] ?? this._sheet().cx, sy = this._cursor()[1] ?? this._sheet().cy) {
         const w = this._getWaypoint(), s = this._sheet()
         // On the pin = within WAYPOINT_HIT_PX of its head's centre (13 px over the point: _drawWaypoint), which takes in the tip.
         if (w && !w.fixed && Math.hypot(this._sx(w.x) - sx, this._sy(w.z) - 13 - sy) <= WAYPOINT_HIT_PX) return this._onWaypoint(null)
         return this._onWaypoint({ x: (sx - s.cx) / this._zoom + this._panX, z: (sy - s.cy) / this._zoom + this._panZ })
     }
 
-    /** Step the hovered POI's offer card by d, wrapping. */
+    /** The point the map is asked about, screen px: the place stepped to, else the mouse's or pad's cursor ([undefined, …] with neither). */
+    _cursor() {
+        const v = this._stepId && this._hoverView
+        return v ? [this._sx(v.x), this._sy(v.z)] : [this._hoverX, this._hoverY]
+    }
+
+    /** Flip the card that is up by d offers, wrapping. */
     _flip(d) {
         const n = this._hoverView?.count ?? 0
         if (n > 1) this._hoverIdx = ((this._hoverIdx + d) % n + n) % n
@@ -1049,130 +996,75 @@ export class Map2D {
         const car = this._getCar()
         this._panX = car.x; this._panZ = car.z
         this._tracking = true
-        this._leaveList()
+        this._stepId = null; this._letGo = false
         this._deferBgRedraw()
     }
 
-    /** FEAT-211: a pan input — the map is the player's now: no tracking, and the list is left. */
+    /** FEAT-211: a pan input — the map is the player's now: no tracking, and no place stepped to. */
     _panned() {
         this._tracking = false
-        if (this._listId) this._leaveList()
+        this._stepId = null; this._letGo = false
     }
 
-    _leaveList() { this._listId = null; this._openShop = null; this._listT = 0 }
+    /** Has POI `q` a card on the map? A giver (work or none), a shop or a pump, and drawn on the sheet. */
+    _answers(q, board) { return !q.hidden && !q.noMap && !!(board.sells(q) || board.status(q.id)?.source) }
 
-    /** FEAT-211: move the list highlight by d rows (wrapping); the first press lands on the nearest row. */
-    _stepList(d) {
-        const rows = this._rows
-        if (!rows.length) return
-        const i = rows.findIndex(r => r.id === this._listId)
-        this._pickRow(rows[i < 0 ? 0 : (i + d + rows.length) % rows.length].id)
+    /** Every place the arrows can stand on: the POIs with a card, and the tutorial's next stop (FEAT-400). */
+    _places() {
+        const board = this._getBoard(), next = this._getNextStop()
+        const out = board ? (this._getPois() ?? []).filter(q => this._answers(q, board)) : []
+        if (next) out.push({ id: 'next', ...next })
+        return out
     }
 
-    /** FEAT-211: highlight a row and snap the map to its place. Its card shows through _updateHover. */
-    _pickRow(id) {
-        const r = this._rows.find(q => q.id === id)
-        if (!r) return
-        this._listId = id
-        this._listT = 0
+    /**
+     * FEAT-428 (DEC-337): step in screen direction (dx, dz), one of STEP. From nowhere: the place nearest the truck. From a
+     * place: the nearest one in that quarter of the map (within 45° of the arrow); none there, stay.
+     */
+    _step(dx, dz) {
+        const places = this._places(), cur = places.find(q => q.id === this._stepId), o = cur ?? this._getCar()
+        let best = null, bestD = Infinity
+        for (const q of places) {
+            const x = q.x - o.x, z = q.z - o.z, ahead = x * dx + z * dz, d = Math.hypot(x, z)
+            if (d < bestD && (!cur || (ahead > 0 && ahead >= Math.abs(x * dz + z * dx)))) { best = q; bestD = d }
+        }
+        if (best) this._pick(best)
+    }
+
+    /** Stand on place `q`: the map centers on it, and its card shows through _updateHover. */
+    _pick(q) {
+        this._stepId = q.id
         this._tracking = false
-        this._panX = r.x; this._panZ = r.z
+        this._panX = q.x; this._panZ = q.z
         this._deferBgRedraw()
         this._restreamIfDrifted()
     }
 
     /**
-     * FEAT-211: the list, nearest first (straight line from the truck). Rebuilt four times a second at most, and
-     * written to the DOM only when it reads differently.
-     *   Missions  every POI with work on offer now: its name, its distance and one diamond per job family on offer
-     *             (FAMILY_COLOR, the map's own key).
-     *   Shopping  every POI that sells, pumps included, stocked or not (board.shop decides which and words it): its
-     *             name, its distance, then its pump price and its "new stock in…" timer. The open shop's items follow
-     *             its header in line, each a row of its own for the D-pad: name and price, condition, how long it
-     *             stays, the flavor text. A pump has nothing to open.
-     */
-    _refreshList() {
-        const now = performance.now()
-        if (now - this._listT < 250 || !this._list) return
-        this._listT = now
-        const board = this._getBoard(), car = this._getCar(), shopping = this._tab === 'shopping'
-        const rows = []
-        for (const q of (board && this._getPois()) || []) {
-            if (q.hidden) continue
-            const name = board.name?.(q.id) ?? POI_ICONS[q.type]?.label ?? q.type
-            const row = { id: q.id, poi: q.id, x: q.x, z: q.z, d: Math.hypot(q.x - car.x, q.z - car.z),
-                          name: name[0].toUpperCase() + name.slice(1) }   // a list starts its line: "The gas station"
-            if (shopping) {
-                const sh = board.shop?.(q, q.id === this._openShop)
-                if (!sh) continue
-                rows.push(Object.assign(row, { shop: sh }))
-            } else {
-                const st = board.status(q.id)
-                if (!st?.source || !st.families.length) continue
-                rows.push(Object.assign(row, { fams: st.families }))
-            }
-        }
-        rows.sort((a, b) => a.d - b.d)
-        if (shopping) {   // the open shop's items, in line under its header
-            const i = rows.findIndex(r => r.id === this._openShop)
-            if (i < 0) this._openShop = null
-            else rows.splice(i + 1, 0, ...(rows[i].shop.items ?? []).map((it, n) => ({ ...rows[i], id: `${rows[i].id}#${n}`, item: it })))
-        }
-        this._rows = rows
-        const clock = board?.clock?.() ?? ''
-        if (this._clockEl && this._clockEl.textContent !== clock) this._clockEl.textContent = clock
-        if (this._listId && !rows.some(r => r.id === this._listId)) this._listId = null   // its work (or the item) went
-        const cls = (r, more) => `<div class="ml-row${more}${r.id === this._listId ? ' on' : ''}" data-key="${_esc(r.id)}">`
-        const dist = (r) => `<span class="ml-dist">${formatDistance(r.d)}</span>`
-        const shopRow = (r) => {
-            const sh = r.shop, it = r.item
-            if (it) return cls(r, ' ml-item') + `<span class="ml-name">${_esc(it.name)}</span><span class="ml-price">${_esc(it.price)}</span>`
-                + `<span class="ml-sub">${it.cond != null ? `<span class="ml-bar"><i style="width:${Math.round(it.cond * 100)}%;background:${it.color}"></i></span>${it.cond < 1 ? 'used' : 'new'} · ` : ''}${_esc(it.left)}</span>`
-                + `<span class="ml-desc">${_esc(it.desc)}</span></div>`
-            const sub = [sh.price, sh.next].filter(Boolean).join(' · ')
-            return cls(r, ' ml-shop') + `<span class="ml-open">${sh.opens ? (r.id === this._openShop ? '▾' : '▸') : ''}</span>`
-                + `<span class="ml-name">${_esc(r.name)}</span>${dist(r)}${sub ? `<span class="ml-sub">${_esc(sub)}</span>` : ''}</div>`
-                + (r.id === this._openShop && sh.opens && !sh.items?.length ? '<div class="ml-none ml-in">Nothing on the shelf.</div>' : '')   // [DEFAULT] words
-        }
-        const html = rows.length ? rows.map(r => shopping ? shopRow(r)
-            : cls(r, '') + `<span class="ml-fams">${r.fams.map(f => `<i style="background:${FAMILY_COLOR[f] ?? EMPTY_DIAMOND_COLOR}"></i>`).join('')}</span>`
-              + `<span class="ml-name">${_esc(r.name)}</span>${dist(r)}</div>`).join('')
-            : `<div class="ml-none">${shopping ? 'No shops on the map.' : 'No work on offer right now.'}</div>`   // [DEFAULT] words
-        const head = this._tab
-        if (this._headTab !== head) {
-            this._headTab = head
-            for (const t of document.querySelectorAll('#map-list-head [data-tab]')) t.classList.toggle('on', t.dataset.tab === head)
-        }
-        if (html === this._listHtml) return
-        this._listHtml = html
-        this._list.innerHTML = html
-        this._list.querySelector('.ml-row.on')?.scrollIntoView({ block: 'nearest' })
-    }
-
-    /**
-     * FEAT-67: which source POI is under the cursor, and its board view for this frame. Hit radius
-     * is the drawn icon's, so what you point at is what answers. A new POI starts at its first offer.
+     * FEAT-67: whose card is up this frame: the place stepped to (FEAT-428), else the one under the cursor. Hit radius
+     * is the drawn icon's, so what you point at is what answers. A new place starts at its first offer. None while the player
+     * is parked at a giver browsing its offers (hoverLocked).
      */
     _updateHover() {
-        const board = this._getBoard()
-        const pois = this._getPois()
-        const listed = this._tab === 'missions' ? this._listId : null   // FEAT-211: a Missions highlight answers instead of the cursor
-        if (!board || !pois?.length || (this._hoverX === undefined && !listed) || this._dragging || this._hoverLocked()
-            || (this._tab === 'shopping' && this._listId)) {   // a shop picked off the list is the subject, not a card
-            this._hoverPoi = null; this._hoverView = null; return
+        const board = this._getBoard(), next = this._getNextStop()
+        let best = null
+        if (board && !this._dragging && !this._hoverLocked()) {
+            if (this._stepId) best = this._places().find(q => q.id === this._stepId) ?? null
+            else if (this._hoverX !== undefined && !this._letGo) {
+                let bestD = (POI_ICON_PX * 0.75) ** 2
+                const near = (q) => {
+                    const dx = this._sx(q.x) - this._hoverX, dy = this._sy(q.z) - this._hoverY, d = dx * dx + dy * dy
+                    if (d < bestD && (q.id === 'next' || this._answers(q, board))) { bestD = d; best = q }
+                }
+                for (const q of this._getPois() ?? []) near(q)
+                if (next) near({ id: 'next', ...next })
+            }
         }
-        const R = POI_ICON_PX * 0.75
-        let best = listed ? pois.find(q => q.id === listed) ?? null : null, bestD = R * R
-        if (!listed) for (const q of pois) {
-            const dx = this._sx(q.x) - this._hoverX, dy = this._sy(q.z) - this._hoverY
-            const d = dx * dx + dy * dy
-            if (d < bestD && !q.hidden && board.status(q.id)?.source) { bestD = d; best = q }
-        }
-        if (!best) { this._hoverPoi = null; this._hoverView = null; return }
+        if (!best) { this._hoverPoi = null; this._hoverView = null; this._stepId = null; return }
         if (best.id !== this._hoverPoi) { this._hoverPoi = best.id; this._hoverIdx = 0 }
-        const v = board.view(best.id, this._hoverIdx)
+        const v = best.id === 'next' ? { count: 0, name: next.name } : board.view(best.id, this._hoverIdx)
         if (v) this._hoverIdx = v.idx ?? 0
-        this._hoverView = v ? { ...v, x: best.x, z: best.z, name: board.name?.(best.id) ?? null } : null   // FEAT-328: the card's title
+        this._hoverView = v ? { ...v, x: best.x, z: best.z, name: v.name ?? board.name?.(best.id) ?? POI_ICONS[best.type]?.label ?? null } : null   // FEAT-328: the card's title
     }
 
     // ── RoadSystem (the map's own read-only instance) ────────────────────────────────────────
@@ -1229,8 +1121,8 @@ export class Map2D {
         this._regionFrozen = null   // BUG-68: a new seed / road params is a new world to freeze
         this._bgDirty = true        // the cached sheet shows the old world — see show()
         this._bgJob = null          // …and so would a half-built one
-        this._bgZoom = 0            // BUG-184: …so nothing is valid to blit: the first frame builds the new sheet whole,
-                                    // as a first open does, rather than show the last world under a sliced rebuild
+        this._bgZoom = 0            // BUG-184: …so nothing is valid to blit: bare paper until the sliced rebuild is in,
+                                    // never the last world under it
         // FEAT-17: re-apply the water no-go so the fresh instance routes around ponds like play does.
         if (this._waterNoGoFns) this._road.setWaterNoGo(this._waterNoGoFns[0], this._waterNoGoFns[1])
         // PERF-30: register with the network-Worker client (whole builds off-thread — see _pump).
@@ -1298,7 +1190,14 @@ export class Map2D {
             if (lock && play && play._worldSeed === this._getSeed()
                 && play._network && play._network.size > 0 && play._proto.radius >= lock.r - 1e-6) {
                 this._road.setRadius(steps[steps.length - 1])
-                this._road.adoptNetwork(play.exportNetwork())
+                // PERF-61: a job whose route runs past the region asks for a wider ring (setRadiusTarget), but in story the copy is the
+                // whole region already. Copying the same network again rebuilt every junction ring twice to diff the two (94 ms on the
+                // owner's PC, on the offer's open), so play's network is copied once per revision of it.
+                const copied = this._copied
+                if (copied?.from !== play || copied.rev !== play._networkRev || copied.into !== this._road) {
+                    this._road.adoptNetwork(play.exportNetwork())
+                    this._copied = { from: play, rev: play._networkRev, into: this._road }
+                }
                 done()
                 // BUG-68: deliberately NOT frozen. Adoption is a COPY of play's region, not a
                 // generation of one — the "generate once" already happened on the play instance,
@@ -1421,9 +1320,8 @@ export class Map2D {
         // The cached background is bigger than the screen on every side — see BG_OVERSCAN.
         this._bgOffX = Math.round(w * (BG_OVERSCAN - 1) / 2)
         this._bgOffY = Math.round(h * (BG_OVERSCAN - 1) / 2)
-        this._bg.width  = Math.round(w * BG_OVERSCAN * dpr)
-        this._bg.height = Math.round(h * BG_OVERSCAN * dpr)
-        this._bgZoom = 0      // resizing cleared the bitmap: nothing valid to blit while rebuilding
+        // The old sheet stays in _bg and on screen (_bgBox places it) while the new size builds in slices (_bgWork sizes its own
+        // canvas). Clearing it here made the next frame build a whole one: 1.8 s on the PC.
         this._bgJob = null    // a half-built one is the old size
         // The CSS size, kept so render-time code never reads clientWidth/Height (a layout read —
         // forced synchronous if any HUD DOM was written earlier in the frame). Equal by
@@ -1465,10 +1363,11 @@ export class Map2D {
         const rect = this._canvas.getBoundingClientRect()
         const x = e.clientX - rect.left, y = e.clientY - rect.top
         // A window-wide listener (a drag may leave the sheet): only a pointer ON the sheet hovers it.
-        if (x >= 0 && y >= 0 && x <= rect.width && y <= rect.height) {
+        if (e.target === this._legendEl && !this._dragging) this._hoverX = undefined   // the legend covers the sheet: nothing under it is pointed at
+        else if (x >= 0 && y >= 0 && x <= rect.width && y <= rect.height) {
             this._hoverX = x
             this._hoverY = y
-            if (this._listId && (e.movementX || e.movementY)) this._leaveList()   // FEAT-211: the mouse is on the sheet now
+            if (e.movementX || e.movementY) { this._stepId = null; this._letGo = false }   // the mouse is on the sheet now
         }
         if (!this._dragging) return
         this._panned()
@@ -1561,10 +1460,11 @@ export class Map2D {
         if (x || y) this._panBy(x / Math.hypot(x, y), y / Math.hypot(x, y), dt)
     }
 
-    // FEAT-133: the pad cursor — a ringed crosshair in map ink, so it reads on paper and over water.
+    // FEAT-133: the pad cursor — a ringed crosshair in map ink, so it reads on paper and over water. FEAT-428: on the
+    // keyboard too, round the place the arrows stand on.
     _drawPadCursor(ctx) {
-        if (!this._padCursor) return
-        const x = this._hoverX, y = this._hoverY
+        if (!this._padCursor && !this._stepId) return
+        const [x, y] = this._cursor()
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(242,239,228,0.9)'
         for (const pass of [0, 1]) {
             ctx.beginPath()
@@ -1633,7 +1533,7 @@ export class Map2D {
     // transform/network changed, then blits it and draws the (moving) car marker + legend on top.
     render() {
         if (!this._open) return
-        if (pad.active !== this._legendPad) this._paintLegend()   // FEAT-327: the controls rows follow the device that last drove
+        if (this._legendState() !== this._legendWas) this._paintLegend()
         // Live road-param tracking: show() only checks the signature on OPEN, so a road-slider change
         // made WHILE the map is open would otherwise leave the map's own read-only RoadSystem stale
         // (the play network rebuilds via main.js debouncedRoadRebuild; the map is decoupled). Re-check
@@ -1645,7 +1545,6 @@ export class Map2D {
         this._syncRegionWindow()
         // …and if play has registered more of its region since we copied it, re-take the copy.
         if (this._playOutgrewMap()) this._startStream()
-        this._syncGiver()
         if (this._sizeStale()) this._resize()
         this._keyPan()           // FEAT-211: WASD, before the tracking below reads whether a pan let go of it
         if (this._tracking) {
@@ -1658,10 +1557,9 @@ export class Map2D {
                               || Math.abs(this._panZ - this._bgPanZ) * this._zoom > this._bgOffY / 2)) this._bgDirty = true
             if (!this._streaming && this._streamAt && this._anchorDrifted()) this._startStream()
         }
-        if (!this._atGiver) this._refreshList()
         if (this._bgDirty && !this._bgJob) { this._startBackground(); this._bgDirty = false }
-        // Nothing valid on screen yet (first open, resize) → finish now rather than paint in bands.
-        if (this._bgJob) this._stepBackground(this._bgZoom ? BG_SLICE_MS : Infinity)
+        // Always in slices: only preload(), behind the loading screen, builds a whole sheet in one go.
+        if (this._bgJob) this._stepBackground(BG_SLICE_MS)
 
         const ctx = this._ctx
         const W = this._cssW, H = this._cssH
@@ -1670,16 +1568,15 @@ export class Map2D {
         // Blit the cached bg through the delta between its transform and the current one — during a
         // drag/zoom gesture this is the whole cost of the background (the sharp rebuild waits for
         // the gesture to settle; see _deferBgRedraw). At rest the delta is identity.
-        const k = this._bgZoom ? this._zoom / this._bgZoom : 1
-        const s = this._sheet()
-        // (dx, dy) maps a SCREEN coord in the bg's frame to one in the current frame. The bitmap's
-        // pixel (0,0) is screen (-bgOffX, -bgOffY) in that frame — it was drawn through a translate
-        // by the overscan margin — so the destination corner backs off by that margin, scaled.
-        const dx = s.cx - k * s.cx + (this._bgPanX - this._panX) * this._zoom
-        const dy = s.cy - k * s.cy + (this._bgPanZ - this._panZ) * this._zoom
-        ctx.drawImage(this._bg,
-                      dx - k * this._bgOffX, dy - k * this._bgOffY,
-                      W * BG_OVERSCAN * k, H * BG_OVERSCAN * k)
+        // The bitmap may have been drawn for another canvas size (a resize keeps it until the rebuild swaps), so
+        // its own sheet center and corner come from _bgBox, the current ones from _sheet().
+        if (this._bgZoom) {
+            const k = this._zoom / this._bgZoom, s = this._sheet(), b = this._bgBox
+            ctx.drawImage(this._bg,
+                          s.cx + k * (b.x - b.cx) + (this._bgPanX - this._panX) * this._zoom,
+                          s.cy + k * (b.y - b.cy) + (this._bgPanZ - this._panZ) * this._zoom,
+                          b.w * k, b.h * k)
+        }
 
         this._padStep()          // FEAT-133: before the hover pick, which reads the cursor it moves
         this._updateHover()      // FEAT-67: before the layers — the hovered offer replaces the drawn route
@@ -1818,15 +1715,16 @@ export class Map2D {
         }
 
         const water = yield* this._waterPlate(job.rect)
-        // End the step here, so the draw starts a step of its own (unless the step is unbounded: first open).
+        // End the step here, so the draw starts a step of its own (unless the step is unbounded: preload).
         if (this._bgDeadline !== Infinity) this._bgDeadline = 0
         yield
 
         // The draw is ONE unit, all canvas calls: spread over frames, the canvas rasterizes it in several
         // flushes, and Chrome then antialiases the strokes differently (measured: the edge pixels of roads
         // and streams changed with frame timing).
-        const n = this._bgNext
-        if (n.width !== this._bg.width || n.height !== this._bg.height) { n.width = this._bg.width; n.height = this._bg.height }
+        const n = this._bgNext, w = this._cssW * BG_OVERSCAN, h = this._cssH * BG_OVERSCAN
+        const nw = Math.round(w * this._dpr), nh = Math.round(h * this._dpr)
+        if (n.width !== nw || n.height !== nh) { n.width = nw; n.height = nh }
         const ctx = n.getContext('2d')
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, n.width, n.height)
@@ -1845,6 +1743,7 @@ export class Map2D {
         // through the delta.
         const b = this._bg; this._bg = n; this._bgNext = b
         this._bgPanX = job.panX; this._bgPanZ = job.panZ; this._bgZoom = job.zoom
+        this._bgBox = { cx: this._sheetRect.cx, cy: this._sheetRect.cy, x: -this._bgOffX, y: -this._bgOffY, w, h }
         this._bgJob = null
     }
 
@@ -2534,6 +2433,7 @@ export class Map2D {
         let path = (m && m.road === road && m.rev === road._networkRev && m.size === road._network.size) ? m.path : null
         if (!path) {
             path = new Path2D()
+            const loose = new Path2D()   // FEAT-423: gravel and dirt, dashed as a topo sheet draws an unimproved road
             for (const e of road._network.values()) {
                 if (!e.points || e.points.length < 2 || e.mapHidden) continue   // FEAT-326 (DEC-507): the boss road is not drawn
                 // Bored stretches are SKIPPED here and drawn by _drawTunnels in a lighter ink. Cutting
@@ -2542,11 +2442,12 @@ export class Map2D {
                 // stroke, and that would gouge a blank swath through the contours the bore runs under.
                 // On a topo sheet the ground above a tunnel is exactly what must stay drawn.
                 for (const seg of this._surfaceSlices(e)) {
-                    path.moveTo(seg[0].x, seg[0].z)
-                    for (let i = 1; i < seg.length; i++) path.lineTo(seg[i].x, seg[i].z)
+                    const to = e.surface ? loose : path
+                    to.moveTo(seg[0].x, seg[0].z)
+                    for (let i = 1; i < seg.length; i++) to.lineTo(seg[i].x, seg[i].z)
                 }
             }
-            this._roadPathMemo = { road, rev: road._networkRev, size: road._network.size, path }
+            this._roadPathMemo = { road, rev: road._networkRev, size: road._network.size, path, loose }
         }
         ctx.save()
         this._worldXf(ctx, ox, oy)
@@ -2555,6 +2456,8 @@ export class Map2D {
         ctx.strokeStyle = ROAD_INK
         ctx.lineWidth = ROAD_W / this._zoom
         ctx.stroke(path)
+        ctx.setLineDash(LOOSE_DASH.map(d => d / this._zoom))
+        ctx.stroke(this._roadPathMemo.loose)
         ctx.restore()
     }
 
@@ -3046,20 +2949,24 @@ export class Map2D {
         // Base units (k = 1).
         // Body 13 → 11 for full names (owner, 2026-09-28): measured over 174 k sentences on 30 seeds, 11 is
         // the largest size at which no sentence needs a fourth line (11.5 overflowed 44).
-        const B = { W: 340, PAD: 14, LH: 17, HEAD: 16, FS: 11, FSS: 10.5, BAR: 6, INSET: 4, BONUS: 42, TITLE: 18, DIST: 1.3 }
+        const B = { W: 340, PAD: 14, LH: 17, HEAD: 16, FS: 11, FSS: 10.5, BAR: 6, INSET: 4, BONUS: 42, TITLE: 18, DIST: 1.3, JOB: 26 }   // JOB: the job type's row, as tall as its diamond
+        // The optional item wraps inside the padding; each line past the first makes its form a line taller.
+        const bonusRows = c?.bonus ? this._wrapRuns(ctx, [{ t: c.bonus.replace(/^Optional item:\s*/, ''), b: true }], (B.W - 2 * B.PAD - B.BAR) * 0.98, '', `700 ${B.FS}px ${MAP_LABEL_FONT}`) : []
+        B.BONUS += Math.max(0, bonusRows.length - 1) * B.LH
         const titleH = v.name ? B.TITLE : 0     // FEAT-328: the POI's name, the card's title line
         // FEAT-359 (owner, 2026-12-03): the body is distance (a size larger), the facts, the clocks, the deed, in one ink.
+        // A card with no offer says so at a giver; a shop or a pump that gives no work is its name over what it sells (FEAT-428).
         const bodyRows = c ? (c.dist ? B.DIST : 0) + (c.facts?.length ?? 0) + (c.times?.length ? 1 : 0) + (c.deed ? 1 : 0) + (c.verdict ? 1 : 0) : 0
-        const baseH = B.PAD * 2 + B.HEAD + titleH + (c ? 3 * B.LH + 4 + bodyRows * B.LH : 5 * B.LH)
+        const baseH = B.PAD * 2 + titleH + (c ? B.JOB + 3 * B.LH + 4 + bodyRows * B.LH : v.source ? B.HEAD + (v.nextText ? B.LH : 0) : 0)
         const baseFull = baseH + B.BONUS
-        // FEAT-211 (owner, 2026-11-14): 0.46 of the sheet's width bound the card at k = 1 once the sheet shared the window
-        // with the list column; 0.75 gives back the 1.4x it had full screen at the owner's 1045 x 700.
-        // BUG-251: and the WHOLE card, every row and an auto shop's shelf form included, fits the sheet's height with its
-        // margins (12 base units top and bottom). The shelf grew to 6 slots + 3 always rows (FEAT-168) and the bound
-        // above never counted it, so a shop's card ran off the bottom. A tall card is drawn smaller, below k = 1 if it must.
+        // BUG-251: the WHOLE card, every row and the shelf included, fits the sheet's height with its margins (12 base units top
+        // and bottom): a tall card is drawn smaller, below k = 1 if it must. A shelf that would shrink it past reading (the
+        // expedition camp's 50 rows) runs in two columns instead.
         const rowsBase = (c?.traits ?? []).reduce((n, l) => n + (l.length > 46 ? 2 : 1), 0)   // a trait line over ~46 characters wraps (FEAT-142, below)
-        const allBase = baseH + rowsBase * B.LH + (c?.bonus ? B.BONUS : 0) + (v.shelf ? B.PAD * 2 + B.HEAD + v.shelf.length * B.LH : 0)
-        const k = Math.min(Math.max(1, Math.min(1.6, (s.w * 0.75) / B.W, (s.h * 0.62) / baseFull)), s.h / (allBase + 24))
+        const shelfBase = (cols) => v.shelf ? B.PAD * 2 + B.HEAD + Math.ceil(v.shelf.length / cols) * B.LH : 0
+        const fit = (cols) => Math.min(Math.max(1, Math.min(1.6, (s.w * 0.75) / (B.W * cols), (s.h * 0.62) / baseFull)),
+                                       s.h / (baseH + rowsBase * B.LH + (c?.bonus ? B.BONUS : 0) + shelfBase(cols) + 24))
+        const cols = fit(1) < 0.85 ? 2 : 1, k = fit(cols)
         const W = B.W * k, PAD = B.PAD * k, LH = B.LH * k, HEAD = B.HEAD * k
         const PORT = 3 * LH                               // portrait spans the sentence block
         const TX = PAD + B.BAR * k + PORT + 12 * k        // text column, right of the portrait
@@ -3081,53 +2988,59 @@ export class Map2D {
             }
         }
         const H = baseH * k + traitRows.length * B.LH * k   // FEAT-142
-        const bonusH = (c?.bonus ? B.BONUS * k : 0)
-            + (v.shelf ? (B.PAD * 2 + B.HEAD + v.shelf.length * B.LH) * k : 0)   // FEAT-137: an auto shop's shelf form
+        const bonusH = (c?.bonus ? B.BONUS * k : 0) + shelfBase(cols) * k   // FEAT-137: the shelf form
+        const FW = W * cols                               // the shelf's width, so the whole card's
         const M = 12 * k                                  // margin from the sheet's edge
 
         // ── placement: the corner that hides the least of the route ──
         const corners = {
-            tl: [s.x0 + M, s.y0 + M], tr: [s.x1 - M - W, s.y0 + M],
-            bl: [s.x0 + M, s.y1 - M - H - bonusH], br: [s.x1 - M - W, s.y1 - M - H - bonusH],
+            tl: [s.x0 + M, s.y0 + M], tr: [s.x1 - M - FW, s.y0 + M],
+            bl: [s.x0 + M, s.y1 - M - H - bonusH], br: [s.x1 - M - FW, s.y1 - M - H - bonusH],
         }
         const poly = v.poly || []
-        const px = this._sx(v.x), py = this._sy(v.z)
+        const px = this._sx(v.x), py = this._sy(v.z), lg = this._legendRect
         let best = null, bestScore = Infinity
         for (const key of ['tr', 'br', 'tl', 'bl']) {
             const [cx, cy] = corners[key]
-            const x1 = cx + W, y1 = cy + H + bonusH
+            const x1 = cx + FW, y1 = cy + H + bonusH
             let score = 0
             for (const p of poly) {
                 const sx = this._sx(p.x), sy = this._sy(p.z)
                 if (sx >= cx - 8 && sx <= x1 + 8 && sy >= cy - 8 && sy <= y1 + 8) score++
             }
             if (px >= cx - 16 && px <= x1 + 16 && py >= cy - 16 && py <= y1 + 16) score += 1000
+            if (lg && lg.x0 < x1 && cx < lg.x1 && lg.y0 < y1 && cy < lg.y1) score += 2000   // the legend is drawn over the card
             if (score < bestScore || (score === bestScore && key === this._cardCorner)) { bestScore = score; best = key }
         }
         this._cardCorner = best
         const [x, y] = corners[best]
 
-        // ── an auto shop's shelf (FEAT-137), the last form at the bottom: each slot's item and how long
-        //    it stays, or an empty slot. You rang them, the way you know about the jobs.
+        // ── the shelf (FEAT-137), the last form at the bottom: what is for sale, its condition, its price and how long it stays.
+        //    You rang them, the way you know about the jobs. FEAT-428: every shop's, and a pump's gas.
         if (v.shelf) {
-            const sh = (B.PAD * 2 + B.HEAD + v.shelf.length * B.LH) * k
             const sy = y + H + (c?.bonus ? B.BONUS * k : 0) - 1.5 * k
-            const inL = x + PAD + B.BAR * k
-            this._cardFrame(ctx, x, sy, W, sh + 1.5 * k, k, EMPTY_DIAMOND_COLOR)
+            this._cardFrame(ctx, x, sy, FW, shelfBase(cols) * k + 1.5 * k, k, EMPTY_DIAMOND_COLOR)
             ctx.textBaseline = 'top'; ctx.textAlign = 'left'
             ctx.font = fS; ctx.fillStyle = '#6a6458'
             // R-24 (owner, 2026-10-24): "FOR SALE", and when the next item lands — so the player knows
             // whether a look back is worth it, without ever waiting on an empty roll.
-            ctx.fillText('FOR SALE', inL, sy + PAD)
-            if (v.shelfNext) { ctx.textAlign = 'right'; ctx.fillText(`NEW STOCK IN ${v.shelfNext.toUpperCase()}`, x + W - PAD, sy + PAD); ctx.textAlign = 'left' }
+            ctx.fillText('FOR SALE', x + PAD + B.BAR * k, sy + PAD)
+            if (v.shelfNext) { ctx.textAlign = 'right'; ctx.fillText(`NEW STOCK IN ${v.shelfNext.toUpperCase()}`, x + FW - PAD, sy + PAD); ctx.textAlign = 'left' }
+            const perCol = Math.ceil(v.shelf.length / cols)
             v.shelf.forEach((e, i) => {
-                const ly = sy + PAD + HEAD + i * LH
+                const cx = x + Math.floor(i / perCol) * W, inL = cx + PAD + B.BAR * k, inR = cx + W - PAD
+                const ly = sy + PAD + HEAD + (i % perCol) * LH, priceR = inR - 68 * k, bar = 24 * k, barL = priceR - 42 * k - bar
                 ctx.textAlign = 'left'
-                ctx.font = e ? fB : fN; ctx.fillStyle = e ? '#1a1a1a' : '#777'
-                ctx.fillText(e ? e.name + (e.used ? ', used' : '') : 'empty', inL, ly)
-                if (!e) return
-                ctx.textAlign = 'right'; ctx.font = fN; ctx.fillStyle = '#555'
-                ctx.fillText(e.left, x + W - PAD, ly)
+                ctx.font = fB; ctx.fillStyle = '#1a1a1a'
+                ctx.fillText(this._clip(ctx, e.name, (e.cond == null ? priceR - 42 * k : barL) - 5 * k - inL), inL, ly)
+                if (e.cond != null) {
+                    ctx.fillStyle = tokenInk(e.color); ctx.fillRect(barL, ly + 3 * k, bar * e.cond, 6 * k)
+                    ctx.strokeStyle = CARD_INK; ctx.lineWidth = Math.max(1, 0.7 * k); ctx.strokeRect(barL, ly + 3 * k, bar, 6 * k)
+                }
+                ctx.textAlign = 'right'; ctx.font = fN; ctx.fillStyle = '#1a1a1a'
+                ctx.fillText(e.price, priceR, ly)
+                ctx.fillStyle = '#555'
+                ctx.fillText(e.left, inR, ly)
             })
             ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'
         }
@@ -3143,16 +3056,11 @@ export class Map2D {
         if (v.name) {
             ctx.font = `700 ${12 * k}px ${MAP_LABEL_FONT}`; ctx.fillStyle = DEED_INK
             ctx.letterSpacing = `${1 * k}px`
-            let t = v.name.toUpperCase()
-            const maxT = W - 2 * PAD - B.BAR * k - (v.count > 1 ? 56 * k : 0)
-            if (ctx.measureText(t).width > maxT) {
-                while (t.length > 1 && ctx.measureText(t + '…').width > maxT) t = t.slice(0, -1)
-                t = t.trimEnd() + '…'
-            }
-            ctx.fillText(t, inL, ty)
+            ctx.fillText(this._clip(ctx, v.name.toUpperCase(), W - 2 * PAD - B.BAR * k - (v.count > 1 ? 56 * k : 0)), inL, ty)
             ctx.letterSpacing = '0px'
             ty += B.TITLE * k
         }
+        if (!c && !v.source) { ctx.textBaseline = 'alphabetic'; return }
         // Header: the family in small caps, the offer counter on the right.
         ctx.font = fS
         ctx.fillStyle = CARD_INK
@@ -3160,15 +3068,15 @@ export class Map2D {
         if (c?.badge) {
             // The job-type badge (OfferBoard jobBadge): the map's mission diamond in the family color,
             // its letters kept inside as the reminder (FEAT-210, owner 2026-11-13; was a letter box).
-            const r = (ctx.measureText(c.badge).width + B.FSS * k) / 2 + 3 * k
-            const cy = ty + B.FSS * k / 2
+            const r = (ctx.measureText(c.badge).width + B.FSS * k) / 2, cy = ty + B.JOB * k / 2
             this._drawDiamond(ctx, hx + r, cy, r, [accent])
             ctx.fillStyle = '#1a1a1a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
             ctx.fillText(c.badge, hx + r, cy + 0.5)
             ctx.fillStyle = CARD_INK; ctx.textAlign = 'left'; ctx.textBaseline = 'top'
             hx += 2 * r + 6 * k
         }
-        ctx.fillText(c ? (FAMILY_LABEL[c.family] ?? c.family.toUpperCase()) : 'NO WORK', hx, ty)   // R-08: COURIER, not DELIVERY
+        const hy = c ? ty + (B.JOB - B.FSS) * k / 2 : ty
+        ctx.fillText(c ? (FAMILY_LABEL[c.family] ?? c.family.toUpperCase()) : 'NO WORK', hx, hy)   // R-08: COURIER, not DELIVERY
         if (v.count > 1) {
             // "offer 2 / 3", then the Q and E keys drawn as KEYCAPS — as bare text the counter and
             // the prompt ran together into one string of letters and numbers. The keys sit TUCKED INTO
@@ -3177,8 +3085,7 @@ export class Map2D {
             const cap = B.FSS * k + 6 * k
             const ins = 4 * k + 3 * k                        // inner rule inset + breathing room
             const ktop = y + ins
-            // FEAT-211 (owner, 2026-11-14): the arrows (keys and D-pad) flip the map's cards; Q / E are the list's tabs.
-            const keys = pad.active ? ['RB', 'LB'] : ['→', '←']   // FEAT-239: the pad's shoulders flip, as at a POI
+            const keys = pad.active ? ['RB', 'LB'] : ['E', 'Q']   // as at a POI (DEC-337)
             const capW = Math.max(cap, ctx.measureText(keys[0]).width + 6 * k)
             let kx = x + W - ins - capW
             for (const key of keys) {
@@ -3190,16 +3097,14 @@ export class Map2D {
             }
             ctx.textBaseline = 'top'
             ctx.textAlign = 'right'; ctx.fillStyle = '#6a6458'
-            ctx.fillText(`offer ${v.idx + 1} / ${v.count}`, kx - 10 * k, ty)
+            ctx.fillText(`offer ${v.idx + 1} / ${v.count}`, kx - 10 * k, hy)
             ctx.textAlign = 'left'
         }
-        ty += HEAD
+        ty += c ? B.JOB * k : HEAD
         if (!c) {
-            ctx.font = fB; ctx.fillStyle = '#1a1a1a'
-            ctx.fillText('No work here right now.', inL, ty + LH * 0.5)
             if (v.nextText) {
                 ctx.font = fN; ctx.fillStyle = '#555'
-                ctx.fillText(`New offer in ${v.nextText}`, inL, ty + LH * 1.7)
+                ctx.fillText(`New offer in ${v.nextText}`, inL, ty)
             }
             ctx.textBaseline = 'alphabetic'
             return
@@ -3235,9 +3140,8 @@ export class Map2D {
             const by = y + H - 1.5 * k
             this._cardFrame(ctx, x, by, W, B.BONUS * k + 1.5 * k, k, '#d4a017')
             ctx.font = fS; ctx.fillStyle = CARD_INK
-            ctx.fillText('OPTIONAL ITEM', inL, by + 9 * k)
-            ctx.font = fB; ctx.fillStyle = CARD_INK
-            ctx.fillText(c.bonus.replace(/^Optional item:\s*/, ''), inL, by + 23 * k)
+            ctx.fillText('OPTIONAL ITEM' + (c.bonusTag ? ` · ${c.bonusTag.toUpperCase()}` : ''), inL, by + 9 * k)
+            bonusRows.forEach((l, i) => this._drawRuns(ctx, l, inL, by + 23 * k + i * LH, fN, fB, CARD_INK))
         }
         ctx.textBaseline = 'alphabetic'
     }
@@ -3265,6 +3169,13 @@ export class Map2D {
         ctx.fillRect(x + ins + 1, y + ins + 1, 6 * k - 2, H - 2 * ins - 2)
     }
 
+    /** `t` cut with an ellipsis to `maxW` px in the font that is set. */
+    _clip(ctx, t, maxW) {
+        if (ctx.measureText(t).width <= maxW) return t
+        while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1)
+        return t.trimEnd() + '…'
+    }
+
     /** Draw one line of rich runs ({t, b}) left to right. */
     _drawRuns(ctx, runs, x, y, fN, fB, color) {
         let tx = x
@@ -3276,24 +3187,16 @@ export class Map2D {
         }
     }
 
-    /**
-     * FEAT-67: the giver's portrait — PLACEHOLDER. A flat tile with a head-and-shoulders silhouette
-     * (flat color, faceted-simple, per ART-STYLE). The real art will be an RPG-style portrait picked
-     * from a pool by `p.sex`; swapping it in touches only this method.
-     */
+    /** FEAT-67, DEC-832: the giver's portrait on a flat tile; the tile stands alone until the picture has loaded (the map draws every frame). */
     _drawPortrait(ctx, p, x, y, S) {
-        ctx.fillStyle = '#d9d3c1'
+        const src = portraitUrl(p.name, p.sex)
+        if (this._face?.key !== src) {
+            this._face = Object.assign(new Image(), { key: src })
+            this._face.src = src
+        }
+        ctx.fillStyle = '#C9BFA6'
         ctx.fillRect(x, y, S, S)
-        ctx.fillStyle = '#8a8272'
-        ctx.beginPath()
-        ctx.arc(x + S / 2, y + S * 0.38, S * 0.2, 0, Math.PI * 2)                // head
-        ctx.fill()
-        ctx.beginPath()
-        ctx.moveTo(x + S * 0.14, y + S)                                            // shoulders
-        ctx.quadraticCurveTo(x + S * 0.16, y + S * 0.64, x + S / 2, y + S * 0.64)
-        ctx.quadraticCurveTo(x + S * 0.84, y + S * 0.64, x + S * 0.86, y + S)
-        ctx.closePath()
-        ctx.fill()
+        if (this._face.naturalWidth) ctx.drawImage(this._face, x, y, S, S)
         ctx.strokeStyle = MAP_INK; ctx.lineWidth = 1
         ctx.strokeRect(x + 0.5, y + 0.5, S - 1, S - 1)
     }
@@ -3454,37 +3357,45 @@ export class Map2D {
         ctx.textBaseline = 'alphabetic'
     }
 
-    /** The legend's layout constants and its height (it is as wide as the column it sits in). */
+    /** The legend's layout constants and its height (its width is index.html's). */
     _legendBox() {
         const fams = new Set(Object.values(FAMILY_COLOR)).size + 1   // colors shared by families, + NO WORK NOW
         const SYM = 34, ROW = 20, SUB = 16, PAD = 8, HEAD = 22
         const rows = ['Mission', null, 'Road',   // no Shop row: a shop is lettered on the sheet (owner, 2026-11-14, feat210-look)
-                      'Stream', 'Pond', 'Tunnel', 'Camping area']
+                      'Gravel or dirt', 'Stream', 'Pond', 'Tunnel', 'Camping area']
         const subH = Math.ceil(fams / 2) * SUB
         const ctlH = this._controlRows().length * LEGEND_CTL_ROW + 22   // FEAT-327: the CONTROLS rows under their own rule + title
         // Roamer: 3 px paper, then the double rule (3 px ink, the token's gap, 1 px ink) under the band
         const R = roamerInk(), DR = 3 + 3 + R.gap + 1
         // collapsed (click the green band): the band alone
-        return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 6 * ROW + subH + ctlH + PAD : HEAD }
+        return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 7 * ROW + subH + ctlH + PAD : HEAD }
     }
 
+    /** What the legend shows that can change under it: the UI size, the device, a card in the way of the map's keys, the run's clock. */
+    _legendState() { return `${document.documentElement.style.getPropertyValue('--ui-zoom')}|${pad.active}|${this._controlRows().length}|${document.body.classList.contains('card-away')}|${this._getBoard()?.clock?.() ?? ''}` }
+
     /**
-     * FEAT-211: the legend lives at the foot of the list column, its own small canvas (#map-legend), painted on a
-     * resize and never per frame. Over the sheet's bottom-left corner it covered whatever POI sat there.
+     * The legend is its own small canvas (#map-legend) in the sheet's top-right corner (DEC-337), painted on a resize or a
+     * change of _legendState, never per frame. The offer card keeps clear of it (_legendRect, sheet px).
      */
     _paintLegend() {
         const el = this._legendEl
         if (!el) return
-        this._legendPad = pad.active
         const W = el.clientWidth, H = this._legendBox().H
         if (!W) return
+        const m = this._canvas.getBoundingClientRect()
+        // The UI size, capped so the legend never takes more than a third of the sheet's width; the cap never shrinks it under 100 %.
+        el.style.zoom = ''
+        el.style.zoom = Math.min(1, Math.max(1, m.width / 3 / W) / (el.getBoundingClientRect().width / W))
+        this._legendWas = this._legendState()
         el.style.height = H + 'px'
         // BUG-310: size the backing store to the DEVICE pixels the canvas really covers (rendered rect x the live ratio),
         // never clientWidth x a cached ratio: clientWidth is an integer in unzoomed CSS px, so under the UI-size zoom or a
-        // fractional layout the browser resampled the bitmap (blur), and _dpr is unset on the first open (_syncGiver runs before _resize).
+        // fractional layout the browser resampled the bitmap (blur), and _dpr is unset until the first _resize.
         const dpr = window.devicePixelRatio || 1, r = el.getBoundingClientRect()
         const bw = Math.max(1, Math.round(r.width * dpr)), bh = Math.max(1, Math.round(r.height * dpr))
         el.width = bw; el.height = bh
+        this._legendRect = { x0: r.left - m.left, x1: r.right - m.left, y0: r.top - m.top, y1: r.bottom - m.top }
         const c = el.getContext('2d')
         c.setTransform(bw / W, 0, 0, bh / H, 0, 0)
         this._drawLegend(c, 0, 0, W)
@@ -3515,6 +3426,9 @@ export class Map2D {
         ctx.fillStyle = titleInk; ctx.fillText('LEGEND', x + PAD, y + HEAD / 2 + 0.5)
         ctx.letterSpacing = '0px'
         ctx.fillStyle = titleInk; ctx.textAlign = 'right'; ctx.fillText(this._legendOpen ? '\u25BE' : '\u25B4', x + W - PAD, y + HEAD / 2 + 0.5)   // FEAT-327: the fold's chevron
+        // The run HUD's clock, repeated: the window covers the HUD on a small screen, and the clock is where a job's due time is
+        // read while weighing offers (owner, 2026-10-15).
+        ctx.font = `600 12px ${MAP_LABEL_FONT}`; ctx.fillText(this._getBoard()?.clock?.() ?? '', x + W - PAD - 18, y + HEAD / 2 + 0.5)
         ctx.textAlign = 'left'
         if (!this._legendOpen) { ctx.textBaseline = 'alphabetic'; return }
         let cy = y + HEAD + DR + PAD
@@ -3537,6 +3451,7 @@ export class Map2D {
             }
             if (label === 'Mission') this._drawDiamond(ctx, mx, my, 8, [FAMILY_COLOR.delivery, FAMILY_COLOR.haul])
             else if (label === 'Road') line(ROAD_INK, ROAD_W, [[l, my], [r, my]])
+            else if (label === 'Gravel or dirt') { ctx.setLineDash(LOOSE_DASH); line(ROAD_INK, ROAD_W, [[l, my], [r, my]]); ctx.setLineDash([]) }   // FEAT-423
             else if (label === 'Stream') line(WATER_INK, WATER_W, [[l, my + 2], [mx - 4, my - 3], [mx + 4, my + 3], [r, my - 2]])
             else if (label === 'Pond') {
                 ctx.beginPath(); ctx.ellipse(mx, my, 12, 6, 0, 0, Math.PI * 2)
@@ -3593,17 +3508,19 @@ export class Map2D {
     }
 
     // FEAT-234 / FEAT-239 (owner, 2026-11-24: "put the controls hint in the legend instead"): the map's controls — pan, zoom,
-    // set waypoint, and the pad's card flip and tab — are the legend's CONTROLS rows (_controlRows). Keycaps as the HUD's
+    // step, set waypoint, flip a card — are the legend's CONTROLS rows (_controlRows). Keycaps as the HUD's
     // (park-badge.js keycap): the key's cap on the keyboard, the pad's button when the pad last drove (pad.active); the pad's
     // face buttons and sticks are round.
     _controlRows() {
-        if (this._atGiver) {   // BUG-219: the card is up, so WASD, N / Y and the tabs are not the map's: only what answers
-            return pad.active ? [['pan', ['L']], ['zoom', ['R']], ['offers', ['LB', 'RB']]]
-                : [['pan', ['drag']], ['zoom', ['wheel']], ['offers', ['Q', 'E']]]
+        if (this._hoverLocked()) {   // BUG-219: the card is up, so WASD, the arrows and N / Y are not the map's: only what answers
+            const away = document.body.classList.contains('card-away'), P = pad.active   // the card's "go to map": put away, Esc / B brings it back
+            return [['pan', [P ? 'L' : away ? 'WASD' : 'drag']], ['zoom', [P ? 'R' : 'wheel']],
+                ...(this._hoverLocked() > 1 ? [['offers', P ? ['LB', 'RB'] : ['Q', 'E']]] : []),   // one offer: nothing to flip
+                ...(away ? [['back to the offer', [P ? 'B' : 'Esc']]] : [])]
         }
         return pad.active
-            ? [['pan', ['L']], ['zoom', ['R']], ['waypoint', ['Y']], ['cards', ['LB', 'RB']], ['tab', ['X']]]
-            : [['pan', ['WASD']], ['zoom', ['wheel']], ['waypoint', ['N', 'click']]]
+            ? [['pan', ['L']], ['zoom', ['R']], ['places', ['D-pad']], ['waypoint', ['Y']], ['offers', ['LB', 'RB']]]
+            : [['pan', ['WASD']], ['zoom', ['wheel']], ['places', ['↑', '↓', '←', '→']], ['waypoint', ['N', 'click']], ['offers', ['Q', 'E']]]
     }
 
     _drawControlRows(ctx, x, y, W) {

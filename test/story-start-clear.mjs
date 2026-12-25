@@ -13,7 +13,7 @@
 //      fire pit, the grill, the chairs). Exact rectangle overlap in plan, so a hit names what it is.
 //   2. no solid prop (trees, rocks, boulders, logs, bushes), scattered with main.js's samplers (the
 //      fingerprint-world copy) over the chunks under the seat.
-//   3. THE RULER SEES THE BUG: on 3752065126 (a random seed with the report's shape) the old seat, mom's pad strip,
+//   3. THE RULER SEES THE BUG: on REPORT (a seed with the report's shape) the old seat, mom's pad strip,
 //      stands on her fire pit, and this test says so. On every other seed the old seat's hits are reported. Over 12
 //      random seeds (2026-11-07) the old seat was blocked on 4: twice her fire pit, twice her propane tank.
 //
@@ -26,20 +26,55 @@
 //      mouth) is under 15 % on the pinned seeds, and under 20 % (the ruling's fallback) on the random ones. Census of 25
 //      seeds, 2026-12-12 (test/joint-grade-census.mjs): before, 10 over 15 % and 5 over 20 % (worst 27.4 %); after, none.
 //
-// Seeds: the report's shape, 1701194613 (the old seat on her propane tank), 1 and 1780111592, plus two RANDOM seeds
+//   6. DEC-836: the people (src/people.js). Everyone whoAt gives the place (one person at a business, DEC-857) stands
+//      there, wearing the face of their card, solid (their box is in q.collision, so 1 and 4 above see them too), on the
+//      pad, and clear of every ground the truck is put on or driven over: the parking spot, the drop zone, a pump lane, a
+//      lot, the driveway, the tow's seat. Their feet are on what the model draws there (its .glb, rays down over the
+//      footprint): the pad, or a step whose height data/people.js UNDERFOOT gives, with nothing of the model through them.
+//
+// Seeds: the tutorial's, the report's shape, 1701194613 (the old seat on her propane tank), 1 and 1780111592, plus three RANDOM seeds
 // per run, printed so a miss replays. No default seed: seed 6 is not in the sample.
 // Heavy: builds a full story region per seed (~25 s each).
+import { readFileSync } from 'node:fs'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { RANGER_PARAMS as P } from '../data/ranger.js'
 import { FLORA_PARAMS } from '../data/flora.js'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { WaterSystem } from '../src/water.js'
 import { TerrainSystem } from '../src/terrain.js'
-import { PoiSystem, POI_PARAMS, satSolid, startSeat, dropZoneWorld, mouthGrade } from '../src/poi.js'
+import { PoiSystem, POI_PARAMS, satSolid, startSeat, towSeat, dropZoneWorld, mouthGrade } from '../src/poi.js'
+import { whoAt, standPeople } from '../src/people.js'
+import { portraitUrl } from '../src/portraits.js'
+import { TUTORIAL } from '../data/tutorial.js'
+import { OfferBoard } from '../src/offer-board.js'
+import { padSd, driveAt } from '../src/road-carve.js'
 import { scatterChunk } from '../src/props/prop-scatter.js'
 import { buildPalette, blobRadii } from '../src/props/prop-palette.js'
 import { REGION_RADIUS_M } from '../src/story.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { buildRoadRegion } from './lib/story-region.mjs'
+
+/** The model's surfaces below 1.7 m over a figure's footprint at (x, z), model frame: their heights, 0 for the bare pad. */
+globalThis.self ??= globalThis
+const glbs = new Map(), rc = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0)
+async function underfoot (key, x, z) {
+  if (!glbs.has(key)) {
+    const b = readFileSync(new URL(`../${PROP_MODELS[key].url}`, import.meta.url)), warn = console.error
+    console.error = () => {}   // three cannot decode a .glb's image in node; the geometry is all that is read
+    const { scene } = await new Promise((res, rej) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '', res, rej))
+    console.error = warn
+    scene.updateMatrixWorld(true)
+    scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) m.side = THREE.DoubleSide })
+    glbs.set(key, scene)
+  }
+  const out = []
+  for (const dx of [-0.25, 0, 0.25]) for (const dz of [-0.18, 0, 0.18]) {
+    rc.set(new THREE.Vector3(x + dx, 1.7, z + dz), DOWN)
+    out.push(Math.max(0, rc.intersectObject(glbs.get(key), true)[0]?.point.y ?? 0))
+  }
+  return out
+}
 
 let fails = 0
 const check = (label, ok, detail = '') => {
@@ -89,6 +124,8 @@ function region (s) {
   const terr = makeTerrainHeadless(seed, P, road), water = new WaterSystem(seed, P, (x, z) => terr.rawHeightWorld(x, z))
   const poi = new PoiSystem({ getRoad: () => road, getWater: () => water, getTerrain: () => terr, getSeed: () => seed, getParams: () => P })
   poi.build(C, REGION_RADIUS_M, rep.mainNodes)
+  const board = new OfferBoard({ seed, pois: poi.list(), nowH: 24, region: 1 })
+  for (const q of poi.list()) standPeople(q, whoAt(q, board.people(q.id)))   // as main.js does at go-live
   // main.js makePropSamplers, as test/fingerprint-world.mjs copies it.
   const T = { ...terr, _params: P, groundClassify: TerrainSystem.prototype.groundClassify }
   const ex = FLORA_PARAMS.scatter.roadExclusion
@@ -119,7 +156,7 @@ function region (s) {
       }
     return out
   }
-  return { poi, propsNear, road }
+  return { poi, propsNear, road, board }
 }
 
 /** What blocks a seat (or any plan rectangle `t`): POI solids by exact overlap; a solid prop whose center is within its
@@ -134,15 +171,15 @@ function blockers (solids, propsNear, seat, t = truck(seat)) {
 }
 
 const rand = () => { let s; do s = String((Math.random() * 2 ** 32) >>> 0); while (s === '6'); return s }
-const REPORT = '3752065126'   // a random seed whose old seat stands on mom's fire pit, as the owner's did (BUG-258 B2: 362666972's
-// mom moved off it when the ridges were rounded; this one came from 14 random seeds on B2's terrain, 1 of 14)
-const PINNED = [REPORT, '1701194613', '1', '1780111592']
-const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : [...PINNED, rand(), rand()]
+const REPORT = '1'   // a seed whose old seat stands on mom's fire pit, as the owner's did. A change to the yard pool deals the yards
+// again, so re-pick it then (DEC-837's eight new yard props moved it off 3752065126's)
+const PINNED = [REPORT, '3752065126', TUTORIAL.seed, '1701194613', '1780111592']
+const SEEDS = process.argv.length > 2 ? process.argv.slice(2) : [...PINNED, rand(), rand(), rand()]
 const START = { foodVendor: 'the burger joint (a played opening)', momsHouse: "mom's (a skipped opening)", larrysHouse: "Larry's (the paper scenario)" }
 let oldHits = 0
 const MIN_LEN = 2.5 * P.bodyLength, MIN_W = 2 * P.bodyWidth, LANE = P.roadHalfWidth ?? 5
 for (const s of SEEDS) {
-  const t0 = Date.now(), { poi, propsNear, road } = region(s), solids = poiSolids(poi)
+  const t0 = Date.now(), { poi, propsNear, road, board } = region(s), solids = poiSolids(poi)
   // 4. FEAT-318: the parking spots.
   const noSpot = poi.list().filter(q => (q.jobs || q.type === 'momsHouse') && !q.drop && !q.park).map(q => q.type)
   check('every POI that answers the brake has a parking spot', noSpot.length === 0, noSpot.join(', '))
@@ -178,6 +215,36 @@ for (const s of SEEDS) {
     check(`the burger joint's road within 50 m of its mouth is under ${max * 100} % (DEC-689)`, g < max, `${(g * 100).toFixed(1)} %`)
     console.log(`       the joint's road: ${(g * 100).toFixed(2)} % at most`)
   }
+  // 6. DEC-836: the people.
+  let stood = 0
+  for (const q of poi.list()) {
+    const want = whoAt(q, board.people(q.id)), got = q.people ?? []
+    stood += got.length
+    const at = (b) => { const w = dropZoneWorld(q, b); return { x: w.x, z: w.z, hx: w.halfX, hz: w.halfZ, yaw: w.yaw } }
+    const spec = PROP_MODELS[q.modelKey], used = [['its parking spot', q.park], ['its drop zone', q.drop], ['its lot', spec?.lot], ...(q.pumpZones ?? []).map(b => ['a pump lane', b])]
+      .filter(([, b]) => b).map(([what, b]) => [what, at(b)]).concat([['the tow', truck(towSeat(q))]])
+    const boxes = got.length ? boxesOf(q, POI_PARAMS.poiCubeSize).slice(-got.length) : [], bad = []
+    if (['autoShop', 'gasStation', 'generalStore', 'tackleShop'].includes(q.type) && got.length > 1) bad.push('more than one person on duty')   // FEAT-424 (DEC-857)
+    if (got.length !== want.length) bad.push(`${got.length} of ${want.length} people stand there`)
+    got.forEach((p, i) => {
+      const w = at({ x: p.x, z: p.z, halfX: 0, halfZ: 0 }), b = boxes[i]
+      if (!b || Math.hypot(b.x - w.x, b.z - w.z) > 0.01 || q.collision.boxes.at(i - got.length).s[1] !== 1.8) bad.push(`${p.name} is not solid`)
+      if (p.key.split('-')[1] !== portraitUrl(p.name, p.sex).match(/(\w+)\.png/)[1]) bad.push(`${p.name} is ${p.key}, not the face on the card`)
+      if (padSd(q, w.x - q.x, w.z - q.z) > -0.3) bad.push(`${p.name} is off the pad`)
+      if ((driveAt(q, w.x - q.x, w.z - q.z)?.sd ?? 9) < 0.6) bad.push(`${p.name} stands in the driveway`)
+      for (const [what, r] of used) if (!(what === 'its lot' && p.y > 0) && overlap(b, r))   // FEAT-424: up on a step (the station's walk) no truck comes
+        bad.push(`${p.name} stands in ${what}`)
+    })
+    for (const p of got) {
+      const ys = q.modelKey ? await underfoot(q.modelKey, p.x, p.z) : [0]
+      if (ys.some(y => Math.abs(y - p.y) > 0.04)) bad.push(`${p.name} stands at ${p.y} m where the model is at ${ys.map(y => y.toFixed(2)).join(' ')}`)
+    }
+    const own = boxesOf({ ...q, collision: { boxes: q.collision?.boxes?.slice(0, -got.length || undefined) ?? [] } }, 0)
+    if (got.length && boxes.some(b => own.some(o => overlap(b, o)))) bad.push('someone stands in the model')
+    if (want.length || bad.length) check(`${q.type} (${q.modelKey ?? 'cube'}): ${got.map(p => p.name).join(', ')} in clear ground`, !bad.length, bad.join('; '))
+    if (process.env.PEOPLE_DUMP) for (const p of got) console.log(`       ${q.modelKey} set-back ${(q.setback ?? 0).toFixed(1)} ${q.drive?.fit ?? '-'} park ${JSON.stringify([q.park?.x, q.park?.z].map(v => v && +v.toFixed(1)))} ${p.name} at ${p.x.toFixed(2)}, ${p.y}, ${p.z.toFixed(2)} yaw ${(p.yaw * 57.3).toFixed(0)}`)
+  }
+  console.log(`       ${stood} people stand at ${poi.list().filter(q => q.people?.length).length} places`)
   // 3. the ruler: the old seat on mom's pad strip.
   const mom = poi.list().find(p => p.type === 'momsHouse')
   if (mom) {

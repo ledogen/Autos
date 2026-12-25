@@ -175,7 +175,9 @@ export const DAMAGE_PARAMS = {
   // The 0% anchor is untouched — a bald tire is still a bald tire, it just takes longer to get there.
   tireMuExp:         4,
   tireMuAtZero:      0.55,   // paved:  μ multiplier at 0% condition
-  tireMuAtZeroDirt:  0.35,   // dirt:   worse, per the ratified rule (loose surface, no tread bite)
+  // Gravel and dirt roads (DEC-880): the stones shear against each other under the patch, so tread counts for less than on
+  // pavement. 0.65 × their grip 0.85 = 0.55: a bald tire has the same μ there as on new asphalt, and never more at any wear.
+  tireMuAtZeroLoose: 0.65,
 
   // ── Wear rates (insult per unit → condition) ────────────────────────────────────────────────────
   // Each `dur*` is a DURABILITY in the integrated units of that track's signal. Condition falls by
@@ -547,14 +549,17 @@ export const DAMAGE_PARAMS = {
   //   · A ROAD rim strike past rimPinchRoadMult pinch-flats an inflated tire, at any condition (the
   //     carcass bottomed on the flange hard enough to cut it). Before this a fresh tire could never pop
   //     on a landing (the bump-stop puncture curve stops at punctureCond), so a 7–10 m drop bent, then
-  //     wrote off, the wheel with the tire still holding air. 24 is the old onset of wheel damage: what
+  //     wrote off, the wheel with the tire still holding air. 24 (36 since DEC-845) is the old onset of wheel damage: what
   //     used to start bending the rim now pops the tire instead.
   //   · rimInflatedMult raises BOTH yields while the tire holds air, so the wheel survives every strike
   //     the tire survives and a margin past it. On rocks too: the rim used to yield (≈85 kN) below the
   //     hazard pop (≈100 kN). The overload scales (rimFull*) are unchanged.
   // A strike is priced on the state it struck in: the pinch that pops the tire is still priced as an
   // inflated strike (the air leaves after the hit, not during it).
-  rimPinchRoadMult: 24,   // x static wheel load (≈80 kN, a 7 m drop): a road rim strike pinch-flats an inflated tire
+  // 24 → 36, DEC-847 (draft, awaiting the owner): re-pinned for the real unsprung mass (DEC-845), outcome held. The owner's 24
+  // (DEC-169) was approved on an 18 kg wheel; a 45–65 kg one squeezes the tire onto the rim harder. Pops in the rock census
+  // (2970 strikes): 119 on the 18 kg wheel, 204 on the real one at 24, 126 at 36.
+  rimPinchRoadMult: 36,   // x static wheel load (≈120 kN): a road rim strike pinch-flats an inflated tire
   rimInflatedMult:  2,    // x both rim yields while the tire holds air (road ≈160 kN, debris ≈170 kN)
   // BUG-160 (owner, 2026-11-14, DEC-169): "wheels do not seem to take damage from impacts unless the tire lets go …
   // i wouldnt mind some wheel damage triggering 50% above the amount of energy as it takes to damage the springs".
@@ -600,7 +605,7 @@ export const DAMAGE_PARAMS = {
   // condition. "It shouldn't puncture for no reason … you still have to nail the rocks kinda hard."
   // HAZARD debris only (DEBRIS_TYPES `hazard`), so road, potholes, cargo and barrels never reach it.
   // BUG-99 (2026-10-29) rebuilt the rock contact (Newton's third law on every tire–rock contact, a
-  // sprung 18 kg rim core) and with it this path. The RIM taking the rock is read two ways, each
+  // sprung rim core, 18 kg then, 45 to 65 since DEC-845) and with it this path. The RIM taking the rock is read two ways, each
   // against its own threshold — as the rim-strike track does with its two measurements:
   //   · hazardPunctureMult — the engine's force on the rim core. Kept from FEAT-93 (≈100 kN); with
   //     the core now sprung it is rarely reached (census: core peaks ≈20-40 kN).
@@ -990,10 +995,10 @@ export class DamageModel {
 
   // ── Effect multipliers (what the physics stack reads) ───────────────────────────────────────────
 
-  /** Per-tire friction multiplier. `dirt` selects the harsher loose-surface falloff. */
-  tireMuScale (wheelIndex, dirt = false) {
+  /** Per-tire friction multiplier. `loose`: on a gravel or dirt road, where wear costs less. */
+  tireMuScale (wheelIndex, loose = false) {
     const id = TIRE_IDS[wheelIndex]
-    const atZero = dirt ? DAMAGE_PARAMS.tireMuAtZeroDirt : DAMAGE_PARAMS.tireMuAtZero
+    const atZero = loose ? DAMAGE_PARAMS.tireMuAtZeroLoose : DAMAGE_PARAMS.tireMuAtZero
     const c = this.get(id)
     const shaped = 1 - Math.pow(1 - Math.max(0, Math.min(1, c)), DAMAGE_PARAMS.tireMuExp)
     const worn = atZero + (1 - atZero) * shaped
@@ -1421,6 +1426,8 @@ export class DamageModel {
     const mu = params._tireMuScale || (params._tireMuScale = [1, 1, 1, 1])
     // × the fitted tire's grip against the stock one (src/parts.js publishes params._tireGrip per corner).
     for (let i = 0; i < 4; i++) mu[i] = this.collapsed(i) ? DAMAGE_PARAMS.wheelCollapseMu : this.tireMuScale(i) * (params._tireGrip?.[i] ?? 1)
+    const lw = params._tireLooseWear || (params._tireLooseWear = [1, 1, 1, 1])   // DEC-880: loose road over pavement (tire.js surfaceGrip)
+    for (let i = 0; i < 4; i++) lw[i] = this.collapsed(i) ? 1 : this.tireMuScale(i, true) / this.tireMuScale(i)
     params._brakeScaleFront  = this.brakeScale(false)
     params._brakeScaleRear   = this.brakeScale(true)
     params._springScaleFront = this.springScale(false)

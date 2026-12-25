@@ -234,7 +234,7 @@ const inSpans = (spans, arc) => !!spans?.some((t) => arc > t.s0 && arc < t.s1)
  * four verts a section, a section every ~8 m, no crown, camber, junction pad or tunnel. It wears the road tiles' own
  * material (road-mesh.js), so aMark carries their lane markings on.
  *
- * @param {object} roads  { half: pavement half-width m, dirt: 0xRRGGBB, runs: [{ key, spans: tunnelSpans|null,
+ * @param {object} roads  { half: pavement half-width m, dirt: 0xRRGGBB, runs: [{ key, spans: tunnelSpans|null, kind: 0 asphalt, 1 gravel, 2 dirt,
  *                        pts: Float32Array of x, deck y, z, run arc, tangent x, tangent z per ~4 m sample }] }
  * @param {number} W      hole width (m); the hole is [ox, ox + W] × [oz, oz + W]
  */
@@ -245,12 +245,12 @@ export function farRoadRibbon(roads, ox, oz, W, cxw, czw, E, seed) {
         const x = pts[p] - ox, z = pts[p + 2] - oz
         return !(x > 0 && x < W && z > 0 && z < W) && Math.hypot(pts[p] - cxw, pts[p + 2] - czw) < E
     }
-    for (const { key, spans, pts } of roads.runs) {
+    for (const { key, spans, kind, pts } of roads.runs) {
         const section = (p) => {
             const [x, y, z, arc, tx, tz] = pts.subarray(p, p + 6), q = roadQuality(arc, key, seed), v = P.length / 3
             for (const [lat, dy, col] of [[-half - out, -down, dirt], [-half, 0, tar], [half, 0, tar], [half + out, -down, dirt]]) {
                 P.push(x + tz * lat - ox, y + dy, z - tx * lat - oz); N.push(0, 1, 0); C.push(...col)
-                M.push(dy ? 0 : lat, arc, q, dy ? 0 : 1)   // the shoulder wears no paint, as the tiles' skirts
+                M.push(dy ? 0 : lat, arc, 2 * kind + q, dy ? 0 : 1)   // the shoulder wears no paint, as the tiles' skirts
             }
             return v
         }

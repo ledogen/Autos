@@ -7,6 +7,7 @@
 //   LIFE-06 leaving an ended run by the pause menu downloads its log in the click
 //   and the job-system audit (2026-12-22): the shop posts no jobs over one in hand; a seat brings the haul bundles in the
 //   bed along and leaves the others; an unanswered item card holds the save; no pump opens under a result card
+//   BUG-341: an offer with no route is never shown (the board posts them, world-sweep counts them)
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 
@@ -18,6 +19,11 @@ const body = (head, close = '\n}\n') => { const i = src.indexOf(head); return i 
 
 ok(/JSON\.parse\(JSON\.stringify\(\{ \.\.\._runSnapshot\(\)/.test(body('function _returnToRunWorld (')),
     'LIFE-01: _returnToRunWorld copies the snapshot as data, as a save does')
+// Every read of the board's offers in main.js is one of two: _takeableOffers (the parked panel, the brake, the map card), which
+// keeps only an offer with a plan, and the map diamond's status, which drops one already known to have none.
+ok(src.match(/offerBoard\??\.offers\(/g).length === 2
+    && /offerBoard\.offers\(poiId, now\)\.filter\(o => offerBoard\.spec\(o\)\?\.family === 'papers' \|\| _planOffer\(o\)\)/.test(body('function _takeableOffers ('))
+    && /offerBoard\.offers\(poiId, now\)\.filter\(o => o\.route !== null\)/.test(src), 'BUG-341: an offer with no route is hidden')
 ok(/if \(kind === 'win' && _endlessWon\) return/.test(body('function _endRun (')), 'LIFE-02: _endRun refuses a second win')
 ok(/done: _endlessWon/.test(body('function _buildBossWorld (')), 'LIFE-02: a won run\'s boss world is built done')
 const clear = body('function _clearBossWorld (')
@@ -61,6 +67,16 @@ const at = (state) => run('_pumpInReach', { storySystem: { isActive: () => true,
   missionSystem: { state }, paperRouteSystem: { state: 'idle' }, vehicleState: { position: { x: 0, z: 0 } }, poiSystem: { list: () => [{ x: 0, z: 0, pumpZones: [{}] }] },
   overDropZone: () => true, PARK_SLACK: 0 })
 ok(at('idle') && at('done') === null && /pump && \([^)]*_shopAfterCard/.test(src), 'the pump waits out the result card, then opens')
+
+{ // FEAT-326: an attempt live in the save is ended aloud by the first tick after Continue, never dropped in silence
+  const field = src.match(/\n    boss: (.*?),\s+\/\//)?.[1] ?? 'null'
+  const saved = (live, lost) => new Function('_bossLive', '_bossLost', `return ${field}`)(() => live, lost)
+  ok(saved(true, false) === true && saved(false, true) === true && saved(false, false) === false, 'FEAT-326: the save says an attempt is live, also until the resumed one has been ended')
+  let why = null
+  new Function('_bossLost', '_bossFail', '_boss', 'vehicleState', `${body('function _bossTick (')}\n}\n_bossTick(0.1)`)(true, w => { why = w }, null, { position: {} })
+  ok(why && /_bossLost = !!s\.boss/.test(body('function _restoreRun (')), 'FEAT-326: Continue with an attempt live fails it, as any failed attempt')
+  ok(/_edgeBusy/.test(body('function _autosave (')), 'FEAT-326: no save between the fail and the seat at the camp')
+}
 
 console.log(fails ? `\nrun-lifecycle: ${fails} FAIL` : '\nrun-lifecycle: all ok')
 process.exit(fails ? 1 : 0)

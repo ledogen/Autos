@@ -37,6 +37,7 @@ let _detailNoiseTex = null   // PERF-41: one bake per page, shared by every terr
 import { perfAdd, perfEvent } from './perf.js'  // ?hitch / ?prof timing buckets (no-op otherwise)
 import { streamScore } from './stream-priority.js'   // PERF-33: near-then-ahead queue ordering
 import { smooth01 as _smooth01 } from './seed.js'
+import { SURFACES } from '../data/road-surface.js'   // FEAT-423: the far roads' gravel and dirt
 import { gateSunInBore } from './shadow-fade.js'   // BUG-259: no sun deep in a bore (the bore floor)
 import { vegBlendOf, farLook, farSpacing } from './terrain-far.js'   // PERF-59: the far ring's builder runs in the Worker; terrain.js swaps its mesh in
 
@@ -267,6 +268,7 @@ export class TerrainSystem {
             uGroundBands:     { value: 0 },
             uGroundNear:      { value: new THREE.Vector3(0, params.terrainNearFadeLo ?? 3, params.terrainNearFadeHi ?? 10) },
         }
+        this.groundUniforms = this._terrainUniforms   // DEC-882: a gravel road wears these maps (road-mesh.js rsGravel)
         this._applyGroundLookUniforms()
         this._syncSurfacePalette()
         this._material.onBeforeCompile = (shader) => {
@@ -825,7 +827,7 @@ export class TerrainSystem {
                 rs.runProfile(arc, key, at)
                 pts.set([p.x, at.gradeY, p.z, arc, at.tx, at.tz], (i - i0) * 6)
             }
-            runs.push({ key, spans: e.tunnelSpans ?? null, pts })
+            runs.push({ key, spans: e.tunnelSpans ?? null, kind: SURFACES[e.surface]?.kind ?? 0, pts })
         }
         return { half: this._params.roadHalfWidth, dirt: this._params.roadDirtColor, runs }
     }
@@ -1239,6 +1241,15 @@ export class TerrainSystem {
             if (!this.isChunkReady(this._lastCcx + dx, this._lastCcz + dz)) return false
         }
         return true
+    }
+
+    /** How many chunks of that ring are ready: moves while a load gets anywhere (main.js _loadProgress). */
+    ringReady() {
+        if (this._lastCcx === undefined) return 0
+        const r = this._ringRadius
+        let n = 0
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) n += this.isChunkReady(this._lastCcx + dx, this._lastCcz + dz)
+        return n
     }
 
     /** PERF-33: deadline for `capMs` of work — capped by the shared frame budget when one is wired. */
@@ -1936,6 +1947,7 @@ export class TerrainSystem {
                 if (co) {
                     cs = this._roadSystem._withConnector(cs, co)   // BUG-129: one composition, shared with physics
                 }
+                cs = this._roadSystem._bendFill(cs, nr, co, latDist, wx, wz)   // BUG-343: as physics does
                 // FEAT-46 POI lay-by bench — the SAME dominance composition _sampleCarveWorld uses, so
                 // mesh == collision on the pullout by construction. latDist gates it out of the road's
                 // own cross-section; with no pads set this is a null check.
@@ -1945,7 +1957,7 @@ export class TerrainSystem {
                 // Junction-pad carve composed with the leg + connector carve by the same _mergeCarve physics uses
                 // (mesh == collision at the rim). Covers the open-side rim no run reaches.
                 const csP = this._roadSystem._mergeCarve(cs, this._roadSystem._junctionPadCarve(wx, wz, rawH),
-                    nr ? this._roadSystem._ribbonEdgeDist(nr.runKey ?? '', arcSEff, latDist) : Infinity)
+                    nr ? this._roadSystem._nearRibbonEdge(nr, arcSEff, latDist, wx, wz) : Infinity)
                 if (!csP) { table[idx] = 0; table[idx + 1] = 0; continue }
 
                 table[idx]     = csP.blendW

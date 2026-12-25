@@ -42,6 +42,7 @@ const cruise = continuousSignals(rolling({}), { dustPavedFactor: PAVED, _wheelRu
 ok(Object.values(cruise).every(v => v === 0) && JSON.stringify(rumbleMix(cruise)) === '{"strong":0,"weak":0}', `smooth cruise at 72 km/h: every level exactly 0 ${JSON.stringify(cruise)}`)
 const kerb = continuousSignals(rolling({ velocity: { x: 0, y: 0, z: -8 } }), {}, [], PAVED, 2.5)
 ok(kerb.jolt > 0.5 && rumbleMix(kerb).strong > 0 && rumbleMix(kerb).weak > 0, `a kerb strike (2.5 m/s high band at 8 m/s) jolts both motors: ${kerb.jolt.toFixed(2)}`)
+ok(continuousSignals(rolling({ velocity: { x: 0, y: 0, z: 0 }, parked: true }), {}, [], PAVED, 0.36).jolt === 0, 'parked, a strut the shop moves (a taller tire fitted, 0.36 m/s) is no jolt (BUG-345)')
 const gravel = continuousSignals(rolling({}), {}, [], 1, 0), crawl = continuousSignals({ ...rolling({}), velocity: { x: 0, y: 0, z: -3 } }, {}, [], 1, 0)
 ok(gravel.rough > 0.9 && crawl.rough < gravel.rough && rumbleMix(gravel).weak > 0, `loose ground buzzes, more with speed: ${crawl.rough.toFixed(2)} at 3 m/s, ${gravel.rough.toFixed(2)} at 20`)
 ok(continuousSignals(rolling({ slipVel: [8, 0, 0, 0] }), {}, []).slip > 0.5 && continuousSignals(rolling({}), {}, [true, false, false, false]).flat > 0.9

@@ -575,7 +575,12 @@ export const LINE_SUPPLY = {
  */
 export const GIVER_LINES = {
     first: ['looking for work?', 'lend a hand?', 'you got a second to help me out?', 'hey i got a job if you want it.',
-        'say, if you got a sec, would ya mind taking care of this for me?', 'would ya mind taking care of this for me?', 'Hey mister!'],
+        'say, if you got a sec, would ya mind taking care of this for me?', 'would ya mind taking care of this for me?', 'Hey mister!',
+        // [DEFAULT] an agent's (2026-12-22, owner: "you write more openers based on the dialogue style already in game"): with
+        // seven openers two givers in one hour said the same one (FEAT-400, run mac-1222). The seven above are the owner's.
+        'hey, you busy?', 'got room in the back?', 'that your truck? i could use it.', 'want to make a few bucks?', 'do me a favor?',
+        'howdy. got a minute?', 'i could use a hand, if you got one.', 'you headed anywhere in particular?', 'you look like you know these roads.',
+        'boy am i glad to see a truck.', 'excuse me! over here!', 'you driving through or sticking around?', "hey kid, c'mere a sec."],
     byThing: {
         // The owner's, word for word.
         firewood: ['Best prices in town.'],
@@ -629,7 +634,7 @@ export const GIVER_LINES = {
         axe: ["There's a whole lot of wood waiting on this axe."],
         shovel: ["There's a ditch out there that won't dig itself."],
         jerryCan: ["Careful with it, it's full right up to the cap."],
-        motoristRide: ['She just quit on me. I can talk or be quiet, your pick.'],
+        motoristRide: ['She just quit on me. I can tell you all about it on the way.'],
         muffler: ['You can hear that truck coming from two miles off.'],
         wheelBearings: ["If it sounds like an airplane, it's the bearings."],
         driveShaft: ["It's been sitting up on blocks for a week waiting on this."],

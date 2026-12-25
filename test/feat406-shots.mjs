@@ -64,7 +64,7 @@ try {
   if (!await until(() => js('window.__tutorial().phase === "free"'), 10000)) throw new Error(`holding M did not skip the tutorial (phase ${await js('window.__tutorial().phase')})`)
   for (let i = 0; i < 30 && (await dlg() || await until(dlg, 800)); i++) { await key('Enter', true); await sleep(80); await key('Enter', false); await sleep(250) }
   step('story run live, tutorial skipped')
-  const states = { driving: '<span class="mh-obj">1.5 mi - Larry\'s</span>', arrived: '<span class="mh-obj">take the pack</span>', demolition: '<span class="mh-obj">0.4 mi - the signs and barricades</span>' }
+  const states = { driving: '<span class="mh-obj">Larry\'s, 1.5 mi</span>', arrived: '<span class="mh-obj">take the pack</span>', demolition: '<span class="mh-obj">0.4 mi - the signs and barricades</span>' }
   for (const pct of [100, 140]) {
     await js(`window.__settings.uiScale = ${pct}; document.documentElement.style.setProperty('--ui-zoom', ${pct / 100}); ${pct >= 130 ? "document.documentElement.dataset.uiScale = 'big'" : 'delete document.documentElement.dataset.uiScale'}`)
     for (const [name, html] of Object.entries(states)) {

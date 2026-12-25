@@ -76,11 +76,11 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-dock { z-index: 96; }
 /* …only the readouts: the icon column (park badge, hold-B hint) and the start-the-truck hint are off; the card has its own Back. */
 body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen.open.store) #ignition-hint { display: none !important; }
 #svc-screen .sv-card { pointer-events: auto; background: var(--card-bg); border: 1px solid var(--line-card);
-  padding: 12px 16px 14px; width: min(860px, calc(100vw - 32px)); max-height: calc(100% - var(--svc-top, 10%) - 32px); position: relative; top: var(--svc-top, 10%);   /* BUG-247 (DEC-455): the top is pinned, a node that opens grows the card downwards */ box-sizing: border-box;
+  padding: 12px 16px 14px; width: min(860px, var(--win-w) - 32px); max-height: calc(100% - var(--svc-top, 10%) - 32px); position: relative; top: var(--svc-top, 10%);   /* BUG-247 (DEC-455): the top is pinned, a node that opens grows the card downwards */ box-sizing: border-box;
   display: flex; flex-direction: column; }
 /* FEAT-288 P3b: max-height in %, not vh — under Big's zoom (FEAT-248) a vh is zoomed with the card, so 100vh ran 1.5 screens
    tall and the wallet, the cart's check out and back fell off a short screen; % of the full-height screen box stays one. */
-/* FEAT-212: the card's body scrolls; the cart's subtotal and the back button stay on its foot, below it */
+/* FEAT-212: the list scrolls; the head and tabs stay above it (BUG-355), the cart's subtotal and the back button on the card's foot, below it */
 /* BUG-170: the rows bleed 6 px each side (margin 0 -6px) so their hover bar reaches past the text; the scrolling body
    carries that 6 px as padding (and gives it back as margin), else the row's right edge overhung it and scrolled sideways. */
 /* BUG (owner 2026-12-01, DEC-573): a scroller clips what is outside its box, and the cursor ring (2 px line + 2 px offset, index.html .nav-focus)
@@ -95,8 +95,12 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-cartlines { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; flex: 1 1 auto; }
 @media (max-width: 700px) { #svc-screen .sv-cols { flex-direction: column; } #svc-screen .sv-side { flex: 0 0 auto; max-height: 40%; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); } }
 #svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; }
-#svc-screen .sv-card.choose { width: min(360px, calc(100vw - 32px)); }   /* FEAT-394: the Shop / Jobs chooser */
-#svc-screen .sv-big { display: block; width: 100%; margin: 6px 0; padding: 14px 0; font-size: 16px; }
+#svc-screen .sv-card.choose { width: min(360px, var(--win-w) - 32px); top: 0; }   /* FEAT-394: the Shop / Jobs chooser */
+/* FEAT-430 (DEC-700): the chooser is the one thing to answer, so it sits in the middle of the screen; the shelf behind it keeps DEC-444's place.
+   The box shrinks to the card: tut-gate.js placeCard reads its rect to keep a lesson card off it. */
+#svc-screen:has(> .choose) { left: 0; margin: auto; width: max-content; height: max-content; }
+#svc-screen .sv-btn.sv-big { display: block; width: 100%; margin: 6px 0; padding: 14px 0; font-size: 16px; }   /* .sv-btn too: alone it lost to the plain button rule below (12 px, thin) */
+@media (max-height: 760px) { #svc-screen .sv-btn.sv-big { padding: 8px 0; } }   /* at 140 % on 720 px the taller card ran 13 px into the tutorial's lesson card above it */
 #svc-screen .sv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; text-transform: capitalize; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
 #svc-screen .sv-wallet { font-size: 14px; color: var(--money); text-align: right; }
@@ -117,9 +121,19 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-line:hover, #svc-screen .sv-line.on { background: rgba(255,255,255,0.09); color: var(--text-bright); }
 #svc-screen .sv-line:not(.sv-ibtn) { border-bottom: 1px solid var(--r-rule); }   /* DEC-573: a faint rule between entries */
 #svc-screen .sv-name { flex: 1; min-width: 0; }
+#svc-screen .sv-row:has(> [data-act=exchange]) { flex-wrap: wrap; justify-content: flex-end; }   /* a part's name never runs into its condition bar: no room for its longest word and the button takes the next line */
+#svc-screen .sv-row:has(> [data-act=exchange]) > .sv-name { min-width: min-content; }
+/* A narrow list (Big UI on a small window): the name takes the first line whole, its numbers the next, so no name is cut to a letter. */
+#svc-screen .sv-main { container-type: inline-size; }
+@container (max-width: 440px) {
+  #svc-screen .sv-line[data-slot] { flex-wrap: wrap; justify-content: flex-end; }
+  #svc-screen .sv-line[data-slot] > .sv-name { flex-basis: 100%; }
+  #svc-screen .sv-row:has(> [data-act=exchange]) > .sv-name { flex-basis: calc(100% - 36px); }
+}
 #svc-screen .sv-acts { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 4px; }
 #svc-screen .sv-desc { font-size: 12px; color: var(--text-dim); line-height: 1.35; }
 #svc-screen .sv-flat { font-size: 12px; color: var(--bad-text); }
+#svc-screen .sv-warn { font-size: 12px; color: var(--warn-text); }
 #svc-screen .sv-bar { width: 60px; height: 6px; background: var(--line); overflow: hidden; flex: none; }
 #svc-screen .sv-bar i { display: block; height: 100%; }
 #svc-screen .sv-pct { width: 36px; text-align: right; color: var(--text-dim); font-size: 12px; flex: none; }
@@ -152,6 +166,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 /* FEAT-212: a closed shelf row's fixed columns (condition, price, time left), so they line up down the list */
 #svc-screen .sv-cond.sv-ccol { width: 104px; flex: none; justify-content: flex-end; gap: 8px; }
 #svc-screen .sv-each { width: 56px; flex: none; text-align: right; }
+#svc-screen .sv-free { color: var(--money); }
 #svc-screen .sv-left { width: 88px; flex: none; text-align: right; white-space: nowrap; }
 #svc-screen .sv-line[data-slot] .sv-name { display: flex; align-items: center; min-width: 0; }   /* the icon, then the clipped name box */
 #svc-screen .sv-clipbox { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -227,13 +242,57 @@ export function outlookLine (o, spoil = []) {
   if (n) parts.push(`${spoil.length === 1 ? `your ${spoil[0].n > 1 ? spoil[0].n + ' ' : ''}${ITEMS[spoil[0].id].name.toLowerCase()}${spoil[0].n > 1 ? 's' : ''}` : `${n} of your foods`} will spoil`)
   return parts.length ? parts.join(' · ') : null
 }
+/** DEC-970 [DEFAULT]: why checkout waits, naming what has no slot, and how to make room here (a storefront buys nothing back). */
+export function noRoomLine (rows, store = false) {
+  const n = new Map()
+  for (const r of rows) { const k = r.name + (r.flat ? ' (flat)' : ''); n.set(k, (n.get(k) ?? 0) + 1) }
+  return `No room in inventory: ${[...n].map(([k, c]) => k + (c > 1 ? ` ×${c}` : '')).join(', ')}. ${store ? 'Take something out of the cart.' : 'Sell a part or take something out of the cart.'}`
+}
 const cost = (price, hours) => `${price < 0 ? '−' : ''}$${formatMoney(Math.abs(price))} · ${formatGameDuration(hours)}`   // a sale reads −$
-/** A many-socket part's button names where it goes: a corner (FL…RR) or a side (left / right). */
-const where = (sk) => /[FR][LR]$/.test(sk) ? sk.slice(-2) : { L: 'left', R: 'right' }[sk.slice(-1)]
+/** A many-socket part's button names where it goes: a corner (FL…RR), else the side its socket's own name starts with
+ *  (data/parts.js SLOTS: "Front springs", "Left headlight"), so a new socket is named too. */
+export const where = (sk) => /^(tire|wheel)/.test(sk) ? sk.slice(-2) : SLOTS[sk].name.split(' ')[0].toLowerCase()
 const dim = (t) => `<div class="sv-empty">${t}</div>`
 /** Maintenance node id → COMPONENT_INFO key (depth ≥ 1; the 'engine' section at depth 0 is not the part). */
 const NODE_INFO = { tire: 'tires', wheel: 'wheels', brakes: 'brakes', springs: 'springs', dampers: 'dampers', filter: 'filter',
   radiator: 'radiator', engine: 'engine', trans: 'transmission', lights: 'lights', panels: 'panels' }
+/** A shelf part the truck already wears: "You have this.", naming the sockets when it is not on all of them; where the fitted one is more worn it is
+ *  a real replacement and says so. `same`: the sockets that hold it now; `better(socket)`: this one is in better condition. '' when none does. */
+export function haveLine (sockets, same, better) {
+  const up = same.filter(better), at = up.length ? up : same
+  return !at.length ? '' : `You have this${at.length < sockets.length ? ` on the ${at.map(where).join(', ')}` : ''}.${up.length ? ' This one is less worn.' : ''}`
+}
+/** FEAT-400: a carried tire less worn than the one on sale, in one line. `r`: ServiceCenter.betterTire's row. */
+export const spareLine = (r) => `${PARTS[r.id].mounted ? 'Your spare is' : `The ${r.name} in your inventory is`} less worn: ${Math.round((r.cond ?? 1) * 100)}%.`
+/**
+ * FEAT-400: what the fits just paid for changed, a note per part: its name, each socket's condition before and after, the part's own
+ * `feel` line (data/parts.js, written from what the physics reads) when it is another kind than the one it replaced, and the
+ * truck's peak power when an engine or a power mod moved it. `d` is ServiceCenter.fitDiff's; `manual`: the truck has the manual box.
+ */
+export function fitNotes (d, manual) {
+  if (!d) return []
+  const pc = (x) => `${Math.round(x * 100)}%`, hp = (f) => peakHp({ ...f, engine: f.engine ?? stockPart('engine') })
+  const notes = [...new Set(d.sockets.map(k => d.now.fitted[k]))].map(id => {
+    const at = d.sockets.filter(k => d.now.fitted[k] === id), many = socketsFor(id).length > 1
+    const cond = at.filter(k => d.now.cond[k] != null && pc(d.was.cond[k]) !== pc(d.now.cond[k]))
+      .map(k => `${many ? where(k) + ' ' : ''}${pc(d.was.cond[k])} → ${pc(d.now.cond[k])}`).join(', ')
+    const part = PARTS[id], other = at.some(k => d.was.fitted[k] !== id)
+    return { id, name: part.name, cond, text: !other ? '' : part.manualOnly && !manual ? AUTO_NOTHING : part.feel ?? '' }
+  })
+  const power = notes.findLast(n => n.text && (isPowerMod(n.id) || PARTS[n.id].slot === 'engine'))
+  if (power) power.text += ` Peak power ${Math.round(hp(d.was.fitted))} → ${Math.round(hp(d.now.fitted))} hp.`
+  return notes
+}
+/** The light flywheel's inertia is only in the manual gearbox's engine-speed state (drivetrain.js stepManual). */
+const AUTO_NOTHING = 'It does nothing with your automatic gearbox, only with a manual.'
+/** BUG-347: which tire a mounted one is, dim after its name on a closed row as the corner lines do (DEC-384), less the word "tire" (the row clips); '' for any other part. */
+const mountedTire = (r) => { const m = PARTS[r.id]?.mounted; return m ? ` <span class="sv-desc">${PARTS[r.tire ?? m.tire].name.replace(/ tire$/, '')}</span>` : '' }
+/** A mounted tire's two parts, each with its own wear (owner, 2026-10-23): a shelf's or My items' (a shelf's wheel is new). */
+const pairRows = (r) => {
+  const m = PARTS[r.id].mounted
+  return `<div class="sv-row"><span class="sv-name sv-desc">Tire · ${PARTS[r.tire ?? m.tire].name}</span>${r.flat ? '<span class="sv-flat">flat</span>' : ''}${bar(r.cond ?? 1, r.flat)}</div>`
+    + `<div class="sv-row"><span class="sv-name sv-desc">Wheel · ${PARTS[r.wheel ?? m.wheel].name}</span>${bar(r.wheelCond ?? 1)}</div>`
+}
 const isFlat = (d, track) => TRACKS[track]?.cls === 'tire' && d.flat[TRACKS[track].wheel]
 
 const CORNERS = [['FL', 'Front left'], ['FR', 'Front right'], ['RL', 'Rear left'], ['RR', 'Rear right']]
@@ -250,6 +309,13 @@ const node = (id, label, kids, info = '', c) => ({ id, label, kids, info, c: wor
 /** "T 80%" in its band's colour: the corner line's two conditions (owner: "W:xx% T:xx%, stay minimal"). */
 const pctIn = (label, c, flat = false) => `<span class="sv-desc" style="color:${bandColor(flat ? 0 : c)}">${label} ${Math.round(c * 100)}%</span>`
 
+/** BUG-346: the next line's button for ↑ / ↓ (`dy`), or undefined off the end. Buttons side by side in one row (FL FR RL RR; check
+ *  out, discard) are ONE line: ← / → walk them (menu-nav), ↑ / ↓ pass over the rest of them. */
+export const lineStep = (items, el, dy) => {
+  const row = (b) => b.closest('.sv-row') ?? b, i = items.indexOf(el), at = row(el)
+  return i < 0 ? undefined : dy > 0 ? items.slice(i + 1).find(b => row(b) !== at) : items.slice(0, i).findLast(b => row(b) !== at)
+}
+
 export class ServiceScreen {
   /**
    * @param {import('./service.js').ServiceCenter} service
@@ -262,13 +328,14 @@ export class ServiceScreen {
    * @param {() => void} o.openDiagnostics - Maintenance's "Vehicle Diagnostics": the V-key damage screen over this one
    * @param {(id: string|null) => void} [o.eatPreview] - FEAT-362: the shelf item under the pointer / pad highlight, or null (main.js:
    *   the hunger strip shows the post-meal level for a food, the inventory's eat hover rule, DEC-438)
+   * @param {(text:string) => void} [o.say] - FEAT-400: a line on the road view, for a checkout that closes the screen
    * @param {(hours:number) => string|null} [o.outlook] - FEAT-372: the cart's hours → the hunger/energy ghosts on the run HUD and the
    *   warning line (outlookLine) or null; called with 0 to clear them
    */
-  constructor (service, vehicleState, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview = () => {}, outlook = () => null }) {
+  constructor (service, vehicleState, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview = () => {}, outlook = () => null, say = () => {} }) {
     this.service = service
     this.vehicleState = vehicleState
-    Object.assign(this, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview, outlook })
+    Object.assign(this, { jobs, openJobs, nowH, onView, openDiagnostics, eatPreview, outlook, say })
     this.isOpen = false
     this.tab = 'maint'
     this.name = ''
@@ -280,6 +347,7 @@ export class ServiceScreen {
     this._mouse = true    // the last input was the pointer (else keys / the pad, which move .nav-focus)
     this.leaving = null   // FEAT-212: asked to leave with a full cart — what to do once it is checked out or discarded
     this.note = 0         // FEAT-212: lines that came out with the one just removed
+    this.done = []        // FEAT-400: fitNotes of the last checkout, in the empty cart until the next line or the next visit
 
     const style = document.createElement('style')
     style.textContent = CSS
@@ -292,22 +360,17 @@ export class ServiceScreen {
     // mousedown preventDefault keeps focus off the buttons: Space is the parking brake.
     this.screen.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault() })
     this.screen.addEventListener('click', (e) => this._onClick(e))
-    // FEAT-212: ↑ / ↓ walk the items in list order (menu-nav's navStep). The tree's indents sent the spatial nearest
+    // FEAT-212: ↑ / ↓ walk the lines in list order (menu-nav's navStep; BUG-346: a row of buttons is one line). The tree's indents sent the spatial nearest
     // from the map button straight to the back button, past every row. The tabs are LB / RB's (and ← / →).
-    // FEAT-384: the cart is a column beside the list. ← / → hop between the two columns (the last list stop is remembered);
-    // ↑ / ↓ walk one column at a time, linearly (DEC-246). A tab's ← / → stay the spatial nearest (the other tab).
+    // FEAT-384: the cart is a column beside the list: ↑ / ↓ walk one column at a time, linearly (DEC-246). ← / → are menu-nav's
+    // own, across the screen (FEAT-424: a hop of this card's own went from back to the cart's top ×, not to check out).
     this.screen.navStep = (el, dx, dy) => {
       const vis = (r) => [...r.querySelectorAll('button:not(.sv-tab)')].filter(b => b.offsetParent !== null)
       if (this.choosing) { const b = vis(this.card), j = b.indexOf(el); return dy ? b[j + dy] ?? el : null }   // BUG-339: the chooser has no columns (.sv-main / .sv-side are null: the press threw and nothing moved)
+      if (!dy) return null
       const main = this.card.querySelector('.sv-main'), side = this.card.querySelector('.sv-side')
-      const inSide = side.contains(el), items = vis(inSide ? side : main), i = items.indexOf(el)
-      if (!inSide && i >= 0) this._mainIdx = i
-      if (dx) {
-        if (el.classList.contains('sv-tab') || inSide === (dx > 0)) return null
-        const to = vis(inSide ? main : side)
-        return inSide ? to[Math.min(this._mainIdx ?? 0, to.length - 1)] ?? el : to[0] ?? el
-      }
-      return dy ? items[i + dy] ?? (i < 0 ? null : el) : null   // the ends hold (owner, 2026-11-15): ↑ at the top never wraps to the bottom
+      const items = vis(side.contains(el) ? side : main)
+      return lineStep(items, el, dy) ?? (items.includes(el) ? el : null)   // the ends hold (owner, 2026-11-15): ↑ at the top never wraps to the bottom
     }
     // isTrusted: menu-nav's highlight sends the item a synthetic mousemove (BUG-109) — that is the pad, not the pointer.
     this.screen.addEventListener('mousemove', (e) => { if (e.isTrusted) this._mouse = true })
@@ -328,6 +391,7 @@ export class ServiceScreen {
     this.paths = {}
     this.leaving = null
     this.note = 0
+    this.done = []
     this.choosing = this.jobs().length > 0   // FEAT-394 (DEC-700): live offers → the Shop / Jobs chooser first; none → the shop as ever
     this.screen.classList.add('open')
     this.screen.classList.toggle('store', !!store)
@@ -398,9 +462,10 @@ export class ServiceScreen {
     return { slot: +row.dataset.slot, socket: el.closest('[data-socket]')?.dataset.socket ?? this._worst(sockets) }
   }
 
-  /** The socket in the worst shape (a flat reads as nothing left). */
+  /** The socket in the worst shape (a flat reads as nothing left). BUG-345: by condNow, the truck WITHOUT the previewed item. Read
+   *  off the previewed truck, the corner just fitted was no longer the worst, so the look jumped to the next one and back, every frame. */
   _worst (sockets) {
-    const d = this.service.damage, c = (s) => isFlat(d, SLOTS[s].tracks[0]) ? 0 : this.service.parts.condOf(s)
+    const c = (s) => this.service.condNow(s)
     return sockets.reduce((a, b) => c(b) < c(a) ? b : a)
   }
 
@@ -439,7 +504,14 @@ export class ServiceScreen {
       case 'close': this.back(); return
       case 'jobs': this.leave(() => this.openJobs()); return
       case 'shop': this.choosing = false; this.render(); return   // FEAT-394: the chooser's Shop / Service & parts
-      case 'checkout': if (s.checkout()) { this.paths.shop = []; this._left() } break   // FEAT-384: quick add keeps the row open while adding; checking out closes it (the tutorial's locked send-off shelf relies on a shut row)
+      case 'checkout': {
+        const done = fitNotes(s.fitDiff(), s.damage.manualBox)
+        if (s.checkout()) {
+          this.done = done; this.paths.shop = []; this._left()
+          if (!this.isOpen && done.length) this.say(done.map(n => [n.name, n.cond, n.text].filter(Boolean).join(': ')).join(' '))
+        }
+        break
+      }   // FEAT-384: quick add keeps the row open while adding; checking out closes it (the tutorial's locked send-off shelf relies on a shut row)
       case 'discard': s.discard(); this.paths.shop = []; this._left(); break
       case 'unqueue': this.note = s.remove(+b.dataset.line); if (/^\d+$/.test(this.paths.shop?.[0] ?? '') && !s.stock()[+this.paths.shop[0]]) this.paths.shop = []; break   // FEAT-384: the list's open row stays (× is the cart's); only a shelf slot that is gone has no row to keep
       case 'tab': this.tab = b.dataset.tab; break
@@ -468,6 +540,7 @@ export class ServiceScreen {
         if (q('swapCorners', [+b.dataset.a, +b.dataset.b], `Swap corners ${a} ↔ ${c}`)) this.path = this.path.map(id => id === a ? c : id)
         break
       }
+      case 'sellOff': q('sellOwned', [+b.dataset.index], `Sell ${inv(b.dataset.index)}`); break   // FEAT-400: from the cart; the list's open row stays
       case 'sellOwned': q('sellOwned', [+b.dataset.index], `Sell ${inv(b.dataset.index)}`); this.path = []; break
       case 'split': q('split', [+b.dataset.index], `Split ${inv(b.dataset.index)}`); this.path = []; break
       case 'combine': q('combine', [+b.dataset.index, +b.dataset.with], `Mount ${inv(b.dataset.index)} + ${inv(b.dataset.with)}`); this.path = []; break
@@ -484,8 +557,8 @@ export class ServiceScreen {
   _cartGroups () {
     const out = new Map()
     this.service.cart.forEach((l, j) => {
-      const k = `${l.label}|${l.price - l.earn}|${l.hours}`, g = out.get(k) ?? { label: l.label, name: l.label.replace(/^Buy (?!.* · )/, ''), n: 0, price: 0, hours: 0 }
-      g.n++; g.price += l.price - l.earn; g.hours += l.hours; g.last = j
+      const k = `${l.label}|${l.price - l.earn}|${l.hours}`, g = out.get(k) ?? { label: l.label, name: l.label.replace(/^Buy (?!.* · )/, ''), worse: l.worse, spare: l.spare, n: 0, price: 0, hours: 0 }
+      g.n++; g.price += l.price - l.earn; g.hours += l.hours; g.last = j; g.off = this.service.offRow(l) ?? g.off
       out.set(k, g)
     })
     return [...out.values()]
@@ -545,11 +618,13 @@ export class ServiceScreen {
     const tab = (id, label) => `<button class="sv-tab${this.tab === id ? ' on' : ''}" data-act="tab" data-tab="${id}">${label}</button>`
     const [lines, foot] = this._cart(), top = this.card.querySelector('.sv-body')?.scrollTop ?? 0, cartTop = this.card.querySelector('.sv-cartlines')?.scrollTop ?? 0
     this.card.innerHTML = `<div class="sv-cols"><div class="sv-main">`
-      + `<div class="sv-body"><div class="sv-head"><span class="sv-title">${this.name}${this.store ? '' : ' · service'}</span>`
+      // BUG-355 (DEC-165): the head and the tabs sit above the scroller, never in it: the wallet is always in view, and the list's
+      // first row is its scroller's first button again, so the pad's walk up ends at the list's very top (menu-nav.js scrollToItem).
+      + `<div class="sv-head"><span class="sv-title">${this.name}${this.store ? '' : ' · service'}</span>`
       + `<span class="sv-wallet">${this._head}</span>`
       + `</div>`
       + `<div class="sv-tabs">${this.store ? tab('shop', 'Shop') : tab('maint', 'Maintenance') + tab('shop', 'Shop')}</div>`
-      + (this.tab === 'maint' ? this._maintenance() : this._shop())
+      + `<div class="sv-body">` + (this.tab === 'maint' ? this._maintenance() : this._shop())
       + `</div>`
       + BACK_BUTTON   // the card's way out (owner, 2026-10-21: replaces the corner ×)
       + `</div><div class="sv-side"><div class="sv-cartlines">${lines}</div>${foot}</div></div>`
@@ -572,21 +647,42 @@ export class ServiceScreen {
 
   /** Under every tab while it holds work: each line with its price and hours and its × (take it out), then — pinned to
    *  the card's foot, below the scrolling body, so a long tree never scrolls it away — the subtotal in money and time and
-   *  the two ways out of it. Short of the wallet, checkout waits (adding never does). Returns [the lines, the foot]. */
+   *  the two ways out of it. Short of the wallet, or with something that has no slot (DEC-970), checkout waits (adding never does). Returns [the lines, the foot]. */
   _cart () {
     const s = this.service
-    if (!s.cart.length) { this.outlook(0); return [`<div class="sv-slot"><div class="sv-slothead">Cart</div>${dim('Nothing yet.')}</div>`, ''] }
+    if (!s.cart.length) { this.outlook(0); return [`<div class="sv-slot"><div class="sv-slothead">Cart</div>${this.done.length ? '' : dim('Nothing yet.')}</div>` + this._doneHtml(), ''] }
+    this.done = []
     const t = s.total(), short = s.short(), warn = this.outlook(t.hours)
     return [`<div class="sv-slot"><div class="sv-slothead">Cart <span class="sv-desc">· paid and done at checkout</span></div>`
-      + this._cartGroups().map(g => `<div class="sv-row"><span class="sv-name sv-clip" title="${g.label}">${g.name}${g.n > 1 ? ` ×${g.n}` : ''}</span>`
+      + this._cartGroups().map(g => `<div class="sv-row"><span class="sv-name" title="${g.label}">${g.name}${g.n > 1 ? ` ×${g.n}` : ''}</span>`
         + `<span class="sv-cost">${cost(g.price, g.hours)}</span>`
-        + btn('unqueue', '×', true, `data-line="${g.last}" title="${g.n > 1 ? 'take one out' : 'take it out'}"`) + `</div>`).join('')
+        + btn('unqueue', '×', true, `data-line="${g.last}" title="${g.n > 1 ? 'take one out' : 'take it out'}"`) + `</div>`
+        + (g.worse ? `<div class="sv-row"><span class="sv-name sv-warn">more worn than the one it replaces</span></div>` : '')
+        + (g.spare ? `<div class="sv-row"><span class="sv-name sv-warn">${spareLine(g.spare)}</span></div>` : '')
+        + this._offHtml(g.off)).join('')
       + (this.note ? dim(`${this.note} more came out with it: ${this.note > 1 ? 'they' : 'it'} needed it.`) : '') + `</div>`,
       `<div class="sv-foot"><div class="sv-row"><span class="sv-name">Subtotal</span><span class="sv-cost sv-total">${cost(t.price, t.hours)}</span></div>`
       + (warn ? `<div class="sv-flat">${warn}</div>` : '')
       + (short > 0 ? `<div class="sv-flat">$${formatMoney(short)} short</div>` : '')
+      + (s.noRoom?.length ? `<div class="sv-flat">${noRoomLine(s.noRoom, this.store)}</div>` : '')
       + (this.leaving && this.msg ? `<div class="sv-desc">Check out or discard before you leave.</div>` : '')
-      + `<div class="sv-row"><span class="sv-acts">${btn('discard', 'discard', true, '', ' bad')}${btn('checkout', 'check out', short <= 0, '', ' ok')}</span></div></div>`]
+      + `<div class="sv-row"><span class="sv-acts">${btn('checkout', 'check out', short <= 0 && !s.noRoom?.length, '', ' ok')}${btn('discard', 'discard', true, '', ' bad')}</span></div></div>`]
+  }
+
+  /** FEAT-400: the part a cart line takes off goes in the inventory (owner 11-04: no prompt): the cart says so, and sells it in one press. */
+  _offHtml (r) {
+    if (!r) return ''
+    const full = this.service.noRoom?.some(x => x.index === r.index)   // DEC-970: it has no slot; the sell button is the way through
+    return `<div class="sv-row"><span class="sv-name ${full ? 'sv-warn' : 'sv-desc'}">${full ? 'no room in inventory' : 'goes in your inventory'}: ${r.name}${r.flat ? ', flat' : `, ${Math.round((r.cond ?? 1) * 100)}%`}</span>`
+      + (this.store ? '' : btn('sellOff', `sell $${formatMoney(this.service.ownedValue(r))}`, true, `data-index="${r.index}"`)) + `</div>`
+  }
+
+  /** FEAT-400: what the last checkout's fits changed (fitNotes), where the cart was. */
+  _doneHtml () {
+    if (!this.done.length) return ''
+    return `<div class="sv-slot"><div class="sv-slothead">Fitted</div>` + this.done.map(n =>
+      `<div class="sv-row"><span class="sv-name">${n.name}</span><span class="sv-desc">${n.cond}</span></div>`
+      + (n.text ? `<div class="sv-desc">${n.text}</div>` : '')).join('') + `</div>`
   }
 
   // ── Maintenance (FEAT-212) ─────────────────────────────────────────────────────────────────────
@@ -683,7 +779,7 @@ export class ServiceScreen {
     const opts = s.exchangeOptions(socket).filter(r => !loose || !PARTS[r.id]?.mounted)
     return node('swap', 'Swap with inventory', opts.length ? opts.map(r => {
       const q = s.fitLabour(r.id, socket)
-      return `<div class="sv-row">${chip(r.id)}<span class="sv-name">${r.name}</span>${bar(r.cond ?? 1)}<span class="sv-cost">${cost(q.price, q.hours)}</span>`
+      return `<div class="sv-row">${chip(r.id)}<span class="sv-name">${r.name}${mountedTire(r)}</span>${bar(r.cond ?? 1)}<span class="sv-cost">${cost(q.price, q.hours)}</span>`
         + btn('exchange', 'swap', true, `data-index="${r.index}" data-socket="${socket}"`) + `</div>`
     }) : [dim('No appropriate replacement in inventory.')])   // owner's words, 2026-11-13
   }
@@ -740,7 +836,8 @@ export class ServiceScreen {
     const nxt = s.nextStock?.()
     // "Just a list of parts" (owner, 2026-11-13): an empty slot is no row; the head says when the next item lands.
     const rows = s.stock().flatMap((e, i) => !e ? []
-      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}</span>` : '') + '</span></span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
+      : [Object.assign(node(String(i), chip(e.id) + '<span class="sv-clipbox"><span class="sv-slide">' + shelfName(e) + mountedTire(e) + (isPowerMod(e.id) ? ` <span class="sv-desc">${hpFigure(e.id, this._fittedNow())}${this._replaces(e.id) ? `, replaces the ${this._replaces(e.id)}` : ''}</span>` : '') + '</span>'
+        + (this.service.wanted?.(e.id) ? `<span class="sv-sub sv-desc sv-free">${this.service.wanted(e.id)}</span>` : '') + '</span>', [this._buyOpts(e, i)], this._shelfInfo(e, i, now)), { attrs: ` data-slot="${i}" data-item="${e.id}"` })])   // data-item: the tutorial's shop lesson (FEAT-288 P3b)
     return `<div class="sv-slot"><div class="sv-slothead">For sale${nxt ? ` <span class="sv-desc">· new stock in ${nxt}</span>` : ''}</div>`
       + this._level(rows, 0) + `</div>` + (this.store ? '' : this._myItems())
   }
@@ -749,8 +846,38 @@ export class ServiceScreen {
    *  wheel new), price, how long before it's gone. An item with no condition leaves its column blank. */
   _shelfInfo (e, i, now) {
     const cond = e.cond === null ? '' : PARTS[e.id]?.mounted ? pctIn('T', e.cond) + pctIn('W', 1) : bar(e.cond)
-    return `<span class="sv-cond sv-ccol">${cond}</span><span class="sv-desc sv-each">${this.service.onMom?.(e.id, 'part') ? 'on mom' : `$${formatMoney(this.service.shelfPrice(i))}`}</span>`   // the tutorial's tire (FEAT-184): "That one's on me, honey", never a bare $0.00
+    // the tutorial's tire (FEAT-184): free, and who pays, in the price's and the time's columns; never a bare $0.00
+    if (this.service.onMom?.(e.id, 'part')) return `<span class="sv-cond sv-ccol">${cond}</span><b class="sv-desc sv-each sv-free">free</b><b class="sv-desc sv-left sv-free">from Mom</b>`
+    return `<span class="sv-cond sv-ccol">${cond}</span><span class="sv-desc sv-each">$${formatMoney(this.service.shelfPrice(i))}</span>`
       + `<span class="sv-desc sv-left">${e.expiresAt === Infinity ? 'always' : `${formatGameDuration(e.expiresAt - now)} left`}</span>`
+  }
+
+  /** FEAT-400: what fitting shelf entry `e` takes off, condition against condition ("On the truck: front 62% rear 71% · this
+   *  one 41%"), then the part it replaces when that is not the stock one. An untracked socket has no wear to compare. */
+  _against (e, all) {
+    const s = this.service, d = s.damage, many = all.length > 1
+    // a cart line is on the truck already, unpaid: those sockets say nothing of the truck
+    const sockets = all.filter(k => !(s.parts.fitted(k) === e.id && s.cart?.some(l => l.fits?.includes(k))))
+    if (all.length && !sockets.length) return `<div class="sv-row"><span class="sv-name sv-desc">This is in your cart.</span></div>`
+    const worn = sockets.filter(k => SLOTS[k].tracks.length)
+    const have = haveLine(sockets, sockets.filter(k => s.parts.fitted(k) === e.id), k => SLOTS[k].tracks.length > 0 && (e.cond ?? 1) > s.condNow(k))
+    const spare = s.betterTire(e.id, e.cond), swaps = this._replaces(e.id), less = worn.filter(k => (e.cond ?? 1) < s.condNow(k))
+    return (worn.length ? `<div class="sv-row"><span class="sv-name sv-desc">On the truck: ${worn.map(k => { const t = SLOTS[k].tracks[0], n = many ? where(k) : ''
+      return isFlat(d, t) ? `<span class="sv-flat">${n} flat</span>` : pctIn(n, s.parts.condOf(k)) }).join(' ')} · ${pctIn('this one', e.cond ?? 1)}</span></div>` : '')
+      + (less.length ? `<div class="sv-row"><span class="sv-name sv-warn">${less.length < worn.length ? `More worn than your ${less.map(where).join(', ')}.` : 'More worn than the one on the truck.'}</span></div>` : '')   // FEAT-400
+      + (have ? `<div class="sv-row"><span class="sv-name sv-warn">${have}</span></div>` : '')
+      + (spare ? `<div class="sv-row"><span class="sv-name sv-warn">${spareLine(spare)}</span></div>` : '')
+      + (PARTS[e.id]?.manualOnly && !d.manualBox ? `<div class="sv-row"><span class="sv-name sv-warn">${AUTO_NOTHING}</span></div>` : '')
+      + (swaps ? `<div class="sv-row"><span class="sv-name sv-desc">Replaces the ${swaps}.</span></div>` : '')
+  }
+
+  /** The non-stock part (or parts, an axle each) that fitting `id` would take off, by name, or ''. A tire's corners say theirs
+   *  on the Maintenance tab; the same part again replaces nothing. */
+  _replaces (id) {
+    const sockets = socketsFor(id)
+    if (sockets.length > 2) return ''
+    const names = sockets.map(k => this.service.parts.fitted(k)).filter(f => f && f !== id && !PARTS[f].stock && PARTS[f].price > 0).map(f => PARTS[f].name.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()))
+    return [...new Set(names)].join(' or the ')
   }
 
   /** An open shelf row: the two-line description, then each way to buy it with its price and hours. Landing 3 (the
@@ -764,6 +891,8 @@ export class ServiceScreen {
     const meal = ITEMS[e.id]?.eatIn ? s.mealNote?.(ITEMS[e.id].satiety + s.cart.reduce((h, l) => h + l.eat, 0)) : null
     return `<div data-slot="${i}" data-item="${e.id}"><div class="sv-row"><span class="sv-name sv-desc sv-clamp">${PARTS[e.id]?.desc ?? ITEMS[e.id].desc}</span></div>`   // the row's padding: as My items' first line
       + (why ? `<div class="sv-row"><span class="sv-name sv-desc">${why}</span></div>` : '')
+      + (PARTS[e.id]?.mounted ? pairRows(e) : '')
+      + this._against(e, sockets)
       + (sockets.length ? this._act('Fit on the truck', fitQ, sockets.length > 1   // a tire or wheel names its corner
         ? sockets.map(sk => btn('buy', where(sk), ok, `data-slot="${i}" data-socket="${sk}"`)).join(' ')
         : btn('buy', 'add to cart', ok, `data-slot="${i}" data-socket="${sockets[0]}"`, ' ok')) : '')
@@ -788,10 +917,9 @@ export class ServiceScreen {
       const partners = s.combineOptions(r.index)
       const kids = [
         // A mounted tire shows its two parts, each with its own wear (owner, 2026-10-23).
-        ...(m ? [`<div class="sv-row"><span class="sv-name sv-desc">Tire · ${PARTS[r.tire ?? m.tire].name}</span>${flat}${bar(cond, r.flat)}</div>`,
-          `<div class="sv-row"><span class="sv-name sv-desc">Wheel · ${PARTS[r.wheel ?? m.wheel].name}</span>${bar(wc)}</div>`] : []),
+        ...(m ? [pairRows(r)] : []),
         this._act('Sell it to the shop', { price: -s.ownedValue(r), hours: 0 }, btn('sellOwned', 'sell', true, `data-index="${r.index}"`)),
-        ...(m ? [this._act('Split into tire and wheel', bq, btn('split', 'split', s.inventory.fits(r.wheel ?? m.wheel), `data-index="${r.index}"`, ' ok'))] : []),
+        ...(m ? [this._act('Split into tire and wheel', bq, btn('split', 'split', true, `data-index="${r.index}"`, ' ok'))] : []),
         ...(partners.length ? [node('combine', 'Combine', partners.map(p => `<div class="sv-row">${chip(p.id)}<span class="sv-name">${p.name}</span>`
           + (p.flat ? '<span class="sv-flat">flat</span>' : '') + bar(p.cond ?? 1, p.flat) + `<span class="sv-cost">${cost(bq.price, bq.hours)}</span>`
           + btn('combine', 'combine', true, `data-index="${r.index}" data-with="${p.index}"`, ' ok') + `</div>`))] : []),
@@ -799,7 +927,7 @@ export class ServiceScreen {
         ...(m && this._targets(`w:${r.index}`).length ? [node('wheel', 'Repair the wheel', [this._repair(`w:${r.index}`, fromW, (t) => s.ownedQuote(r.index, t, true, fromW))])] : []),
         ...(r.flat ? [this._act('Patch the flat', s.patchQuote(), btn('patchOwned', 'patch', true, `data-index="${r.index}"`, ' ok'))] : []),
       ]
-      return node('i' + r.index, chip(r.id) + r.name, kids, m ? pctIn('T', cond, r.flat) + pctIn('W', wc) : flat + bar(cond, r.flat), Math.min(r.flat ? 0 : cond, m ? wc : 1))
+      return node('i' + r.index, chip(r.id) + r.name + mountedTire(r), kids, m ? pctIn('T', cond, r.flat) + pctIn('W', wc) : flat + bar(cond, r.flat), Math.min(r.flat ? 0 : cond, m ? wc : 1))
     })
     return head + this._level(rows, 0) + `</div>`
   }

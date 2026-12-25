@@ -66,8 +66,10 @@ export const VEHICLE_MODELS = {
     // ranger.py build_interior's instrument binnacle: its driver-facing side, x -0.566..-0.144, Z 0.965..1.152, at
     // Y_DASH - 0.086 = 0.341 (bottom) leaning to 0.361 (top). The modelled "cluster face" box (Y 0.383) sits INSIDE that
     // solid and never shows, so the live cluster goes on the binnacle's face instead: 6 mm proud of its bottom edge
-    // (z -0.335, toward the driver), 1 cm in from each edge.
-    cluster: { x0: -0.552, x1: -0.158, y0: 0.975, y1: 1.142, z: -0.335 },
+    // (z -0.335, toward the driver). FEAT-434: up 16 mm from 0.975..1.142, where the steering wheel's hub (its top edge cuts the
+    // face at y 1.030 from the cockpit eye) hid the row of warning lamps under the tach; their bottom is now at 1.035. The
+    // face's top still reads against the binnacle: seen from the eye it lands at 1.148 on its 1.152 edge.
+    cluster: { x0: -0.552, x1: -0.158, y0: 0.991, y1: 1.158, z: -0.335 },
     // SteeringWheel turn per front-wheel steer angle. [DEFAULT] ~17:1, a typical early-2000s power rack (data/ranger.js
     // has no ratio; physics never needs one): maxSteerAngle 0.52 rad at the wheels = 8.8 rad = 1.4 turns at the rim.
     steeringRatio: 17,
@@ -76,6 +78,10 @@ export const VEHICLE_MODELS = {
     // only the sky's blue fill reaches in there: a neutral gray read navy. The wheel is a step darker than the dash so its
     // rim and spokes stand off it.
     cabin: { RangerInterior: [0.38, 0.325, 0.27], RangerSeat: [0.38, 0.325, 0.27], RangerWheel: [0.18, 0.155, 0.13], RangerTrim: [0.085, 0.08, 0.075] },
+    // Glass opacity while the COCKPIT view is drawn (owner, 2026-12-23: the tint "looks good from third person, but I don't want a
+    // cockpit player's view to be unnecessarily darkened"). The .glb's glass is dark at 0.45, a tint read from outside; from the
+    // driver's eye that same pane dims the whole road. A trace is kept so the pane still catches the eye at its edges.
+    glass: { RangerGlass: 0.08 },
     // The OPEN-BED collider (physics.js createVehicleChassis `bed`): floor, walls, tailgate and
     // wheelhouse boxes, in body-local meters (forward = -Z, origin at the CG). Every number is a
     // named constant from ranger.py mapped through the loader's transform: the glTF export puts

@@ -86,7 +86,7 @@ The Discord is meant to be the place to plan and bugfix with players for a year 
 | ASSET-69, ASSET-70, ASSET-73 | office, doctor's office, school — they replace placeholders the alpha shows |
 | ASSET-32 | the uncle's van — the uncle is in the alpha |
 | FEAT-188 | **optional** — far ridge silhouettes from the real terrain, after FEAT-180's fog tune (owner, 2026-11-08: "optional pre-alpha") — cut to Later 2026-12-21 (DEC-810) |
-| FEAT-210, FEAT-211 | the map: one symbol language and a legend; the map as an 80 % window with Missions / Shopping lists (owner's map spec, 2026-11-13) |
+| FEAT-210, FEAT-211 | the map: one symbol language and a legend; the map as a window over the live game (owner's map spec, 2026-11-13); its Missions / Shopping lists went in FEAT-428, the arrows and the D-pad step from place to place |
 | FEAT-212, FEAT-213 | the auto shop menu: nested Maintenance tree, Shop list, cart and checkout; the component info texts (owner's menu spec, 2026-11-13) — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-204 | visual mods: light bar, bed toolbox, roof rack, bull bar (owner, 2026-11-13: "before alpha. doesnt have to be a ton") — ✅ closed 2026-12-21 (DEC-810) |
 | FEAT-207 | rear-axle ratios as parts, the part renamed "final drive" (owner, 2026-11-14: "alpha") |
@@ -562,7 +562,7 @@ heavy-duty spring is not "+10 suspension", it is a spring that takes longer to s
 **Tires.** Wear = slip velocity × time (**dominant**) + cornering force × time (minor). Effect is a
 straight reduction of that tire's friction coefficient, which requires **per-tire μ** — the physics
 today reads one global `frictionCoeff` (`src/tire.js`), so the per-wheel scale chain has to be
-introduced. The friction loss is **larger on dirt than on pavement**. Punctures become possible
+introduced. The friction loss is **larger on dirt than on pavement** (DEC-880, 2026-12-24: the other way round on gravel and dirt roads). Punctures become possible
 below ~30–50% condition and are triggered by the **same high suspension displacement rate signal
 the dampers read** — one signal, two consumers. Existing DESIGN.md rules on puncture probability
 and roadside self-change are unchanged.

@@ -35,6 +35,9 @@ const ex = _expiredCard(8, { smashed: 2, of: 5 }, 3)
 check(ex.includes('Expired') && ex.includes('no tip') && ex.includes('2 / 5') && ex.includes('$3.00') && _expiredCard(8).includes('no pay'), 'expired card: tip dropped with a site, pay dropped without')
 check(_expiredCard(8, null, 0, 1).includes('1 h to unstrap') && !_expiredCard(8).includes('unstrap'), 'BUG-335: the expired card names the clean-up hour the clock spent')
 
+{ const html = _jobCardHtml({ sentence: [], rows: [{ label: 'Bundle', value: 'costs $0.17 · sells for $0.34 – $0.69' }, { label: 'Deed', value: '1 if 18+ bundles delivered · 1/2 at 14+' }] })
+  check(html.includes('$0.34\u00a0–\u2060\u00a0$0.69') && html.includes('1/2\u00a0at\u00a014+'), 'a row breaks between its facts, never inside a range') }
+
 const lr = _lineRows({ line: { delivered: true, done: 2, of: 4, supply: 'a crate' }, loaded: 6, aboard: 5, targets: 4, smashed: 3 })
 check(inOrder(lr, ['Firewood delivered', '5 / 6', 'Smashed', '3 / 4', 'Requisition 2 / 4', 'a crate']), 'line rows: load, smashed, requisition, supply in order')
 check(_lineRows({ line: { delivered: false, need: 4 } }).includes('not counted'), 'line rows: an undelivered line says not counted')
@@ -45,15 +48,20 @@ check(_upgradeRows((a, b, c) => `[${a}|${b}|${c}]`) === '[truck|stock|true]', 'u
 {
   const eco = new EconomySystem({ getDay: () => 1 }); eco.start()
   const c = (x) => Math.round(x * 100), terms = eco.terms()
-  const jobs = { courier: {}, 'fragile, docked': { fragile: { tier: 'sturdy' }, distance: 0 }, haul: { payMult: 0.7 }, freight: { cargoKg: 300, tipMult: 0.5 } }
+  const jobs = { courier: {}, 'fragile, docked': { fragile: { tier: 'sturdy' }, distance: 0 }, 'fragile, cared for': { fragile: { tier: 'sturdy' }, distance: 0, h: 0.99 }, haul: { payMult: 0.7 }, freight: { cargoKg: 300, tipMult: 0.5 } }
   for (const [name, job] of Object.entries(jobs)) for (const ratio of [0.5, 0.68, 0.9, 3]) {
-    const before = eco.money(), s = eco.settle({ par: 187.3, ratio, letter: 'A', health: job.fragile ? 0.87 : undefined }, { terms, ...job })
+    const before = eco.money(), s = eco.settle({ par: 187.3, ratio, letter: 'A', health: job.fragile ? job.h ?? 0.87 : undefined }, { terms, ...job })
     const shown = c(+_totalLine(s.payout).match(/\$([\d.]+)</)[1])
-    check(shown === c(eco.money() - before) && shown === c(s.base) + c(s.tip) - c(s.dock ?? 0) && (!job.fragile || s.dock > 0), `total line: ${name} at ${ratio} par reads the wallet's change, $${s.payout}`)
+    check(shown === c(eco.money() - before) && shown === c(s.base) + c(s.tip) + c(s.care ?? 0) - c(s.dock ?? 0) && (!job.fragile || (job.h ? s.care : s.dock) > 0), `total line: ${name} at ${ratio} par reads the wallet's change, $${s.payout}`)
   }
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   check((main.match(/_payRows\(\{ base: r\.base, tip: r\.tip, total: r\.payout,/g) ?? []).length === 2 && main.includes('_totalLine(total + (spot ?? 0))'), 'both result cards hand the total line settle\'s payout')
 }
+
+// FEAT-424 (DEC-851): the ACCEPTED stamp is a child of the job card and drawn only with a job on it, the map closed; no fallback spot.
+{ const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), panel = page.slice(page.indexOf('<div id="jb-panel">'), page.indexOf('<div id="job-stack">'))
+  check(panel.includes('id="accept-stamp"') && page.split('id="accept-stamp"').length === 2 && page.includes('#accept-stamp { display: none; position: absolute;')
+    && page.includes('\n    body:not(.map-open) #job-block.has-job #accept-stamp.on { display: block;'), 'the ACCEPTED stamp is on the job card and never on screen without it') }
 
 if (fails.length) { console.error(`\n${fails.length} FAILED`); process.exit(1) }
 console.log('\njob-card: all checks passed')

@@ -21,6 +21,7 @@
 //     hours, its shelf take, mom's tire and a free repair on the line. checkout() pays the lot once and runs the clock
 //     once; discard() puts back the snapshot taken before the first line; remove() is that snapshot plus the other lines
 //     replayed, and a line whose part is no longer where it was (bought by the removed line) comes out with it.
+//     A swap that undoes or overrides an earlier line's on the same socket takes that line out (FEAT-438, _net).
 //   • Prices ride the day tier like the tow (economy.tierNow); FEAT-69 re-cuts them.
 //   • Tires and wheels (owner, 2026-10-23): a loose tire, a loose wheel, or a mounted tire (the spare's
 //     item: tire + wheel, each with its own wear). Corner work is priced as BEAD jobs and HUB swaps
@@ -31,7 +32,7 @@
 
 import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP, SEIZED_REPAIR_X, REPAIR_CAP, REPAIR_STEP, PATCH, OIL_CHANGE, BEAD, HUB, SELL_FRACTION, socketsFor, takes } from '../data/parts.js'
 import { TRACKS, TIRE_IDS, WHEEL_IDS } from './damage.js'
-import { shelfPrice, onSale } from './shop-stock.js'
+import { shelfPrice } from './shop-stock.js'
 import { ITEMS } from '../data/items.js'   // FEAT-232: a shelf meal's eatIn / eatH / hold
 import { swapCorners } from './recovery.js'
 import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
@@ -65,13 +66,21 @@ export function goalOf (m, id) {
     const p = PARTS[id]
     if (!['buyAndFit', 'exchange', 'fitFromInventory', 'swapPair'].includes(m) || !p || p.family === 'old') return null
     if (p.slot === 'tire') return 'tires'   // DEC-830: any tire that is not an Old one is a better tire, a stock one too
-    return p.family === 'oem' ? null : 'truck'
+    return p.family === 'oem' && id !== SWAP ? null : 'truck'
 }
-/** The cheapest shelf price now ($, before the day tier) that would tick goal `k`: the HUD list's "from $N". */
-export const goalFrom = (k, nowH) => Math.min(...onSale(nowH)
-    .filter(e => goalOf('buyToInventory', e.id) === k || goalOf('buyAndFit', e.id) === k).map(shelfPrice))
+/** The jalopy's engine swap, on every auto shop's shelf (data/parts.js): the V6 over the four-cylinder. */
+const SWAP = 'engineStock'
+/** The sockets cart line `l` changed the part on. */
+const touched = (l) => l.fits ?? (l.m === 'swapCorners' ? l.args.flatMap(w => [TIRE_IDS[w], WHEEL_IDS[w]]) : [])
 /** An inventory row as what it is, not where it is. */
 const rowKey = (r) => { if (!r) return null; const { index, key, ...rest } = r; return JSON.stringify(rest) }
+/** Two JSON readings of the same thing, their numbers within half a percent: the parked truck still wears by a hair between two presses. */
+const NUM = /-?\d+(\.\d+)?(e[+-]?\d+)?/gi
+const same = (a, b) => {
+    if (a == null || b == null) return a === b
+    const x = a.match(NUM) ?? [], y = b.match(NUM) ?? []
+    return a.replace(NUM, '#') === b.replace(NUM, '#') && x.every((n, i) => Math.abs(n - y[i]) <= 0.005 * Math.max(1, Math.abs(n)))
+}
 
 /**
  * The conditions a repair can bring a part of class `cls` at `cond` up to, lowest first: every
@@ -106,6 +115,7 @@ export class ServiceCenter {
      *   onMom(id, k) / useMom(id, k)   on mom (FEAT-184): part `id`'s k = 'part' or 'labour' is free, once; optional
      *   goal(k)                    FEAT-403 (DEC-805): a paid line ticked optional goal `k` (goalOf); optional
      *   locked(e)                  DEC-356: why shelf entry `e` is not for sale now (a short line), or null; optional
+     *   wanted(id)                 the tag of a part on the expedition crew's list, or null (main.js _wanted); optional
      *   mealNote(h)                what a meal of `h` hours eaten now would waste (a short line), or null; optional
      *   onChange()                 something changed; the screen re-renders
      */
@@ -118,6 +128,7 @@ export class ServiceCenter {
         this.cart = []       // the queued lines, oldest first
         this._snap = null    // the state before the first line (_capture), or null with the cart empty
         this._line = null    // the line being run
+        this.noRoom = []     // DEC-970: the inventory rows the cart leaves over the slot limit; checkout waits for none
         const lines = () => this._line ? [...this.cart, this._line] : this.cart
         const d = this._deps = deps
         this.spend = ($) => this._line ? (this._line.price += $, true) : d.spend($)
@@ -138,7 +149,17 @@ export class ServiceCenter {
     /** Everything a job can change that is not the wallet, the clock or the shelf: the truck and the inventory. */
     _capture () {
         const d = this.damage
-        return { parts: this.parts.snapshot(), toe: d.toeOffsetDeg.slice(), camber: d.camberOffsetDeg.slice(), inv: this.inventory.snapshot() }
+        return { parts: this.parts.snapshot(), toe: d.toeOffsetDeg.slice(), camber: d.camberOffsetDeg.slice(), inv: this.inventory.snapshot(), over: this._over() }
+    }
+
+    /** Slots in use past the limit (a rotted stack can split one slot over on its own, inventory.js tick). */
+    _over () { return Math.max(0, this.inventory.slotsUsed() - this.inventory.slotCap()) }
+
+    /** DEC-970: what the cart as it stands leaves without a slot: the newest rows past the limit, beyond any that were over it
+     *  before the cart. Kept, not computed on read: a roof rack fitted for a look (preview) would lend its slots. */
+    _fillRoom () {
+        const n = this.cart.length ? this._over() - this._snap.over : 0
+        this.noRoom = n > 0 ? this.inventory.list().slice(-n) : []
     }
 
     _restore (s) {
@@ -162,30 +183,91 @@ export class ServiceCenter {
     _resolve (l) {
         const args = l.args.slice(), inv = this.inventory.list(), used = new Set()
         for (const [k, p] of (READS[l.m]?.inv ?? []).entries()) {
-            const hit = [args[p], ...inv.map(r => r.index)].find(i => !used.has(i) && rowKey(inv[i]) === l.reads.inv[k])
+            const hit = [args[p], ...inv.map(r => r.index)].find(i => !used.has(i) && same(rowKey(inv[i]), l.reads.inv[k]))
             if (hit === undefined) return null
             used.add(hit); args[p] = hit
         }
         const now = this._reads(l.m, args)
-        return now.shelf.join() === l.reads.shelf.join() && now.track.join() === l.reads.track.join() ? args : null
+        return now.shelf.join() === l.reads.shelf.join() && same(now.track.join(), l.reads.track.join()) ? args : null
     }
 
     /** Run job `m` (a method below, with `args`) onto the cart under `label`: the truck and the inventory change now, its
-     *  price and hours wait for checkout. Money never refuses a line (checkout does). False, nothing queued, when the job
+     *  price and hours wait for checkout. Neither money nor room refuses a line (checkout does). False, nothing queued, when the job
      *  itself refuses. */
     queue (m, args, label) {
+        const ok = this._run(m, args, label)
+        if (ok) this._net()
+        return ok
+    }
+
+    /** FEAT-438 (DEC-996, owner: "intelligently remove the first swap if the player clicks to swap it back instead of stacking them"):
+     *  the newest line and the last one before it on the same socket become no line at all (swapped back) or the newest alone in the
+     *  older one's place (A to B to C), whenever the truck and the inventory end up the same that way: only labour that did
+     *  nothing goes. Neither does: both lines are real work and stay. A part bought and fitted stays bought, to carry. */
+    _net () {
+        const cart = this.cart, last = cart.at(-1), on = touched(last)
+        const i = cart.findLastIndex(l => l !== last && touched(l).some(k => on.includes(k)))
+        if (i < 0) return
+        const old = cart[i], snap = this._snap, stacked = this._capture(), want = this._state()
+        const before = cart.slice(0, i), rest = cart.slice(i + 1, -1)
+        if (old.m === 'buyAndFit') before.push({ ...old, m: 'buyToInventory', args: [old.args[0]], label: old.label.replace(/ · fit .*/, '') })
+        for (const lines of [[...before, ...rest], [...before, last, ...rest]]) if (!this._replay(snap, lines) && same(this._state(), want)) return
+        this._restore(stacked)
+        this.cart = cart; this._snap = snap
+        this._fillRoom()
+        this.onChange()
+    }
+
+    /** The truck and the inventory as one string: a row wherever it sits, an unworn part or an untouched spare spelled out. */
+    _state () {
+        const { parts, toe, camber } = this._capture()
+        const rows = this.inventory.list().map(r => rowKey({ wheelCond: 1, ...PARTS[r.id]?.mounted, ...JSON.parse(rowKey(r)), cond: r.cond ?? 1, wheelCond: r.wheelCond ?? 1 }))   // the first three keys lead, given or not: one order
+        return JSON.stringify([parts, toe, camber, rows.sort()])
+    }
+
+    _run (m, args, label) {
         this.unpreview()
         this._snap ??= this._capture()
         const r = READS[m] ?? {}, named = r.shelf ? this.stock()[args[r.shelf[0]]]?.id : r.inv ? this.inventory.list()[args[r.inv[0]]]?.id : null
-        const line = { m, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
+        // FEAT-400: the least worn tire already carried, when it beats the one being bought (the cart says so)
+        const spare = r.shelf ? this.betterTire(named, this.stock()[args[r.shelf[0]]]?.cond) : null
+        const line = { spare, m, id: named, args, label, price: 0, earn: 0, hours: 0, taken: [], mom: [], free: 0, eat: 0, events: [], reads: this._reads(m, args), goal: goalOf(m, named) }
+        const socks = PARTS[named] ? socketsFor(named) : [], was = socks.map(k => this.condNow(k))
         this._line = line
         let ok = false
         runLog.hold = line.events   // BUG-288: the job's fit/grant events log at checkout, and not at all if the line is removed
-        try { ok = this[m](...args) } finally { this._line = null; runLog.hold = null }
+        this.inventory.overfill = true   // DEC-970: what it buys or takes off is in the inventory at once, fit or not
+        try { ok = this[m](...args) } finally { this._line = null; runLog.hold = null; this.inventory.overfill = false }
+        // FEAT-400: a better kind of part in worse condition than the one it took off is no upgrade: no tick, no word from the
+        // shopkeeper (shopBeat reads `goal`), and the cart says so. A tire's tick is by kind alone (DEC-830).
+        line.worse = socks.some((k, i) => this.condNow(k) < was[i] - EPS)
+        if (line.worse && line.goal === 'truck') line.goal = null
         if (ok) this.cart.push(line)
         else if (!this.cart.length) this._snap = null
+        this._fillRoom()
         this.onChange()
         return ok
+    }
+
+    /** FEAT-400: the least worn tire in the inventory (loose or mounted, holding air) when it beats a tire `id` at `cond`, or null. */
+    betterTire (id, cond) {
+        const tire = (r) => PARTS[r.id]?.slot === 'tire'
+        if (!tire({ id })) return null
+        return this.inventory.list().filter(r => tire(r) && !r.flat && (r.cond ?? 1) > (cond ?? 1) + 0.005).sort((a, b) => (b.cond ?? 1) - (a.cond ?? 1))[0] ?? null
+    }
+
+    /** FEAT-400: where the part line `l` took off is now: its inventory row, or null (nothing came off, or it is sold already). */
+    offRow (l) {
+        const o = l.off
+        return o ? this.inventory.list().findLast(r => r.id === o.id && (r.cond ?? 1) === o.cond && !!r.flat === !!o.flat) ?? null : null
+    }
+
+    /** What is on `socket`, 0..1: its condition, and 0 for a flat tire (any tire that holds air is better). A shelf item fitted
+     *  for a look (preview) is not on the truck: its socket reads as it was before the look. */
+    condNow (socket) {
+        const was = this._preview, track = SLOTS[socket]?.tracks[0]
+        if ((was ?? this.damage).flat[TIRE_IDS.indexOf(socket)]) return 0
+        return was && track ? was.condition[track] : this.parts.condOf(socket)
     }
 
     /** The cart's subtotal: `price` net of what it sells, `hours` (the jobs one after another: they add), and the two sides. */
@@ -201,9 +283,10 @@ export class ServiceCenter {
      *  a look. The run must not be saved like that (main.js _saveBlock). */
     pending () { return this.cart.length > 0 || !!this._preview }
 
-    /** Pay for the cart once and run the clock once. False, nothing changed, when it is empty or the wallet falls short. */
+    /** Pay for the cart once and run the clock once. False, nothing changed, when it is empty, the wallet falls short, or what
+     *  it leaves the player holding does not fit (DEC-970). */
     checkout () {
-        if (!this.cart.length || this.short() > 0) return false
+        if (!this.cart.length || this.short() > 0 || this.noRoom.length) return false
         const d = this._deps, t = this.total()
         this.unpreview()
         for (const l of this.cart) {
@@ -217,6 +300,7 @@ export class ServiceCenter {
         for (const l of this.cart) if (l.eat > 0) d.eat?.(l.eat)   // after the table time, so the hold runs from the last bite
         for (const l of this.cart) for (const [type, data] of l.events) runLog.event(type, data)
         for (const l of this.cart) if (l.goal) d.goal?.(l.goal)   // FEAT-403 slice 12: the optional goals tick on paying
+        d.paid?.(this.cart, t.spend)   // FEAT-396: the shopkeeper's word
         runLog.on && runLog.event('purchase', { at: 'service', ...t, wallet: d.money(),
             lines: this.cart.map(l => ({ m: l.m, label: l.label, args: l.args, price: l.price, earn: l.earn, hours: l.hours, eat: l.eat, free: l.free, mom: l.mom.length })) })
         this.cart = []; this._snap = null
@@ -227,7 +311,7 @@ export class ServiceCenter {
     /** Empty the cart: the truck and the inventory exactly as they were before its first line. */
     discard () {
         if (this._snap) this._restore(this._snap)
-        this.cart = []; this._snap = null
+        this.cart = []; this._snap = null; this.noRoom = []
         this.onChange()
     }
 
@@ -236,14 +320,20 @@ export class ServiceCenter {
     remove (j) {
         const snap = this._snap, rest = this.cart.filter((_, k) => k !== j)
         if (!snap || rest.length === this.cart.length) return 0
+        return this._replay(snap, rest)
+    }
+
+    /** The cart anew: snapshot `snap`, then `lines` in order. Returns how many no longer apply (_resolve). */
+    _replay (snap, lines) {
         this._restore(snap)
         this.cart = []; this._snap = snap
         let dropped = 0
-        for (const l of rest) {
+        for (const l of lines) {
             const args = this._resolve(l)
-            if (!args || !this.queue(l.m, args, l.label)) dropped++
+            if (!args || !this._run(l.m, args, l.label)) dropped++
         }
         if (!this.cart.length) this._snap = null
+        this._fillRoom()
         this.onChange()
         return dropped
     }
@@ -479,7 +569,7 @@ export class ServiceCenter {
         return true
     }
 
-    /** Buy shelf slot `i` to carry. Full inventory → the swap prompt. */
+    /** Buy shelf slot `i` to carry. */
     buyToInventory (i) {
         const e = this.stock()[i]
         if (ITEMS[e?.id]?.eatIn) return false   // a dine-in meal is eaten at the counter (buyAndEat)
@@ -560,10 +650,10 @@ export class ServiceCenter {
     beadQuote () { return this._jobs(0, 1) }
 
     /** Split the mounted tire at inventory entry `index` into its tire and its wheel, each with its
-     *  wear (the tire keeps its puncture). Needs a free slot: one entry becomes two. */
+     *  wear (the tire keeps its puncture). One entry becomes two: checkout waits for the slot (DEC-970). */
     split (index) {
         const r = this.inventory.list()[index], m = PARTS[r?.id]?.mounted
-        if (!m || !this.inventory.fits(r.wheel ?? m.wheel)) return false
+        if (!m) return false
         const q = this.beadQuote()
         if (!this.spend(q.price)) return false
         this.inventory.take(index)
@@ -608,7 +698,9 @@ export class ServiceCenter {
         const q = this.fitLabour(r.id, TIRE_IDS[corner]), labour = this._mom(r.id, 'labour')
         if (!this.spend(q.price)) return false
         this._usedMom(r.id, 'labour', labour)
-        this.inventory.amend(index, this.parts.fitMounted(r, corner))
+        const off = this.parts.fitMounted(r, corner)
+        this.inventory.amend(index, off)
+        this._fitted([TIRE_IDS[corner], WHEEL_IDS[corner]], { ...off, id: r.id })
         this.advanceHours(q.hours)
         this.onChange()
         return true
@@ -629,13 +721,30 @@ export class ServiceCenter {
     }
 
     /** Fit `id` into `socket`: the part that comes off goes into the inventory with its wear and its
-     *  puncture (a full inventory → its swap prompt). Nothing is ever thrown away silently. */
+     *  puncture. Nothing is ever thrown away silently. */
     _swap (id, cond, socket, q) {
         const off = this.parts.fit(id, cond, socket)
         runLog.on && runLog.event('fit', { act: 'service', id, socket, cond, off: off.id, offCond: off.cond })   // FEAT-324: the part taken off, as it was
         this.advanceHours(q.hours)
         if (PARTS[off.id].massKg > 0) this.inventory.grant(off.id, 1, { cond: off.cond, flat: off.flat }, 'service:swap')
+        this._fitted([socket], PARTS[off.id].massKg > 0 ? off : null)
         this.onChange()
+    }
+
+    /** FEAT-400: the cart line remembers the sockets it fitted and the part it took off. */
+    _fitted (sockets, off) { if (this._line) Object.assign(this._line, { fits: sockets, off }) }
+
+    /** FEAT-400: the truck now against the truck before the cart, for the sockets it fitted: { sockets, was, now }, each side
+     *  { fitted, cond: socket → 0..1 }. Read it before checkout(). */
+    fitDiff () {
+        const sockets = [...new Set(this.cart.flatMap(l => l.fits ?? []))], s = this._snap?.parts
+        const side = (fitted, condition, flat) => ({ fitted, cond: Object.fromEntries(sockets.map(k => {
+            const t = SLOTS[k].tracks[0], w = TIRE_IDS.indexOf(k)
+            return [k, t ? (w >= 0 && flat[w] ? 0 : condition[t]) : null]
+        })) })
+        if (!s || !sockets.length) return null
+        const now = this.parts.snapshot()
+        return { sockets, was: side(s.fitted, s.condition, s.flat), now: side(now.fitted, now.condition, now.flat) }
     }
 
     /** The screen closed. The screen asks for checkout or discard before it lets the player go; a close it cannot ask

@@ -8,7 +8,8 @@
 //   • ONE GRANT PATH. Rewards (FEAT-67), shop purchases (FEAT-104) and finds all call grant().
 //   • FULL → SWAP PROMPT. A grant that doesn't fit waits as `pending` until the player drops
 //     something and takes it, or leaves it. A second grant arriving while one waits queues behind it
-//     (`pending.next`): it may be paid for, so it is never thrown away.
+//     (`pending.next`): it may be paid for, so it is never thrown away. Never at a shop's counter (DEC-970): a cart line's
+//     items go over the limit (`overfill`) and checkout waits until they fit.
 //   • QUICK SLOTS 1–4 are SHORTCUTS to owned items, not extra storage. An item whose effect is
 //     built auto-binds to the first free one; it unbinds when the last unit is gone.
 //   • BACKPACKS (items.md §2c; owner 2026-10-16). A pack takes ONE truck slot and holds its own
@@ -29,6 +30,7 @@
 // catalog, so the headless gate runs it in pure node.
 
 import { ITEMS, STACKING_KINDS, itemIdNow } from '../data/items.js'
+import { PARTS } from '../data/parts.js'
 import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
 
 export const QUICK_SLOTS = 4
@@ -86,6 +88,7 @@ export class InventorySystem {
         this._locked = deps.locked ?? (() => false)
         this._effects = deps.effects ?? {}
         this._notes = deps.notes ?? {}
+        this.overfill = false   // DEC-970: true while a shop cart runs a job (ServiceCenter.queue): a grant goes in past the limit
     }
 
     /** Begin a story run with the starting kit. Called from onRegionLive beside economySystem.start(). */
@@ -190,6 +193,14 @@ export class InventorySystem {
     }
     fits (id, n = 1) { return this.slotsUsed() + this._need(id, n) <= this.slotCap() }
 
+    /** FEAT-400: the part to put down so one `id` fits: the cheapest carried (its price x its condition), as a list row. Null when it fits
+     *  already, when one slot is not enough, or when no part is carried (the rest is dropped from the inventory screen). */
+    dropFor (id) {
+        if (this.fits(id) || this.slotsUsed() - 1 + this._need(id, 1) > this.slotCap()) return null
+        const worth = (r) => (PARTS[r.id]?.price ?? 0) * (r.cond ?? 1)
+        return this.list().filter(r => r.kind === 'part').sort((a, b) => worth(a) - worth(b))[0] ?? null
+    }
+
     /**
      * THE grant path. Returns 'taken', 'pending' (no room — the swap prompt), or null for an id the
      * catalog doesn't know. `extra` rides on each non-stacking entry — a used part's `cond`
@@ -199,8 +210,9 @@ export class InventorySystem {
      */
     grant (id, n = 1, extra = null, src = 'unspecified') {
         if (!ITEMS[id]) return null
-        runLog.on && runLog.event('item', { act: 'grant', id, n, src, fits: this.fits(id, n) })
-        if (!this.fits(id, n)) {
+        const fits = this.overfill || this.fits(id, n)
+        runLog.on && runLog.event('item', { act: 'grant', id, n, src, fits })
+        if (!fits) {
             const p = { id, n, extra, src }
             let last = runInventory.pending
             while (last?.next) last = last.next

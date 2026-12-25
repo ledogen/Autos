@@ -50,12 +50,12 @@ const DIAGNOSTIC_ASSETS = [
 ]
 
 function copyRuntimeAssets () {
-  let root = process.cwd()
+  let root = process.cwd(), out = 'dist'
   return {
     name: 'autos-copy-runtime-assets',
-    configResolved (cfg) { root = cfg.root },
+    configResolved (cfg) { root = cfg.root; out = cfg.build.outDir },   // the outDir asked for: `--outDir x` used to get the code in x and these files in dist
     closeBundle () {
-      const outDir = resolve(root, 'dist')
+      const outDir = resolve(root, out)
       const glbs = readdirSync(resolve(root, 'assets/models'))
         .filter((f) => f.endsWith('.glb'))
         .map((f) => `assets/models/${f}`)
@@ -63,11 +63,13 @@ function copyRuntimeAssets () {
       const thumbs = readdirSync(resolve(root, 'assets/items'))
         .filter((f) => f.endsWith('.png'))
         .map((f) => `assets/items/${f}`)
+      // DEC-832: the speakers' portraits, fetched by URL (src/portraits.js) — same rule.
+      const faces = readdirSync(resolve(root, 'assets/portraits')).map((f) => `assets/portraits/${f}`)
       // FEAT-120: the baked engine loops + manifest + muffler IR, fetched by URL from engine-audio.js.
       // FEAT-344: every recorded-take folder ships too; only assets/audio/src/ (raw takes, references, tools) never does.
       const audioDirs = readdirSync(resolve(root, 'assets/audio'), { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'src')
       const engineAudio = audioDirs.flatMap((d) => readdirSync(resolve(root, 'assets/audio', d.name)).map((f) => `assets/audio/${d.name}/${f}`))
-      for (const rel of [...RUNTIME_ASSETS, ...DIAGNOSTIC_ASSETS, ...glbs, ...thumbs, ...engineAudio]) {
+      for (const rel of [...RUNTIME_ASSETS, ...DIAGNOSTIC_ASSETS, ...glbs, ...thumbs, ...faces, ...engineAudio]) {
         const dest = resolve(outDir, rel)
         mkdirSync(dirname(dest), { recursive: true })
         copyFileSync(resolve(root, rel), dest)

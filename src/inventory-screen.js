@@ -58,6 +58,7 @@ const CSS = `
 .inv-slot.noimg .sl-name { display: flex; }
 .inv-slot .sl-n { position: absolute; right: 3px; bottom: 1px; font-size: 12px; color: var(--r-ink);
   pointer-events: none; }
+.inv-slot :is(.sl-n, .sl-spoil) { -webkit-text-stroke: 3px var(--r-paper); paint-order: stroke; }   /* a paper edge round the ink: legible on any picture */
 .inv-slot .keycap { position: absolute; left: -5px; top: -6px; margin: 0; font-size: 12px; }
 /* FEAT-310 (DEC-479): food shows the time until its soonest unit spoils, as text along the thumbnail's bottom edge, no bar */
 .inv-slot .sl-spoil { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: 12px; color: var(--r-ink);
@@ -253,13 +254,13 @@ export class InventoryScreen {
 
   open () {
     this.isOpen = true
-    this.onOpen()
     this.sel = null
     this.packSel = -1
     this.groundSel = null
     this.screen.classList.add('open')
     this.iconEl.classList.add('on')
     this.render()
+    this.onOpen()   // last: a hint it fires is placed clear of the card
   }
 
   close () {
@@ -329,7 +330,7 @@ export class InventoryScreen {
     this.eatPreview(eat && this.sel != null ? this.inventory.list()[this.sel]?.id : null)
     const s = e.target.closest('.inv-slot.full[data-slot]')
     const row = s && this.inventory.list()[+s.dataset.slot]
-    if (!row) { this.tip.style.display = 'none'; return }
+    if (!row || +s.dataset.slot === this.sel) { this.tip.style.display = 'none'; return }   // the chosen item's info is the strip under the grid
     if (this.tip.dataset.for !== s.dataset.slot) {
       this.tip.dataset.for = s.dataset.slot
       this.tip.innerHTML = `<div>${row.name}${row.equipped ? ' <span style="color:#c9a24a">equipped</span>' : ''}</div>`

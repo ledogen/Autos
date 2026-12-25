@@ -7,7 +7,7 @@
 //
 //   SLOTS       the sockets on the truck: each covers at most ONE damage track (owner, 2026-10-20 —
 //               a part is what the durability system tracks: one tire, or one axle's pair of springs,
-//               shocks, brakes or roll bar), with its swap labor in game hours (`hours`, [DEFAULT]).
+//               shocks, brakes or roll bar), with its swap labor in game hours (`hours`, a real shop's, DEC-950; a corner's is HUB + BEAD).
 //               `takes` names the part slot it accepts when that isn't its own key: the four tire
 //               corners all take a 'tire', so one race tire on one corner is the player's call. The
 //               wheel is its own part under the tire (owner, 2026-10-21: the damage model already
@@ -41,6 +41,9 @@
 //               `modelWith` { socket: stem } swaps it when that socket holds a part with a model too (DEC-340:
 //               the light bar mounts to the roof rack). src/parts.js modModels picks; src/vehicle-model.js setMods shows.
 //   desc        described, never scored: no digits (test/parts.mjs checks)
+//   feel        FEAT-400: one line shown after fitting it (src/service-screen.js fitNotes): what changed and when it is felt. Written from
+//               what the physics reads, not from desc; every part that can replace another kind has one (test/parts.mjs)
+//   manualOnly  its effect exists only with the manual gearbox; the shop says so before it is bought
 //
 // Durability per family is the SM-3 parts lever: damage.js setDurability() on the socket's track.
 // Bigger = takes longer to wear. [DEFAULT] — §3d's ordering, not its numbers.
@@ -49,14 +52,14 @@
 // (FEAT-333, DEC-521: src/parts.js cornerMassInertia); the size is live too (FEAT-330).
 
 export const SLOTS = {
-    tireFL:       { name: 'Front-left tire',   takes: 'tire', hours: 0.25, tracks: ['tireFL'] },
-    tireFR:       { name: 'Front-right tire',  takes: 'tire', hours: 0.25, tracks: ['tireFR'] },
-    tireRL:       { name: 'Rear-left tire',    takes: 'tire', hours: 0.25, tracks: ['tireRL'] },
-    tireRR:       { name: 'Rear-right tire',   takes: 'tire', hours: 0.25, tracks: ['tireRR'] },
-    wheelFL:      { name: 'Front-left wheel',  takes: 'wheel', hours: 0.5, tracks: ['wheelFL'] },
-    wheelFR:      { name: 'Front-right wheel', takes: 'wheel', hours: 0.5, tracks: ['wheelFR'] },
-    wheelRL:      { name: 'Rear-left wheel',   takes: 'wheel', hours: 0.5, tracks: ['wheelRL'] },
-    wheelRR:      { name: 'Rear-right wheel',  takes: 'wheel', hours: 0.5, tracks: ['wheelRR'] },
+    tireFL:       { name: 'Front-left tire',   takes: 'tire', tracks: ['tireFL'] },
+    tireFR:       { name: 'Front-right tire',  takes: 'tire', tracks: ['tireFR'] },
+    tireRL:       { name: 'Rear-left tire',    takes: 'tire', tracks: ['tireRL'] },
+    tireRR:       { name: 'Rear-right tire',   takes: 'tire', tracks: ['tireRR'] },
+    wheelFL:      { name: 'Front-left wheel',  takes: 'wheel', tracks: ['wheelFL'] },
+    wheelFR:      { name: 'Front-right wheel', takes: 'wheel', tracks: ['wheelFR'] },
+    wheelRL:      { name: 'Rear-left wheel',   takes: 'wheel', tracks: ['wheelRL'] },
+    wheelRR:      { name: 'Rear-right wheel',  takes: 'wheel', tracks: ['wheelRR'] },
     // FEAT-176: either axle takes the one 'springs' part (and the one 'dampers' part), as every corner takes a tire.
     springsFront: { name: 'Front springs',     takes: 'springs', hours: 1.5,  tracks: ['springFront'] },
     springsRear:  { name: 'Rear springs',      takes: 'springs', hours: 1.5,  tracks: ['springRear'] },
@@ -76,9 +79,9 @@ export const SLOTS = {
     radiator:     { name: 'Radiator',          hours: 1.5,  tracks: ['radiator'] },
     // `fitX`: the shop's fitting charge as a fraction of REPAIR_SETUP's minimum (src/service.js fitLabour; default 1).
     // The filter's is a third (owner, 2026-11-06 playtest: "the installation cost should be cut by a factor of three"), then a sixth (DEC-482: halved).
-    airFilter:    { name: 'Air filter',        hours: 0.25, tracks: ['airFilter'], fitX: 1 / 6 },
-    headlightL:   { name: 'Left headlight',    takes: 'headlight', hours: 0.5, tracks: ['headlightL'] },
-    headlightR:   { name: 'Right headlight',   takes: 'headlight', hours: 0.5, tracks: ['headlightR'] },
+    airFilter:    { name: 'Air filter',        hours: 1 / 12, tracks: ['airFilter'], fitX: 1 / 6 },
+    headlightL:   { name: 'Left headlight',    takes: 'headlight', hours: 0.25, tracks: ['headlightL'] },
+    headlightR:   { name: 'Right headlight',   takes: 'headlight', hours: 0.25, tracks: ['headlightR'] },
     // FEAT-204 bolt-ons (DEC-028: parts on the truck configuration, lost on death). `bolton`: the service screen's
     // Bolt-ons node lists them. No wear track of their own; the bull bar `guards` the front panel's (its part's
     // `armor` is that track's durability multiplier). There is no bed toolbox before the alpha (owner, 2026-11-17,
@@ -140,31 +143,35 @@ const HD_SPRINGS = { springs: { softKg: 800, hardKg: 1100 } }
 const HD_DAMPERS = { dampers: { softKg: 800, hardKg: 1100 } }
 
 export const PARTS = {
-    // ── Tires (§3g) — ONE tire each, any corner. Grip is against the stock tire; dirt grip waits on
-    //    FEAT-38. Masses are the tire alone (a 225/70R15 is ~12 kg); the all-terrain is the standard
+    // ── Tires (§3g) — ONE tire each, any corner. `grip` is against the stock tire on
+    //    pavement; `looseGrip` is the same number on gravel, dirt and off the road (§3g's dirt column, FEAT-423). Masses are the tire alone (a 225/70R15 is ~12 kg); the all-terrain is the standard
     //    one's × 1.2 (owner, 2026-10-21).
     //    Prices (owner, 2026-10-22): old $7, standard $15, sport $20, all-terrain $25. Sport grip +10% on pavement and wears ×1.25
-    //    (`durability` 0.8 overrides its family). Its −10% and the all-terrain's +15% ON DIRT wait on
-    //    FEAT-38: grip is one number per tire until the physics knows what each tire stands on.
+    //    (`durability` 0.8 overrides its family).
     //    The spare is its own part (owner, 2026-10-20): a full-size spare MOUNTED on a steel wheel, new
     //    at ~$25 (owner, 2026-10-21; a worn one, 50–80%, comes from the reward pools). It is carried,
     //    never fitted as itself: `mounted` names what goes on the corner (src/recovery.js fitSpare).
     // FEAT-165 (owner, 2026-11-05: "Old $8 · Standard $18"): Old 7 → 8, Standard 15 → 18 — the price of
     // always being on the shelf. FEAT-168 then took the standard tire back into rotation.
     // FEAT-325 (arc trial, owner 2026-11-23): Old $6, Standard $10, Sport $15, All-terrain $15.
-    tireOld:       { name: 'Old tire',             slot: 'tire', family: 'old', rarity: 'common', price: 5, massKg: 12, grip: 0.9,
-                     patch: {}, desc: 'Cracked and dry rotted rubber. Slippery and fragile.' },
-    tireStandard:  { name: 'Standard tire',        slot: 'tire', family: 'oem', rarity: 'common', price: 8, massKg: 12, grip: 1, stock: true,
-                     durability: 0.9, patch: {}, desc: 'The factory all-season. Fine everywhere, great nowhere.' },
-    spareTire:     { name: 'Mounted tire',         slot: 'tire', family: 'oem', rarity: 'common', price: 25, massKg: 21, grip: 1, mounted: { tire: 'tireStandard', wheel: 'wheelSteel' },
+    tireOld:       { name: 'Old tire',             slot: 'tire', family: 'old', rarity: 'common', price: 5, massKg: 12, grip: 0.9, looseGrip: 0.9,
+                     patch: {}, feel: 'Less grip than a standard tire everywhere, and rocks pop it sooner.',
+                     desc: 'Cracked and dry rotted rubber. Slippery and fragile.' },
+    tireStandard:  { name: 'Standard tire',        slot: 'tire', family: 'oem', rarity: 'common', price: 8, massKg: 12, grip: 1, looseGrip: 0.98, stock: true,
+                     durability: 0.9, patch: {}, feel: 'Standard grip on every surface.',
+                     desc: 'The factory all-season. Fine everywhere, great nowhere.' },
+    spareTire:     { name: 'Mounted tire',         slot: 'tire', family: 'oem', rarity: 'common', price: 25, massKg: 21, grip: 1, looseGrip: 0.98, mounted: { tire: 'tireStandard', wheel: 'wheelSteel' },
                      patch: {}, desc: 'A tire mounted on a wheel.' },
-    tireSport:     { name: 'Sport tire',           slot: 'tire', family: 'sport', rarity: 'uncommon', price: 15, massKg: 11.5, grip: 1.1, durability: 0.8,
-                     patch: {}, desc: 'Good grip on road. Worse off road.' },   // owner's words, 2026-11-05 (FEAT-167)
+    tireSport:     { name: 'Sport tire',           slot: 'tire', family: 'sport', rarity: 'uncommon', price: 15, massKg: 11.5, grip: 1.1, looseGrip: 0.9, durability: 0.8,
+                     patch: {}, feel: 'Holds harder on pavement, less on dirt and gravel. You feel it in corners and under the brakes.',
+                     desc: 'Good grip on road. Worse off road.' },   // owner's words, 2026-11-05 (FEAT-167)
     // FEAT-330 (DEC-506): taller — §3g's 31×10.5R15, 0.394 m against the stock P235/75R15's 0.368 [DEFAULT].
-    tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1, radius: 0.394,
-                     patch: {}, desc: 'Chunky tread. Hard to puncture, no worse on pavement. Heavy.' },
-    tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 15, massKg: 15, grip: 1,
+    tireOffroad:   { name: 'All-terrain tire',     slot: 'tire', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 14.4, grip: 1, looseGrip: 1.15, radius: 0.394,
+                     patch: {}, feel: 'Holds harder on dirt and gravel, the same on pavement. Rocks and hard landings pop it less.',
+                     desc: 'Chunky tread. Hard to puncture, no worse on pavement. Heavy.' },
+    tireLT:        { name: 'Load-range E tire',    slot: 'tire', family: 'hd', rarity: 'uncommon', price: 15, massKg: 15, grip: 1, looseGrip: 0.98,
                      patch: {}, load: LT_LOAD,
+                     feel: 'The grip of a standard tire. It wears slowest, and four of them carry more weight.',
                      desc: 'Stiff sidewalls built to carry a load. Outlasts every other tire.' },   // FEAT-401 (owner, 2026-12-14): same grip as stock, the all-terrain's price, a little heavier (15 kg, a load-range E 225/70R15), life 2 (the longest; AT 1.2, stock 0.9)
 
     // ── Wheels — ONE wheel each, any corner, under its tire (owner, 2026-10-21). A bent one runs out
@@ -182,9 +189,11 @@ export const PARTS = {
     // as two parts — so the stock truck, heavy-duty and sport all behave exactly as before. Price is the old pair's
     // (they matched); mass is their mean.
     springsOEM:    { name: 'Stock springs', slot: 'springs', family: 'oem', rarity: 'common', price: 7, massKg: 15, stock: true,
-                     patch: { suspensionStiffnessFront: 33000, suspensionStiffnessRear: 33000 }, desc: 'The factory springs.' },
+                     patch: { suspensionStiffnessFront: 33000, suspensionStiffnessRear: 33000 }, feel: 'Back to the factory ride.',
+                     desc: 'The factory springs.' },
     springsHD:     { name: 'Heavy-duty springs', slot: 'springs', family: 'hd', rarity: 'uncommon', price: 25, massKg: 19,
                      patch: { suspensionStiffnessFront: 46000, suspensionStiffnessRear: 52000 }, load: HD_SPRINGS,
+                     feel: 'Stiffer: the truck squats less under a load, and rides rougher empty.',
                      desc: 'Holds the truck up under a load. Rough ride when empty.' },
     // Sport tier (owner, 2026-10-22): stiffer than stock, softer than HD, stock height, stock load
     // rating; Sport family, so they wear faster. [DEFAULT] +35% rate, +40% damping (the page's middle
@@ -196,6 +205,7 @@ export const PARTS = {
     springsSport:  { name: 'Sport springs', slot: 'springs', family: 'sport', rarity: 'uncommon', price: 15, massKg: 15,
                      drop: { Front: 0.059, Rear: 0.054 },
                      patch: { suspensionStiffnessFront: 44550, suspensionStiffnessRear: 44550 },
+                     feel: 'Sits lower and leans less in corners. It hits its stops sooner on a big bump.',
                      desc: 'Sits lower, corners flat. Bottoms out on bumps and wears faster.' },
     // FEAT-331 (DEC-518, owner 2026-11-27: "the spring should be mildly softer … works best as a package with the lift
     // kit"). [DEFAULT] −15 % rate: ride 1.22 / 1.35 Hz front / rear unladen (stock 1.30 / 1.43, tire in series).
@@ -206,14 +216,18 @@ export const PARTS = {
     springsOffroad:{ name: 'Off-road springs', slot: 'springs', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 16,
                      freeLength: { Front: 0.02, Rear: 0.016 },
                      patch: { suspensionStiffnessFront: 28000, suspensionStiffnessRear: 28000 },
+                     feel: 'Softer: rough ground shakes you less, and corners lean more.',
                      desc: 'Soft on rough ground, but it leans. Fit off-road shocks too.' },
     dampersOEM:    { name: 'Stock shocks', slot: 'dampers', family: 'oem', rarity: 'common', price: 6, massKg: 6, stock: true,
-                     patch: { suspensionDampingFront: 3500, suspensionDampingRear: 4000 }, desc: 'Factory shocks, tuned for an empty bed.' },
+                     patch: { suspensionDampingFront: 3500, suspensionDampingRear: 4000 }, feel: 'Back to the factory shocks.',
+                     desc: 'Factory shocks, tuned for an empty bed.' },
     dampersHD:     { name: 'Heavy-duty shocks', slot: 'dampers', family: 'hd', rarity: 'uncommon', price: 25, massKg: 7,
                      patch: { suspensionDampingFront: 5000, suspensionDampingRear: 6000 }, load: HD_DAMPERS,
+                     feel: 'The truck stops bouncing sooner, loaded most of all. Sharp bumps come through harder.',
                      desc: 'Settles a loaded truck. Harsh when empty.' },
     dampersSport:  { name: 'Sport shocks', slot: 'dampers', family: 'sport', rarity: 'uncommon', price: 15, massKg: 6,
                      patch: { suspensionDampingFront: 4900, suspensionDampingRear: 5600 },
+                     feel: 'The truck settles sooner after a bump or a quick turn. Small bumps come through more.',
                      desc: 'Keeps the truck flat. The ride is busy and they wear out faster.' },
     // FEAT-331 (DEC-518: "the damper should have longer travel"). `droop` (m, per axle): extra extended length, all of it
     // droop — the bump stop is on the frame, so only the lift kit adds bump travel. [DEFAULT] +50 mm (total stroke 300 mm,
@@ -222,81 +236,100 @@ export const PARTS = {
     dampersOffroad:{ name: 'Off-road shocks', slot: 'dampers', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 7,
                      droop: { Front: 0.05, Rear: 0.05 },
                      patch: { suspensionDampingFront: 3500, suspensionDampingRear: 4000 },
+                     feel: 'The wheels reach further down into holes. On a flat road nothing changes.',
                      desc: 'Keeps the wheels down in holes. Works best with off-road springs.' },
     // ── Brakes, per axle (DESIGN.md: pad grades per axle set the bias): pads up front, drum shoes at
     //    the rear on this truck. [DEFAULT] torques; the whole ladder rose 10 % with the stock brakes
     //    for ABS (FEAT-135, 2026-10-21).
     brakesFrontStd:  { name: 'Standard front pads',  slot: 'brakesFront', icon: 'pads', family: 'oem', rarity: 'common', price: 5, massKg: 2, stock: true,
                      patch: { maxBrakeTorqueFront: 1430 },
+                     feel: 'Back to the factory front brakes.',
                      desc: 'Organic pads. Quiet, gentle, forgiving.' },
     brakesFrontSport:{ name: 'Sport front pads',     slot: 'brakesFront', icon: 'pads', family: 'sport', rarity: 'uncommon', price: 8, massKg: 2,
                      patch: { maxBrakeTorqueFront: 1705 },
+                     feel: 'More braking for the same pedal. A full stop is about as long: the tires set that.',
                      desc: 'More stopping power.' },   // owner's words, 2026-11-05 (FEAT-167: "brakes")
     brakesFrontRace: { name: 'Race front pads',      slot: 'brakesFront', icon: 'pads', family: 'sport', rarity: 'rare', price: 12, massKg: 2,
                      patch: { maxBrakeTorqueFront: 1980 },
+                     feel: 'Much more braking for the same pedal. A full stop is about as long: the tires set that.',
                      desc: 'Grabby and loud. Locks the fronts if you stab them.' },
     brakesRearStd:   { name: 'Standard rear shoes',  slot: 'brakesRear', icon: 'shoes', family: 'oem', rarity: 'common', price: 5, massKg: 3, stock: true,
                      patch: { maxBrakeTorqueRear: 495 },
+                     feel: 'Back to the factory rear brakes.',
                      desc: 'Factory drum shoes, set soft so the light rear never locks.' },
     brakesRearSport: { name: 'Sport rear shoes',     slot: 'brakesRear', icon: 'shoes', family: 'sport', rarity: 'uncommon', price: 8, massKg: 3,
                      patch: { maxBrakeTorqueRear: 660 },
+                     feel: 'More braking for the same pedal. Brake in a corner and the tail can step out.',
                      desc: 'More rear bite. The back steps out sooner under hard braking.' },
     brakesRearRace:  { name: 'Race rear shoes',      slot: 'brakesRear', icon: 'shoes', family: 'sport', rarity: 'rare', price: 12, massKg: 3,
                      patch: { maxBrakeTorqueRear: 825 },
+                     feel: 'Much more braking for the same pedal. Brake in a corner and the tail steps out easily.',
                      desc: 'Bites hard. Brake while turning and the tail comes round.' },
 
     // ── Anti-roll bars (§3b — the ratified sport pair; stock is the code's 4500 front, no rear bar).
     arbFrontStock: { name: 'Stock front anti-roll bar', slot: 'arbFront', family: 'oem', rarity: 'common', price: 10, massKg: 8, stock: true,
-                     patch: { arbStiffnessFront: 4500 }, desc: 'The factory front bar.' },
+                     patch: { arbStiffnessFront: 4500 }, feel: 'Back to the factory front bar.',
+                     desc: 'The factory front bar.' },
     arbFrontSport: { name: 'Sport front anti-roll bar', slot: 'arbFront', family: 'sport', rarity: 'uncommon', price: 10, massKg: 8,
-                     patch: { arbStiffnessFront: 9500 }, desc: 'A thicker front bar. Flat and sharp on pavement, and it pushes.' },
+                     patch: { arbStiffnessFront: 9500 }, feel: 'Leans less in corners. Pushed hard, the front runs wide first.',
+                     desc: 'A thicker front bar. Flat and sharp on pavement, and it pushes.' },
     // A jalopy sometimes rolls in with its front bar gone (owner, 2026-10-21).
     arbFrontNone:  { name: 'No front anti-roll bar', slot: 'arbFront', family: 'oem', rarity: 'common', price: 0, massKg: 0,
                      patch: { arbStiffnessFront: 0 }, desc: 'The front wheels move on their own. It leans, and it turns in.' },
     arbRearNone:   { name: 'No rear anti-roll bar', slot: 'arbRear', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      patch: { arbStiffnessRear: 0 }, desc: 'The rear wheels move free of each other.' },
     arbRearSport:  { name: 'Sport rear anti-roll bar', slot: 'arbRear', family: 'sport', rarity: 'uncommon', price: 8, massKg: 6,
-                     patch: { arbStiffnessRear: 6500 }, desc: 'Leans less, and the tail swings easier. Rougher over bumps.' },
+                     patch: { arbStiffnessRear: 6500 }, feel: 'Leans less in corners. Pushed hard, the tail lets go sooner.',
+                     desc: 'Leans less, and the tail swings easier. Rougher over bumps.' },
 
     // ── Rear axle ratio (FEAT-207, owner 2026-11-13: findable mods, "shorter ratios a little rarer"). The patch is
     //    the existing `finalDrive` param (drivetrain.js); the stock ratio is data/ranger.js's 3.73. Prices [DEFAULT].
     axle345:       { name: '3.45 final drive', slot: 'axle', icon: 'diff', family: 'oem', rarity: 'common', price: 12, massKg: 8,
-                     patch: { finalDrive: 3.45 }, desc: 'Tall gearing: lazier off the line, calmer at highway speed.' },
+                     patch: { finalDrive: 3.45 }, feel: 'The engine turns slower at every speed. Weaker off the line and on climbs.',
+                     desc: 'Tall gearing: lazier off the line, calmer at highway speed.' },
     axle355:       { name: '3.55 final drive', slot: 'axle', icon: 'diff', family: 'oem', rarity: 'common', price: 12, massKg: 8,
-                     patch: { finalDrive: 3.55 }, desc: 'A little taller than the factory gearing.' },
+                     patch: { finalDrive: 3.55 }, feel: 'The engine turns a little slower at every speed. A little weaker off the line.',
+                     desc: 'A little taller than the factory gearing.' },
     axle373:       { name: '3.73 final drive', slot: 'axle', icon: 'diff', family: 'oem', rarity: 'common', price: 10, massKg: 8, stock: true,
-                     patch: { finalDrive: 3.73 }, desc: 'The factory gearing.' },
+                     patch: { finalDrive: 3.73 }, feel: 'Back to the factory gearing.',
+                     desc: 'The factory gearing.' },
     axle410:       { name: '4.10 final drive', slot: 'axle', icon: 'diff', family: 'oem', rarity: 'uncommon', price: 20, massKg: 8,
-                     patch: { finalDrive: 4.10 }, desc: 'Short gearing: pulls harder, turns more rpm at speed.' },
+                     patch: { finalDrive: 4.10 }, feel: 'Pulls harder off the line and on climbs. The engine turns faster at every speed.',
+                     desc: 'Short gearing: pulls harder, turns more rpm at speed.' },
 
     // ── Rear differential (§3b — the canonical described-never-scored part).
     diffOpen:      { name: 'Open differential',    slot: 'diff', family: 'oem', rarity: 'common', price: 10, massKg: 30, stock: true,   // owner 11-04: "worth half as much" (20 → 10)
                      patch: { rearDiffMode: 'open' },
+                     feel: 'When one rear wheel spins, the other stops pulling.',
                      desc: 'Power goes to whichever rear wheel has the least grip.' },
     // FEAT-166 (owner 2026-11-04): the ladder is open → clutch-type LSD (temporary: its packs wear back to
     // an open diff, and a rebuild is a cash drain) → helical LSD (permanent). Price [DEFAULT].
     diffClutchLSD: { name: 'Clutch-type limited-slip differential', slot: 'diff', family: 'sport', rarity: 'uncommon', price: 25, massKg: 31,
                      durability: 1, rebuild: true, patch: { rearDiffMode: 'clutch' },
+                     feel: 'When one rear wheel spins, the other keeps pulling. It fades as its clutches wear.',
                      desc: 'Both rear wheels pull, until it wears out. A shop can rebuild it.' },
     diffLSD:       { name: 'Helical limited-slip differential', slot: 'diff', family: 'sport', rarity: 'rare', price: 40, massKg: 32,
                      patch: { rearDiffMode: 'lsd' },
+                     feel: 'When one rear wheel spins, the other keeps pulling, and it does not wear out.',
                      desc: 'Both rear wheels pull, for good. It pushes into corners.' },
     // The welded diff replaces the locker (owner, 2026-10-22): "its cheaper … I do want a silly locked
     // diff option to show up occasionally". Same physics as a locker. Price [DEFAULT], under its $35.
     diffWelded:    { name: 'Welded differential', slot: 'diff', family: 'offroad', rarity: 'uncommon', price: 15, massKg: 30,
                      patch: { rearDiffMode: 'locked' },
+                     feel: 'Both rear wheels always turn together. Good on loose ground, and tight turns fight you.',
                      desc: 'Locks both rear wheels together. Chirps and hops in tight turns.' },
 
     // ── Lift (§3g — the first Off-road part). Body offset: NEGATIVE raises the body. [DEFAULT] 5 cm.
     liftNone:      { name: 'No lift',              slot: 'lift', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
-                     patch: { suspensionBodyOffsetFront: 0.0, suspensionBodyOffsetRear: 0.035,
+                     patch: { suspensionBodyOffsetFront: 0.008, suspensionBodyOffsetRear: 0.049,
                               suspensionRestLengthFront: 0.20, suspensionRestLengthRear: 0.22,
                               suspensionTravelFront: 0.25, suspensionTravelRear: 0.25 },
                      desc: 'Factory ride height.' },
     liftKit:       { name: 'Lift kit',             slot: 'lift', family: 'offroad', rarity: 'uncommon', price: 30, massKg: 20,
-                     patch: { suspensionBodyOffsetFront: -0.05, suspensionBodyOffsetRear: -0.015,
+                     patch: { suspensionBodyOffsetFront: -0.042, suspensionBodyOffsetRear: -0.001,
                               suspensionRestLengthFront: 0.20, suspensionRestLengthRear: 0.22,
                               suspensionTravelFront: 0.30, suspensionTravelRear: 0.30 },
+                     feel: 'Sits higher, with more room over ruts. It leans more and rolls over sooner.',
                      desc: 'Clears ruts and rocks. Leans more, and rolls over sooner.' },
 
     // ── The engine bay (owner, 2026-10-22). Stock only for now: they patch nothing — the part IS its
@@ -310,15 +343,17 @@ export const PARTS = {
     // days of income") and every auto shop always carries it (data/shop-stock.js ALWAYS): "it's the tried and true boss prep
     // item". The I4 is detuned 10 % ("approved": 209 → 188 N·m); its torqueX is a debug slider (Story · Parts).
     engineStock:   { name: '3.0 L V6 engine',      slot: 'engine', family: 'oem', rarity: 'common', price: 60, massKg: 180, stock: true,
-                     engine: 'vulcan30', torqueX: 1, patch: {}, desc: 'The factory six, on a pallet. A long day to swap.' },
+                     engine: 'vulcan30', torqueX: 1, patch: {}, feel: 'More pull than the four-cylinder. It stops revving sooner.',
+                     desc: 'The factory six, on a pallet. A long day to swap.' },
     engineI4:      { name: '2.3 L four-cylinder engine', slot: 'engine', family: 'oem', rarity: 'common', price: 30, massKg: 150,
-                     engine: 'duratec23', torqueX: 0.9, patch: {}, desc: 'A tired four-cylinder. It runs.' },
+                     engine: 'duratec23', torqueX: 0.9, patch: {}, feel: 'Less pull than the six-cylinder. It revs higher.',
+                     desc: 'A tired four-cylinder. It runs.' },
     radiatorStock: { name: 'Stock radiator',       slot: 'radiator', family: 'oem', rarity: 'common', price: 22, massKg: 7, stock: true,
                      patch: {}, desc: 'Keeps the engine cool on long climbs and under heavy loads.' },
-    // items.md's ratified "Spare air filter" is this part: 15 min to fit at the roadside (`roadside`: src/recovery.js
-    // fitRoadside) or at the shop, carries its own condition. $10 → $7 (owner, 2026-11-06 playtest: "reduced by 30%"); $7 → $3.50 (DEC-482: "air filter cost should be halved").
+    // items.md's ratified "Spare air filter" is this part: `roadside` hours to fit by hand (15 min; src/recovery.js
+    // fitRoadside), 5 min at the shop (DEC-950), carries its own condition. $10 → $7 (owner, 2026-11-06 playtest: "reduced by 30%"); $7 → $3.50 (DEC-482: "air filter cost should be halved").
     airFilterStock:{ name: 'Air filter',           slot: 'airFilter', family: 'oem', rarity: 'common', price: 1.875, massKg: 0.5, stock: true,
-                     roadside: true, patch: {}, desc: 'Protects the engine. You can swap it in by hand, no shop needed.' },
+                     roadside: 0.25, patch: {}, desc: 'Protects the engine. You can swap it in by hand, no shop needed.' },
     headlightStock:{ name: 'Headlight',            slot: 'headlight', family: 'oem', rarity: 'common', price: 6, massKg: 1.5, stock: true,
                      patch: {}, desc: 'A sealed beam lamp, either side.' },
 
@@ -340,17 +375,20 @@ export const PARTS = {
     //    figure for both is an approximation of ~3 kg.
     roofRack:      { name: 'Roof rack',            slot: 'roofRack', family: 'offroad', rarity: 'uncommon', price: 40, massKg: 13,
                      slots: 4, model: 'mod-roof-rack', icon: 'lift', patch: {},
+                     feel: 'Four more slots in your inventory.',
                      desc: 'A steel basket clamped to the cab roof. More room for gear.' },
     bullBarNone:   { name: 'No bull bar',          slot: 'bullBar', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      patch: {}, desc: 'The factory bumper, on its own.' },
     bullBar:       { name: 'Bull bar',             slot: 'bullBar', family: 'offroad', rarity: 'uncommon', price: 35, massKg: 16,
                      armor: 1.5, model: 'mod-bull-bar', icon: 'lift', patch: {},
+                     feel: 'The front panel takes a third less damage in a hit.',
                      desc: 'The front end takes less damage in a crash.' },
     lightBarNone:  { name: 'No light bar',         slot: 'lightBar', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      patch: { headlightGain: 1, headlightReach: 1 }, desc: 'Just the headlights.' },
     lightBar:      { name: 'Light bar',            slot: 'lightBar', family: 'offroad', rarity: 'uncommon', price: 25, massKg: 10,
                      model: 'mod-light-bar-solo', modelWith: { roofRack: 'mod-light-bar-rack' }, icon: 'headlight',
                      patch: { headlightGain: 2, headlightReach: 1.47 },
+                     feel: 'The high beams are brighter and reach half again as far.',
                      desc: 'Lights the road farther ahead at night. Burns with the high beams.' },
 
     // ── FEAT-325 power mods (arc trial). `torque`: a GAIN curve over rpm, [[rpm, gain], …], read the way the engine's own
@@ -363,11 +401,13 @@ export const PARTS = {
     intakeStock:   { name: 'Stock intake',         slot: 'intake', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory air box.' },
     intakeMod:     { name: 'Intake',               slot: 'intake', family: 'sport', rarity: 'uncommon', price: 10, massKg: 3,
-                     icon: 'engine', torque: [[2000, 0], [4500, 0.04]], patch: {}, desc: 'A freer air box and pipe. A little more pull up high.' },
+                     icon: 'engine', torque: [[2000, 0], [4500, 0.04]], patch: {}, feel: 'A little more pull from the middle up, most near the top.',
+                     desc: 'A freer air box and pipe. A little more pull up high.' },
     exhaustStock:  { name: 'Stock exhaust',        slot: 'exhaust', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory pipes and muffler.' },
     exhaustMod:    { name: 'Exhaust',              slot: 'exhaust', family: 'sport', rarity: 'uncommon', price: 15, massKg: 12,
                      icon: 'engine', torque: [[0, 0.05]], patch: {}, ir: { pipeM: 2.6, boreMm: 57, open: 0.25, modeGain: 0.005, louderDb: 3.6, bassHz: 250, bassDb: 9 },
+                     feel: 'A little more pull at every rpm. It is deeper and louder.',
                      desc: 'Wider pipes and a freer muffler. More pull everywhere.' },
     // FEAT-189: the rest of the exhaust ladder, one exhaust at a time (stock → sport → open headers → race, owner 2026-11-08),
     // and the ECU socket's second rung. Gains, prices and rank gates are the owner's 11-08 figures; every corner rpm, the
@@ -387,30 +427,38 @@ export const PARTS = {
     // Rarity: 'epic' is not a tier until FEAT-192, so the race rungs read 'rare' [DEFAULT].
     exhaustHeaders:{ name: 'Open headers',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 15, massKg: 8,
                      icon: 'engine', torque: [[2500, 0], [3500, -0.03], [4750, 0.08]], patch: {}, ir: { pipeM: 0.9, boreMm: 51, open: 1, modeGain: 0.01, louderDb: 3.5, raspHz: 2500, raspGain: 1.2, drive: 3.5, driveNeg: 6, driveDb: 7.4 },
+                     feel: 'More pull near the top, a little less in the middle. The loudest of them.',
                      desc: 'Loud. More pull near the top, a little less in the middle.' },
     exhaustRace:   { name: 'Race exhaust',         slot: 'exhaust', family: 'sport', rarity: 'rare', price: 35, massKg: 10,
                      icon: 'engine', torque: [[1500, 0], [3000, 0.04], [4750, 0.12]], patch: {}, ir: { pipeM: 2.0, boreMm: 76, open: 0.6, modeGain: 0.008, louderDb: 3.5, drive: 2.5, driveDb: 4 },
+                     feel: 'More pull from the middle up, most near the top. Louder than the sport exhaust.',
                      desc: 'A lot more pull up high, and a little more in the middle.' },
     flywheelStock: { name: 'Stock flywheel',       slot: 'flywheel', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory flywheel.' },
     flywheelLight: { name: 'Light flywheel',       slot: 'flywheel', family: 'sport', rarity: 'uncommon', price: 10, massKg: 6,
-                     icon: 'engine', inertiaX: 0.75, patch: {}, desc: 'Less spinning mass. The engine revs up and down quicker.' },
+                     icon: 'engine', inertiaX: 0.75, manualOnly: true, patch: {}, feel: 'The engine revs up and drops faster. You feel it between gears.',
+                     desc: 'Less spinning mass. The engine revs up and down quicker.' },
     camsStock:     { name: 'Stock cams',           slot: 'cams', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory camshafts.' },
     camsMod:       { name: 'Cams',                 slot: 'cams', family: 'sport', rarity: 'uncommon', price: 15, massKg: 5,
-                     icon: 'engine', torque: [[2500, -0.03], [4000, 0.08]], redlineRpm: 250, patch: {}, desc: 'Longer valve timing. Pulls harder up high, softer down low.' },
+                     icon: 'engine', torque: [[2500, -0.03], [4000, 0.08]], redlineRpm: 250, patch: {}, feel: 'Pulls harder up high, a little less down low. It revs a little higher.',
+                     desc: 'Longer valve timing. Pulls harder up high, softer down low.' },
     chipStock:     { name: 'Stock tune',           slot: 'chip', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The factory engine computer.' },
     chipTune:      { name: 'Chip tune',            slot: 'chip', family: 'sport', rarity: 'uncommon', price: 10, massKg: 0.2,
-                     icon: 'engine', torque: [[0, 0.05]], redlineRpm: 350, patch: {}, desc: 'A reflashed engine computer. A little more pull everywhere.' },
+                     icon: 'engine', torque: [[0, 0.05]], redlineRpm: 350, patch: {}, feel: 'A little more pull at every rpm, and it revs a little higher.',
+                     desc: 'A reflashed engine computer. A little more pull everywhere.' },
     chipRace:      { name: 'Race ECU',             slot: 'chip', family: 'sport', rarity: 'rare', price: 35, massKg: 1,
-                     icon: 'engine', torque: [[0, 0.08]], redlineRpm: 750, patch: {}, desc: 'A race engine computer. More pull everywhere, and it revs higher.' },
+                     icon: 'engine', torque: [[0, 0.08]], redlineRpm: 750, patch: {}, feel: 'More pull at every rpm, and it revs higher.',
+                     desc: 'A race engine computer. More pull everywhere, and it revs higher.' },
     inductionNone: { name: 'No forced induction',  slot: 'induction', family: 'oem', rarity: 'common', price: 0, massKg: 0, stock: true,
                      icon: 'engine', patch: {}, desc: 'The engine breathes on its own.' },
     turbo:         { name: 'Turbo',                slot: 'induction', family: 'sport', rarity: 'legendary', price: 60, massKg: 15,
-                     icon: 'engine', torque: [[1500, 0], [3000, 0.30]], patch: {}, desc: 'Exhaust-driven boost. Much more pull from the middle up.' },
+                     icon: 'engine', torque: [[1500, 0], [3000, 0.30]], patch: {}, feel: 'Much more pull from the middle up.',
+                     desc: 'Exhaust-driven boost. Much more pull from the middle up.' },
     supercharger:  { name: 'Supercharger',         slot: 'induction', family: 'sport', rarity: 'legendary', price: 60, massKg: 20,
-                     icon: 'engine', torque: [[0, 0.2]], patch: {}, desc: 'Belt-driven boost. Much more pull everywhere.' },
+                     icon: 'engine', torque: [[0, 0.2]], patch: {}, feel: 'Much more pull at every rpm.',
+                     desc: 'Belt-driven boost. Much more pull everywhere.' },
 }
 
 /** The stock part for a socket. */
@@ -436,7 +484,7 @@ export const REPAIRS = {
     // the price of a new radiator. These are 0→100% rates, so × 0.8 is the cap's price.
     engine:       { price: 80,   hours: 4 },     // rebuilt
     radiator:     { price: 27.5, hours: 2 },     // welded
-    alignment:    { price: 15,   hours: 0.5 },   // ONE job, all four corners, flat (owner, 2026-11-05); hours per corner's gap
+    alignment:    { price: 15,   hours: 1 / 8 }, // ONE job, all four corners, flat (owner, 2026-11-05); hours per corner's gap: 30 min to an hour in all (DEC-950; was 0.5, up to 2.5 h)
     transmission: { price: 30,   hours: 3 },     // rebuilt
     // FEAT-166: new clutch packs for the clutch-type LSD — straight back to 100% (src/service.js
     // repairTargets), a cash drain by design (owner, 2026-11-04). [DEFAULT] $30 / 3 h from empty.
@@ -453,21 +501,22 @@ export const REPAIR_SETUP = { price: 2, hours: 0.5 }
 export const SEIZED_REPAIR_X = 3
 export const REPAIR_CAP = 0.8    // ratified by the owner 2026-10-24 (was [DEFAULT])
 export const REPAIR_STEP = 0.05
-/** The shop can still patch a flat: fixes the hole, not the wear — about a plug kit's price, and its
- *  half hour (owner, 2026-10-22). */
-export const PATCH = { price: 5, hours: 0.5 }
+/** The shop can still patch a flat: fixes the hole, not the wear — slightly cheaper than the
+ *  plug kit (DEC-971, owner 2026-12-24), 15 min (DEC-950; was 30). */
+export const PATCH = { price: 4.5, hours: 0.25 }   // 10 % under the kit's $5 (shop-stock.js ITEM_PRICE); was 5
 /** FEAT-202 (owner, 2026-11-13): the oil change — every auto shop, always; a flat job straight back to
- *  new oil, never a part on the shelf. owner $6 (FEAT-69, 2026-11-17) / 30 min. */
-export const OIL_CHANGE = { price: 3, hours: 0.5 }   // FEAT-373 (DEC-664, owner 2026-12-09: 25 % cheaper; the air filter's price is x 0.75 too, 2.5 to 1.875): was 4; arc trial (owner, 2026-11-24) had cut 6 to 4
+ *  new oil, never a part on the shelf. owner $6 (FEAT-69, 2026-11-17) / 15 min (DEC-950; was 30). */
+export const OIL_CHANGE = { price: 3, hours: 0.25 }   // FEAT-373 (DEC-664, owner 2026-12-09: 25 % cheaper; the air filter's price is x 0.75 too, 2.5 to 1.875): was 4; arc trial (owner, 2026-11-24) had cut 6 to 4
 
 /** Tire work at the shop is two jobs, and every corner action is a count of them (owner, 2026-10-23):
  *  a BEAD job mounts or unmounts a tire on a wheel; a HUB swap takes a mounted tire off a corner or
  *  puts one on. A loose tire or wheel onto a corner is 2 hub + 2 bead (the old pair off and on, the
  *  old part off its partner, the new one on); a mounted tire is 2 hub; split or combine is 1 bead.
  *  The roadside has no bead tools: only the spare's hub swap (src/recovery.js). [DEFAULT] numbers,
- *  owner-approved. */
-export const BEAD = { price: 0.5, hours: 0.25 }   // FEAT-373 (DEC-657, owner 2026-12-09: a tire install is $2 in service fees all told): was 1, so a loose tire onto a corner is 2 HUB + 2 BEAD = $2 (was $3); arc trial (owner, 2026-11-24: "a tire change is like $3 in labor") had cut 2 to 1
-export const HUB = { price: 0.5, hours: 1 / 6 }   // arc trial (owner, 2026-11-24: "swapping corners is like $1"): was 1
+ *  owner-approved. Times (DEC-950, owner 2026-12-24: "fitting a tire should be 15 minutes instead of 50"): a bead
+ *  job 5 min (was 15), a hub swap 2.5 min (was 10), so a loose tire is 15 min and a mounted one 5. */
+export const BEAD = { price: 0.5, hours: 1 / 12 }   // FEAT-373 (DEC-657, owner 2026-12-09: a tire install is $2 in service fees all told): was 1, so a loose tire onto a corner is 2 HUB + 2 BEAD = $2 (was $3); arc trial (owner, 2026-11-24: "a tire change is like $3 in labor") had cut 2 to 1
+export const HUB = { price: 0.5, hours: 1 / 24 }   // arc trial (owner, 2026-11-24: "swapping corners is like $1"): was 1
 
 /** A part sold back to the shop fetches half its price × its condition (owner, 2026-10-20). */
 export const SELL_FRACTION = 0.5

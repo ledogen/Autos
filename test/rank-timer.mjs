@@ -16,9 +16,11 @@
 //   5. rank-timer.js imports nothing (pure; headless by construction).
 //
 // Pure node: no THREE, no worldgen, no DOM.
-import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, deedPips, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
-import { gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
-import { bonusEarned } from '../src/economy.js'
+import { RANK_ORDER, RANK_TIMER_PARAMS, rankBarMode, deedPips, pipCells, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from '../src/rank-timer.js'
+import { computePar, gradeRun, RANK_THRESHOLDS_DEFAULT } from '../src/par.js'
+import { bonusEarned, EconomySystem, splitPayout, deedsFor, dockLines } from '../src/economy.js'
+import { MissionSystem } from '../src/mission.js'
+import { sitePar } from '../src/demolition.js'
 import { readFileSync } from 'node:fs'
 
 let fails = 0
@@ -146,17 +148,39 @@ const PAR = 180   // the measured day-1 average (economy.js)
       && ![{ ...poi, bundles: 8 }, { ...poi, cargoKg: 400 }, { ...poi, deeds: 'none' }, { ...poi, line: 'fuel' }, {}].some(deedPips))
   {
     // every place the tape can stand (the arrow mid-window, x 0 to 4.5 cells), at run-hud.js's cell and window
-    const W = 251, CELL = 79, full = { whole: 60, half: 74 }, left = (k, p) => p.right - (p.label ? full[k] : 13) + (p.tick ? 0 : 4)
-    const bad = []; let both = 0
-    for (let x = 0; x <= 4.5 * CELL; x += 0.5) {
-      const b = W / 2 - x + 3 * CELL, c = b + CELL, { whole, half } = pipLayout(b, c, W)
-      if (left('whole', whole) < 0 || half.right > W || left('half', half) < whole.right + 2 || (whole.tick && whole.right !== b) || (half.tick && half.right !== c)) bad.push(x)
-      if (whole.label && half.label) both++
+    const W = 251, CELL = 79, full = { whole: 60, half: 74 }, bad = []; let both = 0, words = 0
+    for (const cells of [{ whole: 3, half: 4 }, { whole: 4, half: 5 }, { whole: 0, half: 4 }, { whole: 0, half: 0 }]) for (let x = 0; x <= 4.5 * CELL; x += 0.5) {
+      const at = pipLayout(cells, W / 2 - x, CELL, W), say = (m) => bad.push(`${cells.whole}/${cells.half} x ${x} ${m}`)
+      for (const k in at) {
+        const p = at[k], line = W / 2 - x + cells[k] * CELL, seen = line >= 13 && line <= W - 2
+        if (!cells[k] ? p : seen !== !!p?.tick) say(`${k} drawn off its line`)
+        if (p?.tick && (p.right !== line || p.right - (p.label ? full[k] : 13) < 0)) say(`${k} cut`)
+        if (p && !p.tick) { words++; if (!p.text.startsWith(`${RANK_ORDER[cells[k] - 1]} or better: `) || line <= W - 2) say(`${k} words`) }
+      }
+      if (at.whole && at.half) { both++; if (at.half.right - full.half < at.whole.right || !at.whole.tick) say('overlap') }
     }
-    check('the deed pips: both whole inside the window at every tape position, never overlapping, a tick only on its own line', bad.length === 0 && both > 0, `x = ${bad.slice(0, 5)}`)
+    check('the deed pips: each drawn only on its own line while that line is in view, never cut or overlapping, cared for and smashed too', bad.length === 0 && both > 0 && words > 0, bad.slice(0, 5).join('; '))
+    const s = pipLayout({ whole: 3, half: 4 }, W / 2, CELL, W), c = pipLayout({ whole: 4, half: 5 }, W / 2 - 2.5 * CELL, CELL, W)
+    check('FEAT-400: at the start of S the strip says "B or better: 1 deed" and no half; cared for, 1 deed ends the C cell and 1/2 the D cell',
+      s.whole.text === 'B or better: 1 deed' && !s.half && c.whole.right === W / 2 + 1.5 * CELL && !c.half
+        && pipLayout({ whole: 4, half: 5 }, W / 2 - 4 * CELL, CELL, W).half.right === W / 2 + CELL, JSON.stringify([s, c]))
+  }
+  {
+    // DEC-848: the pips read the result card's own rule (economy.js deedsFor) at the load's condition now
+    const lines = dockLines('fragile', 2), at = (h, ls = lines) => { const c = pipCells(l => deedsFor(l, h, ls)); return `${c.whole}/${c.half}` }
+    check('DEC-848: a whole deed to the B line by the letter, to the C line cared for, none smashed; a half to the C line, in D too cared for, none destroyed',
+      at(1, null) === '3/4' && at(1) === '4/5' && at((lines[0] + lines.at(-1)) / 2) === '3/4' && at(lines.at(-1) - 0.01) === '0/4' && at(0) === '0/0', [at(1), at(0.01), at(0)].join())
+    check('DEC-848: the bar hands pipCells deedsFor, the job\'s dock lines and the live condition; a pip past its line is struck, one not on offer is off the bar',
+      /missionDockLines\(src\.job\), health = lines \? _cargoHealth\(src\.job\)/.test(block) && /pipCells\(l => deedsFor\(l, health, lines\)\)/.test(block)
+        && /_cargoHealth: \(j\) => _freight\?\.mission === j/.test(main) && /toggle\('none', !p\)/.test(block))
   }
   check('the driver takes its mode from rankBarMode; a tip-only bar carries no gate; demolition is hurried',
     /const mode = rankBarMode\(m\.mission\)/.test(block) && /gate: mode === 'tip' \? null/.test(block) && !/targets/.test(block))
+  // FEAT-400: the clock is on the card from the start of EVERY job on a clock: papers by rank, haul and freight by the tip alone.
+  const promise = hud.slice(hud.indexOf('function _promiseRows'), hud.indexOf('let _jpRoot'))
+  check('the clock row covers papers, haul, freight and courier, and goes when the bar shows',
+    /_clockRow\(p\.run, p\.run\.elapsed, 'rank'\)/.test(promise) && (promise.match(/_clockRow\(j, m\.rankElapsed\(\), 'pay'\)/g) ?? []).length === 2
+    && /_clockRow\(j, m\.rankElapsed\(\), 'rank'\)/.test(promise) && /if \(_rtShown \|\| !_rtLayout/.test(promise))
   check('the driver never calls formatTime (no m:ss on the bar)', !/formatTime\s*\(/.test(block))
   check('the driver never renders seconds as text (no toFixed/Math.round/`remaining` into textContent/innerHTML)',
     !/(textContent|innerHTML)\s*=\s*[^\n]*(toFixed|Math\.round|Math\.floor|remaining|elapsed|\bpar\b)/.test(block))
@@ -200,5 +224,45 @@ const PAR = 180   // the measured day-1 average (economy.js)
     /if \(hb\.beat\) playHeartbeat\(hb\.level\)/.test(hud) && !/boxShadow|rt-shard|letterBox/.test(hud))
 }
 
+// ── 8. DEC-827: a demolition job's rank clock starts at the first target down ─────────────────
+{
+  // 3 km of flat straight road in four pieces, one driven against its own arc; targets 1200 m to 100 m before the end.
+  const g = (s0, s1) => ({ s0, s1, gradeAt: () => 0, centerline: { length: 2000, curvatureAt: () => 0,
+    tangentAt: () => ({ x: Math.sign(s1 - s0), z: 0 }), pointAt: s => ({ x: s, z: 0 }) } })
+  const segments = [g(0, 1000), g(1000, 500), g(0, 500), g(0, 1000)]
+  const targets = [{ u: 699, g: 'b' }, { u: 1200, g: 'a' }, { u: 701, g: 'b' }, { u: 100, g: 'c' }], par = computePar(segments).time, rankPar = sitePar({ segments, targets })
+  // from rest to rest over each hop: 1200 -> 700 -> 100, the halt at the middle cluster priced as a paper stop is
+  check('DEC-827: the rank par is the oracle over the first cluster to the last alone, a halt at each, never the drive in',
+    near(rankPar, computePar([{ ...g(0, 500), stop: true }, g(500, 1100)]).time, 0.1) && rankPar > computePar([g(0, 1100)]).time + 5 && rankPar < par, `${rankPar} of ${par}`)
+  const job = () => {
+    const eco = new EconomySystem(); eco.start()
+    const ms = new MissionSystem({ getRoad: () => null, getCar: () => ({ x: 0, z: 0, heading: 0, speed: 0 }), teleport () {}, setMapOpen () {}, onChange () {},
+      onSettle: (r, m) => eco.settle(r, m) })
+    ms.mission = { fromPoi: 'p', offerId: 'o', par, rankPar, terms: { payTier: 1, thresholds: { ...T } }, payMult: 1, targets, siteDown: 0, end: { x: 0, z: 0 } }
+    ms.state = 'running'
+    return ms
+  }
+  const resumed = (from) => { const ms = job(); ms.resume({ id: 'o' }, ms.mission, JSON.parse(JSON.stringify(from.snapshot()))); ms.mission.siteDown = from.mission.siteDown; return ms }
+  const ms = job()
+  ms.update(500)   // a drive in slower than the whole job's par
+  const early = resumed(ms); early.update(5)
+  check('DEC-827: the clock stands at 0 until the first target falls, a resume before it included',
+    ms.rankElapsed() === 0 && ms.elapsed === 500 && early.rankElapsed() === 0 && early.elapsed === 505)
+  ms.mission.siteDown = 1; ms.update(0); ms.update(10)
+  const late = resumed(ms); late.update(0)
+  check('DEC-827: from there it runs, and a resume keeps it', ms.rankElapsed() === 10 && late.rankElapsed() === 10)
+  late.mission.cleared = true; late.update(0.7 * rankPar - 10)
+  const r = late.result, want = splitPayout(par, 0.7, 1, 1, 1, T)
+  check('DEC-827: the card grades on the bar\'s own two numbers; base and tip pool stay the whole route\'s',
+    r.letter === 'A' && near(r.elapsed, 0.7 * rankPar, 1e-6) && r.par === rankPar && r.base === want.base && r.tip === want.tip, JSON.stringify(r))
+  const slow = job(); slow.mission.siteDown = 1; slow.update(0); slow.mission.cleared = true; slow.update(3 * rankPar)
+  check('DEC-572: a finished D keeps its 25 % tip however slow the site', slow.result.letter === 'D' && near(slow.result.tip, splitPayout(par, 1.1, 1, 1, 1, T).tip) && slow.result.tip > 0, JSON.stringify(slow.result))
+}
+
+{ // PERF-61: the bar's parts come into view mid-drive, and the first blur or gradient on a round shape costs a GPU program compile right there
+  const css = readFileSync(new URL('../index.html', import.meta.url), 'utf8').split('\n').filter(l => /^\s*#rank-timer .*(\.rt-gate|\.rt-pip|#rt-)[^{]*\{/.test(l))
+  const bad = css.filter(l => /gradient\(|filter:|(box|text)-shadow:/.test(l))
+  check('the gate mark and the deed pips are flat fills (no shadow, no gradient, no filter)', css.length >= 5 && !bad.length, bad.join(' | ') || `only ${css.length} rules found`)
+}
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)
 process.exit(fails === 0 ? 0 : 1)

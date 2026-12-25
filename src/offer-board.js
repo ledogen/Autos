@@ -51,7 +51,8 @@ import {
 import { rngFor, routeRngFor, lineSource, lineDest } from './requisition.js'   // INFRA-19: shared with poi.js's camp choice
 import { rolledCount } from './demolition-count.js'   // FEAT-256: the count a demolition card names
 import { STOCK_WEIGHT } from '../data/stock-weights.js'   // the bonus reward pick shares the shelf's weights
-import { ECONOMY_PARAMS, basePay, payRange, formatMoney, rankTable, dockLines } from './economy.js'
+import { ECONOMY_PARAMS, basePay, payRange, splitPayout, formatMoney, rankTable, dockLines } from './economy.js'
+import { portraitUrl } from './portraits.js'   // FEAT-400: who shares a face opens differently
 import { DAY_PARAMS } from './day-params.js'
 import { formatDistance, formatMass } from './units.js'   // FEAT-332 (DEC-519)
 
@@ -68,15 +69,17 @@ const FIXED_NAMES = {
  * FEAT-148: the giver's line for an offer, or null (no line written yet — the panel then shows no quote).
  * The second line (keyed on the thing) comes GIVER_LINE_P of the time; the first comes GIVER_LINE_P of the
  * time too, and always when the second did not. From the offer's OWN stream, so a revisit says the same
- * thing and no spec draw moves. `name` fills a line's [name]; without one that line is out of the pick.
+ * thing and no spec draw moves. [nth, of]: the giver is the nth of the `of` people on the board who wear one face, and opens
+ * only on that share of the first lines: two givers never share a face AND an opener (FEAT-400). `name` fills a line's [name]; without one that line is out of the pick.
  */
-export function giverLine (offerId, thingId, impatient = false, name = null) {
+export function giverLine (offerId, thingId, impatient = false, name = null, [nth, of] = [0, 1]) {
     const r = rngFor(`line:${offerId}`)
     const pick = (a) => a[Math.floor(r() * a.length)]
     if (impatient && GIVER_LINES.impatient?.length) return pick(GIVER_LINES.impatient)   // QUAL-36: says "on the clock"
     const seconds = (GIVER_LINES.byThing[thingId] ?? []).filter(l => name || !l.includes('[name]'))
     const second = seconds.length && r() < GIVER_LINE_P ? pick(seconds) : null
-    const first = GIVER_LINES.first.length && (r() < GIVER_LINE_P || !second) ? pick(GIVER_LINES.first) : null
+    const own = GIVER_LINES.first.filter((_, i) => i % of === nth)
+    const first = own.length && (r() < GIVER_LINE_P || !second) ? pick(own) : null
     return [first, second?.replace('[name]', () => name)].filter(Boolean).join(' ') || null
 }
 
@@ -155,10 +158,12 @@ export function jobBadge (sp) {
 const fragileOf = (thing) => thing.family === 'fragile'
     ? { tier: thing.tier, tierName: thing.tierName, shockFloorG: thing.shockFloorG, onePctG: thing.onePctG, breakG: thing.breakG, sound: thing.sound } : null
 
-/** DEC-821 (owner's sketch): what moves the pay, under the range. */
-export const PAY_UP = '+ + speed', PAY_DOWN = '− − damage'
-/** FEAT-400: a demolition's own lines (DEC-403): the base is a share a target; the tip's one clock runs from accept to the last target. PLACEHOLDER words. */
-export const PAY_SITE = ['+ base per target', '+ + speed: one clock, drive and targets']
+/** DEC-848: under a fragile job's tier on the offer card, when the job offers a deed at all. [DEFAULT] */
+export const DEED_CARE = '+ care counts toward the deed'
+/** DEC-872 (amended 2026-12-24, owner: "the range already covers the speed tip"): the range stands alone; a fragile job's keeps this, right of it. */
+export const PAY_DOWN = '− damage'
+/** FEAT-400: a demolition's own line under its range (DEC-403): the base is a share a target; the tip's clock runs from the first target down to the last (DEC-827). PLACEHOLDER words. */
+export const PAY_SITE = '+ base per target, clock starts at first hit'
 
 /** "S only" / "A or better" — how a card states a rank gate. */
 export function gateText (gate) { return gate === 'S' ? 'S only' : `${gate} or better` }
@@ -195,6 +200,24 @@ export function itemCost (id, paid = Infinity) {
     return Math.min(paid, Math.round((rewardValue(id) ?? 0) * ITEM_COST_FRAC * 100) / 100)
 }
 
+/** FEAT-400: what THIS job's optional item takes off its pay, the one figure the offer card prints and the result card charges (main.js
+ *  stamps it on the mission): itemCost capped at what the job pays at the item's own gate, the least a drive that earned it is paid. */
+export function itemPrice (sp, par, payTier = 1, region = 1) {
+    const { gate, rewardId } = sp.bonus
+    if (!(par > 0)) return itemCost(rewardId)
+    if (sp.family === 'haul') return itemCost(rewardId, basePay(par, payTier, sp.payMult * rankTable('haul', region, sp.thingId)[gate]))
+    if (sp.family === 'freight') return itemCost(rewardId, basePay(par, payTier, sp.payMult))   // earned on delivery, however late
+    return itemCost(rewardId, splitPayout(par, rankTable('time', region)[gate], payTier, sp.payMult, sp.tipMult ?? 1).total)
+}
+
+/** FEAT-400: what earns the deed, for a result card that paid less than a whole one: the half and the whole, on the job's own axis. */
+export function deedRule (kind, deeds = null, region = 1) {
+    const [half, whole] = deeds === 'extraHalf' ? ['1', '1.5'] : ['1/2', '1']
+    if (kind === 'haul') { const t = rankTable('haul', region ?? 1, 'firewood'); return `${t.C} bundles earn ${half}, ${t.B} earn ${whole}` }
+    if (kind === 'freight') return `${formatMass(rankTable('freight', region ?? 1).B)} or more earns ${whole}`
+    return `a C earns ${half}, a B earns ${whole}${kind === 'fragile' ? '; care adds 1/2' : ''}`   // DEC-848
+}
+
 /**
  * GAME-FEEL REVIEW 2026-10-23 (R-09): THE GOOD-DEED LINE, for the two types that do not rank by letter: what a haul or a
  * freight job pays toward the camp (SM-INV-14: 1 at B or better, ½ at C) on its own axis. Freight's deed is set by the
@@ -208,7 +231,7 @@ export function deedLine (kind, region = 1, cargoId = 'firewood', massKg = 0) {
     if (kind === 'freight') {
         // R-18: every freight load earns at least 1/2 (its C line is 0 kg); the posted kg decides which.
         const t = rankTable('freight', region)
-        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 upon delivery — under ${formatMass(t.B)}`
+        return massKg >= t.B ? 'Deed: 1 upon delivery' : `Deed: 1/2 for this weight — ${formatMass(t.B)} or more earns 1`
     }
     return null
 }
@@ -236,19 +259,22 @@ export function formatGameDuration (h) {
     return `${Math.floor(hrs / 24)}d ${hrs % 24}h`
 }
 
+/** A load's weight as a card says it, or null for one that rounds to nothing (a set of keys): "0 lb" is no fact. */
+const loadText = (kg) => { const t = formatMass(kg); return /^0 /.test(t) ? null : t }
+
 /**
- * FEAT-113: an absolute game clock (DaySystem.clockH) as the deadline line reads it — "Day 3, 2 am".
+ * FEAT-113: an absolute game clock (DaySystem.clockH) as the deadline line reads it — "Day 3, 2:00 am".
  * A fixed time, never a countdown (SM-INV-3).
  */
 export function formatDue (h) {
-    const t = Math.round(h * 60)   // whole minutes FIRST, so 47.9999 h reads Day 3, 12 am
+    const t = Math.round(h * 60)   // whole minutes FIRST, so 47.9999 h reads Day 3, 12:00 am
     const day = Math.floor(t / 1440) + 1
     // BUG-136: a FLOORED modulo. The opening's evening is day 0, before the clock's zero (18:00 is −6 h), and `%`
     // keeps the sign: 22:00 on day 0 read "Day 0, -2 am".
     const mins = ((t % 1440) + 1440) % 1440
     const hr = Math.floor(mins / 60), m = mins % 60
     const h12 = hr % 12 || 12
-    return `Day ${day}, ${h12}${m ? ':' + String(m).padStart(2, '0') : ''} ${hr < 12 ? 'am' : 'pm'}`
+    return `Day ${day}, ${h12}:${String(m).padStart(2, '0')} ${hr < 12 ? 'am' : 'pm'}`
 }
 
 /**
@@ -975,6 +1001,13 @@ export class OfferBoard {
             for (const p of out.people) if (p.last) usedPeople.add(`${p.first} ${p.last}`)
             this._names.set(id, out)
         }
+        // FEAT-400: everybody on the board who wears the same face (portraits.js), a pure read of the names just rolled
+        const byFace = new Map()
+        for (const { people } of this._names.values()) for (const p of people) {
+            const face = portraitUrl(personLabel(p), p.sex)
+            byFace.set(face, [...(byFace.get(face) ?? []), personLabel(p)])
+        }
+        this._faceShare = new Map([...byFace.values()].flatMap(who => who.map((n, i) => [n, [i, who.length]])))   // giverLine's [nth, of]
     }
 
     _rollPoi (q, r) {
@@ -1043,11 +1076,12 @@ export class OfferBoard {
      * @param {object|null} [ctx.verdict] FEAT-112: loadVerdict() for this offer's load on the truck as
      *        configured NOW, or null (cab cargo). Computed by the caller — the board never sees the truck
      *        (SM-INV-12), it only words the verdict.
+     * @param {(id: string) => string|null} [ctx.wanted]  the tag of an item on the expedition crew's list, or null (main.js _wanted): the caller's, for the same reason
      * @returns {{family, rows: Array<{label:string,value:string,detail?:string,lead?:boolean}>, portrait: {sex,name}|null, flavor: string|null, sentence: Array<{t:string,b?:boolean}>,
      *            dist: string|null, facts: string[], times: string[], bonus: string|null,
      *            verdict: {level: 'warning'|'overload', text: string}|null}|null}
      */
-    card (offer, { nowH, payTier = 1, route = null, customers = null, verdict = null } = {}) {
+    card (offer, { nowH, payTier = 1, route = null, customers = null, verdict = null, wanted = null } = {}) {
         const sp = this.spec(offer)
         if (!sp) return null
         if (sp.line) return this._lineCard(offer, sp, route, verdict, nowH)
@@ -1066,10 +1100,10 @@ export class OfferBoard {
                 sentence.push({ t: ' needs ' }, { t: sp.phrase, b: true },
                               { t: ' hauled to ' }, { t: dest, b: true }, { t: '.' })
             } else if (sp.targets) {
-                // FEAT-65: "Earl needs his old drums crushed along the Miller place."
+                // FEAT-65: "Earl needs his old drums crushed along the road by the Miller place."
                 // FEAT-256: the count is in the sentence ("needs 10 old signs knocked down"), rolled from the offer's own stream.
                 sentence.push({ t: ' needs ' }, { t: sp.phrase.replace('{n}', route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)), b: true },
-                              { t: ' along ' }, { t: dest, b: true }, { t: '.' })
+                              { t: ' along the road by ' }, { t: dest, b: true }, { t: '.' })
             } else {
                 // A passenger is the poster themselves: "Earl needs a ride to Rust Belt Auto." A fetch
                 // names its pickup: "Earl needs a full jerry can fetched from Pump & Go."
@@ -1085,7 +1119,7 @@ export class OfferBoard {
                 sentence.push({ t: '.' })
             }
         }
-        const par = route?.par
+        const par = route?.par, timePar = route?.softPar ?? par   // DEC-883: pay reads par, the time limit its softened one
         const lines = sp.fragile ? dockLines(sp.fragile.tier, (route?.distance ?? 0) / 1000) : null   // DEC-823
         // R-03: the card quotes BOTH ends of the line — the guaranteed base and the most a fast drive
         // pays. Freight's tip is scaled (FREIGHT_TIP_MULT, stamped on the mission by main.js). FEAT-199: a
@@ -1094,37 +1128,43 @@ export class OfferBoard {
         const tipMult = (sp.load && !sp.fragile ? FREIGHT_TIP_MULT : 1) * (sp.tipMult ?? 1)   // FEAT-142 Big tipper
         const range = sp.pay ? { base: sp.pay.D, min: sp.pay.D, max: sp.pay.S } : par > 0 ? payRange(par, payTier, sp.payMult, tipMult, lines) : null   // FEAT-395: the tutorial's fixed pay
         const money = (v) => `$${formatMoney(v)}`
-        // R-20 (owner, 2026-10-24): the range and what moves it. DEC-821 (owner, 2026-12-22): "show the pay range, then say
-        // plus plus speed and a minus minus damage underneath the range" — `effects`, one line each. A haul reads as a trade: "Bundle costs $0.25 · sells for $0.50 – $1.00 by speed".
+        const span = (a, b) => `${money(a)} – ${money(b)}`   // DEC-872: every card writes the range this one way
+        // R-20 (owner, 2026-10-24): the range and what moves it, on its line (DEC-872) — `moves`; `effects` go under a row, one line
+        // each. A haul reads as a trade: "Bundle costs $0.25 · sells for $0.50 – $1.00".
         const payRow = !range ? null
-            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)} by speed`,
-                live: `${money(range.base)} – ${money(range.max)} a bundle` }   // the job block's one line (main.js _updateJobBlock)
-            : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}`, effects: PAY_SITE }
-            : { label: 'Pays', value: `${money(range.min)} – ${money(range.max)}`, effects: lines ? [PAY_UP, PAY_DOWN] : [PAY_UP] }
+            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${span(range.base, range.max)}`,
+                live: `${span(range.base, range.max)} a bundle` }   // the job block's one line (main.js _updateJobBlock)
+            : sp.targets ? { label: 'Pays', value: span(range.base, range.max), effects: [PAY_SITE] }
+            : { label: 'Pays', value: span(range.min, range.max), ...(lines && { moves: [PAY_DOWN] }) }
         // FEAT-359 (owner, 2026-12-03): the map card's body is four lines in one order — distance (set larger),
         // the facts (haul: bundles, cost, profit; the rest: what is carried and what it pays), the clocks, the deed.
         // `dist` / `facts` / `times` / `deed` are those lines; a haul's money is per bundle (the load is picked at the yard).
         const dist = route?.distance > 0 ? formatDistance(route.distance) : null
         const facts = []
-        const payRng = range && `${money(range.min)}-${money(range.max)}`
+        const minus = payRow?.moves ? ` ${payRow.moves.join(' ')}` : ''
+        const payRng = range && span(range.min, range.max) + minus   // DEC-872: on its own line, a line holds ~46 characters
         if (sp.stock) {
             const cost = stockPrice(par, payTier, sp.payMult)
-            facts.push([`${sp.stock} bundles`, `cost: ${money(cost)}`, range && `profit: ${money(range.base - cost)}-${money(range.max - cost)}`].filter(Boolean).join(' · '))
+            facts.push(`${sp.stock} bundles · cost: ${money(cost)}`)
+            if (range) facts.push(`profit: ${span(range.base - cost, range.max - cost)}`)
         } else {
             // FEAT-65: a demolition job carries nothing; the count rides the sentence (FEAT-256) and this line.
-            facts.push([sp.fragile?.tierName,
-                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : formatMass(sp.massKg),
-                payRng ? `pays: ${payRng}` : sp.family === 'papers' ? 'planning the route…' : null].filter(Boolean).join(' · '))
-            if (payRow?.effects) facts.push(sp.targets ? PAY_SITE[1] : payRow.effects.join(' · '))   // DEC-821: the same words under the map card's range (a line holds ~46 characters: a site's clock alone)
+            const load = [sp.fragile?.tierName,
+                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : loadText(sp.massKg)].filter(Boolean).join(' · ')
+            if (load) facts.push(load)
+            if (payRng) facts.push(`pays: ${payRng}`)
+            else if (sp.family === 'papers') facts.push('planning the route…')
+            if (sp.targets && range) facts.push(PAY_SITE.slice(2))
         }
         // The clocks ride their OWN line (BUG-162: a haul shows both). A never-expiring offer (Larry's) shows no
         // board timer (owner, 2026-10-07). R-10: the board clock is how long the offer stays POSTED; the other is the
         // delivery window once taken. FEAT-272 (DEC-412): the yard's line is shelf stock, always there; its clock is the restock.
-        // FEAT-359: the owner's words, "new stock" / "mission timer" (was "time limit", FEAT-113: from accept; none on a line).
+        // The offer card's own words (DEC-554, DEC-412), so one job reads the same on both cards. No time limit on a requisition line.
         const times = []
         const expiresInH = offer.expiresH - nowH
+        // FEAT-359: the map card's labels are the owner's words, "new stock" / "mission timer" (the giver's card says "New stock in" / "Time limit").
         if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock' : 'available for'}: ${formatGameDuration(expiresInH)}`)
-        if (!sp.line && par > 0) times.push(`mission timer: ${formatGameDuration(this.deadlineH(offer, par))}`)
+        if (!sp.line && par > 0) times.push(`mission timer: ${formatGameDuration(this.deadlineH(offer, timePar))}`)
         // FEAT-342 (DEC-554): the Roamer card's table, additive to the fields below (the map's hover card still reads those).
         // `lead` marks the type's own fact, set larger; `detail` is what its expand box shows. A fact the type lacks is no row.
         // DEC-822: only haul and freight state a deed line; a job ranked by letter has its rule on the bar and wears a chip for an exception.
@@ -1136,39 +1176,43 @@ export class OfferBoard {
                 detail: `${formatMass(HAUL_BUNDLE_KG)} a bundle; you choose how many at the yard and the picker shows the total` }
             : sp.targets ? { label: 'Targets', value: `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets`, lead: true,
                 detail: 'a share of the base is paid for each one down; the tip is time alone' }
-            : sp.fragile ? { label: 'Type', value: sp.fragile.tierName, lead: true,
-                detail: `each line its condition ends under docks the pay ${ECONOMY_PARAMS.dockPct}%: ${lines.map(x => Math.round(x * 100)).join(' / ')}% intact` }
+            : sp.fragile ? { label: 'Type', value: sp.fragile.tierName, lead: true, ...(sp.deeds !== 'none' && { effects: [DEED_CARE] }),
+                detail: `the pay drops ${ECONOMY_PARAMS.dockPct}% for each of these its condition ends below: ${lines.map(x => Math.round(x * 100)).join(' / ')}%` }
             : sp.load ? { label: 'Weight', value: formatMass(sp.massKg), lead: true,
                 detail: verdict && verdict.verdict !== 'fits' ? `${verdict.reasons[0].text}; it rides low and brakes long` : 'heavy loads ride low and brake long' }
             : null
-        const bonusText = sp.bonus && `${sp.bonus.name} (−${money(itemCost(sp.bonus.rewardId))}) — ${gateLine(sp.bonus.gate, sp.family, this._region, sp.thingId)}`
+        const itemOff = sp.bonus && money(itemPrice(sp, par, payTier, this._region))
+        const bonusGate = sp.bonus && gateLine(sp.bonus.gate, sp.family, this._region, sp.thingId).replace(/^if ([SABC]) /, '$1 rank ').replace(/^if /, '')
+        const bonusTag = sp.bonus && wanted?.(sp.bonus.rewardId)
+        // FEAT-435 (owner, 2026-12-24: "optional item, S rank only, Jerry can -$15"): what earns it, the item, its cost. A plain fact with
+        // nothing to open or press: taking it or the full pay is chosen on the result card.
+        const bonusText = sp.bonus && `${bonusGate[0].toUpperCase()}${bonusGate.slice(1)}: ${sp.bonus.name}, −${itemOff}`
         const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
-            !lead && sp.family !== 'papers' && { label: 'Load', value: formatMass(sp.massKg) },
+            !lead && sp.family !== 'papers' && loadText(sp.massKg) && { label: 'Load', value: loadText(sp.massKg) },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
-            !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, par)) },
-            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText,
-                detail: `earn it and you choose: take it and ${money(itemCost(sp.bonus.rewardId))} comes off this job's pay, or leave it and keep the full pay` }].filter(Boolean)
+            !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, timePar)) },
+            deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText, ...(bonusTag && { effects: [bonusTag] }) }].filter(Boolean)
         // FEAT-148: who receives it, by first name ("Deb, Nadia and Earl" on a multi-drop), for a line's [name].
         const names = (route?.stopIds ?? [route?.endPoiId]).map(id => this.people(id)[0]?.first)
         const receiver = names.every(Boolean) ? names.join(', ').replace(/, ([^,]*)$/, ' and $1') : null
         return {
             family: sp.family,
             badge: jobBadge(sp),
-            // The giver's portrait. PLACEHOLDER art today; `sex` is the field that will pick the
-            // portrait pool (ruled 2026-09-26: sex is rolled first so name and picture agree).
-            portrait: sp.person ? { sex: sp.person.sex, name: sp.person.first } : null,
+            // The giver's portrait (src/portraits.js): the full name picks the face, `sex` the pool
+            // (ruled 2026-09-26: sex is rolled first so name and picture agree).
+            portrait: sp.person ? { sex: sp.person.sex, name: personLabel(sp.person) } : null,
             // FEAT-148: the giver's line on the parked panel (data/offers.js GIVER_LINES), or null — no quote.
-            flavor: sp.tut ? null : giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient'), receiver),   // FEAT-395: mom's lines are her cards'
+            flavor: sp.tut ? null : giverLine(offer.id, sp.thingId, sp.traits?.includes('impatient'), receiver, this._faceShare.get(personLabel(sp.person))),   // FEAT-395: mom's lines are her cards'
             sentence,
             rows,
             dist,
             facts,
             times,
             // FEAT-199 (owner, 2026-11-11): the OPTIONAL item — earned at its gate, taken off the cash at the
-            // result card: "Optional item: Compressor (−$20) — if B or better". Larry's card never rolls one.
+            // result card: "Optional item: B rank or better: Compressor, −$20.00". Larry's card never rolls one.
             // The price is capped at what the job pays (itemCost), so the card
-            // prints a plain "(−$N)" (DEC-254, owner 2026-11-15: "at most" dropped).
-            bonus: bonusText && `Optional item: ${bonusText}`,
+            // prints a plain "−$N" (DEC-254, owner 2026-11-15: "at most" dropped).
+            bonus: bonusText && `Optional item: ${bonusText}`, bonusTag,
             // R-09: the deed line — what this job adds toward the camp, and the number behind it.
             // FEAT-142: Off the books earns no deed; The right thing to do adds ½ at C or better. DEC-822: a job ranked by
             // letter states only that exception (`deedChip`, null on a plain job).
@@ -1178,7 +1222,7 @@ export class OfferBoard {
             deedChip,
             // FEAT-142: bottom-left of the card, the trait's name and what it does to THIS offer, in the
             // card's own numbers (owner, 2026-11-01: "i cant tell if the modifiers are actually doing anything").
-            traits: sp.traits?.length ? sp.traits.map(id => this._traitLine(offer, sp, id, par, range, money)) : null,
+            traits: sp.traits?.length ? sp.traits.map(id => this._traitLine(offer, sp, id, timePar, range, money)) : null,
             // FEAT-112: a load that fits says nothing. Otherwise the worst reason, in words:
             // "Warning: this load exceeds the recommended weight limit", "Overload: too heavy".
             verdict: verdictLine(verdict),
@@ -1219,7 +1263,7 @@ export class OfferBoard {
         const terms = []
         if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)
-        if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles` : formatMass(sp.massKg))
+        if (!sp.targets && (sp.stock || loadText(sp.massKg))) terms.push(sp.stock ? `${sp.stock} bundles` : loadText(sp.massKg))
         if (sp.stock) {
             // The source's own haul offer is the stock on hand (owner, 2026-10-30): a player who wants the
             // line in one trip waits for it. offer.poiId is the source at the camp too (_at).
@@ -1235,7 +1279,7 @@ export class OfferBoard {
             // A template literal for "from": test/offer-board.mjs's import scan. FEAT-65: the demolition line
             // names its site, not a source — the camp gives it.
             sentence: [{ t: 'The expedition camp', b: true }, { t: ' needs ' }, { t: sp.phrase.replace('{n}', sp.targets ? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`) : ''), b: true },
-                       ...(sp.targets ? [{ t: ' along ' }, { t: route?.placeName ?? sp.placeName, b: true }]
+                       ...(sp.targets ? [{ t: ' along the road by ' }, { t: route?.placeName ?? sp.placeName, b: true }]
                            : [{ t: ` from ` }, { t: this.placeLabel(offer.poiId) ?? 'its source', b: true }]), { t: '.' }],
             dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['mission timer: none'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", or the letter.

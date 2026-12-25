@@ -17,7 +17,7 @@ const SLIP_FLOOR = 0.15   // damage.js tireSlipFloor — the no-wear floor
  * keyboard ramp is the caller's). Stops at `until(vs, t)` or `tMax`. `onStep(vs, P, dt)` runs after each step.
  */
 export async function drive ({ ta = false, tc = false, mu = 0.8, muScale = [1, 1, 1, 1], diff = 'open', slope = 0, grade = 0,
-  v0 = 0, steer0 = 0, input, until = () => false, tMax = 20, traction = true, extra = {}, onStep = null }) {
+  v0 = 0, steer0 = 0, surface, input, until = () => false, tMax = 20, traction = true, extra = {}, onStep = null }) {
   const P = { ...RANGER_PARAMS, throttleAssist: ta, tractionControl: tc, frictionCoeff: mu, rearDiffMode: diff, ...extra }
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]
   P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
@@ -30,7 +30,7 @@ export async function drive ({ ta = false, tc = false, mu = 0.8, muScale = [1, 1
   const queryContacts = (cx, cy, cz, r) => {
     const dist = (cy - groundFn(cx, cz)) * n.y
     const gd = r - dist
-    return gd > 0 ? [{ normal: n.clone(), depth: gd, contactPoint: new THREE.Vector3(cx - n.x * dist, cy - n.y * dist, cz - n.z * dist) }] : []
+    return gd > 0 ? [{ normal: n.clone(), depth: gd, contactPoint: new THREE.Vector3(cx - n.x * dist, cy - n.y * dist, cz - n.z * dist), surface }] : []
   }
   const w = v0 / P.wheelRadius
   // A rolling start sits in the gear a cruising box holds at v0: the highest one above the cruise downshift point.

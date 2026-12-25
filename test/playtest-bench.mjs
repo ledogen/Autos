@@ -182,7 +182,7 @@ const PAGE = String.raw`(async () => {
   const keep = reg ? (x, z) => Math.hypot(x - reg.x, z - reg.z) < reg.r - 150 : undefined
   const route = makeRoute([...road._network.values()], rng, window.__vs.position, { keep, deadEnd: 'jump', onDeck: deckOf(road, P.roadHalfWidth ?? 5) })   // junction pads crossed on an arc (BUG-323, DEC-678)
   const inBore = (x, z) => { const nr = road.queryNearest(x, z, 15); return !!nr && !!road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-  const ap = B.ap = createAutopilot({ car: P, route, inBore, keepRight: false, recover: false, vMax: ${VMAX} })
+  const ap = B.ap = createAutopilot({ car: P, route, inBore, surfaceAt: (x, z) => road.surfaceAt?.(x, z), keepRight: false, recover: false, vMax: ${VMAX} })
   const D = window.__damage, cond0 = D?.condition ? { ...D.condition } : null
   const kit0 = D ? Object.fromEntries(['flat', 'toeOffsetDeg', 'camberOffsetDeg'].map(f => [f, D[f] && [...D[f]]])) : {}
   ap.locate(window.__vs.position)

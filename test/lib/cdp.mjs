@@ -46,6 +46,9 @@ export function launchChrome (url, { port = 9222, headed = false, audio = false,
     `--user-data-dir=${userDir}`,
     `--use-angle=${ANGLE}`,
     `--window-size=${windowSize}`,
+    // A headless Chrome takes its device scale from whatever the OS calls the primary display at launch: on a scale-2 display a
+    // 1400x900 window is a 684 px page, cards wrap, and a layout step fails for no fault of the game (PC, 2026-12-24). Pin it.
+    ...(headed || extraArgs.some(a => a.startsWith('--force-device-scale-factor')) ? [] : ['--force-device-scale-factor=1']),
     ...extraArgs,
     url,
   ]
@@ -128,6 +131,8 @@ export async function connect ({ port = 9222, cmdTimeoutMs = 60000 } = {}) {
   const client = { ws, cmd, evalJS, on, close: () => ws.close() }
   await cmd('Page.enable')
   await cmd('Runtime.enable')
+  // CDP_THROTTLE=6 runs the page's main thread at a sixth of its speed: a stand-in for a slow machine (it does not slow the GPU process)
+  if (Number(process.env.CDP_THROTTLE) > 1) await cmd('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CDP_THROTTLE) })
   return client
 }
 
@@ -163,6 +168,29 @@ export async function startTracing (client, outPath, { categories = TRACE_CATEGO
       off()
       writeFileSync(outPath, JSON.stringify({ traceEvents: events }))
       return { outPath, eventCount: events.length }
+    },
+  }
+}
+
+// ── The last seconds before a stall (PERF-62) ─────────────────────────────────
+// Chrome keeps tracing into a ring (the oldest events fall out), so a stall that comes once in an hour is caught without knowing when:
+// save() after it has happened. 80 MB holds about 45 s at 60 fps and 20 s at 140 (measured: 400 MB held 240 s at 60). The GPU process is what this is for: the game's own timers cannot see it. gpu.angle carries the driver's
+// shader compiles, viz the frames handed to the screen, v8.gc the garbage collector.
+export const STALL_CATEGORIES = ['__metadata', 'toplevel', 'gpu', 'gpu.angle', 'viz', 'v8', 'devtools.timeline', 'blink.user_timing', ...['gpu.angle', 'gpu.service', 'gpu.dawn', 'skia.shaders', 'v8.gc', 'devtools.timeline.frame', 'display.framedisplayed', 'viz.gpu_composite_time'].map(c => 'disabled-by-default-' + c)]
+export async function traceRing (client, { bufferMB = 80 } = {}) {
+  const start = () => client.cmd('Tracing.start', { transferMode: 'ReturnAsStream', streamCompression: 'gzip', traceConfig: { recordMode: 'recordContinuously', traceBufferSizeInKb: bufferMB * 1024, includedCategories: STALL_CATEGORIES, excludedCategories: ['*'] } })
+  const r = await start(); if (r.error) throw new Error('tracing would not start: ' + r.error.message)
+  return {
+    /** Ends the ring, writes it (gzipped JSON, chrome://tracing and ui.perfetto.dev read it) and, unless `last`, starts the next. Resolves with its size in MB. */
+    async save (path, last = false) {
+      const done = new Promise((res, rej) => { const t = setTimeout(() => { off(); rej(new Error('the trace never ended (180 s)')) }, 180000), off = client.on('Tracing.tracingComplete', p => { off(); clearTimeout(t); res(p) }) })
+      const [{ stream }] = await Promise.all([done, client.cmd('Tracing.end', {}, { timeoutMs: 120000 })])
+      const parts = []
+      for (;;) { const { result: q } = await client.cmd('IO.read', { handle: stream, size: 1 << 20 }); parts.push(Buffer.from(q.data, q.base64Encoded ? 'base64' : 'utf8')); if (q.eof) break }
+      await client.cmd('IO.close', { handle: stream })
+      const all = Buffer.concat(parts); writeFileSync(path, all)
+      if (!last) await start()
+      return +(all.length / 1048576).toFixed(1)
     },
   }
 }

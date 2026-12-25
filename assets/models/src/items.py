@@ -125,6 +125,8 @@ MATS = {
     "Kraft":      ((0.46, 0.30, 0.14, 1), 0.95),
     "KraftDark":  ((0.20, 0.12, 0.05, 1), 0.95),
     "Apple":      ((0.60, 0.04, 0.03, 1), 0.4),
+    "AppleRed":   ((0.72, 0.022, 0.018, 1), 0.7),  # ASSET-115: the whole apple's skin
+    "AppleBlush": ((0.60, 0.53, 0.09, 1), 0.7),    # ... and its unripened shoulder
     "Stem":       ((0.10, 0.06, 0.02, 1), 0.8),
     "Baguette":   ((0.62, 0.36, 0.11, 1), 0.85),
     "Carrot":     ((0.85, 0.28, 0.02, 1), 0.7),
@@ -2389,6 +2391,49 @@ def apple(b, x, y, r=0.038):
     b.M = Matrix.Identity(4)
 
 
+def build_apple():
+    """ASSET-115 (owner, 2026-12-24: "Let's get an actual apple model going. It still looks like a potato."):
+    widest above the middle, high shoulders rolling into a deep stem well, narrowing to five feet round a
+    small blossom well; a red skin with one pale yellow-green shoulder in whole facets (one patch: scattered
+    odd facets are the potato's mottling); a bent stem and one leaf folded on its midrib."""
+    b = Builder()
+    N = 20   # sides: four to a lobe, so every foot is the same shape
+    # (radius, height, lobe depth, blush half-width in corners; -1 none), blossom well -> widest -> stem well
+    P = [(0.0060, 0.0085, 0.00, -1), (0.0130, 0.0025, 0.10, -1), (0.0200, 0.0000, 0.15, -1), (0.0265, 0.0050, 0.12, -1),
+         (0.0325, 0.0160, 0.080, -1), (0.0375, 0.0300, 0.045, 0), (0.0402, 0.0440, 0.025, 1), (0.0392, 0.0560, 0.025, 2),
+         (0.0335, 0.0655, 0.035, 3), (0.0250, 0.0700, 0.045, 3), (0.0160, 0.0685, 0.030, N), (0.0085, 0.0620, 0.00, N), (0.0030, 0.0540, 0.00, N)]
+    def pt(i, k):
+        r, z, lobe, _ = P[i]; c = math.cos(5 * 2 * math.pi * k / N)   # +1 on a lobe, -1 in the furrow between two
+        return (r * (1 + lobe * c) * math.cos(2 * math.pi * k / N), r * (1 + lobe * c) * math.sin(2 * math.pi * k / N),
+                z + (0.0022 * (1 - c) / 2 if i in (1, 2, 3) else 0.0) + (0.0016 * c if i in (8, 9) else 0.0))
+    kb = 14   # the corner column the blush runs down: front-left of the eye
+    pale = lambda i, k: abs((k - kb + N // 2) % N - N // 2) <= P[i][3]
+    for i in range(len(P) - 1):
+        for k in range(N):
+            q = [(i, k), (i, (k + 1) % N), (i + 1, (k + 1) % N), (i + 1, k)]; red = [c for c in q if not pale(*c)]
+            if len(red) == 1:   # the patch's edge cuts this facet corner to corner, so it tapers instead of stepping
+                o = q.index(red[0]); q = q[o:] + q[:o]
+                b.face([pt(*q[3]), pt(*q[0]), pt(*q[1])], "AppleRed"); b.face([pt(*c) for c in q[1:]], "AppleBlush")
+            else:
+                b.face([pt(*c) for c in q], "AppleRed" if red else "AppleBlush")
+    b.face([pt(0, k) for k in reversed(range(N))], "Stem")            # the dried blossom
+    b.face([pt(len(P) - 1, k) for k in range(N)], "Stem")             # the floor of the stem well
+    stem = [Vector(p) for p in ((0, 0, 0.0530), (0.0005, 0, 0.0680), (0.0030, 0, 0.0800), (0.0075, 0, 0.0900))]
+    b.tube(stem, 0.0021, 6, "Stem", rs=[0.0019, 0.0018, 0.0021, 0.0032])
+    # The leaf, off the stem above the shoulders: out to screen-right, folded up from the midrib, drooping at the tip.
+    root = stem[1].lerp(stem[2], 0.75); out = Vector((0.90, 0.44, 0)).normalized(); side = Vector((-out.y, out.x, 0))
+    L = 0.044; stations = ((0.0, 0.0010), (0.16, 0.0055), (0.38, 0.0112), (0.62, 0.0108), (0.84, 0.0058), (1.0, 0.0004))
+    def rib(t):
+        return root + out * L * t + Vector((0, 0, 0.016 * t - 0.020 * t * t))
+    for (t0, w0), (t1, w1) in zip(stations, stations[1:]):
+        for s in (-1, 1):
+            e = lambda t, w: rib(t) + side * s * w + Vector((0, 0, 0.45 * w))
+            low = lambda t: rib(t) - Vector((0, 0, 0.0014 * (1 - t)))   # the underside: thick at the rib, sharing the rim
+            top, under = [rib(t0), rib(t1), e(t1, w1), e(t0, w0)], [low(t0), low(t1), e(t1, w1), e(t0, w0)]
+            b.face(top if s > 0 else top[::-1], "Lettuce"); b.face(under[::-1] if s > 0 else under, "Lettuce")
+    return b.finish("apple")
+
+
 def paper_bag(b, W, D, H, seed, top_open=True):
     """A kraft paper bag: side gussets creased in, the walls crinkled a little. Open: walls with a
     dark inside, the top edge cut in a zigzag. Returns the top height."""
@@ -2978,7 +3023,7 @@ BUILDERS = {
     "spicyChips": build_spicyChips, "candyBar": build_candyBar, "gummyWorms": build_gummyWorms, "energyDrink": build_energyDrink, "ice": build_ice,
     "cooler": build_cooler, "iceKing": build_iceKing, "quickJack": build_quickJack, "hiLiftJack": build_hiLiftJack, "shovel": build_shovel,
     "longHandledShovel": build_longHandledShovel, "gpsUnit": build_gpsUnit, "furniturePad": build_furniturePad, "heavyDutyPad": build_heavyDutyPad,
-    "rubberBedMat": build_rubberBedMat, "rottenFood": build_rottenFood,
+    "rubberBedMat": build_rubberBedMat, "rottenFood": build_rottenFood, "apple": build_apple,
     # FEAT-66 camp gear whose world model already ships: the thumbnail is that .glb (from_glb).
     "tent": lambda: from_glb("tent"), "awning": lambda: from_glb("awning"),
     "shadeTarp": lambda: from_glb("shade-tarp"), "cookingKit": lambda: from_glb("cooking-kit"),
@@ -3119,7 +3164,7 @@ def export_glb(item_id):
 WORLD.update({k: ("item-" + "".join("-" + c.lower() if c.isupper() else c for c in k), Matrix.Identity(4)) for k in (
     "coffee", "chiliDog", "emergencyGas", "tirePlugKit", "rubberBedMat", "compressor", "energyDrink", "stopLeak",
     "zipTies", "ductTape", "jerryCan", "quickJack", "pack", "springs", "dampers", "pads", "shoes", "arb", "diff",
-    "lift", "engine", "headlight", "packedLunch", "daypack", "duffel", "rucksack", "rottenFood")})
+    "lift", "engine", "headlight", "packedLunch", "daypack", "duffel", "rucksack", "rottenFood", "apple")})
 WORLD.update({
     "tire":       ("item-tire",        Matrix.Rotation(math.pi / 2, 4, "Y")),                                   # axis X → Z: lying flat
     "wheel":      ("item-wheel",       Matrix.Rotation(math.pi / 2, 4, "Y") @ Matrix.Rotation(math.radians(25), 4, "Z")),   # un-yawed, then flat

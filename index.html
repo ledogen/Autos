@@ -53,7 +53,7 @@
     /* FEAT-248: UI size. ONE lever: CSS `zoom` (scales an element's lengths, text and children by one factor) on every
        top-level 2D element, never on the WebGL canvas (the first <canvas>, a direct child of body). Small = 1 = today.
        Big is for a TV; the factor is the one number below (see FEAT-248). */
-    html { --ui-zoom: 1; }   /* FEAT-355 (DEC-622): main.js sets it from the UI size percent (100 % = 1, 140 % = DEC-464's 1.4); `data-ui-scale=big` = 130 % and up */
+    html { --ui-zoom: 1; --win-w: calc(100vw / var(--ui-zoom)); }   /* --win-w: the window's width in a zoomed element's own px (a vw is zoomed with it, so 100vw is 1.6 windows wide at 160 %) */   /* FEAT-355 (DEC-622): main.js sets it from the UI size percent (100 % = 1, 140 % = DEC-464's 1.4); `data-ui-scale=big` = 130 % and up */
     body > :not(canvas:first-child) { zoom: var(--ui-zoom); }
     /* FEAT-327 (owner, 2026-11-23, big scale: "significantly reduce the cluster size", "the mission overlay, timer, details are in the way ...
        the rank display in particular ... shrink it a little"; the HUD and text are otherwise good). A rule on the element itself REPLACES
@@ -237,6 +237,12 @@
     }
     #boot-loading .sl-sub { font-size: 14px; color: var(--text-dim); }
 
+    /* FEAT-432 (DEC-980): the fps counter, a 14 px paper tag in the margin every HUD block leaves at the screen's edge, so it covers
+       nothing; over every screen. Paper because no one ink reads over both snow and night. */
+    #fps-counter { position: fixed; top: 0; right: 14px; z-index: 221; padding: 0 6px; background: var(--hud-bg); color: var(--text);
+      font: 12px/14px var(--font); white-space: pre; pointer-events: none; zoom: var(--dock-zoom, var(--ui-zoom)); }   /* the dock's own zoom: its margin is the one this fits */
+    #fps-counter:empty { display: none; }
+
     /* FEAT-41 main menu. Not opaque — the whole point is the stage behind it (src/stage.js): the
        truck drop IS the background. A left-anchored paper wash (FEAT-365: was a dark scrim) keeps the
        ink type legible over the daylit land while leaving the front-left corner of the truck, which is
@@ -361,14 +367,20 @@
     #pause-menu.settings { top: 12%; transform: translateX(-50%); max-height: 86%; overflow-y: auto; }
     #main-menu.settings::before, #main-menu.setup::before { content: ''; flex: 0 0 10%; }
     #main-menu.settings, #main-menu.setup { justify-content: flex-start; }
+    /* A short window: the first focused row scrolled "new game" off the top. The same in every mode, so the mode row still never moves (BUG-296). */
+    @media (max-height: 700px) { #main-menu.setup::before { flex-basis: 0; } #main-menu.setup #mm-setup-panel .mm-title { margin-bottom: 6px; } }
     #pause-menu.settings > :not(#mm-settings-panel) { display: none; }
     #pause-menu.settings #mm-settings-panel { display: flex; align-items: stretch; gap: 8px; }
     #mm-bindings-panel { display: none; flex-direction: column; gap: 2px; align-items: flex-start; }
     #mm-settings-panel.bindings > :not(#mm-bindings-panel) { display: none; }
     #mm-settings-panel.bindings > #mm-bindings-panel { display: flex; }
     #pause-menu #mm-bindings-panel { align-items: stretch; gap: 8px; }
-    #pause-menu #mm-settings-panel .mm-title { font-size: 14px; letter-spacing: 2px; text-transform: uppercase;   /* the pause card's olive band (FEAT-365) */
-      margin: -28px -40px 6px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white); font-weight: 800; }
+    #pause-menu :is(#mm-settings-panel .mm-title, #mm-bindings-panel > .mm-group:first-child) { font-size: 14px; letter-spacing: 2px; text-transform: uppercase;   /* the pause card's olive band (FEAT-365) */
+      margin: -28px -40px 6px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white); font-weight: 800; position: sticky; top: -28px; z-index: 1; }   /* -28 px: the box's padding, so it holds at the very top */
+    /* The scroll bar starts under the band, and the band's colour fills the corner beside it: one band, edge to edge. 42 px = the band's height. */
+    #pause-menu.settings { scroll-padding-top: 42px; }
+    #pause-menu.settings::-webkit-scrollbar { background: linear-gradient(var(--r-olive) 42px, transparent 42px); }
+    #pause-menu.settings::-webkit-scrollbar-track { margin-top: 42px; }
     /* FEAT-41 run setup: World / Truck / Assists, then start. Same page-swap as settings. */
     #mm-setup-panel { display: none; flex-direction: column; gap: 2px; align-items: flex-start; }
     #main-menu.setup #mm-root { display: none; }
@@ -448,7 +460,7 @@
        lil-gui, stats) would sit on top of the shot. !important so a later inline
        style.display from main.js cannot leak a panel onto the menu, and so simply dropping the class
        restores every element's own display without main.js re-asserting any of them. */
-    body.stage-on > div:not(#main-menu):not(#load-caption):not(#story-seed-modal):not(#boot-loading),
+    body.stage-on > div:not(#main-menu):not(#load-caption):not(#story-seed-modal):not(#boot-loading):not(#fps-counter),
     body.stage-on > canvas#cluster { display: none !important; }
     /* PERF-58: a plain image of the menu world (object-fit: cover keeps its aspect if the window resizes mid-load). */
     #menu-held { display: none; position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
@@ -541,14 +553,14 @@
        card of up to ~5 lines (zoom scales both alike); measure the card if a longer lesson ever covers it. */
     body:has(#dialogue-panel.dlg-waits) #camp-panel { bottom: 216px; }
     /* FEAT-288 P3b: Katie's shop lesson points at the shop's rows, its check out and back, and the shop card stands at the
-       right (520 px + 16 px padding, src/service-screen.js): a card over the shop centers on the screen left of it. At
+       right (860 px + 16 px padding, src/service-screen.js; FEAT-396: the cart column widened it, DEC-715 "so its not in the way"): a card over the shop centers on the screen left of it. At
        Big the sheet showed her card over the peanuts row. Same units as the map's rule below (% the screen's, px zoomed). */
-    body:has(#svc-screen.open) :is(#dialogue-panel, .dlg-ghost) { left: calc(50% - 268px); width: clamp(240px, 100% - 584px, 680px); }
+    body:has(#svc-screen.open) :is(#dialogue-panel, .dlg-ghost) { left: max(198px, 50% - 438px); width: clamp(380px, 100% - 908px, 680px); }
     /* FEAT-288 P3b: Katie's map lesson is read over the open map and points at its list column and legend (the right
        300 px), so over the map a card centers on the sheet instead, clear of that column. Under Big's zoom (FEAT-248) px
-       and vw scale with the card but % stays the screen's, so the sheet's width is 100% − the map's 2 × 5vw inset − the
+       scale with the card but % stays the screen's, so the sheet's width is 100% − the map's 2 × 5 % inset − the
        300 px column (− 48 px margin): at Small that is 90vw − 348px, at Big it keeps the card off the legend. */
-    body:has(#map-window[style*="flex"]) :is(#dialogue-panel, .dlg-ghost) { left: calc(50% - 150px); width: min(680px, 100% - 10vw - 348px); }
+    body:has(#map-window[style*="flex"]) :is(#dialogue-panel, .dlg-ghost) { left: calc(50% - 150px); width: min(680px, 100% - 0.1 * var(--win-w) - 348px); }
     /* FEAT-146: the run's end sits in the middle of the screen — nothing behind it is still in play. */
     #run-end { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
     #re-body { line-height: 1.7; }
@@ -561,7 +573,8 @@
        can never eat a drag, and no transition: it must appear the instant F goes down or it lies
        about when aiming started. */
     /* top: 25% matches AIM_RETICLE_Y in main.js — the aim direction is unprojected THROUGH this
-       point, so the two must move together or the reticle starts lying. */
+       point, so the two must move together or the reticle starts lying. The cockpit view writes its own left / top
+       (main.js _placeReticle: the spot the throw lands on). */
     #aim-reticle {
       display: none;
       position: fixed;
@@ -583,7 +596,10 @@
       transform: translate(-50%, 28px);
       font-family: var(--font);
       font-size: 16px;
-      text-shadow: 0 1px 3px #000;
+      color: var(--r-ink);
+      background: var(--card-bg);   /* FEAT-400: its words wear the paper palette's inks, unreadable straight on the scenery */
+      border: 2px solid var(--line-card);
+      padding: 4px 12px;
       pointer-events: none;
       z-index: 97;
       white-space: nowrap;
@@ -594,7 +610,7 @@
        run HUD stays legible while someone is talking. */
     #dialogue-panel, .dlg-ghost {
       text-align: left;
-      width: min(680px, 82vw);
+      width: min(680px, 0.82 * var(--win-w));
       bottom: 64px;
       z-index: 96;              /* over the offer panel: a briefing always has the floor */
     }
@@ -602,13 +618,12 @@
        (every rule above names it beside #dialogue-panel), never a press target. */
     .dlg-ghost { pointer-events: none; }
     .dlg-row { display: flex; gap: 16px; align-items: flex-start; }
-    /* The reserved portrait slot. Empty on purpose — see the note on the markup. Fixed size so
-       dropping an <img> in later cannot change the card's metrics. */
+    /* The speaker's portrait (DEC-832, src/portraits.js). Fixed size, so a picture still loading cannot change the card's metrics. */
     .dlg-icon {
       flex: 0 0 auto;
       width: 64px; height: 64px;
-      border: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--line-card);
+      background: var(--line);
     }
     .dlg-col { flex: 1 1 auto; min-width: 0; }
     .dlg-speaker {
@@ -621,7 +636,7 @@
     .dlg-text { line-height: 1.7; }
     /* A sound cue (src/dialogue.js soundCue: the phone's <click>) is a stage direction: italic, dim, no speaker.
        visibility, not display, so the card keeps its height and the name stays in the DOM for the smoke. */
-    #dialogue-panel.dlg-cue .dlg-speaker { visibility: hidden; }
+    #dialogue-panel.dlg-cue :is(.dlg-speaker, .dlg-icon) { visibility: hidden; }
     .dlg-text .dlg-cue { color: var(--text-dim); }
     /* The control-glyph color. This class IS the markup mechanism (src/dialogue.js) — authored
        cards wrap a key in it, and nothing parses anything. Yellow because that is the game's
@@ -632,10 +647,12 @@
     }
     .dlg-more {
       margin-top: 12px;
-      text-align: right;
+      display: flex; justify-content: flex-end; align-items: center; gap: 14px;
       color: var(--text-dim);
       font-size: 12px;
     }
+    .dlg-next { color: var(--text-body); }   /* FEAT-424: how the card turns; its key wears the "press this" color */
+    .dlg-next .keycap { color: var(--key); border-color: var(--key); }
     #mission-panel .mp-title, #camp-panel .mp-title, #paper-panel .mp-title, #scenario-panel .mp-title, #run-end .mp-title {
       color: var(--accent-story);
       font-size: 12px;
@@ -765,13 +782,13 @@
       background: rgba(255, 255, 255, 0.08); line-height: 1; vertical-align: middle;
     }
     body.pad-on .keycap:has(> .kc-round) { border: none; background: none; padding: 0; min-width: 0; }
-    /* A card's back button (park-badge.js BACK_BUTTON): the key that does the same, then "back".
+    /* A card's back button (park-badge.js BACK_BUTTON): the key that does the same, then "Back".
        Story-family button. */
     .card-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
     .card-back {
       display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 6px; cursor: pointer;
       background: transparent; border: 1px solid var(--line-control); color: var(--text-body);
-      font: 12px var(--font); letter-spacing: 1px; text-transform: uppercase;
+      font: 12px var(--font); letter-spacing: 1px;
       transition: background 0.1s, border-color 0.1s;
     }
     .card-back:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--line-hover); }
@@ -956,11 +973,11 @@
     /* FEAT-288 P2: the tutorial's gate (src/tut-gate.js). .tut-hi marks what the card on screen is about — the quest
        element. DEC-443 / FEAT-305 (owner: "difficult to differentiate the selector outline from the quest UI element
        outline … tone down the quest UI element a little"): its own outline, quieter than the highlight's 2 px solid
-       (.nav-focus): 1 px dashed "press this" yellow at 70%, set 4 px out, breathing slowly. Where the highlight lands on
+       (.nav-focus): dashed "press this" yellow, breathing slowly (FEAT-424, DEC-858: 2 px, as he missed the 1 px one twice). Where the highlight lands on
        it, the highlight wins. .tut-locked dims what the lesson does not use; it still takes the pointer and the
        highlight (the whole UI is walkable), and a press on it does nothing (tut-gate.js). A slider takes no drag. */
-    .tut-hi { outline: 1px dashed color-mix(in srgb, var(--key) 70%, transparent); outline-offset: 4px; animation: tut-hi 2s ease-in-out infinite; }
-    @keyframes tut-hi { 50% { outline-color: color-mix(in srgb, var(--key) 30%, transparent); } }
+    .tut-hi { outline: 2px dashed var(--key); outline-offset: 3px; animation: tut-hi 2s ease-in-out infinite; }
+    @keyframes tut-hi { 50% { outline-color: color-mix(in srgb, var(--key) 55%, transparent); } }
     .tut-locked { opacity: 0.35 !important; }
     input.tut-locked { pointer-events: none !important; }
 
@@ -1051,22 +1068,26 @@
       to   { opacity: 1; scale: 1; }
     }
     /* The offer's bonus gate: a gold line through the tape where the bonus lapses. Goes gray once it has gone past. */
-    #rank-timer .rt-gate { display: none; position: absolute; top: 0; height: 100%; width: 0; border-left: 2px solid var(--key); box-shadow: 0 0 1px #000; }
+    #rank-timer .rt-gate { display: none; position: absolute; top: 0; height: 100%; width: 0; border-left: 2px solid var(--key); outline: 1px solid rgba(0, 0, 0, 0.3); }
     #rank-timer .rt-gate.lost { border-left-color: var(--line-control); }
     /* DEC-822: the deed rule on the bar. Under the tape, a pip and its worth end on the line they hold to: a whole deed up to the B line, a half
-       up to the C line. run-hud.js sets .rt-deeds where the letter earns the deed, and data-at to the letter now: a line gone past strikes its pip.
-       It places them per frame (rank-timer.js pipLayout, which holds these widths): .off = the line is outside the window, .bare = no room for the label. */
+       up to the C line. run-hud.js sets .rt-deeds where the letter earns the deed, and .past on a pip whose line went past (struck). DEC-848: a fragile load's condition moves the lines.
+       It places them per frame (rank-timer.js pipLayout, which holds these widths): .none = its line is outside the window, .off = the rule in words at the edge, no line yet, .bare = no room for the label. */
     #rank-timer .rt-pip { display: none; position: absolute; top: 32px; left: 0; align-items: center; gap: 3px; height: 14px; padding-right: 2px; border-right: 2px solid var(--text);
       font: 700 12px/14px var(--font); white-space: nowrap; color: var(--text); }
     #rank-timer .rt-pip.off { padding-right: 0; border-right: 0; }
     #rank-timer .rt-pip.bare { font-size: 0; gap: 0; }
     #rank-timer .rt-pip::before { content: ''; box-sizing: border-box; flex: none; width: 9px; height: 9px; border: 1px solid var(--text); border-radius: 50%; background: var(--text); }
-    #rank-timer #rt-half::before { background: linear-gradient(90deg, var(--text) 50%, transparent 50%); }
+    /* PERF-61: flat fills only on this bar, no blur and no gradient on a round shape. The browser compiles a GPU program for each new kind of
+       paint when one is first drawn, and these two come into view mid-drive: on Windows a 167-186 ms frame at 95 km/h. */
+    #rank-timer #rt-half::before { background: none; }
+    #rank-timer #rt-half::after { content: ''; position: absolute; left: 0; top: 2.5px; width: 4.5px; height: 9px; border-radius: 4.5px 0 0 4.5px; background: var(--text); }
     #rank-timer.rt-deeds .rt-pip { display: flex; }
     #rank-timer.rt-deeds .sc-v { height: 46px; --fade: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent) 0 0 / 100% 32px no-repeat, linear-gradient(#000, #000) 0 32px / 100% 14px no-repeat;
       -webkit-mask: var(--fade); mask: var(--fade); }   /* the tape fades at the edges, the pips' line does not */
     #rank-timer.rt-deeds .sc { height: 46px; }
-    #rank-timer:is([data-at=C], [data-at=D]) #rt-pip, #rank-timer[data-at=D] #rt-half { opacity: 0.45; text-decoration: line-through; }
+    #rank-timer .rt-pip.past { opacity: 0.45; text-decoration: line-through; }
+    #rank-timer .rt-pip.none { display: none; }
     /* The beat: one plain line in the scroller's place (FEAT-400: a stamp over the letters left neither readable), for
        RANK_TIMER_PARAMS.beatS once the bonus gate or the C/D line goes past. */
     #rank-timer .rt-beat { display: none; position: absolute; inset: 0; align-items: center; background: var(--r-paper);
@@ -1080,8 +1101,8 @@
     #mission-panel .mp-warning { color: var(--warn); }   /* FEAT-112 load verdicts */
     #mission-panel .mp-overload { color: var(--bad-text); font-weight: 700; }
     #mission-panel button:disabled { opacity: 0.4; cursor: not-allowed; }
-    #mp-pick { display: none; margin: 8px 0; gap: 10px; align-items: center; flex-wrap: wrap; }   /* FEAT-114 haul picker */
-    #mp-count { width: 160px; }
+    #mp-pick { display: none; margin: 8px 18px; gap: 10px; align-items: center; flex-wrap: wrap; }   /* FEAT-114 haul picker */
+    #mp-count { width: 160px; accent-color: var(--r-olive); }
     /* R-25: the picker's warnings on their own line, a fixed height whether or not there is one — a line
        that appears under the pointer must never reflow the slider (the stutter loop). */
     #mp-pick-note { flex-basis: 100%; min-height: 1.5em; font-size: 12px; color: var(--bad-text); }
@@ -1192,17 +1213,22 @@
       opacity: 0;
       transition: opacity 1s ease;
     }
+    #say-toast { white-space: normal; width: max-content; max-width: min(0.92 * var(--win-w), 780px); text-align: center; text-wrap: balance; }   /* FEAT-400: two parts fitted on the way out are two sentences each */
     /* BUG-204: the strip's rows never sit on the job stack (rank bar and tile, promise lines, a fragile load's bars,
        "Wrong way" under the tile; BUG-297: and under the top-right dock, --dock-b): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
        writes it from a ResizeObserver; unset with no job, so the 8 % / 14 % / 20 % rows stand). px rides FEAT-248's
        zoom with the stack. */
     :is(#spawn-toast, #say-toast, #ignition-hint, #drive-hint, #reset-countdown) { top: max(8%, var(--job-stack-b, 0px), var(--dock-b, 0px)); }
     #machine-word { top: max(14%, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
+    /* While an alert shows, the throw's read-out (its own row starts at 25 % + 28 px) stands under it; while the aim ring is up at 25 %, the alert stands under the ring. */
+    body:has(#aim-reticle[style*="block"]) #machine-word { top: max(25% + 14px, var(--job-stack-b, 0px) + 30px, var(--dock-b, 0px) + 30px); }
+    body:has(#machine-word[style*="opacity: 1"]) #throw-readout { top: max(25% + 24px, var(--job-stack-b, 0px) + 40px, var(--dock-b, 0px) + 40px); }
     #stranded-hint { top: max(20%, var(--job-stack-b, 0px) + 60px, var(--dock-b, 0px) + 60px); }
     /* FEAT-395 (DEC-694): a first-time hint is a System line (olive bar), at the bottom so it never sits on the job stack; 12 px floor. */
     #hint-toast { bottom: 14px; left: 14px; transform: none; white-space: normal; max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 560px)); z-index: 101;  /* bottom-left corner, left of the gauge cluster (515 css px wide at the right edge): the owner's bottom-middle / middle-left stay free for FEAT-396's story beats (DEC-695) */  /* over the pause card and every window: a hint is about the window it came from, never hidden by it (unlike the toasts above) */ font: 700 14px/18px var(--font); border-left: 6px solid var(--r-olive); }
     html[data-ui-scale=big] #hint-toast { max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 440px)); }   /* the cluster is zoomed 1/1.4 from 130 % */
     #hint-toast.on { opacity: 1; }
+    body.map-open #hint-toast[data-on=road], body:not(.map-open) #hint-toast[data-on=map] { visibility: hidden; }   /* C re-centers the open map and changes the camera on the road: never the other's hint */
     .h-pad { display: none; } body.pad-on .h-pad { display: inline; } body.pad-on .h-kb { display: none; }   /* DEC-704: a hint's keyboard line and its pad line; the device that last drove shows its own */
     #hint-toast .keycap { color: var(--r-ink); border-color: var(--r-ink); background: none; }
     /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
@@ -1342,6 +1368,8 @@
       transition: opacity 0.45s ease;
     }
     #camp-fade.on { opacity: 1; }
+    /* Behind the black the card takes no answer (main.js _campBusy, 4 s more over a midnight), so it is not there to press. */
+    body:has(#camp-fade.on) #camp-panel { visibility: hidden; transition: visibility 0s 0.45s; }
 
     /* FEAT-148: the midnight overlay — falls from the top, settles in the center, fades; ~4 s. Thin white
        at half opacity so the night road shows through. Same z as the fade and AFTER it in the DOM, so a
@@ -1369,6 +1397,8 @@
     #cp-hours { width: 160px; }
     .cp-dim { color: var(--text-dim); }
     .cp-warn { color: var(--warn-text); }   /* BUG-209: a refused cook */
+    #camp-panel:has(.cp-list) { max-width: min(588px, var(--win-w) - 32px); }   /* clear of the corner box at 1280 */
+    .cp-list { text-align: left; margin: 8px 0; }   /* the crew's list, on the camp card and the preparation card */
     .cp-ok { color: var(--money); } .cp-no { color: var(--bad-text); }   /* FEAT-326 prep list: met / not met */
     /* The confirm face's stats line. The judgement words (.cp-flat / -view / -trees / -water rules) wear the
        vibe bar's colors so the reader can tie a word to a segment; the vibe number itself is neutral because it is the sum of all four. */
@@ -1378,13 +1408,14 @@
     /* FEAT-342 (DEC-546..560, UI-STYLE.md section 8): the Roamer job card on #mission-panel and #paper-panel. Paper with an ink
        border, an olive band, a double rule, a table. Sizes are the mock-ups' x 1.23 snapped to the type scale. Result cards,
        Quick Job and the export row take the same chrome and keep their DOM. */
-    :is(#mission-panel, #paper-panel) { padding: 0; border: 2px solid var(--r-ink); text-align: left; box-sizing: border-box; max-width: calc(100vw - 32px); }
+    :is(#mission-panel, #paper-panel) { padding: 0; border: 2px solid var(--r-ink); text-align: left; box-sizing: border-box; max-width: calc(var(--win-w) - 32px); }
     :is(#mission-panel, #paper-panel):not([data-result]) { width: 700px; }   /* FEAT-405 (DEC-790): wide enough that every action sits on one line */
-    /* FEAT-405: at a giver the map's legend sits in the sheet's top-right corner (DEC-587), 300 px wide; the 700 px card centers on the sheet minus that corner instead (the smoke's mapGiver overlap contract). */
-    body:has(#map-window #map-legend.corner) #mission-panel { left: max(calc(50% - 150px), 366px); }   /* 366 = half the card + 16: never off the left edge (Big, where the card covers the sheet) */
+    /* FEAT-405: the map's legend sits in the sheet's top-right corner (DEC-337), 300 px wide; at a giver the 700 px card centers on the sheet minus that corner instead (the smoke's mapGiver overlap contract). */
+    body.map-open #mission-panel { left: max(calc(50% - 150px), 366px); }   /* 366 = half the card + 16: never off the left edge (Big, where the card covers the sheet) */
     /* BUG-325: a tall card never leaves the screen: cap it to the viewport and scroll it. 100vh is zoomed with the panel (FEAT-248), so
        divide by --ui-zoom; 26 px = the panel's bottom gap, 12 px = the clearance kept above it. */
-    :is(#mission-panel, #paper-panel) { max-height: calc((100vh - 12px) / var(--ui-zoom) - 26px); overflow-y: auto; }
+    :is(#mission-panel, #paper-panel) { max-height: calc((100vh - 12px) / var(--ui-zoom) - 26px); overflow-y: auto; scroll-padding-bottom: 76px; }
+    :is(#mp-actions, #pp-actions) { position: sticky; bottom: 0; background: var(--r-paper); }   /* the body scrolls above the buttons, never the buttons off the card */
     :is(#mission-panel, #paper-panel) .mp-title { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 12px 18px;
       background: var(--r-olive); color: var(--r-white); font-size: 18px; font-weight: 800; letter-spacing: 1px; }
     :is(#mission-panel, #paper-panel)[data-trouble] .mp-title { background: var(--r-red); }   /* DEC-560: failed / expired (main.js sets it); abandoned stays olive */
@@ -1393,6 +1424,10 @@
     .mp-title .mp-diamond { width: 28px; height: 28px; }
     :is(#mp-body, #pp-body) { margin-top: 3px; padding: 20px 18px 0; border-top: 3px solid var(--r-ink); line-height: 1.5;
       box-shadow: inset 0 var(--r-dr-gap) 0 var(--r-paper), inset 0 calc(var(--r-dr-gap) + 1px) 0 var(--r-ink); }   /* the double rule: 3 px ink, --r-dr-gap paper, 1 px ink (DEC-566 halved the gap, 3 to 1.5 px) */
+    .jc-face { float: left; margin: 0 14px 8px 0; }   /* DEC-832: the giver, .dlg-icon's box beside their words */
+    .jc-table { clear: left; }
+    .jc-door { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--r-rule); }   /* FEAT-400: who took it, over the result */
+    .jc-door .jc-flavor { margin-bottom: 2px; }
     .jc-flavor { margin-bottom: 8px; font-size: 14px; font-style: italic; color: var(--r-dim); }
     .jc-sentence { margin-bottom: 10px; font-size: 16px; }
     .jc-sentence b, .jc-v { font-weight: 800; }
@@ -1404,7 +1439,8 @@
     html[data-ui-scale=big] :is(#mp-body, #pp-body) { padding-top: 12px; }
     .jc-l { color: var(--r-dim); }
     .jc-lead .jc-v { font-size: 22px; }
-    .jc-fx { display: block; font-style: normal; font-size: 14px; color: var(--r-olive); }   /* DEC-821: "+ + speed" / "− − damage" under the pay range */
+    .jc-fx { display: block; font-style: normal; font-size: 14px; color: var(--r-olive); }   /* a line under a row's value */
+    .jc-mv { font-style: normal; font-size: 14px; white-space: nowrap; color: var(--r-olive); }   /* DEC-872: "− damage" right of a fragile job's pay range */
     .jc-fx-bad { color: var(--r-red); }
     .jc-chip { padding: 1px 8px; border: 2px solid var(--r-ink); }   /* DEC-822: the deed's exception */
     .jc-mod { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
@@ -1422,6 +1458,7 @@
     .jc-x:hover > .jc-detail, .jc-x.nav-rest > .jc-detail { display: inline-block; min-width: 100%; vertical-align: top; }   /* inline-block: the dotted underline is not inherited into it; min-width: it opens on its own line */
     .jc-mod .jc-x > .jc-detail { min-width: 0; }
     :is(#mp-actions, #pp-actions) { margin-top: 0; padding: 14px 18px 18px; gap: 10px; flex-wrap: nowrap; align-items: center; justify-content: stretch; }
+    .mp-full { padding: 8px 18px 0; font-size: 14px; line-height: 1.5; } .mp-full button { display: block; margin-top: 8px; padding: 0 14px; }
     :is(#mission-panel, #paper-panel) button { min-height: 44px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper);
       color: var(--r-ink); font-size: 16px; font-weight: 700; }
     :is(#mission-panel, #paper-panel) button:is(:hover, .nav-focus):not(:disabled) { outline: 3px solid var(--r-ink); outline-offset: 3px; background: var(--r-paper); }
@@ -1438,7 +1475,7 @@
     :is(#mission-panel, #paper-panel) :is(#mp-decline, #pp-decline) .kc-round { width: 22px; height: 22px; border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
     /* The camp card and its prompt (owner 2026-12-01: "camp is wrong style"): the job card's family. Ink bold title (DEC-573), ink rules,
        ink focus ring. The vibe code is Roamer colors only: flat mustard, view orange, shade olive, water blue (bar, legend, words). */
-    #camp-panel { padding: 0 18px 16px; border: 2px solid var(--r-ink); box-sizing: border-box; max-width: calc(100vw - 32px); }
+    #camp-panel { padding: 0 18px 16px; border: 2px solid var(--r-ink); box-sizing: border-box; max-width: calc(var(--win-w) - 32px); }
     #camp-panel .mp-title { margin: 0 -18px 12px; padding: 12px 18px 8px; background: none; color: var(--r-ink);
       font-size: 18px; font-weight: 800; letter-spacing: 1px; text-align: left; border-bottom: 2px solid var(--r-ink); }   /* DEC-573: plain ink bold on paper, not the olive band */
     #camp-panel button { min-height: 40px; padding: 7px 12px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper); color: var(--r-ink); font-size: 14px; font-weight: 700; }
@@ -1455,9 +1492,9 @@
     .cp-trees { color: var(--r-olive); }
     .cp-water { color: var(--r-blue); }
     /* The accepted stamp: inked, a little crooked, for a moment (main.js _stampAccepted). */
-    #accept-stamp { display: none; position: fixed; z-index: 96; pointer-events: none; padding: 2px 12px; border: 3px double var(--r-red); background: var(--r-paper);
+    #accept-stamp { display: none; position: absolute; left: 116px; top: 26px; z-index: 1; pointer-events: none; padding: 2px 12px; border: 3px double var(--r-red); background: var(--r-paper);
       color: var(--r-red); font: 700 22px var(--font); letter-spacing: 3px; transform: rotate(-8deg); }
-    #accept-stamp.on { display: block; animation: stamp-in 1.5s ease-out forwards; }
+    body:not(.map-open) #job-block.has-job #accept-stamp.on { display: block; animation: stamp-in 1.5s ease-out forwards; }
     @keyframes stamp-in { 0% { opacity: 0; scale: 1.6; } 10% { opacity: 1; scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 
     /* FEAT-342 (DEC-567 W6): the inventory screen on the Roamer palette: a paper card with an ink border, an olive band for the
@@ -1481,9 +1518,11 @@
     #run-hud .rh-money { grid-column: 2; grid-row: 1; justify-self: end; }
     #run-hud .rh-clock { grid-column: 1 / -1; grid-row: 2; }
     #run-hud .rh-deeds:nth-of-type(3) { grid-column: 1 / -1; grid-row: 3; }   /* the requisition line, when there is one */
-    /* FEAT-403 slice 12 (DEC-805): the optional goals, four quiet lines at the block's foot while the deed beat is the goal; a done one is struck */
+    /* FEAT-403 slice 12 (DEC-805): the optional goals, four quiet lines at the block's foot; a done one is struck */
     #run-hud .rh-goals { grid-column: 1 / -1; color: var(--r-dim); padding-top: 2px; }
     #run-hud .rh-goals > * { display: block; }
+    /* FEAT-437: from the sixth deed the goal takes the list's place, on the job block's band (#jb-band), edge to edge */
+    #run-hud .rh-call { margin: 4px -14px; padding: 6px 14px; background: var(--r-olive); color: var(--r-white); font-size: 16px; font-weight: 800; }
     #energy-meter { align-content: center; border-top-width: 1px; }   /* main.js sets display block/none inline */
     /* The scroller's window reads as a track (tape ends are blank paper at the start of a state ladder, not a gap). */
     .sc-v { background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
@@ -1500,9 +1539,10 @@
     /* DEC-568 + FEAT-356: #job-block is a bare row, bottom left, holding the job panel (#jb-panel); the symbol column is not in it any more (top right). */
     #job-block { display: flex; align-items: flex-end; position: fixed; left: 14px; bottom: 14px; z-index: 88; padding: 0;
       font-family: var(--font); color: var(--r-ink); pointer-events: none; }
-    #jb-panel { width: 332px; box-sizing: border-box; pointer-events: none; }
+    #jb-panel { position: relative; width: 332px; box-sizing: border-box; pointer-events: none; }
     #job-block:not(.has-job, .objective) #jb-panel { display: none; }
     #job-block.details #jb-panel { width: 418px; }
+    #job-block:not(.details):has(#jb-pays .jc-mv) #jb-panel { width: 376px; }   /* DEC-872: a fragile job's whole pay line, unclipped */
     #jb-band { display: none; justify-content: space-between; padding: 6px 12px; background: var(--r-olive); color: var(--r-white);
       font-weight: 800; letter-spacing: 1px; }
     #jb-band span + span { font-weight: 500; letter-spacing: 0; }
@@ -1527,10 +1567,10 @@
     #job-block.details #jb-sheet { display: block; }
     #jb-sheet .jc-sentence { margin-bottom: 6px; font-size: 14px; }
     #jb-sheet .jc-table { font-size: 13px; border-width: 1px 0; border-color: var(--r-ink); }
-    #jb-sheet .jc-row { grid-template-columns: 104px 1fr; padding: 3px 0; }
+    #jb-sheet .jc-row { grid-template-columns: 112px 1fr; padding: 3px 0; }
     #jb-sheet .jc-lead .jc-v { font-size: 13px; }
     #jb-sheet .jc-mod { font-size: 13px; margin-top: 6px; }
-    #jb-sheet .jc-fx { font-size: 12px; }
+    :is(#jb-sheet .jc-fx, #job-block .jc-mv) { font-size: 12px; }
     #jb-sheet .jc-detail { font-size: 13px; max-width: 250px; }
     #jb-sheet .jb-abandon { margin-top: 6px; color: var(--r-dim); }
     #job-block :is(#rank-timer, #job-promise, #job-g) { background: none; border: 0; border-top: 1px solid var(--r-ink); }
@@ -1544,7 +1584,7 @@
     #job-g .jg-val { grid-column: 2; order: 2; margin: 0; font-size: 13px; font-weight: 700; color: var(--r-ink); }
     #job-g .jg-col:last-child .rt-label { order: 1; }
     #job-g .jg-col:last-child .jg-bar { order: 3; }
-    #job-g .jg-next { grid-column: 2 / -1; order: 3; margin-top: -17px; font-size: 13px; color: var(--r-dim); white-space: nowrap; }   /* DEC-823: "−10% pay · next dock under 85%" */
+    #job-g .jg-next { grid-column: 2 / -1; order: 3; margin-top: -17px; font-size: 13px; color: var(--r-dim); white-space: nowrap; }   /* DEC-823: "−10% pay · next cut below 85%" */
     #job-g .jg-next.jg-hit { color: var(--r-red); animation: rt-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
     #job-g .jg-col:first-child .rt-label { order: 4; }
     #job-g .jg-col:first-child .jg-bar { order: 5; margin-bottom: 14px; }
@@ -1570,6 +1610,7 @@
     :is(#inv-screen, #dmg-screen) { padding-right: var(--win-pad, 0px); box-sizing: border-box; }
     /* FEAT-356: the map (z 90) covers most of the block and would leave a cut strip of it; the block hides while the map is open, the side menu stays on top for Back. */
     body.map-open :is(#run-hud, #energy-meter) { visibility: hidden; }
+    body.map-open.card-away :is(#mission-panel, #paper-panel) { display: none !important; }   /* DEC-573: "Go to map" (main.js _goToMap) */
     body.map-open #hud-dock { z-index: 96; }
     /* BUG-309: the camp card (z 95) sat over the open map (z 90); the map shows alone and the card comes back on close. !important beats _renderCampUI's inline display. */
     body.map-open #camp-panel { display: none !important; }
@@ -1678,59 +1719,14 @@
       outline: 2px solid var(--r-ink); outline-offset: -2px; background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
     /* FEAT-211: the map window, 90 % of the screen (owner, 2026-11-14), over the LIVE world (main.js renders it as
        usual), dimmed by the window's shadow: a spread shadow is the cheapest full-screen tint there is. */
-    #map-window { display: none; position: fixed; inset: 5vh 5vw; z-index: 90; background: black; /* opaque: the HUD under it must not read through the list's card tint */
+    #map-window { display: none; position: fixed; inset: calc(5vh / var(--ui-zoom)) calc(5vw / var(--ui-zoom)); z-index: 90; background: black; /* opaque: the HUD under it must not read through the list's card tint */
                   border: 1px solid var(--line-card); box-shadow: 0 0 0 100vmax rgba(0,0,0,0.35); }
     /* The sheet's backdrop is the topo sheet's PAPER_GREEN (map2d.js): mid-drag the cached background is blitted at an
        offset, and the strip that uncovers must read as more sheet, not as a gutter. flex-basis 0 + min-width 0: a
        canvas's intrinsic width is its backing size, which must never decide the layout. */
     #map2d { flex: 1 1 0; min-width: 0; height: 100%; display: block; background: #cfe2bd; cursor: grab; }
-    #map-side { flex: 0 0 300px; display: flex; flex-direction: column; min-height: 0; font-family: var(--font); }
-    #map-list-head { display: flex; justify-content: space-between; }
-    /* The list's two tabs (pad X or Q swap them, a click too). */
-    #map-list-head .ml-tab { letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
-                             transition: color 0.1s; }
-    /* The run HUD's clock, repeated: the window covers the HUD on a small screen, and the clock is where a job's due
-       time is read while weighing offers (owner, 2026-10-15). */
-    #map-clock { white-space: nowrap; }
-    #map-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-    #map-list .ml-row { display: flex; align-items: center; gap: 8px; cursor: pointer;
-                        transition: background-color 0.1s, border-color 0.1s; }
-    #map-list .ml-fams { flex: 0 0 auto; display: flex; gap: 3px; }
-    #map-list .ml-fams i { transform: rotate(45deg); }
-    #map-list .ml-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #map-list .ml-dist { flex: 0 0 auto; }
-    #map-list .ml-none { padding: 6px 14px; font-size: 12px; }
-    /* FEAT-211 Shopping: a shop's header wraps its pump price / new-stock line under its name; its items, open, sit
-       indented under it, each wrapping whole (name and price, condition and how long it stays, the flavor text). */
-    #map-list .ml-shop, #map-list .ml-item { flex-wrap: wrap; row-gap: 2px; }
-    #map-list .ml-open { flex: 0 0 10px; }
-    #map-list .ml-sub, #map-list .ml-desc { flex: 1 0 100%; font-size: 12px; }
-    #map-list .ml-shop .ml-sub { padding-left: 18px; }
-    #map-list .ml-item, #map-list .ml-in { padding-left: 32px; }
-    #map-list .ml-price { flex: 0 0 auto; }
-    #map-list .ml-bar { display: inline-block; width: 40px; height: 6px; margin-right: 6px; vertical-align: 1px; border: 1px solid var(--line-control); }
-    #map-list .ml-bar i { display: block; height: 100%; }
-    /* FEAT-342 (DEC-566, map pick 11a; spec wip/feat-342/mocks/MapSide.dc.html): the list column on the Roamer palette (everywhere, DEC-637). Paper,
-       an olive band holding the two tabs (the showing one a paper tab) and the clock, the double rule, ruled rows. The legend under it is
-       drawn on a canvas (map2d.js _drawLegend), which reads the same tokens. */
-    #map-side { background: var(--r-paper); border-left: 2px solid var(--r-ink); color: var(--r-ink); font-size: 13px; }
-    #map-list-head { align-items: stretch; padding: 0; background: var(--r-olive); color: var(--r-white); font-size: 13px; font-weight: 800; letter-spacing: 1px; }
-    #map-list-head > span:first-child { display: flex; }
-    #map-list-head .ml-tab { margin: 0; padding: 8px 12px; color: var(--r-white); opacity: 0.85; }
-    #map-list-head .ml-tab:hover { color: var(--r-white); opacity: 1; }
-    #map-list-head .ml-tab.on { background: var(--r-paper); color: var(--r-ink); opacity: 1; }
-    #map-clock { align-self: center; padding: 8px 12px; color: var(--r-white); font-size: 11px; font-weight: 500; letter-spacing: 0; }
-    #map-list { margin-top: 3px; border-top: 3px solid var(--r-ink); box-shadow: inset 0 var(--r-dr-gap) 0 var(--r-paper), inset 0 calc(var(--r-dr-gap) + 1px) 0 var(--r-ink); }   /* the double rule */
-    #map-list .ml-row { padding: 5px 12px; border-left: 0; border-bottom: 1px solid var(--r-rule); }
-    #map-list .ml-row.on { background: color-mix(in srgb, var(--r-ink) 10%, transparent); color: var(--r-ink); font-weight: 800; }
-    #map-list .ml-fams i { width: 9px; height: 9px; border: 1.5px solid var(--r-ink); box-sizing: border-box; }
-    #map-list :is(.ml-dist, .ml-sub, .ml-open) { color: var(--r-dim); }
-    #map-list .ml-desc, #map-list .ml-none { color: var(--r-dim); }
-    #map-list .ml-price { color: var(--r-money); }
-    #map-list .ml-bar { border-color: var(--r-ink); }
-    /* BUG-219 (DEC-587): at a giver the list column is gone and the legend sits in the sheet's top-right corner (the offer card is bottom-center, the scale bar and contour note bottom). */
-    #map-window > #map-legend.corner { position: absolute; top: 12px; right: 12px; width: 300px; margin: 0; }
-    #map-legend { flex: 0 0 auto; display: block; width: calc(100% - 24px); margin: auto 12px 12px; }   /* FEAT-327: auto top margin pins it to the column's bottom */
+    /* DEC-337: the legend, a canvas (map2d.js _drawLegend) in the sheet's top-right corner; the scale bar and contour note are at the bottom. */
+    #map-legend { position: absolute; top: 12px; right: 12px; width: 300px; }
     /* FEAT-67: the offer card docks in the map's corners — nothing may sit on top of it. */
     body.map-open #quickjob-btn { visibility: hidden; }
     /* FEAT-389 (owner 2026-12-10: "add hide ui on f2"): F2 hides every 2D layer over the world (the first <canvas>). */
@@ -1746,16 +1742,11 @@
   <!-- PERF-58: the menu world's last frame, held over the WebGL canvas while a game started from the menu loads (main.js _holdMenuFrame) -->
   <canvas id="menu-held"></canvas>
 
-  <!-- FEAT-211: the map is a WINDOW over the game (90 % of the screen each way), the sheet on the left and the
-       list column on the right: the destinations list over the legend. src/map2d.js shows it, sizes the canvases
-       from their laid-out size, and writes the list. -->
+  <!-- FEAT-211: the map is a WINDOW over the game (90 % of the screen each way), the sheet
+       with the legend in its corner. src/map2d.js shows it and sizes the canvases from their laid-out size. -->
   <div id="map-window">
     <canvas id="map2d"></canvas>
-    <div id="map-side">
-      <div id="map-list-head"><span><span class="ml-tab on" data-tab="missions">Missions</span><span class="ml-tab" data-tab="shopping">Shopping</span></span><span id="map-clock"></span></div>
-      <div id="map-list"></div>
-      <canvas id="map-legend"></canvas>
-    </div>
+    <canvas id="map-legend"></canvas>
   </div>
 
   <!-- FEAT-47: story-mode eyelids (blink / doze). Inert until main.js writes the transforms. -->
@@ -1927,15 +1918,17 @@
       <button class="mm-sel" data-key="stickDeadzone"></button>
       <button class="mm-sel" data-key="orbitHold"></button>
       <button class="mm-sel" data-key="orbitReturnSpeed"></button>
-      <button class="mm-sel" data-key="reverseFlip"></button>
-      <button class="mm-sel" data-key="screenShake"></button>
       <button class="mm-sel" data-key="vibration"></button>
       <button class="mm-sel" data-key="padLayout"></button>
       <div class="mm-group">display</div>
       <button class="mm-sel" data-key="uiScale"></button>
+      <button class="mm-sel" data-key="quality"></button>
       <button class="mm-sel" data-key="frameCap"></button>
-      <div class="mm-group">hints</div>
+      <button class="mm-sel" data-key="fpsCounter"></button>
       <button class="mm-sel" data-key="units"></button>
+      <button class="mm-sel" data-key="reverseFlip"></button>
+      <button class="mm-sel" data-key="screenShake"></button>
+      <div class="mm-group">hints</div>
       <button class="mm-sel" data-key="hints"></button>
       <button id="mm-hints-reset">reset hints</button>
       <div class="mm-group">tutorial</div>
@@ -1965,7 +1958,6 @@
   <!-- Story-mode beta: mission offer panel (shown over the 2D map before the start countdown)
        and the in-run / result HUD. Wired in main.js from src/mission.js state.
        SM-INV-3: par is NEVER shown while driving — only in the result card. -->
-  <div id="accept-stamp">ACCEPTED</div>   <!-- FEAT-342 -->
   <div id="mission-panel">
     <div class="mp-title">story mode</div>
     <div id="mp-body">rolling a job&hellip;</div>
@@ -1992,13 +1984,14 @@
          story mode with no job, not out of the mode — leaving story mode is the pause menu's job.
          (The seed control that used to sit under here is gone: you chose the world when you entered
          story mode, and offering it again mid-run invited a world rebuild under a live planner.) -->
+    <div class="mp-full" id="mp-full" style="display:none"></div>   <!-- FEAT-400: no room for the earned item (main.js _syncItemChoice) -->
     <div id="mp-actions">
       <!-- FEAT-67: step through the POI's live offers (also Q / E). Hidden when there is one. -->
       <button id="mp-prev" title="previous offer">&lsaquo; <span class="kc-kb">Q</span><span class="kc-pad">LB</span></button>
       <span id="mp-pager"></span>   <!-- FEAT-342: "job 1 of 3", between the two; empty with one offer -->
       <button id="mp-next" title="next offer"><span class="kc-kb">E</span><span class="kc-pad">RB</span> &rsaquo;</button>
       <button id="mp-decline" title="the same brake tap that releases the truck">decline <span class="keycap"><span class="kc-kb">Space</span><span class="kc-pad kc-round">B</span></span></button>
-      <button id="mp-map" title="open the map on this job's route" style="display:none">go to map</button>   <!-- DEC-573; main.js _renderMissionUI shows it on an offer -->
+      <button id="mp-map" title="put the card away and show this job's route" style="display:none">Go to map</button>   <!-- DEC-573; main.js _renderMissionUI shows it on an offer -->
       <button id="mp-retry" title="testing only — real story mode has no do-overs">retry</button>
       <button id="mp-regen" title="testing only — real story mode has no do-overs">regenerate</button>
       <!-- FEAT-199: a result card's earned item — the cash less its cost, with the item (main.js _syncItemChoice). -->
@@ -2034,6 +2027,7 @@
        away), present (wants you / is open). A card that belongs to an icon opens to its LEFT.
        Normal flow inside one fixed column, so a hidden wallet (free roam) or lab panel just closes
        the gap instead of every element carrying a hand-tuned top offset. -->
+  <div id="fps-counter"></div>
   <div id="hud-dock">
     <!-- FEAT-53: the run wallet (money + good deeds), story mode only. Painted from the ~10 Hz HUD
          block off economySystem.snapshot(); deliberately its own element so the mission-hud running
@@ -2140,6 +2134,7 @@
       <div id="jb-band"><span>JOB</span><span id="jb-giver"></span></div>
       <div id="jb-main"><div id="jb-rows"><span class="jb-l">Due in</span><b id="jb-due"></b><span class="jb-l">Pays</span><b id="jb-pays"></b></div></div>
       <div id="jb-sheet"></div>
+      <div id="accept-stamp">ACCEPTED</div>   <!-- FEAT-342, FEAT-424: on the card, so never without it -->
     </div>
   </div>
 
@@ -2186,12 +2181,10 @@
   <div id="throw-readout"></div>
 
   <!-- FEAT-61: the dialogue card. Sequential, no options (DESIGN.md) — so there are no buttons in
-       here and there is nowhere to put one. The icon slot is deliberately empty: character
-       portraits are a later ticket, and reserving the space now means adding them never reflows the
-       copy. main.js renders it (_renderDialogue); src/dialogue.js stays renderer-agnostic. -->
+       here and there is nowhere to put one. dialogue-view.js renders it (_renderDialogue); src/dialogue.js stays renderer-agnostic. -->
   <div id="dialogue-panel">
     <div class="dlg-row">
-      <div class="dlg-icon"></div>
+      <img class="dlg-icon" id="dlg-face" alt="">
       <div class="dlg-col">
         <div class="dlg-speaker" id="dlg-speaker"></div>
         <div class="dlg-text" id="dlg-text"></div>
@@ -2208,11 +2201,12 @@
     <div class="mp-title" id="pp-title">the paper route</div>
     <div id="pp-body"></div>
     <div id="pp-sizes"></div>   <!-- FEAT-141: the route sizes the player may drive (any unlocked rung) -->
+    <div class="mp-full" id="pp-full" style="display:none"></div>
     <div id="pp-actions">
       <button id="pp-item" style="display:none">take the item</button>   <!-- DEC-291: Larry's item, main.js _syncItemChoice -->
-      <button id="pp-accept" data-primary>start the route</button>
+      <button id="pp-accept" data-primary>Start the route</button>
       <button id="pp-decline">not today</button>
-      <button id="pp-map" title="open the map on this route" style="display:none">go to map</button>
+      <button id="pp-map" title="put the card away and show this route" style="display:none">Go to map</button>
     </div>
   </div>
   <div id="paper-hud"><span class="hud-text"></span></div>
@@ -2236,10 +2230,10 @@
       <div class="vseg vseg-water"></div>
     </div>
     <div class="vibe-legend" id="cp-vibe-legend" style="display:none;">
-      <span><i class="lg-flat"></i>flat</span>
-      <span><i class="lg-view"></i>view</span>
-      <span><i class="lg-shade"></i>shade</span>
-      <span><i class="lg-water"></i>water</span>
+      <span><i class="lg-flat"></i>flat <b></b></span>
+      <span><i class="lg-view"></i>view <b></b></span>
+      <span><i class="lg-shade"></i>shade <b></b></span>
+      <span><i class="lg-water"></i>water <b></b></span>
     </div>
     <div id="cp-body"></div>
     <!-- Sleep face: the energy meter + the integer-hour timer. Static markup (the slider keeps its

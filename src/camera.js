@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { pad, PAD_PARAMS } from './gamepad.js'
 import { createOrbit, orbitLook, stepOrbit, lookParked, ORBIT_DIST, ORBIT_PHI0, ORBIT_LAG_K } from './camera-orbit.js'
 import { ORBIT_HOLD_NEVER } from './settings.js'
+import { HEAD_PARAMS, createHead, resetHead, stepHead, headPose, stepTurn, shoulderLean } from './head-cam.js'
 
 // ── Module-level camera state ──────────────────────────────────────────────────
 let cameraMode = 'chase'  // 'chase' | 'hood' | 'cockpit' | 'freecam'
@@ -40,6 +41,13 @@ const COCKPIT_EYE_LOCAL = new THREE.Vector3(-0.355, 0.749, 0.32)
 // Resting gaze 4.6° below the body's horizontal. Level, the 60° frame's bottom edge is 30° down and the cluster (its bottom
 // edge 33° down from this eye) falls out of it; at 4.6° the frame runs to 34.6° down: the whole cluster is in, and no more dash.
 const COCKPIT_PITCH = -0.08
+// FEAT-425 (DEC-861): the driver's head on that eye: it leans, drifts and lags with the cab (head-cam.js). Cockpit only.
+const _head = createHead(), _headPos = [0, 0, 0], _headRot = [0, 0, 0], _headQ = new THREE.Quaternion()
+/** main.js calls this after every physics step, with the physics pose. */
+export function stepCockpitHead (vehicleState, dt) {
+  if (cameraMode === 'cockpit') stepHead(_head, vehicleState, COCKPIT_EYE_LOCAL, dt)
+  else if (_head.vel) resetHead(_head)
+}
 // Near plane: main.js builds the camera at 0.1. The seat back's top is ~80 mm behind and just under the eye, so at 0.1 a
 // look back and down cuts into it; at 0.05 the near plane's farthest corner is 58 mm out and never does. Only while the
 // cockpit is drawn, so the other views keep the depth precision they had.
@@ -91,6 +99,18 @@ let hoodLookPitch = 0
 const HOOD_LOOK_YAW_CLAMP     = 2.5  // rad — how far around (±) the view can be dragged
 const HOOD_LOOK_PITCH_CLAMP   = 1.0  // rad — up/down look limit (±)
 const HOOD_RECENTER_STIFFNESS = 5    // s⁻¹ exp-decay back to forward on release (matches chase feel)
+// FEAT-436 (DEC-583): reversing turns the cockpit's head to look out the back. WHEN is the chase's own rule: _orbit.reverse,
+// stepped every frame in every view (setting, REV_ENTER / REV_EXIT). The look above is measured from _restYaw, the way the head
+// rests: 0, or over the right shoulder (HEAD_PARAMS.backYaw). When _restYaw moves the look takes the other side of the step, as
+// the orbit's flip does, so the view stays put and then turns; a steered look is therefore kept, and let go toward _restYaw.
+let _restYaw = 0
+const _turn = { yaw: 0, pitch: 0 }   // rad/s — the head's own turn rate, as the spring carries it (stepTurn)
+/** Turn the hood / cockpit look by (dYaw, dPitch) rad, within what the neck and shoulders reach. */
+function _bodyLook (dYaw, dPitch) {
+  const yaw = _restYaw + hoodLookYaw   // backYaw is past the clamp: from out there the look only comes in, it never jumps to it
+  hoodLookYaw   = Math.max(Math.min(-HOOD_LOOK_YAW_CLAMP, yaw), Math.min(HOOD_LOOK_YAW_CLAMP, yaw + dYaw)) - _restYaw
+  hoodLookPitch = Math.max(-HOOD_LOOK_PITCH_CLAMP, Math.min(HOOD_LOOK_PITCH_CLAMP, hoodLookPitch + dPitch))
+}
 
 // ── Free-cam state ─────────────────────────────────────────────────────────────
 // Pointer-lock FPS mouse-look state for free-fly mode. freecamPos is the camera world
@@ -214,12 +234,11 @@ document.addEventListener('mousemove', e => {
 
   // Hood / cockpit drag-look — accumulate a yaw/pitch offset around the body forward. Drag right → look
   // right, drag down → look down (signs chosen so the view follows the cursor). Clamped; eased
-  // back to forward on release in updateCamera.
-  if (isDragging && _bodyView()) {
+  // back to forward on release in updateCamera. BUG-354: aiming a throw (hold F) turns it too, as it does the chase orbit.
+  if ((isDragging || aimMode) && _bodyView()) {
     const dx = isPointerLocked ? e.movementX : e.clientX - dragLastX
     const dy = isPointerLocked ? e.movementY : e.clientY - dragLastY
-    hoodLookYaw   = Math.max(-HOOD_LOOK_YAW_CLAMP,   Math.min(HOOD_LOOK_YAW_CLAMP,   hoodLookYaw   - dx * DRAG_SENSITIVITY))
-    hoodLookPitch = Math.max(-HOOD_LOOK_PITCH_CLAMP, Math.min(HOOD_LOOK_PITCH_CLAMP, hoodLookPitch - dy * DRAG_SENSITIVITY))
+    _bodyLook(-dx * DRAG_SENSITIVITY, -dy * DRAG_SENSITIVITY)
     dragLastX     = e.clientX
     dragLastY     = e.clientY
   }
@@ -359,15 +378,16 @@ function _exitFreecam () {
  *   It equals `dt` at a healthy frame rate; it falls behind only when the sim does (PERF-32's catch-up budget
  *   runs it in slow motion, a hold stops it). On the wall clock the spring then pulled in tight around a
  *   slow-motion truck and dropped back behind it the moment the frame rate recovered.
+ * @param {number} [alpha] — how far the drawn truck is between the last two physics steps (the cockpit's head is drawn there too).
  * @returns {void}
  */
-export function updateCamera (camera, vehicleState, dt, followDt = dt) {
+export function updateCamera (camera, vehicleState, dt, followDt = dt, alpha = 1) {
   // Store latest vehicleState reference so the C-key listener can read truck position.
   _lastVehicleState = vehicleState
   const snap = _snapNext   // consumed here, whichever branch below runs
   _snapNext = false
 
-  if (snap) padLookT = 0
+  if (snap) { padLookT = 0; resetHead(_head) }
   const parked = lookParked(vehicleState.velocity.x, vehicleState.velocity.z, vehicleState.throttle)
   if (_parkedWas && !parked) padLookT = 0   // started driving: the stick's look lets go at once, as the mouse's does
   _parkedWas = parked
@@ -376,10 +396,8 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
   if (_stickLook) {
     padLookT = PAD_PARAMS.orbitHold >= ORBIT_HOLD_NEVER ? Infinity : PAD_PARAMS.orbitHold   // DEC-583: "never" = no re-centre
     const r = PAD_PARAMS.orbitRate * dt
-    if (_bodyView()) {   // stick right / up = look right / up
-      hoodLookYaw   = Math.max(-HOOD_LOOK_YAW_CLAMP,   Math.min(HOOD_LOOK_YAW_CLAMP,   hoodLookYaw   - pad.lookX * r))
-      hoodLookPitch = Math.max(-HOOD_LOOK_PITCH_CLAMP, Math.min(HOOD_LOOK_PITCH_CLAMP, hoodLookPitch - pad.lookY * r))
-    } else _orbitBy(-pad.lookX * r, pad.lookY * r)   // same signs as a mouse drag in the stick's direction
+    if (_bodyView()) _bodyLook(-pad.lookX * r, -pad.lookY * r)   // stick right / up = look right / up
+    else _orbitBy(-pad.lookX * r, pad.lookY * r)   // same signs as a mouse drag in the stick's direction
   } else if (!parked) padLookT = Math.max(0, padLookT - dt)
   const padLook = padLookT > 0 || _stickLook   // FEAT-337: with a 0 s re-centre time a deflected stick counts on its own
 
@@ -452,35 +470,55 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt) {
     // top surface at y≈0.21, and the windshield/cab front face is at z≈-0.95. Placing the camera
     // at z=-1.0 (a hair ahead of the glass) and y=0.75 (~0.54 above the hood) gives a clean
     // forward view over the hood with no body interior clipping into frame.
-    const hoodOffset = _offset.copy(cameraMode === 'cockpit' ? COCKPIT_EYE_LOCAL : HOOD_OFFSET_LOCAL).applyQuaternion(vehicleState.quaternion)
-    camera.position.copy(vehicleState.position).add(hoodOffset)
+    const cockpit = cameraMode === 'cockpit'
+    const rest = cockpit && _orbit.reverse ? -HEAD_PARAMS.backYaw * Math.PI / 180 : 0
+    if (cockpit && viewWas === 'cockpit' && !snap) hoodLookYaw += _restYaw - rest   // else a cut: already looking that way
+    _restYaw = rest
 
     // Drag-look re-center: when not actively dragging, ease the look offset back to forward so
     // releasing the mouse snaps the view back over the hood (chase-cam-style snap-back behind).
-    if (!isDragging && !padLook && !parked) {   // FEAT-420: parked, the hood look holds too
+    const looking = isDragging || aimMode || padLook   // BUG-354: an aimed throw holds the look too, through the throw
+    if (looking || !cockpit) _turn.yaw = _turn.pitch = 0
+    if (cockpit) {   // the head turns back on its spring; a turn under way when the truck stops is finished, not left half round
+      if (!looking && (!parked || _turn.yaw || _turn.pitch)) {
+        hoodLookYaw = stepTurn(_turn, 'yaw', hoodLookYaw, dt); hoodLookPitch = stepTurn(_turn, 'pitch', hoodLookPitch, dt)
+      }
+    } else if (!looking && !parked) {   // FEAT-420: parked, the hood look holds too
       const decay = Math.exp(-HOOD_RECENTER_STIFFNESS * dt)
       hoodLookYaw   *= decay
       hoodLookPitch *= decay
       if (Math.abs(hoodLookYaw)   < 1e-3) hoodLookYaw   = 0
       if (Math.abs(hoodLookPitch) < 1e-3) hoodLookPitch = 0
     }
+    const lookYaw = _restYaw + hoodLookYaw
+
+    const hoodOffset = _offset.copy(cockpit ? COCKPIT_EYE_LOCAL : HOOD_OFFSET_LOCAL)
+    if (cockpit) {
+      headPose(_head, alpha, _headPos, _headRot)
+      hoodOffset.x += _headPos[0] + shoulderLean(lookYaw); hoodOffset.y += _headPos[1]; hoodOffset.z += _headPos[2]
+    }
+    hoodOffset.applyQuaternion(vehicleState.quaternion)
+    camera.position.copy(vehicleState.position).add(hoodOffset)
 
     // Lock orientation to the body — no horizon stabilization — then layer the drag-look offset
     // on top. A Three.js camera looks down its local -Z with local +Y up, which matches body
     // forward/up, so the body quaternion makes the view roll/pitch 1:1 with the truck; the YXZ
     // offset (yaw about local up, then pitch about local right) lets you glance around without
     // introducing roll, relative to the body frame.
-    const lookOffset = _lookQ.setFromEuler(_euler.set(hoodLookPitch + (cameraMode === 'cockpit' ? COCKPIT_PITCH : 0), hoodLookYaw, 0, 'YXZ'))
-    camera.quaternion.copy(vehicleState.quaternion).multiply(lookOffset)
+    const lookOffset = _lookQ.setFromEuler(_euler.set(hoodLookPitch + (cockpit ? COCKPIT_PITCH : 0), lookYaw, 0, 'YXZ'))
+    camera.quaternion.copy(vehicleState.quaternion)
+    if (cockpit) camera.quaternion.multiply(_headQ.set(_headRot[0] / 2, _headRot[1] / 2, _headRot[2] / 2, 1).normalize())   // small angles
+    camera.quaternion.multiply(lookOffset)
   }
 }
 
 /**
- * FEAT-61 — hold-to-aim. Turns the chase orbit live without a mouse button, and seeds the drag
+ * FEAT-61 — hold-to-aim. Turns the live view's look on without a mouse button (the chase orbit; BUG-354: the hood's and
+ * the cockpit's look as well, so a throw keeps the view the player chose), and seeds the drag
  * origin from the cursor's CURRENT position so the first mousemove is a delta of zero rather than
  * however far the pointer drifted since the last real drag.
  *
- * Only meaningful in chase mode; hood and freecam have their own look and are left alone. Idempotent
+ * Freecam has its own look and is left alone. Idempotent
  * — main.js calls it on every keydown, and keydown repeats.
  */
 export function setAimMode (on, cursorX = dragLastX, cursorY = dragLastY) {

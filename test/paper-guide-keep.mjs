@@ -10,6 +10,8 @@ import { WaterSystem } from '../src/water.js'
 import { PoiSystem } from '../src/poi.js'
 import { REGION_RADIUS_M } from '../src/story.js'
 import { planTour, planGuideJob, tourLeg, PAPER_PARAMS, RR_PARAMS, PaperRouteSystem } from '../src/paper-route.js'
+import * as THREE from 'three'
+import { GpsSystem } from '../src/gps.js'
 import { makeTerrainHeadless } from './lib/terrain-headless.mjs'
 import { buildRoadRegion } from './lib/story-region.mjs'
 
@@ -59,6 +61,33 @@ for (const [S, tie] of [['24', true], ['1', false]]) {
         }
         return { flipsBack, served, steps }
     }
+    // Playtest 12: "Wrong way" is judged against the line the player is told to follow (DEC-398: the tour's leg to the next owed house, re-planned
+    // from the truck every tourS). Driven along that line to every house: never up. Driven back along it: up, though every re-plan starts at the truck.
+    function wrongWays (back) {
+        const owed = new Map(route.customers.map(c => [c.id, c])), car = { ...drain(planGuideJob(road, C, route.customers, region)).poly[0], y: 0 }
+        let f = { x: 0, z: 1 }, leg = null, order = null, up = 0, steps = 0
+        const gps = new GpsSystem(new THREE.Scene(), { getRoute: () => leg, getCar: () => car, getSpeed: () => 20, getFwd: () => f, getRoad: () => road })
+        const go = (q) => { const m = Math.hypot(q.x - car.x, q.z - car.z); if (m > 1e-3) f = { x: (q.x - car.x) / m, z: (q.z - car.z) / m }; car.x = q.x; car.z = q.z; gps.update(0.1); if (gps.wrongWay) up++ }
+        if (back) {   // 60 m on along the first leg, then the same road back, the target still ahead
+            const tour = drain(planGuideJob(road, car, [...owed.values()], region)); leg = tourLeg(tour)
+            for (let u = 2; u <= 60; u += 2) go(at(tour.poly, u))
+            if (up) return { up: -1, served: 0 }
+            for (let u = 58; u >= 2; u -= 2) { if (u % 20 === 0) leg = tourLeg(drain(planGuideJob(road, car, [...owed.values()], region, 100, tour.customers.map(t => t.id)))); go(at(tour.poly, u)) }
+            return { up, served: 0 }
+        }
+        for (; steps < 600 && owed.size; steps++) {
+            const tour = drain(planGuideJob(road, car, [...owed.values()], region, 100, order))
+            if (!tour?.poly) break
+            order = tour.customers.map(t => t.id); leg = tourLeg(tour)
+            for (let u = 2; u <= 20; u += 2) go(at(tour.poly, u))
+            for (const [id, p] of roadPt) if (owed.has(id) && Math.hypot(p.x - car.x, p.z - car.z) < 18) owed.delete(id)
+        }
+        return { up, served: 4 - owed.size }
+    }
+    const along = wrongWays(false), against = wrongWays(true)
+    check('driven toward the house the guide leads to, all round: never "Wrong way"', along.up === 0 && along.served === 4, `${along.up} up, ${along.served}/4 served`)
+    check('…and driven back along the guide: "Wrong way", through the re-plans', against.up > 0, `${against.up} up`)
+
     if (tie) {
     const off = drive(false), on = drive(true)
     check('control: without the kept order the leg flips back between tied houses', off.flipsBack > 0, `${off.flipsBack} flip-backs, ${off.served}/4 served in ${off.steps} steps`)

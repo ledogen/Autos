@@ -65,6 +65,7 @@ export class LiveExposure {
     this._quad.frustumCulled = false
     this._scene = new THREE.Scene(); this._scene.add(this._quad)
     this._cam = new THREE.Camera()
+    renderer.setRenderTarget(this._rt); renderer.compile(this._scene, this._cam); renderer.setRenderTarget(null)   // BUG-344: asked for at boot, so the first metered frame does not wait for it
     this._size = new THREE.Vector2()
     this._w = new Float32Array(METER_W * METER_H)   // center weights (row 0 of the read-back is the BOTTOM)
     this._wSum = 0

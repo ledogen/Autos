@@ -16,6 +16,10 @@ import { dirname, join } from 'node:path'
 import { PROP_MODELS } from '../data/prop-models.js'
 import { VEHICLE_MODELS } from '../data/vehicle-models.js'
 import { ITEMS } from '../data/items.js'
+import * as DIALOGUE from '../data/dialogue.js'
+import { PEOPLE, FIGURES, AT_POI } from '../data/people.js'
+import { whoAt, figureKey } from '../src/people.js'
+import { CAST, POOL_N, portraitUrl, figureFor } from '../src/portraits.js'
 import { POI_ROSTER, YARD_POOLS, MAILBOX_POOL, ROUTE_HOUSE_POOL } from '../src/poi.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -39,7 +43,7 @@ const covered = (url) => listed.has(url) || (globs && /^assets\/models\/[^/]+\.g
 
 // (a) every declared model URL exists and is covered by the copy rule.
 const urls = new Map()   // url → declaring keys
-for (const [reg, table] of [['PROP_MODELS', PROP_MODELS], ['VEHICLE_MODELS', VEHICLE_MODELS]]) {
+for (const [reg, table] of [['PROP_MODELS', PROP_MODELS], ['VEHICLE_MODELS', VEHICLE_MODELS], ['PEOPLE', PEOPLE]]) {
   for (const [key, spec] of Object.entries(table)) {
     if (!spec?.url) continue
     urls.set(spec.url, [...(urls.get(spec.url) ?? []), `${reg}.${key}`])
@@ -80,8 +84,57 @@ for (const [id, it] of Object.entries(ITEMS)) {
   if (!existsSync(join(ROOT, `assets/items/${f}.png`))) fail(`ITEMS.${id} has no thumbnail assets/items/${f}.png (render it: assets/models/src/items.py)`)
 }
 
+// DEC-832: every speaker in data/dialogue.js has a face of their own on disk, the pool is whole, a name keeps its face, and
+// the plugin enumerates assets/portraits/.
+if (!/readdirSync\(resolve\(root, 'assets\/portraits'\)\)/.test(cfg)) fail('vite.config.js no longer enumerates assets/portraits/ — faces will 404 on Pages')
+const speakers = new Set()
+JSON.stringify(DIALOGUE, (k, v) => { if (k === 'speaker') speakers.add(v); return v })
+if (speakers.size < 5) fail(`only ${speakers.size} speakers found in data/dialogue.js`)
+for (const s of speakers) if (!CAST[s]) fail(`speaker "${s}" (data/dialogue.js) has no portrait of their own (src/portraits.js CAST)`)
+const faces = [...Object.keys(CAST).map((n) => portraitUrl(n)), ...['m', 'f'].flatMap((p) => Array.from({ length: POOL_N }, (_, i) => `assets/portraits/${p}${i}.png`))]
+for (const f of faces) if (!existsSync(join(ROOT, f))) fail(`${f} is missing (render it: assets/models/src/portraits.py)`)
+const hits = new Set(Array.from({ length: 400 }, (_, i) => portraitUrl(`Name ${i}`, i % 2 ? 'male' : 'female')))
+if (hits.size !== 2 * POOL_N || [...hits].some((f) => !faces.includes(f))) fail(`the name hash reaches ${hits.size} of the ${2 * POOL_N} pool faces`)
+if (portraitUrl('Deb Hadley', 'female') !== 'assets/portraits/f4.png') fail(`the name hash moved: Deb Hadley is now ${portraitUrl('Deb Hadley', 'female')}`)
+
+// DEC-836: every speaker but the ring card's phone, and every pool face, has a figure, and it is the person on the card.
+const FIG = /^person-([a-z]+\d?)-(stand|wave|lean|sit|chair)$/
+const face = (url) => url.match(/([a-z]+\d?)\.png$/)[1]
+const same = (name, sex, pose) => {
+  const key = figureFor(name, sex, pose)
+  if (!PEOPLE[key]) fail(`${name} (${pose}) → '${key}', which is no figure in data/people.js`)
+  else if (key.match(FIG)[1] !== face(portraitUrl(name, sex))) fail(`${name} is ${portraitUrl(name, sex)} on the card and ${key} in the world`)
+}
+// Whoever speaks in person (a card without `phone`) stands somewhere: data/people.js AT_POI, or a name the offer board gives, or
+// Katie, who has the picnic (test/camp-gear.mjs). Whoever only ever calls stands nowhere.
+const inPerson = new Set(), there = new Set(Object.values(AT_POI).flat().map((p) => p.name))
+JSON.stringify(DIALOGUE, (k, v) => { if (v?.speaker && !v.phone) inPerson.add(v.speaker); return v })
+for (const s of inPerson) if (!['Phone', 'Uncle Larry', 'Katie'].includes(s) && !there.has(s)) fail(`${s} speaks in person and stands nowhere (data/people.js AT_POI)`)
+for (const s of there) if (!inPerson.has(s)) fail(`${s} stands in the world and is only ever on the phone`)
+{ const larry = whoAt({ type: 'larrysHouse', jobs: true }, [{ sex: 'male', first: 'Larry', nick: null, last: null }])   // the offer board's row for him
+  if (larry.length !== 1 || figureKey(larry[0]) !== figureFor('Uncle Larry')) fail(`Larry's place has ${larry.map(figureKey)}, not the man on the card`)
+  if (whoAt({ type: 'gasPump', jobs: false }, [{ sex: 'male', first: 'Earl' }]).length) fail('a place that posts no work has a giver standing at it') }
+for (const n of [...speakers, ...Object.keys(CAST)]) if (n !== 'Phone') for (const pose of ['stand', 'wave', 'sit']) same(n, null, pose)
+for (let i = 0; i < 400; i++) for (const sex of ['male', 'female', null]) same(`Name ${i}`, sex, 'wave')
+if (figureFor('Phone') !== null) fail('the ring card\'s phone has a figure')
+if (figureFor('Katie', null, 'sit') !== 'person-katie-sit') fail(`Katie sits as ${figureFor('Katie', null, 'sit')}`)
+for (const f of faces.map(face)) if (f !== 'phone' && !FIGURES[f]?.includes('stand')) fail(`portrait ${f} has no standing figure (assets/models/src/people.py)`)
+for (const p of ['m', 'f']) for (let i = 0; i < POOL_N; i++) if (!FIGURES[p + i]?.includes('wave')) fail(`pool face ${p}${i} has no waving figure`)
+for (const f of glbs) if (f.startsWith('person-') && !PEOPLE[f.slice(0, -4)]) fail(`${f} is on disk and not in data/people.js`)
+for (const [key, spec] of Object.entries(PEOPLE)) {
+  if (spec.knockable || !spec.collision?.size) fail(`PEOPLE.${key}: a person is a fixed solid (DEC-836)`)
+  if (!existsSync(join(ROOT, spec.url))) continue
+  const b = readFileSync(join(ROOT, spec.url)), j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)))
+  const prims = j.meshes.flatMap((m) => m.primitives), box = prims.map((p) => j.accessors[p.attributes.POSITION])
+  const tris = prims.reduce((n, p) => n + j.accessors[p.indices].count / 3, 0), low = Math.min(...box.map((a) => a.min[1])), top = Math.max(...box.map((a) => a.max[1]))
+  if (tris < 600 || tris > 1500) fail(`${key}: ${tris} triangles, the budget is 600 to 1500`)
+  if (j.images?.length) fail(`${key} carries a texture`)
+  if (Math.abs(low) > 0.005) fail(`${key} does not stand on the ground (lowest point ${low.toFixed(3)} m)`)
+  if (key.endsWith('-stand') && (top < 1.55 || top > 1.95)) fail(`${key} is ${top.toFixed(2)} m tall`)
+}
+
 if (failed) {
   console.error(`\n[dist-assets] ${failed} failure(s)`)
   process.exit(1)
 }
-console.log(`[PASS] dist-assets: ${urls.size} registry model URL(s) exist and are copied into dist/ (${glbs.length} .glb enumerated)`)
+console.log(`[PASS] dist-assets: ${urls.size} registry model URL(s) exist and are copied into dist/ (${glbs.length} .glb enumerated); ${Object.keys(PEOPLE).length} figures match their portraits`)

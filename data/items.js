@@ -81,7 +81,7 @@ export const ITEMS = {
     // number [DEFAULT] bar the ones he gave. Stand-in thumbnails; masses [DEFAULT]; the words are PLACEHOLDERS.
     beefJerky:    { name: 'Beef jerky',    kind: 'food',       massKg: 0.1, stack: 4, use: 'eat', satiety: 3, thumb: 'candyBar',
                     desc: 'Tough, salty, lasts forever.' },
-    apple:        { name: 'Apple',         kind: 'food',       massKg: 0.2, stack: 6, use: 'eat', satiety: 1.5, freshH: 72, thumb: 'potato',
+    apple:        { name: 'Apple',         kind: 'food',       massKg: 0.2, stack: 6, use: 'eat', satiety: 1.5, freshH: 72,
                     desc: 'Crisp enough.' },
     breakfastBurrito: { name: 'Breakfast burrito', kind: 'food', massKg: 0.3, use: 'eat', satiety: 5, freshH: 8, thumb: 'packedLunch',
                     desc: 'Foil-wrapped, warm for a little while.' },

@@ -11,17 +11,18 @@ import { formatMass } from './units.js'   // FEAT-408
 import { STAGE_COLOR, HUNGER_COLOR, RANK_COLOR } from './ui-colors.js'
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { formatGameDuration } from './offer-board.js'
-import { RANK_THRESHOLDS_DEFAULT } from './par.js'
+import { RANK_THRESHOLDS_DEFAULT, clockPar } from './par.js'
+import { deedsFor, missionDockLines } from './economy.js'
 import { ITEM_LOST } from './feedback-lines.js'
-import { RANK_TIMER_PARAMS, rankBarMode, deedPips, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
+import { RANK_TIMER_PARAMS, RANK_ORDER, rankBarMode, deedPips, pipCells, pipLayout, rankTimerLayout, rankTimerFrame, tapeX, heartbeatStep } from './rank-timer.js'
 import { hintFire } from './hints.js'
 import { endJobPrompt } from './park-badge.js'
 import { playGlassBreak } from './glass-audio.js'
 import { playHeartbeat } from './heartbeat-audio.js'   // BUG-303 / DEC-627
 
-let storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp
+let storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp, _cargoHealth
 export function initRunHud (deps) {
-  ({ storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp } = deps)
+  ({ storySystem, daySystem, paperRouteSystem, getMission, getHaul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp, _cargoHealth } = deps)
 }
 
 // ── FEAT-342 (DEC-555): the scrollers ──────────────────────────────────────────────────────
@@ -134,10 +135,12 @@ function _rankTimerSource () {
     // route (never under nearMinM) — and stays from there. Latched per job, so a GPS re-plan that
     // lengthens the route cannot take it away again.
     if (_rtNearKey !== m.mission) { _rtNearKey = m.mission; _rtNear = false }
-    if (!_rtNear && m.state === 'running') _rtNear = m.routeRemaining() <= Math.max(RT.nearMinM, RT.nearFrac * (m.mission.distance ?? 0))
-    return { key: m.mission, elapsed: m.elapsed, par: m.mission.par,
+    // DEC-827: a demolition job's clock starts at its first target down, and the bar shows from there (_promiseRows says so till then).
+    if (m.mission.rankPar) _rtNear = m.mission.rankT0 != null
+    else if (!_rtNear && m.state === 'running') _rtNear = m.routeRemaining() <= Math.max(RT.nearMinM, RT.nearFrac * (m.mission.distance ?? 0))
+    return { key: m.mission, elapsed: m.rankElapsed(), par: clockPar(m.mission),
              thresholds: m.mission.terms?.thresholds ?? RANK_THRESHOLDS_DEFAULT,
-             gate: mode === 'tip' ? null : m.mission.bonus?.gate ?? null, pips: deedPips(m.mission), near: _rtNear }
+             gate: mode === 'tip' ? null : m.mission.bonus?.gate ?? null, pips: deedPips(m.mission), job: m.mission, near: _rtNear }
   }
   const p = paperRouteSystem
   if (p && p.isCarrying() && p.run && p.route && !p.run.expired) {
@@ -151,17 +154,27 @@ function _rankTimerSource () {
 // out: the rank scroller's creep says what is about to be lost. The courier's clock (Q-6, owner 2026-10-31) is the held band's
 // line as a countdown until the scroller shows (R-22); the scroller then replaces it.
 function _promiseRows (m) {
+  const p = paperRouteSystem
+  if (p?.isCarrying() && p.run && !p.run.expired) return _clockRow(p.run, p.run.elapsed, 'rank')   // FEAT-400: a round's letter is its clock's too
   const j = m.mission
   if (!j || !m.isOnJob() || j.expired || j.failed || !j.fromPoi) return null
   const kind = _missionKind(j)
-  if (kind === 'haul') { const n = getHaul()?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }] }
-  if (kind === 'freight') return [{ label: 'Cargo', what: formatMass(j.cargoKg) }]
-  if (kind || _rtShown || !_rtLayout || _rtKey !== j) return null
-  const b = _rtLayout.bands.find(b => m.elapsed < b.t1)
+  if (kind === 'haul') { const n = getHaul()?.mission === j ? _haulAboard() : j.bundles; return [{ label: 'Cargo', what: `${n} bundle${n === 1 ? '' : 's'} aboard` }, ...(_clockRow(j, m.rankElapsed(), 'pay') ?? [])] }
+  if (kind === 'freight') return [{ label: 'Cargo', what: formatMass(j.cargoKg) }, ...(_clockRow(j, m.rankElapsed(), 'pay') ?? [])]
+  if (kind) return null
+  if (j.rankPar && j.rankT0 == null && !_rtShown) return [{ label: 'Clock', what: 'starts at first hit' }]   // DEC-827 [DEFAULT] wording
+  return _clockRow(j, m.rankElapsed(), 'rank')
+}
+/** The clock from the start of the job to the moment the scroller shows (null from there): what the held band is worth, a rank, or on a
+ *  haul or freight job the tip alone (DEC-181, DEC-628: the letter there is the count or the kg). FEAT-400: papers and calm jobs too,
+ *  their clock was first seen as the S ran out. Pay, never "tip": the range on the card holds it (DEC-872). [DEFAULT] the two pay wordings. */
+function _clockRow (key, e, earns) {
+  if (_rtShown || !_rtLayout || _rtKey !== key) return null
+  const b = _rtLayout.bands.find(b => e < b.t1)
   if (!b || !isFinite(b.t1)) return null
   // BUG-245: the minutes are padded too, so the line keeps one width and the box never shifts.
-  const s = Math.max(0, b.t1 - m.elapsed), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
-  return [{ label: 'Clock', what: `${b.letter} rank - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` }]   // DEC-567: one line, "S rank - 02:56"
+  const s = Math.max(0, b.t1 - e), mm = Math.floor(s / 60), ss = Math.floor(s % 60)
+  return [{ label: 'Clock', what: `${earns === 'pay' && b.letter === 'S' ? 'top' : b.letter} ${earns} - ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')} real time` }]   // FEAT-400: beside Due in, which is game time. DEC-567: one line, "S rank - 02:56"
 }
 // BUG-245: the rows (labels) are built only when they change; the live text is then written into the SAME elements.
 let _jpRoot = null, _jpKey = null
@@ -217,7 +230,7 @@ export function _updateRankTimer () {
     if (!root) return
     _paintCells('rt-seg', RANK_COLOR)
     _rtEls = { root, strip: document.getElementById('rt-strip'), gate: document.getElementById('rt-gate'), beat: document.getElementById('rt-beat'),
-               pips: { whole: document.getElementById('rt-pip'), half: document.getElementById('rt-half') }, pipX: null }
+               pips: { whole: document.getElementById('rt-pip'), half: document.getElementById('rt-half') }, pipX: null, pipKey: '' }
   }
   const E = _rtEls
   const src = (storySystem.isActive() && !storySystem.isEntering()) ? _rankTimerSource() : null
@@ -251,17 +264,24 @@ export function _updateRankTimer () {
   E.root.style.display = shown ? 'block' : 'none'
   if (!shown) return
   _tapeTo(E.strip, tapeX(e, _rtLayout.tape, TAPE_CELL_W))
-  if (E.pipX !== E.strip._x) {   // the deed pips ride their lines, kept whole inside the window
-    E.pipX = E.strip._x
-    const at = pipLayout(E.pipX + 3 * TAPE_CELL_W, E.pipX + 4 * TAPE_CELL_W, TAPE_VIEW_W)
+  // DEC-848: the deed the job would settle for if it arrived now, off the result card's own rule (a load's condition moves the lines)
+  const lines = src.job && missionDockLines(src.job), health = lines ? _cargoHealth(src.job) : 1
+  const cells = pipCells(l => deedsFor(l, health, lines)), pipKey = `${cells.whole}|${cells.half}|${f.letter}`
+  if (E.pipX !== E.strip._x || E.pipKey !== pipKey) {   // the deed pips ride their lines
+    E.pipX = E.strip._x; E.pipKey = pipKey
+    const at = pipLayout(cells, E.pipX, TAPE_CELL_W, TAPE_VIEW_W)
     for (const k in at) {
-      E.pips[k].style.transform = `translateX(calc(${at[k].right}px - 100%))`
-      E.pips[k].classList.toggle('bare', !at[k].label); E.pips[k].classList.toggle('off', !at[k].tick)
+      const p = at[k], el = E.pips[k]
+      el.classList.toggle('none', !p)
+      if (!p) continue
+      el.style.transform = `translateX(calc(${p.right}px - 100%))`
+      if (el.textContent !== p.text) el.textContent = p.text
+      el.classList.toggle('bare', !p.label); el.classList.toggle('off', !p.tick)
+      el.classList.toggle('past', RANK_ORDER.indexOf(f.letter) >= cells[k])   // DEC-822: a pip whose line went past is struck (CSS)
     }
   }
   // BUG-303: a line went past (FEAT-87's event) = the synthesized side-window break, once per rank missed (owner 2026-12-03: preferred over the FEAT-345 mug sample).
   if (_rtLetter && f.letter !== _rtLetter) playGlassBreak()
-  if (f.letter !== _rtLetter) E.root.dataset.at = f.letter   // DEC-822: a pip whose line went past is struck (CSS)
   _rtLetter = f.letter
   // The beats. A beat holds for RT.beatS (the CSS animation runs the flash; the class is removed on the clock so a second beat can
   // re-trigger it). Both fire once, on the crossing frame.

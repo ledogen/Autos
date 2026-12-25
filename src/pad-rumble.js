@@ -82,7 +82,7 @@ export function continuousSignals (vs, params, flat, loose = 0, strutHp = 0, pha
   const flatFade = ramp(speed, 5 * MPH, 15 * MPH)   // the flat's thump fades in over 5..15 mph (owner 11-20)
   return {
     slip: ramp(slip, 2, 10),
-    jolt: ramp(strutHp / Math.max(speed, 2), JOLT_SLOPE_FLOOR, JOLT_SLOPE_FULL),
+    jolt: vs.parked ? 0 : ramp(strutHp / Math.max(speed, 2), JOLT_SLOPE_FLOOR, JOLT_SLOPE_FULL),   // BUG-345: parked, no ground passes under the wheel: a strut that moves is the shop fitting a taller tire
     rough: ramp(loose, params?.dustPavedFactor ?? 0.1, 1) * ramp(speed, 2, 20),
     flat: flatLvl * flatFade,
     bent,

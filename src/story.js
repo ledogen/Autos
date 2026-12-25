@@ -58,7 +58,7 @@ const DEBUG_LOCKOUT = true
 const SETTLE_MAX_MS = 20000    // a settle slower than this starts the warm anyway, on the seed's spawn (update)
 const WARM_PUMP_MS  = 250      // warmBandComplete() rebuilds a band graph — pump it, don't spin it (the Worker path pumps on its build's promise: pumpWarmNow)
 const WARM_MAX_MS   = 180000   // cold uncached seed at this radius can be minutes; still bounded
-const HANDOFF_MAX_MS = 15000   // go-live waits for the terrain ring; bounded so a stuck ring cannot strand the player
+const HANDOFF_IDLE_MS = 15000   // go-live waits for the terrain ring and the shaders while they get anywhere (loadProgress); this long without, hands over anyway, so a stuck one cannot strand the player
 
 export class StorySystem {
   /**
@@ -73,7 +73,7 @@ export class StorySystem {
    *   hidePauseMenu()            — close the pause menu
    *   setQuickJobVisible(v)      — show/hide the in-mode Quick Job button
    *   setLoading(visible, text)  — the mode-entry loading overlay
-   *   isGroundReady()            — true once the visible terrain ring is built + carved (go-live
+   *   isGroundReady()            — true once the visible terrain ring is built + carved and the shaders are compiled (go-live
    *                                holds the loading screen until then; optional ⇒ no hold)
    *   spawnCentre()              — BUG-152: promise of {x,z}, the SEED's spawn point (main.js
    *                                resolveSpawn, memoized) — the region-center source
@@ -316,16 +316,19 @@ export class StorySystem {
     // 1×, 4 s at 4×). The hold also keeps the sim held, so physics catch-up does not compete with
     // the build. update() finishes the handover.
     this._handoff = true
-    this._handoffMs = 0
+    this._handoffIdleMs = 0
+    this._handoffAt = null
     this._pumpHandoff(0)
   }
 
-  /** Finish _goLive once the ground is ready — or after HANDOFF_MAX_MS, so nothing can strand the player. */
+  /** Finish _goLive once the ground is ready — or after HANDOFF_IDLE_MS without progress, so nothing can strand the player. */
   _pumpHandoff (dtMs) {
-    this._handoffMs += dtMs
     const ready = !this._d.isGroundReady || this._d.isGroundReady()
-    if (!ready && this._handoffMs < HANDOFF_MAX_MS) return
-    if (!ready) console.warn('[story] terrain ring not settled after', HANDOFF_MAX_MS, 'ms — handing over anyway')
+    const at = this._d.loadProgress?.()
+    this._handoffIdleMs = at === this._handoffAt ? this._handoffIdleMs + dtMs : 0
+    this._handoffAt = at
+    if (!ready && this._handoffIdleMs < HANDOFF_IDLE_MS) return
+    if (!ready) console.warn('[story] ground or shaders not ready,', HANDOFF_IDLE_MS, 'ms without progress — handing over anyway')
     this._handoff = false
     this._d.setLoading(false)
     this._d.setQuickJobVisible(true)

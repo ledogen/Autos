@@ -23,7 +23,7 @@
 //      a compressor, and the compressor is only offered when one is aboard. Nothing is spent when
 //      nothing happens.
 //   6. A part you swap by hand (the spare air filter, items.md): it goes on with its wear for the
-//      socket's labour (15 min); the old one comes off into the inventory with its own. Anything else
+//      part's by-hand time (15 min); the old one comes off into the inventory with its own. Anything else
 //      is refused.
 //   7. Field repairs (items.md §7): zip ties +10% on a panel or lamp, never the radiator; duct tape +20% on a
 //      panel only; 15 min a use, never past REPAIR_CAP; a pack's uses run down before the next opens.
@@ -108,7 +108,7 @@ check('F3: dry, the shop tow is no cure (no fuel there), even when it is all the
 const call = (s) => recoveryCard({ ...base, ...s }).call
 check('F2: stuck with the money for a call (dry, seized, rolled, a wheel gone; dry on the lift): the card stays up on a POI\'s ground',
   [{ dry: true }, { seized: true }, { rolled: 2 }, { collapsed: [1] }, { dry: true, atShop: shop }, { seized: true, atPump: { price: 0.02 } }].every(call)
-  && /_atPoi\(\) \|\| recoveryCard\(_recoveryState\(\)\)\.call/.test(main))
+  && /_atPoi\(\) \|\| (\(_flatOwed\(\) && !_eveTowed\) \|\| )?recoveryCard\(_recoveryState\(\)\)\.call/.test(main))   // FEAT-424: the lesson's owed tow keeps the chip up too
 check('…not for a sound truck, a broke one, or one its own bench or pump cures',
   ![{}, { dry: true, money: 1 }, { seized: true, money: 300, atShop: shop }, { dry: true, atPump: { price: 0.02 } }].some(call))
 check('…and on the lift the 0 km shop tow is not sold to a truck on its wheels', acts(recoveryCard({ ...base, dry: true, atShop: shop })) === 'towFuel')

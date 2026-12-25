@@ -1,7 +1,7 @@
 // GATE (FEAT-302, DEC-440 / DEC-498 / DEC-517): every set-back POI pad is reachable from its road by its gravel driveway.
 //   BUG-243 (DEC-589): so is every auto shop, a lay-by one too (its pad leveled with the road at the bay).
-//   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--census] [--json=<file>]   (no --seed: the pinned random seeds + BUG-315's
-//   and BUG-320's below; --census adds BUG-315's eight census seeds, a sweep for a driveway change, not the gate)
+//   node test/poi-driveway.mjs [--seed=<s>[,<s>…]] [--census] [--json=<file>]   (no --seed: the pinned random seeds + BUG-315's,
+//   BUG-320's and BUG-341's below; --census adds BUG-315's eight census seeds, a sweep for a driveway change, not the gate)
 //
 // On each seed's story region (test/lib/story-region.mjs, built as main.js builds it), for every POI whose pad is set back:
 //   1. it HAS a driveway, and it is the one main.js draws: the gravel ribbon (road-carve.js driveRibbon) sits LIFT over the
@@ -17,10 +17,13 @@
 //      it eases to the flat pad.
 //   4. EVERY PARKING SPACE OPENS ONTO IT: each of the model's park boxes, pump zones and lot lies, along the road, inside a
 //      straight mouth's span; that mouth reaches the pad, and a PAVED lot's road-side edge (the pad itself is flat ground).
-//   5. NO WATER UNDER IT: no point of the driveway (0.5 m lattice) in a stream channel or a pond's no-go disc.
+//   5. NO WATER UNDER IT: no point of the driveway (0.5 m lattice) in a stream channel or a pond's no-go disc. A lay-by shop's
+//      mouth lies on the road's own shoulder, which crosses a stream as the road's causeway (DEC-069): those points pass
+//      (BUG-341: 1743576837's flare had 2 of them, 0.45 m off the asphalt).
 //   6. IT REACHES THE ROAD AND HAS NO HOLE (BUG-320): the builder's road-end samples lie on the asphalt edge (road.queryNearest,
-//      within 3 cm); across every mouth (flare included), from that edge along the pad normal, the first point the ribbon
-//      covers (its triangles, plan view) lies within GAP_MAX; and every point of the footprint driveAt carves (0.25 m lattice,
+//      within 3 cm); across every mouth (flare included), from that edge along the mouth's own direction, the first point the
+//      ribbon covers (its triangles, plan view) lies within GAP_MAX (BUG-341: along the pad normal a slanted ramp's outer corner
+//      missed the ribbon and read the probe's 6 m limit as "6.02 m short" on 24 of 300 seeds, with no gap on the ground); and every point of the footprint driveAt carves (0.25 m lattice,
 //      0.1 m inside) lies under a ribbon triangle. The max gap and the max uncovered area are printed.
 // Reports the grade / tilt distribution by shape and road grade at the mouth. Exit 1 on any failure.
 import { writeFileSync } from 'node:fs'
@@ -34,7 +37,10 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || '').
 // on a 13.6 % road (its set-back needed 3.46 m of earthwork, over the 3 m cap of the day; DEC-675 raised it to 4 m). BUG-320: BUG-315's census seeds
 // (test/bug315-setback-census.mjs): 3743571790's winnebago is the 30° pad whose driveway stopped 2.1 m short of the road.
 const CENSUS = ['1821680533', '2577010915', '992809375', '3382025844', '3268461744', '2297611115', '3743571790', '1967110319']
-const seeds = arg('seed', [...STORY_SEEDS, '3536081374', ...(process.argv.includes('--census') ? CENSUS : ['3743571790'])].join(',')).split(',')
+// BUG-341 (the 300-seed sweep): two 30° homes whose near ramp ran 75° off straight-in, 60 and 22 % across; an auto shop 30° off
+// square whose drive crossed a stream; a motorhome whose pad stood on the other leg of its own road.
+const BUG341 = ['384370086', '1799637907', '1510380470']
+const seeds = arg('seed', [...STORY_SEEDS, '3536081374', ...(process.argv.includes('--census') ? CENSUS : ['3743571790']), ...BUG341].join(',')).split(',')
 const rows = [], fails = []
 let gapMax = 0, gapAt = '', holeMax = 0, holeAt = ''
 const fail = (s, q, what) => { fails.push(`seed ${s} ${q.modelKey ?? q.type} @ ${q.x.toFixed(0)},${q.z.toFixed(0)}: ${what}`) }
@@ -116,11 +122,12 @@ for (const s of seeds) {
 
         // 5. water under the driveway
         let wet = 0
-        const R0 = d.reach + 1
+        const R0 = d.reach + 1, shoulder = (road._params.roadHalfWidth ?? 5) + (road._params.roadShoulderWidth ?? 2.5)
         for (let u = -R0; u <= R0; u += 0.5) for (let v = -R0; v <= 0; v += 0.5) {
             const dr = driveAt(q, q.tx * u + q.nx * v, q.tz * u + q.nz * v)
             if (!dr || dr.sd > 0) continue
             const [x, z] = at(u, v)
+            if (!(q.setback > 0) && road.queryNearest(x, z, shoulder)) continue   // on the road's own shoulder: its causeway
             if (water.isRoadNoGo(x, z) || water.streamChannelAt?.(x, z)?.inChannel) wet++
         }
         if (wet) fail(s, q, `${wet} driveway points on water`)
@@ -145,9 +152,9 @@ for (const s of seeds) {
             if (nr?.point) edgeOff = Math.max(edgeOff, Math.abs(Math.hypot(nr.point.x - x, nr.point.z - z) - halfW))
         }
         for (const p of mouths) for (let k = -0.95; k <= 0.951; k += 0.1) {
-            const u = p.u + k * (p.hw + p.flare), v = edgeV(u)
+            const u = p.u + k * (p.hw + p.flare), v = edgeV(u), L = Math.hypot(v1 - edgeV(p.u), p.shear), du = p.shear / L, dv = (v1 - edgeV(p.u)) / L
             let g = 0
-            while (g < 6 && !covered(...at(u, v + g))) g += 0.02
+            while (g < 6 && !covered(...at(u + g * du, v + g * dv))) g += 0.02
             gap = Math.max(gap, g)
         }
         // And NO HOLE: every point of the driveway's footprint (driveAt, the carve's own shape: mouths, flares, a

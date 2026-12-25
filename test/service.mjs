@@ -25,7 +25,7 @@
 //      only whole, to the cap, at SEIZED_REPAIR_X × the full-wear price.
 //   9. Tire work is bead jobs and hub swaps (owner, 2026-10-23): a loose tire onto a corner is 2 hub +
 //      2 bead, charged with the shelf price; split and combine are one bead job each, every part keeping
-//      its wear and the tire its puncture; split needs a free slot; only a loose tire meets a loose wheel.
+//      its wear and the tire its puncture; a split past the slot limit waits at checkout; only a loose tire meets a loose wheel.
 //  11. FEAT-202: the oil change — a flat price × tier, straight back to new oil, its hours on the clock; no
 //      job on new oil or past the wallet. A run save written before the oil track loads with new oil.
 //  10. FEAT-196: a corner swap trades two corners' mounted pairs (each part's wear, the puncture with its tire) for
@@ -40,11 +40,12 @@ import { PartsSystem } from '../src/parts.js'
 import { DamageModel } from '../src/damage.js'
 import { InventorySystem, runInventory } from '../src/inventory.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
-import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
-import { repairTargets, goalOf, goalFrom } from '../src/service.js'
+import { PARTS, SLOTS, socketsFor, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
+import { repairTargets, goalOf } from '../src/service.js'
 import { runShelves } from '../src/shop-stock.js'
+import { ITEM_PRICE } from '../data/shop-stock.js'
 import { readFileSync } from 'node:fs'
-import { worstUnder, ServiceScreen } from '../src/service-screen.js'
+import { worstUnder, ServiceScreen, where, fitNotes, haveLine, noRoomLine } from '../src/service-screen.js'
 import { DamageScreen } from '../src/damage-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
@@ -153,8 +154,11 @@ check('FEAT-285: spring and damper repair rate $4; labour and part both ride the
     && near(svc.repairQuote('springFront', 1, 0.5).price, (SU.price + 4 * 0.5) * t))) && (tier = 1))
 check('an exchange off the tires pays the minimum charge too, × tier', svc.fitLabour('springsHD', 'springsFront').price === SU.price
   && (tier = 2, svc.fitLabour('springsHD', 'springsFront').price === 2 * SU.price) && (tier = 1))
-check('the air filter fits for a sixth of the minimum charge, in 15 min (owner, 2026-11-06; halved by DEC-482)',
-  svc.fitLabour('airFilterStock', 'airFilter').price === Math.round(SU.price / 6 * 100) / 100 && svc.fitLabour('airFilterStock', 'airFilter').hours === 0.25)
+check('the air filter fits for a sixth of the minimum charge, in 5 min (owner, 2026-11-06; halved by DEC-482; DEC-950)',
+  svc.fitLabour('airFilterStock', 'airFilter').price === Math.round(SU.price / 6 * 100) / 100 && svc.fitLabour('airFilterStock', 'airFilter').hours === 1 / 12)
+check('DEC-950: a loose tire onto a corner is 15 min, a mounted one 5, the oil and a patch 15',
+  near(svc.fitLabour('tireStandard', 'tireFL').hours * 60, 15) && near(svc.fitLabour('spareTire', 'tireFL').hours * 60, 5)
+  && svc.oilQuote().hours * 60 === 15 && svc.patchQuote().hours * 60 === 15)
 // BUG-213 / DEC-475: labor rides the difficulty's cost row exactly as the part does, "off" included (day 12 = day 1).
 {
   const labour = () => [svc.fitLabour('springsHD', 'springsFront').price, svc.fitLabour('airFilterStock', 'airFilter').price,
@@ -285,10 +289,15 @@ check('combine: one mounted tire, both wears kept', svc.combine(wi, ti) && inven
   && sp()?.tire === 'tireSport' && sp().cond === 0.6 && sp().flat && sp().wheel === 'wheelSteel' && sp().wheelCond === 0.4
   && near(wallet, 100 - 2 * BEAD.price), JSON.stringify(inventory.list()))
 check('a mounted tire combines with nothing', svc.combineOptions(sp().index).length === 0)
-const full = new InventorySystem({ slotCap: () => inventory.slotsUsed() })   // the pack + the spare: no room
+const cap = inventory.slotsUsed(), full = new InventorySystem({ slotCap: () => cap })   // the pack + the spare: no room
 const tight = new ServiceCenter({ ...svc, inventory: full, off: null })
 const si = full.list().findIndex(r => r.id === 'spareTire')
-check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].id === 'spareTire', JSON.stringify(full.list().map(r => r.id)))
+const splitBtn = (() => { const v = Object.setPrototypeOf({ service: tight, path: ['i' + si], target: {} }, ServiceScreen.prototype); return v._myItems().match(/<button[^>]*data-act="split"[^>]*>/)?.[0] })()
+check('FEAT-431: full, a split goes in the cart and both halves are there', !!splitBtn && !/ disabled/.test(splitBtn) && tight.queue('split', [si], 'Split')
+  && ['tireSport', 'wheelSteel'].every(id => full.list().some(r => r.id === id)) && full.pending() === null, `${splitBtn} ${JSON.stringify(full.list().map(r => r.id))}`)
+check('FEAT-431: …checkout names the half with no slot and refuses', tight.noRoom.map(r => r.id).join() === 'wheelSteel' && !tight.checkout() && tight.cart.length === 1)
+tight.discard()
+check('FEAT-431: …discarded, the mounted tire is whole again', full.list().filter(r => r.id === 'spareTire').length === 1 && !full.list().some(r => r.id === 'wheelSteel'))
 
 // ── 10. FEAT-196: corner swap at the shop, and a mounted pair's wheel on the bench ───────────────
 {
@@ -493,11 +502,13 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     svc.discard(); keyed.grant('emergencyGas')
     check('…and works again once the cart is empty', keyed.useQuick(runInventory.quick.indexOf('emergencyGas')) && gal === 2)
     // F7: the condition screen's roadside work is not offered over a cart, whose discard would undo it and keep its hours.
-    const shown = (cart) => {
-        const el = {}, fake = { _tabs: [], parts: [], onSwap: () => {}, spare: () => true, workOk: () => !cart, _job: null, screen: { querySelector: (q) => (el[q] ??= { style: {} }) } }
+    const shown = (cart, flat = false) => {
+        const el = {}, fake = { model: { flat: [flat] }, _urge: DamageScreen.prototype._urge, _tabs: [], parts: [], onSwap: () => {}, spare: () => true, workOk: () => !cart, _job: null, screen: { querySelector: (q) => (el[q] ??= { style: {}, on: [], classList: { toggle: (c, on) => { el[q].on = on ? [c] : [] } }, toggleAttribute (a, on) { this[a] = on } }) } }
         DamageScreen.prototype._setTab.call(fake, 0, false)
+        if (flat) return el['.ds-spare'].on.join() + '|' + el['.ds-spare']['data-primary']
         return el['.ds-swap'].style.display + '|' + el['.ds-spare'].style.display
     }
+    check('FEAT-424 (DEC-858): a flat and a spare aboard: "Fit the spare" stands out and takes the cursor; not over a cart', shown(false, true) === 'ds-urge|true' && shown(true, true) === '|false')
     check('F7: "Swap two wheels" and "Fit the spare" hide over an unpaid cart', shown(false) === '|' && shown(true) === 'none|none'
         && main.includes('damageScreen.workOk = () => !serviceCenter.cart.length'))
 }
@@ -522,6 +533,215 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('dinner meal: checkout pays $3.20 (DEC-656), runs 30 min, holds hunger 8 h, stows nothing', meal.checkout() && near(w, 96.8) && fed === 8 && hours - h0 === 0.5 && inventory.slotsUsed() === slots)
 }
 
+// FEAT-400: every "Fit on the truck" button has a name: the springs' and the shocks' two read "undefined"
+{
+    const names = Object.keys(PARTS).map(id => socketsFor(id)).filter(k => k.length > 1).map(k => k.map(where))
+    check('fit buttons: every many-socket part names each socket, no two alike', names.length > 0 && names.every(n => n.every(x => /^(FL|FR|RL|RR|front|rear|left|right)$/.test(x)) && new Set(n).size === n.length), JSON.stringify(names))
+    check('fit buttons: the springs go front or rear, a headlight left or right', socketsFor('springsSport').map(where).join() === 'front,rear' && socketsFor('headlightStock').map(where).join() === 'left,right')
+}
+
+// FEAT-400: a fit row compares condition with condition, and names the non-stock part it takes off
+{
+    const fitted = { springsFront: 'springsOEM', springsRear: 'springsHD', exhaust: 'exhaustRace', tireFL: 'tireOld', tireFR: 'tireOld', tireRL: 'tireOld', tireRR: 'tireOld' }
+    const cond = { springsFront: 0.62, springsRear: 0.71, tireFL: 0.5, tireFR: 0.6, tireRL: 0.7, tireRR: 0.8 }
+    let bag = []
+    const v = Object.create(ServiceScreen.prototype)
+    v.service = { damage: { flat: [true, false, false, false] }, parts: { fitted: (k) => fitted[k], condOf: (k) => cond[k] ?? 1 }, condNow: ServiceCenter.prototype.condNow, betterTire: ServiceCenter.prototype.betterTire, inventory: { list: () => bag } }
+    const text = (id, c) => v._against({ id, cond: c }, socketsFor(id)).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
+    check('fit row: springs, both axles against this one, and the heavy-duty pair it would replace', text('springsSport', 0.41) === 'On the truck: front 62% rear 71% · this one 41% More worn than the one on the truck. Replaces the heavy-duty springs.', text('springsSport', 0.41))
+    check('fit row: worse than the rear pair alone says so', text('springsSport', 0.65).includes('More worn than your rear.'), text('springsSport', 0.65))
+    check('fit row: a tire, four corners, a flat one says so', text('tireSport', 0.8) === 'On the truck: FL flat FR 60% RL 70% RR 80% · this one 80%', text('tireSport', 0.8))
+    check('fit row: open headers over a race exhaust say what goes (no wear to compare)', text('exhaustHeaders', 1) === 'Replaces the race exhaust.', text('exhaustHeaders', 1))
+    fitted.exhaust = 'exhaustStock'
+    check('fit row: over the stock exhaust there is nothing to say', text('exhaustHeaders', 1) === '')
+    // FEAT-400: the review's 43 % tire bought with a 72 % spare aboard
+    bag = [{ id: 'tireOld', name: 'Old tire', cond: 0.5 }, { id: 'spareTire', name: 'Mounted tire', cond: 0.72 }, { id: 'tireSport', cond: 0.9, flat: true }]
+    check('fit row: a carried tire less worn than this one is named, a flat one never', text('tireStandard', 0.43).endsWith('Your spare is less worn: 72%.') && !/less worn/.test(text('tireStandard', 0.8)) && !/less worn/.test(text('springsSport', 0.1)), text('tireStandard', 0.43))
+    bag = bag.slice(0, 1)
+    check('fit row: a loose one by its name', text('tireStandard', 0.43).endsWith('The Old tire in your inventory is less worn: 50%.'), text('tireStandard', 0.43))
+    // a shop row for the part already on the truck (cams bought twice at "±0 hp")
+    Object.assign(fitted, { cams: 'camsMod', springsFront: 'springsSport', springsRear: 'springsSport' })
+    check('fit row: a part already fitted, with no wear to compare: you have this', text('camsMod', 0.65) === 'You have this.', text('camsMod', 0.65))
+    check('fit row: the same springs, less worn than the fitted: a replacement', text('springsSport', 0.9).includes('You have this. This one is less worn.'), text('springsSport', 0.9))
+    check('fit row: the same springs, more worn: you have this', /You have this\.(?! This)/.test(text('springsSport', 0.4)), text('springsSport', 0.4))
+    v.service.cart = [{ fits: ['springsFront', 'springsRear'] }]
+    check('fit row: in the cart, not paid for: it says so, and nothing of the truck', text('springsSport', 0.9) === 'This is in your cart.', text('springsSport', 0.9))
+    v.service.cart = []
+    fitted.springsRear = 'springsHD'
+    check('fit row: on one axle only, it names the axle', text('springsSport', 0.4).includes('You have this on the front.'), text('springsSport', 0.4))
+    check('fit row: a part that is not on the truck says nothing of it', !text('dampersHD', 1).includes('You have') && haveLine(['a'], [], () => true) === '')
+    check('fit row: the light flywheel says it does nothing on an automatic, nothing on a manual', text('flywheelLight', 1) === 'It does nothing with your automatic gearbox, only with a manual.'
+      && (v.service.damage.manualBox = true, text('flywheelLight', 1) === ''), text('flywheelLight', 1))
+}
+
+// FEAT-400: the cart says where the part it takes off goes and sells it from there; the checkout says what each fit changed
+{
+    const dm = new DamageModel({ params: { ...RANGER_PARAMS } }), ps = new PartsSystem({ params: { ...RANGER_PARAMS }, damage: dm })
+    let slots = 8, w = 200
+    const inv = new InventorySystem({ slotCap: () => slots }); inv.start(); ps.start()
+    const c = new ServiceCenter({ ...svc, damage: dm, parts: ps, inventory: inv, money: () => w, spend: ($) => { w -= $; return true }, earn: ($) => { w += $ }, onChange: null })
+    ps.fit('tireOld', 0.39, 'tireFL')
+    const base = inv.slotsUsed()
+    stock(['tireStandard', 0.72])
+    c.queue('buyAndFit', [0, 'tireFL'], 'tire')
+    const row = c.offRow(c.cart[0])
+    check('FEAT-400: the cart line knows the tire it took off is in the inventory', row?.id === 'tireOld' && row.cond === 0.39 && inv.slotsUsed() === base + 1, JSON.stringify(row))
+    const d = fitNotes(c.fitDiff(), false)
+    check('FEAT-400: the fit note: which corner, before and after, and the new kind\'s own line', d.length === 1 && d[0].cond === 'FL 39% → 72%' && d[0].text === PARTS.tireStandard.feel, JSON.stringify(d))
+    c.queue('sellOwned', [row.index], 'sell')
+    check('FEAT-400: sold from the cart, the line has nothing left to say and the slot is free', c.offRow(c.cart[0]) === null && inv.slotsUsed() === base && c.cart[1].earn > 0)
+    c.discard(); slots = base
+    stock(['tireStandard', 0.72]); c.queue('buyAndFit', [0, 'tireFL'], 'tire')
+    // FEAT-431 (DEC-970): the counter never hands over more than fits, and never leaves the swap prompt standing
+    const foot = (v = { service: c, store: false, outlook: () => null, done: [] }) => { Object.setPrototypeOf(v, ServiceScreen.prototype); return v._cart().join('') }
+    const canPay = () => !/data-act="checkout"[^>]* disabled/.test(foot())
+    check('FEAT-431: full, the tire coming off has no slot: checkout refuses, nothing charged, nothing waits at a prompt',
+        c.noRoom.map(r => r.id).join() === 'tireOld' && !canPay() && !c.checkout() && c.cart.length === 1 && w === 200 && inv.pending() === null)
+    check('FEAT-431: the screen names it and offers to sell it', foot().includes('No room in inventory: Old tire. Sell a part or take something out of the cart.')
+        && foot().includes('no room in inventory: Old tire, 39%') && /data-act="sellOff"/.test(foot()), foot())
+    c.queue('sellOwned', [c.offRow(c.cart[0]).index], 'sell')
+    check('FEAT-431: sold on the spot, checkout opens', c.noRoom.length === 0 && canPay())
+    c.remove(1)
+    check('FEAT-431: the sale taken back out, it is shut again', c.noRoom.length === 1 && !canPay())
+    c.discard()
+    check('FEAT-431: discarded: no more than before, and nothing waiting', inv.slotsUsed() === base && inv.pending() === null && c.noRoom.length === 0)
+    stock(['zipTies']); c.queue('buyToInventory', [0], 'z')
+    check('FEAT-431: an item bought to carry waits for a slot the same way', c.noRoom.map(r => r.id).join() === 'zipTies' && !c.checkout())
+    c.remove(0); check('FEAT-431: its line taken out, nothing is over', c.noRoom.length === 0 && !c.pending())
+    dm.flat[0] = true; c.queue('patch', ['tireFL'], 'p')
+    check('FEAT-431: work that hands over nothing checks out with a full inventory', c.checkout())
+    slots = base - 1; dm.flat[0] = true; c.queue('patch', ['tireFL'], 'p')   // one over before the cart (a rotted stack splits)
+    check('FEAT-431: over the limit before the cart is not the cart\'s doing', c.noRoom.length === 0 && c.checkout())
+    slots = base; inv.grant('tent', 1, null, 'job:supply')
+    c.queue('patch', ['tireFL'], 'p'); c.discard()
+    check('FEAT-431: away from the counter a grant with no room still waits at the prompt, and a cart leaves it alone', inv.pending()?.id === 'tent' && !inv.overfill)
+    inv.leavePending()
+    check('FEAT-431: the line names repeats once; a storefront buys nothing back', noRoomLine([{ name: 'Tent' }, { name: 'Tent' }, { name: 'Old tire', flat: true }], true) === 'No room in inventory: Tent ×2, Old tire (flat). Take something out of the cart.')
+    check('FEAT-433: the shop patches a flat for less than its plug kit costs', PATCH.price === 4.5 && PATCH.price < ITEM_PRICE.tirePlugKit)
+    slots = 8
+    stock(['springsOEM', 0.9], ['flywheelLight'], ['exhaustMod'])
+    c.queue('buyAndFit', [0, 'springsRear'], 's'); c.queue('buyAndFit', [1, 'flywheel'], 'f'); c.queue('buyAndFit', [2, 'exhaust'], 'x')
+    const n = fitNotes(c.fitDiff(), false), m = fitNotes(c.fitDiff(), true)
+    check('FEAT-400: the same kind again is its condition alone; the flywheel tells the truth for each gearbox; power is off the dyno curve', n[0].cond === 'rear 100% → 90%' && n[0].text === ''
+      && /nothing with your automatic/.test(n[1].text) && m[1].text === PARTS.flywheelLight.feel && /^A little more pull at every rpm\..* Peak power (\d+) → (\d+) hp\.$/.test(n[2].text)
+      && ((a, b) => b > a)(...n[2].text.match(/\d+/g).map(Number)), JSON.stringify(n))
+    check('FEAT-400: a checkout pays and clears it', c.checkout() && c.cart.length === 0 && c.fitDiff() === null)
+}
+
+// BUG-347: a mounted tire says which tire it is, on the shelf's open row and in My items
+{
+    const v = Object.create(ServiceScreen.prototype), text = (h) => h.replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
+    v.paths = {}; v.tab = 'shop'; v.target = {}; v.nowH = () => 0; v.store = true; v.path = ['0']
+    v.service = { stock: () => [{ id: 'spareTire', cond: 0.7, expiresAt: Infinity }], shelfPrice: () => 12.69, buyQuote: () => ({ price: 12.69, hours: 0 }), betterTire: () => null, cart: [], parts: { fitted: () => null }, damage: { flat: [] } }
+    const row = text(v._shop())
+    check('shelf row: a mounted tire names its tire, and open its tire and its wheel', /Mounted tire Standard T 70% W 100%/.test(row) && /Tire · Standard tire 70% Wheel · Steel wheel 100%/.test(row), row)
+}
+
+// BUG-345: a shelf tire's look holds one corner. Judged off the previewed truck, the worst corner moved on every frame.
+{
+    const cond = { tireFL: 0.45, tireFR: 0.43, tireRL: 0.46, tireRR: 0.49 }, slot = { dataset: { slot: '0' } }
+    const s = Object.create(ServiceCenter.prototype)
+    Object.assign(s, { _preview: null, stock: () => [{ id: 'tireOffroad', cond: 1 }], damage: { flat: [false, false, false, false] }, parts: { condOf: (k) => cond[k],
+        snapshot: () => ({ condition: { ...cond }, flat: [false, false, false, false] }), restore: (p) => Object.assign(cond, p.condition), fit: (id, c, k) => { cond[k] = c } } })
+    const v = Object.create(ServiceScreen.prototype)
+    v.service = s; v._mouse = false; v.card = { querySelector: () => ({ closest: (q) => q === '[data-slot]' ? slot : null }) }
+    const seen = []
+    for (let f = 0; f < 6; f++) { const w = v._previewWant(); seen.push(w.socket); s.preview(w.slot, w.socket) }
+    check('a shelf tire highlighted: the look stays on the worst corner, frame after frame', seen.every(k => k === 'tireFR'), seen.join())
+}
+
+// FEAT-438 (DEC-996): a swap that undoes an earlier one in the cart cancels it; A to B to C keeps one swap. Always: the truck and
+// the inventory end exactly as the stacked lines would leave them.
+{
+    const dm = new DamageModel({ params: { ...RANGER_PARAMS } }), ps = new PartsSystem({ params: { ...RANGER_PARAMS }, damage: dm })
+    let slots = 12, w = 200
+    const inv = new InventorySystem({ slotCap: () => slots }); inv.start(); ps.start()
+    const owes = { labour: false }
+    const c = new ServiceCenter({ ...svc, damage: dm, parts: ps, inventory: inv, money: () => w, spend: ($) => { w -= $; return true }, earn: ($) => { w += $ }, onChange: null,
+        onMom: (id, k) => PARTS[id]?.slot === 'tire' && owes[k], useMom: (id, k) => { owes[k] = false } })
+    for (const [t, v] of [['springFront', 0.63], ['damperFront', 0.71], ['tireFL', 0.39], ['tireFR', 0.8], ['tireRL', 0.52], ['oil', 0.5]]) dm.set(t, v)
+    for (let i; (i = inv.list().findIndex(r => PARTS[r.id])) >= 0;) inv.take(i)
+    for (const [id, v] of [['springsHD', 0.9], ['springsSport', 0.8], ['dampersHD', 0.6], ['tireSport', 0.7], ['tireOffroad', 0.75], ['spareTire', 0.95]]) inv.grant(id, 1, { cond: v })
+    const s0 = c._state(), at = (id, cond) => inv.list().findLast(r => r.id === id && (cond == null || r.cond === cond))?.index
+    const swap = (id, socket, cond) => c.queue('exchange', [at(id, cond), socket], `Fit ${id}`)
+    const labels = () => c.cart.map(l => l.label).join()
+    const empty = () => !c.cart.length && !c.pending() && c._state() === s0 && c.total().price === 0 && c.total().hours === 0
+    const oem = ps.fitted('springsFront'), one = c.fitLabour('springsHD', 'springsFront')
+
+    for (const [sock, id] of [['springsFront', 'springsHD'], ['dampersFront', 'dampersHD'], ['tireFL', 'tireSport'], ['tireFL', 'spareTire']]) {
+        const off = id === 'spareTire' ? id : ps.fitted(sock), cond = ps.condOf(sock)
+        const queued = swap(id, sock) && c.cart.length === 1 && c.total().price > 0 && c._state() !== s0
+        check(`FEAT-438: ${id} onto ${sock}, then the old one back: the cart is empty`, queued && swap(off, sock, cond) && empty(), labels())
+    }
+    swap('springsHD', 'springsFront'); swap('springsSport', 'springsFront')
+    check('FEAT-438: A to B to C: one line, C on, A and B carried, one fitting charge', labels() === 'Fit springsSport' && ps.fitted('springsFront') === 'springsSport'
+        && near(c.total().price, one.price) && near(c.total().hours, one.hours) && at(oem, 0.63) >= 0 && at('springsHD') >= 0 && c.offRow(c.cart[0])?.id === oem, labels())
+    check('FEAT-438: …and back to A empties it', swap(oem, 'springsFront', 0.63) && empty(), labels())
+    swap('tireSport', 'tireFL'); swap('tireOffroad', 'tireFL')
+    check('FEAT-438: the same on a corner, tire to tire to tire', labels() === 'Fit tireOffroad' && ps.fitted('tireFL') === 'tireOffroad', labels())
+    c.discard()
+    c.queue('swapCorners', [0, 1], 'x'); c.queue('swapCorners', [1, 0], 'y')
+    check('FEAT-438: the same two corners swapped twice cancel', empty(), labels())
+    c.queue('swapCorners', [0, 1], 'x'); c.queue('swapCorners', [0, 2], 'y')
+    check('FEAT-438: two different corner swaps are both work', labels() === 'x,y', labels())
+    c.discard()
+
+    swap('springsHD', 'springsFront'); c.queue('changeOil', [], 'oil'); swap('dampersHD', 'dampersFront'); c.queue('sellOwned', [at('tireSport')], 'sell'); swap(oem, 'springsFront', 0.63)
+    check('FEAT-438: the lines beside it stay', labels() === 'oil,Fit dampersHD,sell' && ps.fitted('springsFront') === oem, labels())
+    c.discard()
+    swap('springsHD', 'springsFront'); c.queue('sellOwned', [at(oem, 0.63)], 'sell'); swap('springsSport', 'springsFront')
+    check('FEAT-438: the old part sold in between stays sold', labels() === 'Fit springsSport,sell' && c.cart[1].earn > 0 && at(oem, 0.63) === undefined, labels())
+    c.discard()
+    // the parked truck wears by a hair between two presses (the loop runs under the open shop)
+    const wear = () => { for (const t of ['tireFL', 'tireFR', 'springFront', 'oil', 'engine']) dm.set(t, dm.get(t) - 1e-4) }
+    for (const [sock, id] of [['springsFront', 'springsHD'], ['tireFL', 'tireSport']]) {
+        const off = ps.fitted(sock)
+        c.queue('align', [], 'a'); c.queue('changeOil', [], 'oil'); wear(); swap(id, sock); wear(); swap(off, sock); wear()
+        check(`FEAT-438: ${sock}: a hair of wear between the presses is still a swap back`, labels() === 'oil' && ps.fitted(sock) === off, labels())
+        c.discard()
+    }
+    inv.amend(at('springsHD'), { cond: 0.5 })
+    swap('springsHD', 'springsFront'); c.queue('repair', ['springFront', 0.8], 'repair'); swap(oem, 'springsFront', 0.63)
+    check('FEAT-438: the new part repaired in between: the repair is not lost, both swaps stay', c.cart.length === 3 && at('springsHD', 0.8) >= 0, labels())
+    c.discard(); inv.amend(at('springsHD'), { cond: 0.9 })
+    check('FEAT-438: …and a discard is exact', empty())
+
+    stock(['springsSport', 1])
+    c.queue('buyAndFit', [0, 'springsFront'], 'Buy Sport springs · fit front springs'); swap(oem, 'springsFront', 0.63)
+    check('FEAT-438: a bought part taken off again stays bought, its fitting goes', labels() === 'Buy Sport springs' && near(c.total().price, c.buyQuote(0)?.price ?? PARTS.springsSport.price * tier)
+        && c.total().hours === 0 && ps.fitted('springsFront') === oem && at('springsSport', 1) >= 0, labels())
+    c.discard()
+
+    // Mom's free fitting: the first swap uses it, it is free again once that is cancelled, and A to B to C is one use of it
+    owes.labour = true
+    const old = ps.fitted('tireFL')
+    swap('tireSport', 'tireFL')
+    check('FEAT-438: Mom pays the first fitting', c.total().price === 0 && c.fitLabour('tireSport', 'tireFL').price > 0)
+    swap(old, 'tireFL', 0.39)
+    check('FEAT-438: …cancelled, her free one is back', empty() && owes.labour && c.fitLabour('tireSport', 'tireFL').price === 0, labels())
+    swap('tireSport', 'tireFL'); swap('tireOffroad', 'tireFL')
+    check('FEAT-438: …and A to B to C is one free fitting', c.cart.length === 1 && c.total().price === 0, labels())
+    c.discard()
+
+    // DEC-970: full, with a bought part's old one over the limit: put the old one back and the bought one is what has no slot
+    slots = inv.slotsUsed()
+    check('FEAT-438: full, a swap and its undo never wait for room', swap('springsHD', 'springsFront') && c.noRoom.length === 0 && swap(oem, 'springsFront', 0.63) && c.noRoom.length === 0 && empty())
+    c.queue('buyAndFit', [0, 'springsFront'], 'Buy Sport springs · fit front springs')
+    const over = c.noRoom.map(r => r.id).join()
+    swap(oem, 'springsFront', 0.63)
+    check('FEAT-438: …the room check follows what the cart really leaves', over === oem && c.noRoom.map(r => r.id).join() === 'springsSport' && !c.checkout(), `${over} / ${c.noRoom.map(r => r.id)}`)
+    c.discard()
+    inv.start()   // one run inventory for every InventorySystem: leave it as a new run has it
+}
+
+// FEAT-400: mom's tire says it is free and from her on the closed row; every other row keeps its price
+{
+    const v = Object.create(ServiceScreen.prototype)
+    v.service = { onMom: (id) => id === 'tireStandard', shelfPrice: () => 8.16 }
+    const text = (id) => v._shelfInfo({ id, cond: 1, expiresAt: Infinity }, 0, 0).replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim()
+    check("shelf row: mom's tire is free, from Mom", text('tireStandard') === '100% free from Mom' && text('wheelSteel') === '100% $8.16 always', text('tireStandard'))
+}
+
 // FEAT-403 slice 12 (DEC-805): the optional goals' classifier, and the ticks land at checkout only (never on queue or discard)
 {
     check('goals: food carried or eaten ticks eat, a camp item ticks camp', goalOf('buyToInventory', 'bagOfPeanuts') === 'eat'
@@ -532,23 +752,21 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('goals: any other better part fitted ticks truck; a part carried, a repair, a stock part do not',
       goalOf('buyAndFit', 'springsHD') === 'truck' && goalOf('fitFromInventory', 'turbo') === 'truck'
       && goalOf('buyToInventory', 'turbo') === null && goalOf('repair', 'engine') === null && goalOf('buyAndFit', 'dampersOEM') === null)
-    // the HUD's "from $N": a line some vendor sells, new; a cheaper used one on a shelf already seen beats it; reading it places nothing
-    { const was = runShelves.shops, p = PARTS.tireSport.price, std = PARTS.tireStandard.price, rot = JSON.stringify(runShelves.rot)   // DEC-830: the stock tire is the cheapest new one
-      runShelves.shops = {}
-      const fresh = goalFrom('tires', 10)
-      runShelves.shops = { x: { slots: [], tier: { tireSport: { id: 'tireSport', cond: 0.5, expiresAt: 20 } }, rolledTo: 10 } }
-      check('goals: "from $N" is the cheapest qualifying thing on sale now', fresh === std && goalFrom('tires', 10) === p / 2 && goalFrom('tires', 21) === std
-        && ['eat', 'camp', 'truck'].every(k => goalFrom(k, 10) > 0 && goalFrom(k, 10) < 100) && JSON.stringify(runShelves.rot) === rot, `${fresh} ${goalFrom('tires', 10)}`)
-      runShelves.shops = was }
-    const ticks = []
+    check('goals: the V6 swap counts as an upgrade', goalOf('buyAndFit', 'engineStock') === 'truck')
+    const ticks = [], said = []
     let w = 100
-    const g = new ServiceCenter({ ...svc, money: () => w, spend: ($) => { if ($ > w + 1e-9) return false; w -= $; return true }, goal: (k) => ticks.push(k) })
+    const g = new ServiceCenter({ ...svc, money: () => w, spend: ($) => { if ($ > w + 1e-9) return false; w -= $; return true }, goal: (k) => ticks.push(k), paid: (lines, spend) => said.push([lines.map(l => l.id).join("+"), spend]) })
     stock(['bagOfPeanuts'], ['tireSport'], ['bedroll'])
     g.queue('buyToInventory', [0], 'peanuts'); g.queue('buyAndFit', [1, 'tireFL'], 'tire')
     check('goals: nothing ticks on queue, nor on a discard', ticks.length === 0 && (g.discard(), ticks.length === 0))
-    stock(['bagOfPeanuts'], ['tireSport'], ['bedroll'])
+    stock(['bagOfPeanuts'], ['tireSport'], ['blanket'])
     g.queue('buyToInventory', [0], 'peanuts'); g.queue('buyAndFit', [1, 'tireFL'], 'tire'); g.queue('buyToInventory', [2], 'bed')
     check('goals: checkout ticks each paid line\'s goal', g.checkout() && ticks.join() === 'eat,tires,camp', ticks.join())
+    // FEAT-400: the review's springs (sport at 45 % over 63 %): no tick, the line says so; from 80 % the same part ticks
+    { const line = (cond, was) => { for (const t of SLOTS.springsFront.tracks) g.damage.set(t, was); stock(['springsSport', cond]); g.queue('buyAndFit', [0, 'springsFront'], 'springs'); const l = g.cart[0]; g.discard(); return l }
+      const bad = line(0.45, 0.63), good = line(0.8, 0.63)
+      check('goals: a better kind in worse condition ticks nothing and is marked; in better condition it ticks', bad?.worse === true && bad.goal === null && good?.worse === false && good.goal === 'truck', JSON.stringify([bad, good])) }
+    check('FEAT-396: the shopkeeper hears one paid cart: what was in it and what it cost', said.length === 1 && said[0][0] === 'bagOfPeanuts+tireSport+blanket' && near(said[0][1], 100 - w), JSON.stringify(said))
 }
 
 // FEAT-244: every level of the Maintenance tree wears the worst condition under it — a flat tire (0) reaches its

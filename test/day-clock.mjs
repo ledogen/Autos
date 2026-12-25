@@ -217,6 +217,9 @@ const mkDay = () => {
   check('…a time skip lands it too', Math.abs(sys.energyH() - (1.4 + 5 - 4 - 2.5)) < 1e-6, `e=${sys.energyH()}`)
   sys.drinkEnergy()
   const wake = sys.previewWake(8, 0.5)
+  check('FEAT-400: hoursToFull is the first whole hour whose wake is a full tank, sooner at a better spot', [0, 0.5, 1, 'truck'].every(v => {
+    const h = sys.hoursToFull(v); return sys.previewWake(h, v) === sys.fullEnergyH() && (h === 0 || sys.previewWake(h - 1, v) < sys.fullEnergyH()) })
+    && sys.hoursToFull(1) < sys.hoursToFull(0), [0, 0.5, 1, 'truck'].map(v => sys.hoursToFull(v)).join())
   sys.sleep(8, 0.5)
   sys.update(5)
   check('…a sleep before it sleeps it off: the night is the preview, and nothing lands after',

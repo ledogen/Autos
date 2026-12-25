@@ -27,11 +27,12 @@ import { computeStaticEquilibrium } from '../src/suspension.js'
 import { RUNNING } from '../src/ignition.js'
 import { strapPose } from '../src/debris.js'
 import { splitPayout, payRange, pointsFor, EconomySystem, dockLines, missionDockLines, dockAt, ECONOMY_PARAMS } from '../src/economy.js'
-import { gradeRun } from '../src/par.js'
+import { gradeRun, clockPar, ROUGH_V, WAVE_G } from '../src/par.js'
+import { potholeNoise } from '../src/road-carve.js'
 import { readFileSync } from 'node:fs'
 import { gateLine } from '../src/offer-board.js'
 import { ITEMS } from '../data/items.js'
-import { protectRow, padWarning, makeFragile, makePianoRing, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
+import { protectRow, padWarning, makeFragile, makeKnock, makePianoRing, feltG, shockCost, onePctG, tenPctG, meterPos } from '../src/fragile.js'
 
 const DT = 1 / 60
 const BED = DEFAULT_VEHICLE_MODEL.bed
@@ -48,6 +49,20 @@ ok(fragile.every(t => t.pools.length > 0 && t.pools.every(k => SOURCES[k]?.famil
   'every fragile thing has a shipper, and each shipper posts fragile')
 
 // ── 2. pay, letter, events ───────────────────────────────────────────────────────────────────
+console.log('knock (FEAT-400):')
+{ const row = THINGS.find(t => t.id === 'vase')
+  // a drive's felt g by step, through the real health and the knock watcher: what was said
+  const said = (gs, { mps = () => 26.8, air = () => false } = {}) => { const h = makeFragile(row), k = makeKnock(), out = []
+    gs.forEach((g, i) => { const ev = h.step(g), r = k.step(DT, ev, h.health, mps(i), air(i)); if (r) out.push(r) }); return out }
+  const quiet = (n) => Array(n).fill(0.2), blow = [2, 4.8, 3, 0.5]
+  const one = said([...quiet(60), ...blow, ...quiet(120)])
+  ok(one.length === 1 && one[0].from === 1 && one[0].from - one[0].to >= 0.1 && Math.round(one[0].mps) === 27 && !one[0].landing, `one big knock is said once (100% to ${one.map(k => k.to.toFixed(2))})`)
+  ok(said([...quiet(9), ...blow, ...quiet(6), ...blow, ...quiet(120)]).length === 1, 'its rebound a tenth of a second later is the same knock')
+  ok(said(Array.from({ length: 1200 }, (_, i) => i % 20 === 0 ? 1.6 : 0.3)).length === 0, 'small ticks say nothing, however many')
+  ok(said([...quiet(60), ...blow, ...quiet(60)], { air: i => i > 30 && i < 60 })[0].landing, 'after a flight it is a landing')
+  ok(said([...quiet(60), ...blow, ...quiet(60)], { mps: i => i < 60 ? 26.8 : 0 })[0].mps > 25, 'a crash reads the speed it was met at')
+  ok(said([...quiet(9), 30, 0.5])[0]?.to === 0, 'the blow that destroys it is said at once') }
+
 console.log('pay:')
 const S = ECONOMY_PARAMS.RANK_TABLE.time[0].S, SLOW = 1.5   // a ratio at the whole tip, and one past the tip's end
 const TIER_IDS = ['veryFragile', 'fragile', 'sturdy']
@@ -59,8 +74,15 @@ const settle = (tier, ratio, health, km = 0, par = 180) => { const j = job(tier,
 const courier = (r, par = 180) => splitPayout(par, r, 1)
 {
   const T = ECONOMY_PARAMS.RANK_TABLE.time[0], RATIOS = [['S', T.S], ['A', T.A], ['B', T.B], ['C', T.C], ['D', 1.2]]
-  ok(RATIOS.every(([L, r]) => [1, 0.88, 0.5, 0.01].every(h => { const p = settle('sturdy', r, h); return p.letter === L && p.points === pointsFor(L) })),
-    'DEC-822: the letter is the clock\'s and the deed follows it (1 at B or better, 1/2 at C), at any condition')
+  // DEC-883: the softened time moves the letter; the pay of the same drive stays the plain par's, to the cent, whatever its letter.
+  ok([1.05, 1.34, 1.73].every(soft => [100, 126, 150, 180, 230, 400].every(t => [1, 0.88, 0.5].every(h => {
+    const run = (softPar) => { const j = { ...job('fragile', 2), par: 180, softPar }, par = clockPar(j), g = gradeRun(t, par, j.terms.thresholds); return { l: g.letter, ...eco.settle({ elapsed: t, par, ...g, health: h }, j) } }
+    const a = run(null), b = run(180 * soft)
+    return b.l === gradeRun(t / soft, 180, eco.terms().thresholds).letter && ['payout', 'base', 'tip', 'dock', 'care'].every(k => a[k] === b[k]) }))),
+    'old asphalt: the letter reads the softened time, the pay does not move by a cent')
+  ok(RATIOS.every(([L, r]) => [1, 0.88, 0.5, 0.01].every((h, i) => { const p = settle('sturdy', r, h), by = pointsFor(L)
+    return p.letter === L && p.points === [Math.min(1, by + 0.5), by, Math.min(0.5, by), Math.min(0.5, by)][i] })),
+    'DEC-822 / DEC-848: the letter is the clock\'s at any condition; the deed is the letter\'s, one step up cared for, at most 1/2 smashed')
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   ok(!/result\.letter = [^\n]*(health|fragile)/i.test(main), 'main.js never re-letters a fragile job on its condition')
 }
@@ -69,22 +91,22 @@ ok(TIER_IDS.every(t => dockLines(t, 0).every((line, i) => {
   return on.dockPct === i * 10 && under.dockPct === (i + 1) * 10
     && cents(under.dock) === Math.round(cents(courier(S).total) * (i + 1) / 10) })),
   'DEC-823: on each of a tier\'s four lines no more is docked, just under it 10 % more of the WHOLE pay (10 / 20 / 30 / 40 %), every tier')
-ok(['S', 'A', 'C'].every(k => { const r = ECONOMY_PARAMS.RANK_TABLE.time[0][k], p = settle('sturdy', r, 1), c = courier(r); return p.dock === 0 && p.base === c.base && p.tip === c.tip && p.payout === c.total }),
-  `no dock at or over the top line: a courier's base, tip and total ($${courier(S).total} at S)`)
-ok(TIER_IDS.every(t => [0, SLOW].every(r => { const p = settle(t, r, 0); return p.payout === 0 && p.base === 0 && p.tip === 0 && p.dock === 0 })), 'destroyed pays $0')
+ok(['S', 'A', 'C'].every(k => { const r = ECONOMY_PARAMS.RANK_TABLE.time[0][k], p = settle('sturdy', r, 1), c = courier(r); return p.dock === 0 && p.base === c.base && p.tip === c.tip && cents(p.payout) === cents(c.total) + Math.round(cents(c.total) / 10) }),
+  `no dock at or over the top line: a courier's base and tip, and 10 % of them for care ($${courier(S).total} at S)`)
+ok(TIER_IDS.every(t => [0, SLOW].every(r => { const p = settle(t, r, 0); return p.payout === 0 && p.base === 0 && p.tip === 0 && p.dock === 0 && p.care === 0 })), 'destroyed pays $0')
 {
   let bad = 0
-  for (let par = 60; par < 500; par += 7.3) for (const r of [0.5, 0.7, 0.75, 0.95, 1.2, SLOW]) for (const h of [1, 0.93, 0.88, 0.81, 0.75, 0.6, 0.1]) {
+  for (let par = 60; par < 500; par += 7.3) for (const r of [0.5, 0.7, 0.75, 0.95, 1.2, SLOW]) for (const h of [1, 0.96, 0.93, 0.88, 0.81, 0.75, 0.6, 0.1]) {
     const p = settle('sturdy', r, h, 1.3, par), c = courier(r, par)
-    if (cents(p.base) + cents(p.tip) - cents(p.dock) !== cents(p.payout) || p.base !== c.base || p.tip !== c.tip) bad++
+    if (cents(p.base) + cents(p.tip) + cents(p.care) - cents(p.dock) !== cents(p.payout) || p.base !== c.base || p.tip !== c.tip) bad++
   }
-  ok(bad === 0, `base + tip − dock === total to the cent, base and tip a courier's (${bad} off)`)
+  ok(bad === 0, `base + tip + care − dock === total to the cent, base and tip a courier's (${bad} off)`)
 }
 // The card never lies: both ends of the range are a drive that can settle, and none settles outside it.
 ok(TIER_IDS.every(t => { const L = dockLines(t, 2), pr = payRange(180, 1, 1, 1, L)
   return settle(t, 0.5, 1, 2).payout === pr.max && settle(t, SLOW, L[3] - 0.01, 2).payout === pr.min
     && [0.5, 0.7, 0.75, 0.9, 1.2, SLOW].every(r => [1, 0.9, 0.8, 0.7, 0.5, 0.01].every(h => { const v = settle(t, r, h, 2).payout; return v >= pr.min && v <= pr.max })) }),
-  `the offer's range: top = S with no dock, bottom = no tip and every dock, both reachable, nothing outside ($${payRange(180, 1, 1, 1, dockLines('sturdy', 2)).min} – $${payRange(180, 1).max})`)
+  `the offer's range: top = S with the care bonus, bottom = no tip and every dock, both reachable, nothing outside ($${payRange(180, 1, 1, 1, dockLines('sturdy', 2)).min} – $${payRange(180, 1, 1, 1, dockLines('sturdy', 2)).max})`)
 ok(payRange(180, 1).min === payRange(180, 1).base, 'a job with nothing to dock bottoms out at its base, as before')
 {
   const L = dockLines('sturdy', 0)
@@ -130,7 +152,7 @@ const TIERS = {
 }
 // One scenario, one tier: the truck on a flat ground box (the chassis's crash surface) with the
 // wheels on an analytic road; a load of the tier's real mass welded at strapPose.
-async function run (thing, { amp = 0, speed = 0, drop = 0, roll = 0, steer = 0, wall = 0, steps = 300 }) {
+async function run (thing, { amp = 0, speed = 0, drop = 0, roll = 0, steer = 0, wall = 0, steps = 300, worn = false }) {
   const P = { ...RANGER_PARAMS }
   P._tireFz = [0, 0, 0, 0]; P._suspForceAccum = [0, 0, 0, 0]
   P._hubNormalXZ = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0 }))
@@ -145,7 +167,7 @@ async function run (thing, { amp = 0, speed = 0, drop = 0, roll = 0, steer = 0, 
   vs.strutComp = [...eq.strutComp]
   if (roll) vs.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), roll)
   const chassis = createVehicleChassis(engine, vs, P, { bed: BED })
-  const gy = (x, z) => amp * (Math.sin(z * 1.7) + 0.7 * Math.sin(z * 0.53 + x * 0.9))
+  const gy = (x, z) => worn ? potholeNoise(x, z, 0, P) : amp * (Math.sin(z * 1.7) + 0.7 * Math.sin(z * 0.53 + x * 0.9))
   const road = (cx, cy, cz, r) => {
     const d = gy(cx, cz) + r - cy
     return d > 0 ? [{ normal: new THREE.Vector3(0, 1, 0), depth: d, contactPoint: new THREE.Vector3(cx, gy(cx, cz), cz) }] : []
@@ -187,6 +209,11 @@ const SCEN = {
   rollover: { speed: 10, drop: 1, roll: 1.4 },      // tipped onto its side from 1 m
   strike:   { speed: 10, wall: 6, steps: 120 },       // BUG-166: a 22 mph head-on into a rigid wall
 }
+// DEC-883: par's reference (src/par.js WAVE_G) is this truck on the waviest road there is: a kilometer's hardest jolt, so 330 m of it is a little under.
+{
+  const at = 18, want = WAVE_G[ROUGH_V.indexOf(at)], { peak } = await run(TIERS.veryFragile, { speed: at, worn: true, steps: 1100 })
+  ok(peak > 0.7 * want && peak < 1.2 * want, `on worn-out waviness at ${(at * 3.6).toFixed(0)} km/h the load feels ${peak.toFixed(2)} g, and par's table says ${want}`)
+}
 const res = {}
 for (const [tk, thing] of Object.entries(TIERS)) {
   res[tk] = {}
@@ -210,7 +237,8 @@ ok(all.every(r => r.paved.health === 1), 'paved driving at pace costs nothing, a
 // Washboard NIBBLES very fragile rather than eating it — a floor at 1 g took damage constantly (owner,
 // 2026-10-15) — and the tiers stay in order: very fragile loses the most, sturdy the least.
 const wb = (t) => res[t].washboard.health
-ok(wb('veryFragile') < 1 && wb('veryFragile') > 0.95, `5 s of washboard nibbles very fragile (${(100 * (1 - wb('veryFragile'))).toFixed(1)} % lost)`)
+// DEC-845: 0.95 → 0.92. The body on the springs is 15 % lighter, so 4 Hz washboard shakes it harder (1.19 → 1.48 g at the vase).
+ok(wb('veryFragile') < 1 && wb('veryFragile') > 0.92, `5 s of washboard nibbles very fragile (${(100 * (1 - wb('veryFragile'))).toFixed(1)} % lost)`)
 ok(wb('veryFragile') <= wb('fragile') && wb('fragile') <= wb('sturdy') && res.fragile.crest.health <= res.sturdy.crest.health,
   'the tiers stay in order: very fragile ≤ fragile ≤ sturdy on washboard and on the crest')
 ok(res.sturdy.washboard.health > 0.95, `washboard costs a sturdy piece little (${pct(res.sturdy.washboard.health)})`)

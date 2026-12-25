@@ -52,7 +52,10 @@ function pool (seed, farmPads = 6) {
     return out
 }
 const build = (seed, farmPads) => (SEED = seed, poi._assignRoster(pool(seed, farmPads), { x: 1500, z: 1500 }, seed, P))
-const radius = key => { const c = PROP_MODELS[key].collision; return c.radius ?? Math.hypot(c.size[0], c.size[2]) * 0.5 }
+const radius = key => Math.max(...[key, ...(PROP_MODELS[key].stack ?? []).map(p => p.key)].map(k => {   // DEC-837: a bird bath's bowl is wider than its column
+    const c = PROP_MODELS[k].collision
+    return c.radius ?? Math.hypot(c.size[0], c.size[2]) * 0.5
+}))
 
 // ── the pools ───────────────────────────────────────────────────────────────────────────────────
 for (const tag of new Set(Object.values(YARD_POOLS))) {

@@ -50,7 +50,7 @@ export const autoDrive = {
     const inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
     // QUAL-41 PHYS-03: the driver's own stream, not the route's: `st` is the route rng's live state, and createAutopilot runs
     // the same LCG from its seed, so `seed: st` made its draws the route's next junction picks (the soak's convention).
-    this._ap = createAutopilot({ car: params, route: this._route, inBore, flat: this._h.flat, skill: this.skill, pace: this.pace, seed: st ^ 0x5bd1e995 })
+    this._ap = createAutopilot({ car: params, route: this._route, inBore, surfaceAt: (x, z) => r.surfaceAt(x, z), flat: this._h.flat, skill: this.skill, pace: this.pace, seed: st ^ 0x5bd1e995 })
     this._ap.locate(vs.position)
     this._x = vs.position.x; this._z = vs.position.z
     setAutoDriver(null)

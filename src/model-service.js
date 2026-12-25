@@ -21,7 +21,10 @@
 
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { PROP_MODELS } from '../data/prop-models.js'
+import { PEOPLE } from '../data/people.js'
+import { cutFigure } from './people-rig.js'
 
 const _records = new Map()   // key → Promise<record>; the promise IS the dedup + cache
 const _loaded = new Map()    // key → record, once its load resolved (FEAT-278: spawnModel clones those synchronously)
@@ -92,6 +95,31 @@ function _applyVariant (root, palette, variant) {
   })
 }
 
+/** DEC-836: a person is 10 to 14 flat materials that differ only in color: one mesh with vertex colors, so one draw call each.
+ *  FEAT-427: beside that mesh ('whole'), the same figure cut into parts that turn ('rig', hidden), which src/people-rig.js moves near the camera. */
+export function mergeFigure (scene, spec = {}) {
+  const geos = [], ends = []   // ends: [first vertex past it, its material's name]
+  let name = ''
+  scene.updateMatrixWorld(true)
+  scene.traverse((o) => {
+    if (!o.isMesh) return
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), n = g.attributes.position.count
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k)
+    const c = o.material.color
+    g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3))
+    geos.push(g)
+    name = o.material.name
+    ends.push([(ends.at(-1)?.[0] ?? 0) + n, name])
+  })
+  const root = new THREE.Group()
+  const whole = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ name, vertexColors: true, roughness: 0.9, metalness: 0 }))
+  whole.name = 'whole'
+  root.add(whole)
+  const rig = spec.still ? null : cutFigure(whole.geometry, (i) => ends.find(e => i < e[0])[1], whole.material)
+  if (rig) { rig.visible = false; root.add(rig) }
+  return root
+}
+
 // Failure fallback (ratified 2026-08-03): a 0.5 m pink cube — loud in-world, never a silent
 // no-op, never null. Base-seated like a real asset so placement code behaves identically.
 function _fallbackTemplate () {
@@ -104,9 +132,35 @@ function _fallbackTemplate () {
   return group
 }
 
+function _finish (m) {
+  if (m.side === THREE.DoubleSide) m.shadowSide = THREE.BackSide
+  if (!m.transparent && !m.alphaTest) m.alphaToCoverage = true   // the built-edge dissolve (sky.js)
+  return m
+}
+
+/**
+ * BUG-344: every KIND of material the shipped .glbs hold (two-sided, see-through, textured, vertex-colored). A kind is what a shader
+ * program is keyed on, so one stand-in of each (main.js _standIns) builds the shaders of a model that loads in the middle of a
+ * run, a job's cargo above all, behind the loading screen. Gate light-states reads the .glbs against this list.
+ */
+export const MODEL_KINDS = ['', '2', 'c', '2c', 'm', '2m', 'mc', 'b', '2b', 'bc']   // 2 sides, b(lend), m(ap), c(olors)
+let _kindMats = null   // kept: a program lives as long as a material that uses it
+export function kindMaterials () {
+  if (_kindMats) return _kindMats
+  const map = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+  map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true
+  return (_kindMats = MODEL_KINDS.map(k => _finish(new THREE.MeshStandardMaterial({
+    side: k.includes('2') ? THREE.DoubleSide : THREE.FrontSide, transparent: k.includes('b'), depthWrite: !k.includes('b'),
+    map: k.includes('m') ? map : null, vertexColors: k.includes('c'),
+  }))))
+}
+
+export const loadedModels = () => [..._loaded.values()]   // the records loaded so far (BUG-344: main.js warms their shaders)
+export const modelsPending = () => _loaded.size < _records.size
+
 /**
  * Resolve a registry key to a cached model record.
- * @param {string} key — a key of PROP_MODELS
+ * @param {string} key — a key of PROP_MODELS or PEOPLE
  * @returns {Promise<{key, spec, template: THREE.Group, collision, failed: boolean}>}
  *   template is the SHARED master — clone it (spawnModel does); never add it to a scene directly.
  */
@@ -114,7 +168,7 @@ export function getModel (key) {
   let promise = _records.get(key)
   if (promise) return promise
 
-  const spec = PROP_MODELS[key]
+  const spec = PROP_MODELS[key] ?? PEOPLE[key]
   promise = new Promise((resolve) => {
     if (!spec) {
       console.warn(`[model-service] unknown model key '${key}'; pink-cube fallback`)
@@ -122,16 +176,14 @@ export function getModel (key) {
       return
     }
     new GLTFLoader().load(spec.url, (gltf) => {
+      if (PEOPLE[key]) gltf.scene = mergeFigure(gltf.scene, PEOPLE[key])
       // A doubleSided glTF material casts from BOTH faces, so the sunlit outer wall writes its own
       // depth into the shadow map and self-shadows: sun-angle-dependent stripes ("corduroy") on
       // trailer-home-a / winnebago. Cast from back faces only — closed shells, so the silhouette
       // is unchanged. Set before buildPalette so variant clones inherit it.
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return
-        for (const m of [].concat(o.material)) {
-          if (m.side === THREE.DoubleSide) m.shadowSide = THREE.BackSide
-          if (!m.transparent && !m.alphaTest) m.alphaToCoverage = true   // the built-edge dissolve (sky.js)
-        }
+        for (const m of [].concat(o.material)) _finish(m)
       })
       resolve({
         key, spec, template: gltf.scene, collision: spec.collision ?? null, failed: false,

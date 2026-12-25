@@ -215,10 +215,17 @@ export function wheelRadiusOf (corner, params) {
   return params._wheelRadius?.[corner] ?? params.wheelRadius
 }
 
-/** FEAT-333: this corner's unsprung mass [kg] — its fitted tire and wheel's (src/parts.js publishes params._wheelMass,
- *  null = the stock pair), else params.wheelMass. */
+/** This corner's whole unsprung mass [kg], what rides on the tire and hops: the fitted tire and wheel (FEAT-333:
+ *  src/parts.js publishes params._wheelMass, null = the stock pair, else params.wheelMass) plus the hub, brake and axle
+ *  share behind them (carrierMassOf, DEC-845). */
 export function wheelMassOf (corner, params) {
-  return params._wheelMass?.[corner] ?? params.wheelMass
+  return (params._wheelMass?.[corner] ?? params.wheelMass) + carrierMassOf(corner, params)
+}
+
+/** DEC-845: the part of a corner's unsprung mass [kg] that params.mass already contains (hub, brake, arms; the rear's
+ *  share of the live axle). It moves with the hub, not with the body: see stepSuspensionSubsteps. */
+export function carrierMassOf (corner, params) {
+  return (corner < 2 ? params.carrierMassFront : params.carrierMassRear) || 0
 }
 
 /** FEAT-333: this corner's wheel spin inertia [kg·m²] (params._wheelInertia from src/parts.js, null = the stock pair),
@@ -298,7 +305,8 @@ export function carcassRadialOffset (corner, psi, runout) {
  * The model (Phase 4.1 decisions, still binding):
  *   - Hub world position derived from strutComp along body_down axis (D-02)
  *   - Spring/damper/ARB act along strut axis; body sees reaction along body_up (D-04)
- *   - Gravity on hub = m_u * g * dot(body_up, world_up) = m_u * g * body_up.y (D-05)
+ *   - The hub's weight along the strut is m_u * (g + its mount's own acceleration) (D-05, DEC-845)
+ *   - The unsprung mass that params.mass contains rides the hub, not the springs (DEC-845)
  *   - Contact normal split: strut-axis component -> tireFz (hub ODE); X/Z residual -> _hubNormalXZ (D-06)
  *   - Bump and droop stops as linear penalty springs (D-08, D-09)
  *   - The body moves under the mounts within the step, pushed by each substep's strut forces (BUG-140)
@@ -318,12 +326,13 @@ export function carcassRadialOffset (corner, psi, runout) {
  * @param {object} vehicleState - Mutable vehicle state. Reads: position, velocity, quaternion,
  *   angularVelocity, strutComp[4], strutCompVel[4]. Mutates: strutComp[4], strutCompVel[4].
  * @param {object} params - RANGER_PARAMS (augmented with underscore transients by physics.js).
- *   Reads: wheelMass, suspensionStiffness{Front,Rear}, suspensionDamping{Front,Rear},
+ *   Reads: wheelMass, carrierMass{Front,Rear}, suspensionStiffness{Front,Rear}, suspensionDamping{Front,Rear},
  *     suspensionRestLength{Front,Rear}, suspensionTravel{Front,Rear}, suspensionBodyOffset{Front,Rear},
  *     bumpStopStiffness, DROOP_STOP_STIFFNESS, arbStiffness{Front,Rear},
  *     tireStiffness, tireDamping, tireStopDampingRatio, wheelRadius, trackFront, trackRear, wheelbase,
  *     weightFront, weightRear, cgHeight, mass, stowedKg, fittedKg, inertia{Pitch,Yaw,Roll}, _rotateVector (injected function),
- *     _hubNormalXZ[4] (initialized by main.js), _bodyOther (physics.js, last step's non-strut force/torque).
+ *     _hubNormalXZ[4] (initialized by main.js), _bodyOther (physics.js, last step's non-strut force/torque),
+ *     _bodyExt (physics.js, what the engine pushed on the body last step), _mountG[4] (own carry, last substep's felt gravity at each mount).
  *   Writes: _tireFz[4], _suspForceAccum[4], _hubNormalXZ[4], _bodyStrutF/_bodyStrutT (the body copy's step-mean strut push).
  * @param {number} dt - Outer physics step in seconds (== PHYSICS_DT from main.js).
  * @param {function} queryContacts - (cx, cy, cz, r, footprint, corner) → Array<{normal, depth, contactPoint}>.
@@ -336,6 +345,7 @@ export function carcassRadialOffset (corner, psi, runout) {
 const _mountX = [0, 0, 0, 0], _mountY = [0, 0, 0, 0], _mountZ = [0, 0, 0, 0]
 const _mountVX = [0, 0, 0, 0], _mountVY = [0, 0, 0, 0], _mountVZ = [0, 0, 0, 0]
 const _rMX = [0, 0, 0, 0], _rMY = [0, 0, 0, 0], _rMZ = [0, 0, 0, 0]   // mount arms from the CG, world axes (BUG-140)
+const _armP = [0, 0, 0, 0], _armR = [0, 0, 0, 0]   // each mount's lever about the body's pitch and roll axes, for a force along the strut (DEC-845)
 const _arbF = [0, 0, 0, 0]
 const _hub = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }   // the hub handed to a debris contact's onForce (FEAT-158)
 // Per-contact scratch for the two passes over one wheel's contacts (a wheel rarely has more than 3).
@@ -360,19 +370,20 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   // Two constraints with explicit Euler:
   //   tire spring: sdt < 2/omega_n_tire (oscillator stability)
   //   suspension damping: c_S·sdt/m_u < 2 (damper explicit-Euler stability)
-  // N=4 gives sdt=4.17ms at 60Hz: c_S·sdt/m_u = 0.81 front / 0.93 rear (3500 / 4000 N·s/m on an
-  // 18 kg wheel) — safe. The bump stop and the tire damper need no check: both are integrated
+  // N=4 gives sdt=4.17ms at 60Hz: c_S·sdt/m_u = 0.32 front / 0.26 rear (3500 / 4000 N·s/m on 45 / 65 kg;
+  // 0.81 / 0.93 on the 18 kg wheel before DEC-845) — safe. The bump stop and the tire damper need no check: both are integrated
   // implicitly (see below), so neither the stop's progressive rate (up to 8 × 330 kN/m) nor BUG-140's
   // ~5.8 kN·s/m tire damping on it can destabilize the step.
   if (!params._suspStabChecked) {
     const sdt_check    = dt / SUSPENSION_SUBSTEPS
-    const omega_n_tire = Math.sqrt(params.tireStiffness / params.wheelMass)
+    const m_min        = Math.min(wheelMassOf(0, params), wheelMassOf(2, params))
+    const omega_n_tire = Math.sqrt(params.tireStiffness / m_min)
     if (sdt_check > 1.5 / omega_n_tire) {
       console.warn('[suspension] Sub-step too large for tire stiffness — potential instability.',
         'sdt=', sdt_check.toFixed(5), 'critical=', (1.5 / omega_n_tire).toFixed(5))
     }
     const c_max = Math.max(params.suspensionDampingFront, params.suspensionDampingRear)
-    const alpha = c_max * sdt_check / params.wheelMass
+    const alpha = c_max * sdt_check / m_min
     if (alpha > 2) {
       console.warn('[suspension] Damping too high for explicit Euler — raise N.',
         'alpha=', alpha.toFixed(2), 'limit=2.0')
@@ -397,10 +408,23 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   const body_down = rot ? rot({ x: 0, y: -1, z: 0 }) : { x: 0, y: -1, z: 0 }
   const body_up = rot ? rot({ x: 0, y: 1, z: 0 }) : { x: 0, y: 1, z: 0 }
 
-  // D-05: gravity on hub along strut = m_u * g * dot(world_up, body_up) = m_u * g * body_up.y
-  // Tapers to zero when body is horizontal (body_up.y → 0), so hub gravity correctly follows
-  // the strut axis orientation rather than always pulling world-downward (the Phase 4 bug).
-  const gravDot = body_up.y  // = dot((0,1,0), body_up) = Y component of body_up
+  // ── The heavy hub (DEC-845) ────────────────────────────────────────────────────────────────────
+  // strutComp is measured from the MOUNT, which accelerates with the body, so along the strut a hub feels
+  //   G = g·body_up.y + (its mount's acceleration)
+  // and weighs m_u·G: its plain weight at rest (D-05; it tapers to 0 on a truck on its side), nothing in
+  // free fall. At 18 kg the acceleration was dropped; at 45–65 kg it is a tenth of the corner's load per g.
+  //
+  // The engine's chassis body is one rigid lump of params.mass, and that lump CONTAINS the hubs,
+  // brakes and axle (carrierMassOf, m_c). Rigid is right across the strut (the arms carry them), not
+  // along it: there m_c moves with the hub and weighs on the tire, not on the spring. So the body
+  // gets m_c·G back at each mount, which takes m_c out of the lump along the strut exactly — its
+  // weight, its inertia, and its share of the pitch and roll inertia — while the truck's total mass,
+  // axle loads, braking and cornering inertia stay what they were.
+  // Each G depends on all four pushes, a small coupling (Σm_c/mass ≈ 0.11): three sweeps from the last
+  // substep's answer settle it (section 3). What the engine itself pushes on the body (cargo, the ground
+  // under a slammed frame) comes in as params._bodyExt, measured by physics.js: one step late, the one approximation.
+  const G = params._mountG || (params._mountG = [null, null, null, null])
+  for (let i = 0; i < 4; i++) G[i] ??= 9.81 * body_up.y   // null = a fresh seat (physics.js resetStepCarry): at rest
 
   // ── Per-corner mount arm, and the BODY moving under the mounts (BUG-140) ─────────────────────
   // Local mount: the hub's rest offset from the CG, (cgHeight − wheelRadius) below it, plus the
@@ -418,11 +442,11 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   // params._bodyOther, physics.js), and the next substep's mounts ride it. The engine still steps
   // the body once on the same mean force, so this copy only says where the mounts are inside the
   // step. Small-angle (a step turns the body a degree or two); no gyroscopic term within a step.
-  // ponytail: the hub still rides the body frame (D-04: no m_u·a_mount pseudo-force), as it always has across steps.
   for (let i = 0; i < 4; i++) {
     const local = mountLocal(i, params)
     const rMount = rot ? rot(local) : local
     _rMX[i] = rMount.x; _rMY[i] = rMount.y; _rMZ[i] = rMount.z
+    _armP[i] = -local.z; _armR[i] = local.x   // (local × up)·x and ·z, body axes
   }
   const pos = vehicleState.position
   let bvx = vehicleState.velocity.x, bvy = vehicleState.velocity.y, bvz = vehicleState.velocity.z
@@ -433,6 +457,7 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
   const iPitch = 1 / params.inertiaPitch, iYaw = 1 / params.inertiaYaw, iRoll = 1 / params.inertiaRoll
   const o = params._bodyOther
   const oFx = o ? o.fx : 0, oFy = o ? o.fy : 0, oFz = o ? o.fz : 0, oTx = o ? o.tx : 0, oTy = o ? o.ty : 0, oTz = o ? o.tz : 0
+  const xt = params._bodyExt   // DEC-845: the engine's own pushes last step, as accelerations
   // The step-mean force and torque (about the CG) the copy took from the struts — physics.js takes
   // it off the step's total to leave next step's _bodyOther.
   const SF = params._bodyStrutF || (params._bodyStrutF = { x: 0, y: 0, z: 0 })
@@ -613,16 +638,16 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
 
       // Strut-axis hub ODE (D-04/D-05):
       //   m_u * d(strutCompVel)/dt = tireFz - springTerm - c_S * strutCompVel + arbF
-      //                              - m_u * g * gravDot + bumpForce + droopForce
+      //                              - m_u * G + bumpForce + droopForce
       // Sign convention (Pitfall 4):
       //   tireFz positive: pushes hub toward body (compresses strut) — positive contribution
       //   springTerm positive: resists compression — negative contribution
       //   c_S * strutCompVelI: resists current compression velocity — negative contribution
-      //   gravity term: m_u*g*gravDot pulls hub away from body along strut — negative contribution
+      //   weight term: m_u*G (gravity and the mount's own acceleration, DEC-845) pulls hub away from body — negative contribution
       //   bumpForce negative (when engaged): resists over-compression — implicit in v_new, see above
       //   droopForce positive (when engaged): resists over-extension — positive contribution
       const F_explicit = tireFzExplicit - springTerm - c_S * strutCompVelI + arbF[i]
-                       - m_u * 9.81 * gravDot
+                       - m_u * G[i]
                        + droopForce
                        + gripUp[i]   // FEAT-158: the last substep's rock-face grip on the tire, along the strut
       // Explicit Euler on everything above (D-10: N=4 substeps); the stop and the tire damper
@@ -751,6 +776,29 @@ export function stepSuspensionSubsteps (vehicleState, params, dt, queryContacts)
     }
 
     // ── 3. The body copy takes this substep's push (BUG-140): symplectic Euler, as the engine steps.
+    // DEC-845: first the push m_c·G at each mount. G is the mount's acceleration along the strut plus gravity's share,
+    // i.e. every force on the body but gravity: H heave [m/s²], P pitch and R roll [rad/s²] from the forces so far, then
+    // with the pushes themselves added, swept to agreement.
+    {
+      const ux = body_up.x, uy = body_up.y, uz = body_up.z
+      const H0 = ((Fx + oFx) * ux + (Fy + oFy) * uy + (Fz + oFz) * uz) * invM + (xt ? xt.ax * ux + xt.ay * uy + xt.az * uz : 0)
+      const P0 = (ex.x * (Qx + oTx) + ex.y * (Qy + oTy) + ex.z * (Qz + oTz)) * iPitch + (xt ? xt.pitch : 0)
+      const R0 = (ez.x * (Qx + oTx) + ez.y * (Qy + oTy) + ez.z * (Qz + oTz)) * iRoll + (xt ? xt.roll : 0)
+      for (let k = 0; k < 3; k++) {
+        let H = H0, P = P0, R = R0
+        for (let i = 0; i < 4; i++) {
+          const c = carrierMassOf(i, params) * G[i]
+          H += c * invM; P += c * _armP[i] * iPitch; R += c * _armR[i] * iRoll
+        }
+        for (let i = 0; i < 4; i++) G[i] = H + _armP[i] * P + _armR[i] * R
+      }
+      for (let i = 0; i < 4; i++) {
+        const c = carrierMassOf(i, params) * G[i]
+        params._suspForceAccum[i] += c / N
+        Fx += c * ux; Fy += c * uy; Fz += c * uz
+        Qx += c * (_rMY[i] * uz - _rMZ[i] * uy); Qy += c * (_rMZ[i] * ux - _rMX[i] * uz); Qz += c * (_rMX[i] * uy - _rMY[i] * ux)
+      }
+    }
     SF.x += Fx / N; SF.y += Fy / N; SF.z += Fz / N
     ST.x += Qx / N; ST.y += Qy / N; ST.z += Qz / N
     bvx += (Fx + oFx) * invM * sdt
@@ -772,8 +820,7 @@ const _EX = { x: 1, y: 0, z: 0 }, _EZ = { x: 0, y: 0, z: 1 }
 // ── Static equilibrium at startup (RESEARCH §Pattern 4, Phase 4.1 D-11) ─────────────────────────────────────
 // Pre-compute strutComp and body Y so the car spawns pre-settled with no visible drop.
 // Phase 4.1 D-11 formula: strutComp[i] = m_sprung_corner * g / k_S_i
-//   m_sprung_corner = mass * weight_i / 2  (sprung mass only — excludes wheelMass from hub ODE)
-//   Verified numerically: strutComp ≈ 0.111 m at current params
+//   m_sprung_corner = mass * weight_i / 2 − the hub, brake and axle share inside it (carrierMassOf, DEC-845)
 // Body Y derivation (via series-spring geometry):
 //   tireComp  = cornerMass * g / k_T   (full corner mass including wheel)
 //   hubY      = wheelRadius - tireComp  (hub sits above ground by tireComp)
@@ -785,12 +832,12 @@ export function computeStaticEquilibrium (p) {
   const bodyYCorner = [0, 0, 0, 0]
   for (let i = 0; i < 4; i++) {
     const isFront    = i < 2
-    const cornerMass = p.mass * (isFront ? p.weightFront : p.weightRear) / 2 + wheelMassOf(i, p)   // FEAT-333: this corner's tire and wheel
+    const cornerMass = p.mass * (isFront ? p.weightFront : p.weightRear) / 2 + wheelMassOf(i, p) - carrierMassOf(i, p)   // all of it on the tire: the chassis' share plus the tire and wheel
     const k_T = p.tireStiffness
     const k_S = isFront ? p.suspensionStiffnessFront : p.suspensionStiffnessRear
     const L_S = isFront ? p.suspensionRestLengthFront : p.suspensionRestLengthRear
-    const sprung    = p.mass * (isFront ? p.weightFront : p.weightRear) / 2  // D-11: sprung only
-    strutComp[i]    = sprung * g / k_S  // ≈ 0.111 m at current params
+    const sprung    = p.mass * (isFront ? p.weightFront : p.weightRear) / 2 - carrierMassOf(i, p)  // D-11: sprung only
+    strutComp[i]    = sprung * g / k_S
                     + ((isFront ? p.suspensionSpringFreeFront : p.suspensionSpringFreeRear) || 0)   // FEAT-331: its free length
     // Derive bodyY from strutComp (D-11 geometry):
     //   hubY = wheelRadius - tireComp (where tireComp uses full corner mass incl wheel)

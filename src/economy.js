@@ -103,6 +103,7 @@ export const ECONOMY_PARAMS = {
     // eases every line by `dockLinePerKm` per km of route. The numbers are the old letter lines (owner, 2026-10-23, lever
     // A: the harder cargo gets the easier line; very fragile and sturdy signed off 2026-10-24); DEC-822 moved them from
     // the letter to the pay. The tier is data/offers.js `tier`. Whole percents: the card and the HUD print them.
+    // The mirror: a load at or above the TOP line earns one `dockPct` step of the whole pay on top (splitPayout `care`).
     DOCK_LINES: {
         veryFragile: [0.80, 0.72, 0.64, 0.56],
         fragile:     [0.90, 0.83, 0.77, 0.70],
@@ -234,6 +235,14 @@ export function dockAt (health, lines) {
     return { pct: n * ECONOMY_PARAMS.dockPct, next: lines[n] ?? null }
 }
 
+/**
+ * DEC-841 / DEC-848: which end of its dock lines `health` arrived at — +1 at or above the top line (cared for), −1 below the
+ * lowest (badly smashed, still delivered), 0 between. The ONE test behind both the care bonus (splitPayout) and the deed (deedsFor).
+ */
+export function conditionStep (health, lines) {
+    return health >= lines[0] ? 1 : health < lines.at(-1) ? -1 : 0
+}
+
 /** DEC-572: the share of the full tip a drive at `ratio` earns — TIP_SHARE of its rank band, 0 past `tipZero`. */
 export function tipShare (ratio, thresholds = ECONOMY_PARAMS.RANK_TABLE.time[0]) {
     const P = ECONOMY_PARAMS
@@ -277,6 +286,7 @@ export function basePay (par, payTier, payMult = 1) {
 export function payRange (par, payTier, payMult = 1, tipMult = 1, lines = null) {
     // QUAL-41 GAME-03: the max IS an S drive's settle (ratio 0, the whole tip), through splitPayout's integer-cent
     // rounding. Its own float-dollar sum rounded a half cent of a × 0.5 freight tip down: the card said $3.97, S paid $3.98.
+    // On a fragile job (`lines`) that S drive is an unhurt one, so the max holds the care bonus too.
     // DEC-823: `min` is the least a DELIVERED job settles for — no tip, and on a fragile job (`lines`) every dock.
     const at = (ratio, health) => splitPayout(par, ratio, payTier, payMult, tipMult, undefined, health, lines).total
     return { base: basePay(par, payTier, payMult), min: at(ECONOMY_PARAMS.tipZero + 1, Number.EPSILON), max: at(0, 1) }
@@ -296,11 +306,13 @@ export function splitPayout (par, ratio, payTier, payMult = 1, tipMult = 1, thre
     // FEAT-96: `tipMult` scales the tip ALONE (freight tips less — data/offers.js FREIGHT_TIP_MULT).
     const tipC  = Math.round((lineC - baseC) * tipMult)
     // DEC-822 / DEC-823: a fragile job (`lines`, its dockLines) pays this same line, then its condition docks the WHOLE of
-    // it: base + tip − dock === total. Destroyed (health 0, or not a number) has failed the job and pays nothing.
-    if (lines && !(health > 0)) return { base: 0, tip: 0, dock: 0, dockPct: 0, total: 0 }
+    // it, or a load at or above the top line earns one dock step on top (`care`, on a job with lines only):
+    // base + tip + care − dock === total. Destroyed (health 0, or not a number) has failed the job and pays nothing.
+    if (lines && !(health > 0)) return { base: 0, tip: 0, dock: 0, dockPct: 0, care: 0, total: 0 }
     const dockPct = lines ? dockAt(health, lines).pct : 0
     const dockC = Math.round((baseC + tipC) * dockPct / 100)
-    return { base: baseC / 100, tip: tipC / 100, dock: dockC / 100, dockPct, total: (baseC + tipC - dockC) / 100 }
+    const careC = lines && conditionStep(health, lines) > 0 ? Math.round((baseC + tipC) * ECONOMY_PARAMS.dockPct / 100) : 0
+    return { base: baseC / 100, tip: tipC / 100, dock: dockC / 100, dockPct, ...(lines && { care: careC / 100 }), total: (baseC + tipC + careC - dockC) / 100 }
 }
 
 /**
@@ -330,6 +342,19 @@ export function pointsFor(letter) {
     if (letter === 'S' || letter === 'A' || letter === 'B') return 1
     if (letter === 'C') return 0.5
     return 0
+}
+
+/**
+ * DEC-848: the good deeds a settled job earns: the letter's (pointsFor), and on a fragile job (`lines`, its dockLines) the cargo's
+ * condition moves that one step on none → 1/2 → 1: up when cared for, down to at most 1/2 when badly smashed. A destroyed
+ * load has failed the job and earns none. Without `lines` it is pointsFor.
+ */
+export function deedsFor (letter, health = 1, lines = null) {
+    const byLetter = pointsFor(letter)
+    if (!lines) return byLetter
+    if (!(health > 0)) return 0
+    const step = conditionStep(health, lines)
+    return step > 0 ? Math.min(1, byLetter + 0.5) : step < 0 ? Math.min(0.5, byLetter) : byLetter
 }
 
 // ── Run-layer state ────────────────────────────────────────────────────────────────────────
@@ -482,20 +507,28 @@ export class EconomySystem {
         // payout only if the player picks it (offer-board.js itemCost).
         const tipMult = isFinite(mission?.tipMult) ? mission.tipMult : 1
         // DEC-823: a fragile job (mission.fragile, its condition in result.health, set by main.js) is docked for damage.
-        const { base, tip, dock, dockPct, total: payout } = splitPayout(result.par, result.ratio, tier, mult, tipMult,
-            mission?.terms?.thresholds, result.health ?? undefined, missionDockLines(mission))
+        // DEC-572 (D earns 25 %): `tipZero` was a whole-route D band's end. A demolition job's rank clock (DEC-827) runs over a
+        // short site, so a D done before the deadline lies past it: its D keeps the D tip however late.
+        // DEC-883 [DEFAULT]: a fragile job's softened time (`softPar`) moves its letter, never its pay: the tip reads the plain par.
+        const ratio = mission?.rankPar ? Math.min(result.ratio, ECONOMY_PARAMS.tipZero) : mission?.softPar ? result.elapsed / mission.par : result.ratio
+        const health = result.health ?? undefined, lines = missionDockLines(mission)
+        const { base, tip, dock, dockPct, care, total: payout } = splitPayout(mission?.par ?? result.par, ratio, tier, mult, tipMult,
+            mission?.terms?.thresholds, health, lines)
         // FEAT-138: good deeds read the letter on EVERY type — and the letter is already the type's
         // own axis (haul's count, freight's kg, else the clock; DEC-822 put fragile there). The share and health bands retired.
+        // DEC-848: on a fragile job the condition then moves it one step (deedsFor); `deedMove` (±1) says so to the card.
         // FEAT-142: Off the books earns no deed; The right thing to do adds ½ at C or better.
-        const points = mission?.deeds === 'none' ? 0
-            : pointsFor(result.letter) + (mission?.deeds === 'extraHalf' && pointsFor(result.letter) > 0 ? 0.5 : 0)
+        const offBooks = mission?.deeds === 'none', deeds = deedsFor(result.letter, health, lines)
+        const deedMove = offBooks ? 0 : Math.sign(deeds - pointsFor(result.letter))
+        const points = offBooks ? 0
+            : deeds + (mission?.deeds === 'extraHalf' && pointsFor(result.letter) > 0 ? 0.5 : 0)
         // DEC-403: a demolition job's base was banked a share per target as each fell (payTarget) — the wallet
         // takes the rest here, so a full clear pays base + tip exactly once.
         runEconomy.money = _cents(runEconomy.money + payout - (mission?.targets ? mission.sitePaid ?? 0 : 0))
         runEconomy.halfPoints += points * 2
         runEconomy.missions += 1
         if (result.letter in runEconomy.ranks) runEconomy.ranks[result.letter]++
-        return { payout, base, tip, points, dock, dockPct, award: this._award(mission?.bonus, result.letter) }   // BUG-334: the card prints the dock
+        return { payout, base, tip, points, dock, dockPct, ...(care != null && { care }), ...(deedMove && { deedMove }), award: this._award(mission?.bonus, result.letter) }   // BUG-334: the card prints the dock, and the care bonus
     }
 
     /**

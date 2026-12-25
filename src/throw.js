@@ -152,6 +152,27 @@ export function launchVelocity (aimDir, carVel, P = THROW_PARAMS) {
 }
 
 /**
+ * Where a paper thrown from p0 at v0 first meets something solid: the flight the engine will give it (gravity and the drag
+ * above; no spin, no lift), stepped ahead of time. `hitAt(a, b)` answers the first solid point on the segment a → b, or null.
+ * After maxFlightS with no hit it is wherever the paper is then. The slide after the landing (about a meter) is not in it.
+ */
+export function landingSpot (p0, v0, hitAt, dragK = THROW_PARAMS.dragK) {
+    const dt = 1 / 60, v = { ...v0 }
+    let a = { ...p0 }
+    const b = { ...p0 }
+    for (let i = 1; i <= THROW_PARAMS.maxFlightS / dt; i++) {
+        const k = dragK * Math.hypot(v.x, v.y, v.z) * dt
+        v.x -= k * v.x; v.y -= k * v.y + 9.81 * dt; v.z -= k * v.z
+        b.x += v.x * dt; b.y += v.y * dt; b.z += v.z * dt
+        if (i % 4) continue   // one query per 4 steps: the chord is under 1 cm off the arc
+        const hit = hitAt(a, b)
+        if (hit) return hit
+        a = { ...b }
+    }
+    return b
+}
+
+/**
  * Accuracy of one landing against one target (FEAT-61's fifth axis).
  *
  *   q(0)        = 1.0    a dead-centre throw is worth a whole paper

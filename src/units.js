@@ -38,6 +38,10 @@ export const formatMph = (mph) => formatSpeed(mph / MPS_TO_MPH)
 export const formatMass = (kg) => _sys === 'metric' ? `${Math.round(kg)} kg` : `${Math.round(kg * KG_TO_LB)} lb`
 /** US gallons -> "7.2 gal" / "27.3 L". */
 export const formatVolume = (gal, dp = 1) => _sys === 'metric' ? `${(gal * L_PER_GAL).toFixed(dp)} L` : `${gal.toFixed(dp)} gal`
+/** FEAT-103: the eight words for a bearing, clockwise from north (0° = −Z, the map's up). */
+const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
+/** The compass word for a direction on the ground (0,−1 = north, the map's up). */
+export const bearingWord = (dx, dz) => COMPASS[Math.round((Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360 / 45) % 8]
 /** A price per US gallon -> the "$/gal" or "$/L" per-unit string body (number only, no $). */
 export const pricePerVolume = (perGal) => _sys === 'metric' ? `${(perGal / L_PER_GAL).toFixed(2)}/L` : `${perGal.toFixed(2)}/gal`
 /** Dyno sheet: [value, unit] for power from kW and torque from N·m. */

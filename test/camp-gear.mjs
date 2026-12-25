@@ -12,6 +12,8 @@
 //      surface it was draped onto (drapeField) — interior cells only; HOVER_M is a sheet's chord between its
 //      vertices, sagging below or bridging above the drape's bilinear surface. Where that surface tents over a step (the reach, the fall) is
 //      reported, not failed: it is the drape's shape, and the screenshot sheet is where it gets judged.
+//      DEC-836: the guest (Katie, sitting) is on the pad beside the fire, facing it, clear of every slot's model; and a
+//      figure merges to ONE mesh with every triangle and its colors kept (model-service.js mergeFigure).
 //   3. Which models a packed list shows: the bed slot stacks ground → bedding → blanket whatever the
 //      packing order; any other slot shows the first packed; an item without a model shows nothing.
 //   4. The shade fill (owner, 2026-11-02): a treeless site gets the whole shade segment back, a fully
@@ -26,9 +28,11 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ITEMS } from '../data/items.js'
 import { PROP_MODELS } from '../data/prop-models.js'
-import { CAMP_SLOTS, slotModels, stackBed, supportField, fieldAt, drapeField } from '../src/camp-gear.js'
+import { CAMP_SLOTS, slotXZ, guestView, slotModels, stackBed, supportField, fieldAt, drapeField } from '../src/camp-gear.js'
+import { mergeFigure } from '../src/model-service.js'
+import { PEOPLE } from '../data/people.js'
 import { DaySystem } from '../src/day.js'
-import { CAMP_PARAMS, VIBE_W, VIBE_ASSIST_CAP, vibeAssist } from '../src/camp.js'
+import { CAMP_PARAMS, VIBE_W, VIBE_ASSIST_CAP, vibeAssist, vibeParts } from '../src/camp.js'
 import { InventorySystem } from '../src/inventory.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -50,7 +54,7 @@ check('every camp item model is a PROP_MODELS key', noModel.length === 0, noMode
 
 // ── 2. Layout on the real models ─────────────────────────────────────────────────────────────────
 async function scene (key) {
-  const buf = readFileSync(join(ROOT, PROP_MODELS[key].url))
+  const buf = readFileSync(join(ROOT, (PROP_MODELS[key] ?? PEOPLE[key]).url))
   const gltf = await new Promise((res, rej) =>
     new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), '', res, rej))
   gltf.scene.updateMatrixWorld(true)
@@ -91,6 +95,31 @@ for (const a of prints.filter(p => FIRE.has(p.slot))) {
   }
 }
 check('the fire and its kit clear the bed, the tent and the shade', hits.length === 0, hits.join(', '))
+{ // The guest faces −u: the model's x runs along v, its −z along −u.
+  const katie = await scene('person-katie-sit'), b = new THREE.Box3().setFromObject(katie), s = CAMP_SLOTS.guest, hx = Math.max(-b.min.x, b.max.x)
+  const g = { u0: s.u + b.min.z, u1: s.u + b.max.z, v0: s.v - hx, v1: s.v + hx }
+  const on = prints.filter(p => p.slot !== 'shade' && g.u0 < p.u1 && p.u0 < g.u1 && g.v0 < p.v1 && p.v0 < g.v1).map(p => p.key)
+  check('the guest sits on the pad beside the fire, clear of the gear', g.u1 < H && g.u0 > 0 && !on.length, `u ${g.u0.toFixed(2)}..${g.u1.toFixed(2)} v ${g.v0.toFixed(2)}..${g.v1.toFixed(2)} in ${on.join(', ')}`)
+  // FEAT-400: the picnic's camera (camera.js: 60 deg, 5 m off, 0.45 rad down) has all of her above the camp card, whose top is
+  // at 350 of 600 px with a dialogue card under it, and stands on the flat pad, for either side of the road.
+  for (const side of [1, -1]) {
+    const pad = { x: 10, z: -20, tx: 0.6, tz: 0.8, nx: 0.8 * side, nz: -0.6 * side }, view = guestView(pad, () => 7), { x, z } = slotXZ(pad, 'guest')
+    const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 100), f = Math.cos(0.45) * 5
+    cam.position.set(view.p.x + f * Math.sin(view.theta), view.p.y + 5 * Math.sin(0.45), view.p.z + f * Math.cos(view.theta))
+    cam.lookAt(view.p.x, view.p.y, view.p.z); cam.updateMatrixWorld()
+    const m = new THREE.Matrix4().makeRotationY(Math.atan2(pad.tx, pad.tz)).setPosition(x, 7, z), px = []
+    katie.traverse(o => { const a = o.isMesh && o.geometry.attributes.position; for (let i = 0; a && i < a.count; i++) px.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).applyMatrix4(m).project(cam)) })
+    const low = 300 * (1 - Math.min(...px.map(p => p.y))), out = Math.max(...px.map(p => Math.abs(p.x)))
+    const du = (cam.position.x - pad.x) * pad.tx + (cam.position.z - pad.z) * pad.tz, dv = (cam.position.x - pad.x) * pad.nx + (cam.position.z - pad.z) * pad.nz
+    check(`the picnic's camera shows her above the cards, from the pad (side ${side})`, low < 350 && out < 0.5 && Math.max(Math.abs(du), Math.abs(dv)) < CAMP_PARAMS.campPadHalfM, `feet at ${low.toFixed(0)} px of 600, side ${out.toFixed(2)}, camera u ${du.toFixed(1)} v ${dv.toFixed(1)}`)
+  }
+  let tris = 0; const paints = new Set()
+  katie.traverse(o => { if (o.isMesh) { tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; paints.add(o.material.color.toArray().map(v => v.toFixed(3)).join()) } })
+  const m = mergeFigure(katie), geo = m.children[0].geometry, c = geo.attributes.color, got = new Set()
+  for (let i = 0; i < c.count; i++) got.add([c.getX(i), c.getY(i), c.getZ(i)].map(v => v.toFixed(3)).join())
+  check('a figure is one mesh from afar, every triangle and color kept', m.children.filter(o => o.isMesh).length === 1 && geo.attributes.position.count / 3 === tris && got.size === paints.size,
+    `${m.children.length} meshes, ${geo.attributes.position.count / 3} of ${tris} triangles, ${got.size} of ${paints.size} colors`)
+}
 // The bed lies inside the tent (the tent's own box, not its guy lines).
 const tentB = await bounds('tent'), beds = camp.filter(([, it]) => it.model && it.campSlot === 'bed')
 const wide = []
@@ -164,6 +193,17 @@ check('a treeless site gets the whole shade segment back', Math.abs(vibeAssist({
 check('a fully shaded site gets nothing', vibeAssist({ shadeScore: VIBE_W.shade }, S).shade === 0)
 check('a part-shaded site gets its deficit', Math.abs(vibeAssist({ shadeScore: 0.05 }, S).shade - 0.15) < 1e-12)
 check('nothing packed, nothing given', Object.keys(vibeAssist({ shadeScore: 0 }, new Set())).length === 0)
+{
+  // FEAT-400: the camp card's four shares add up to its percentage on any ground, and none passes its own weight
+  let bad = null
+  const total = (s, a) => Object.keys(VIBE_W).reduce((n, k) => n + (s[k + 'Score'] ?? 0) + (a[k] ?? 0), 0)
+  for (let i = 0; i < 4000; i++) {
+    const s = Object.fromEntries(Object.entries(VIBE_W).map(([k, w], j) => [k + 'Score', w * ((i * (j * 37 + 11)) % 101) / 100])), a = i % 2 ? vibeAssist(s, S) : {}
+    const p = vibeParts(s, a), sum = Object.values(p).reduce((x, y) => x + y, 0)
+    if (sum !== Math.floor(total(s, a) * 100 + 1e-9) || Object.entries(p).some(([k, v]) => v < 0 || v > VIBE_W[k] * 100)) bad ??= JSON.stringify([s, a, p])
+  }
+  check('FEAT-400: the camp card names flat, view, shade and water as shares that add up to its percentage', !bad, bad ?? '')
+}
 const all = Object.values(vibeAssist({}, new Set(Object.keys(VIBE_W)))).reduce((a, b) => a + b, 0)
 check(`every assist together stays under the cap (${VIBE_ASSIST_CAP})`, Math.abs(all - VIBE_ASSIST_CAP) < 1e-12, String(all))
 

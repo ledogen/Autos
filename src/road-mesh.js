@@ -15,7 +15,7 @@
  *    per fragment (BUG-28) from an `aMark = vec4(uLat, arcS, q, markEnable)` attribute — a 0.3 m
  *    stripe cannot be painted at ~1.1 m vertex spacing (it smeared into a ~2 m gradient).
  *  - D-02/D-03: roadQuality(arcS, runKey) is one value per arc position, in 500 m stretches. It
- *    drives the marking tier here and pothole severity in road-carve.js.
+ *    drives the marking tier and the asphalt's look here (WEAR_GLSL) and the waviness in road-carve.js.
  *  - D-04: crown + camber are REAL geometry (vertex Y), so computeVertexNormals() returns the
  *    banked normal that physics agrees with.
  *  - T-09-04: zero-length tangent guard (NaN prevention).
@@ -29,10 +29,13 @@ import { CHUNK_SIZE } from './terrain.js'
 import { addWorldVaryings, tdBumpGLSL } from './terrain-detail.js'  // FEAT-05: shared procedural detail
 import { _hexLin } from './terrain-texture.js'   // BUG-112: the terrain palette's hex → rgb
 import { makeMasonryTextures } from './stone-texture.js' // FEAT-40: portal-ring masonry
+import { BORE_SHADE_DEEP } from './road.js'
 import { crownProfile, potholeNoise, padFillDelaunay } from './road-carve.js'
 // roadQuality lives in road-quality.js (Plan 09-06) to break the terrain.js → road-mesh.js →
 // terrain.js circular import that SURF-06 would otherwise create.
 import { roadQuality } from './road-quality.js'
+import { SURFACES } from '../data/road-surface.js'   // FEAT-423
+import { holesBetween, rimAt } from './road-potholes.js'   // DEC-846
 import { perfAdd, perfEvent } from './perf.js'  // ?hitch / ?prof timing buckets (no-op otherwise)
 import { streamScore } from './stream-priority.js'   // PERF-33: near-then-ahead queue ordering
 import { gateSunInBore } from './shadow-fade.js'      // BUG-259: no sun deep in a bore
@@ -41,6 +44,9 @@ import { gateSunInBore } from './shadow-fade.js'      // BUG-259: no sun deep in
 // CROSS_SEGS: number of lateral segments across the road width.
 // 8 gives 1.25 m lateral resolution on a 10 m road — sufficient for crown/camber.
 const CROSS_SEGS = 8
+// HOLE_SEGS: DEC-846: vertices round a pothole; in rings at the rim, half way down the side and the floor's edge, and one in the middle.
+// WALL_SHADE: x the asphalt's colour on the side: lighter than the floor, so the sun picks out the wall that faces it.
+const HOLE_SEGS = 12, WALL_SHADE = 0.85
 
 // Build cap: one road tile per frame alongside terrain's MAX_BUILDS_PER_FRAME.
 const MAX_ROAD_BUILDS_PER_FRAME = 1
@@ -73,6 +79,132 @@ const MARK_CENTER_DASH_ON     = 4   // m: painted length per centerline cycle (4
 const MARK_EDGE_DASH_PERIOD   = 12  // m: Mid-tier edge dash cycle
 const MARK_EDGE_DASH_ON       = 8   // m: painted length per Mid-tier edge cycle (8 on / 4 off)
 
+// ── What the asphalt's age looks like (DEC-838) ──────────────────────────────
+// Per fragment, off the same aMark = (uLat, arcS, q): flat tones and hard-edged shapes, no texture, no draw call.
+//   new (q ≥ 0.66)  the dark base, clean · aged (0.33–0.66)  mid gray, thin cracks · old (< 0.33)  pale gray, more cracks,
+//   square darker patches, a ragged edge. The better half of each worn tier had its cracks poured full of tar (a crew seals
+//   a whole stretch at once, so the flag never changes inside one); the worse half's are open, and old ones web.
+// Drawn only: nothing here moves a vertex, so the wheels feel none of it (the waviness is road-carve.js potholeNoise, the holes
+// road-potholes.js).
+const WEAR_GLSL = /* glsl */`
+// A line of half-width hw at distance d, antialiased; thinner than a pixel → its share of it.
+float rsLine(float d, float hw, float aa) { return (1.0 - smoothstep(hw - aa, hw + aa, d)) * min(1.0, 2.0 * hw / aa); }
+vec3 rsAsphalt(float q, float u, float s, float cracks, float aaL, float aaS) {
+    bool isOld = q < 0.33;
+    vec3 tone = q >= 0.66 ? vec3(0.15, 0.15, 0.17) : (isOld ? vec3(0.335, 0.33, 0.32) : vec3(0.225, 0.225, 0.232));
+    if (q >= 0.66 || cracks < 0.003 || max(aaL, aaS) > 1.5) return tone;   // clean, a pad, or too far off to resolve a crack
+    bool isSealed = q >= 0.5 || (isOld && q >= 0.165);
+    float hw = isSealed ? 0.045 : 0.016, k = 0.0;
+    // across the road: one per 12 m (7 m on old), half of them stopping at the centerline
+    float per = isOld ? 7.0 : 12.0, i = floor(s / per), h = tdHash(vec2(i, 3.7));
+    float d = abs(s - (i + 0.3 + 0.4 * tdHash(vec2(i, 9.1))) * per + (tdVNoise(vec2(u * 0.9, i * 7.3)) - 0.5) * 1.6);
+    k = rsLine(d, hw, aaS) * step(h, 0.8) * (h < 0.4 ? step(0.0, u * (h - 0.2)) : 1.0);
+    // along it: down a wheel path or the lane's joint, in 23 m pieces, each side on its own
+    float side = u < 0.0 ? -1.0 : 1.0, m = floor(s / 23.0), g = tdHash(vec2(m, side * 5.3 + 11.0)), f = s / 23.0 - m;
+    d = abs(abs(u) - (0.6 + 3.4 * tdHash(vec2(m, side * 2.9 + 20.0))) - (tdVNoise(vec2(s * 0.45, side * 9.0 + 30.0)) - 0.5) * 0.9);
+    k = max(k, rsLine(d, hw, aaL) * step(g, isOld ? 0.75 : 0.45) * step(0.5 * g, f) * step(f, 1.0 - 0.4 * g));
+    if (isOld && !isSealed) {   // the crack web: a warped brick net in patches
+        vec2 w = vec2(u, s) + 0.5 * vec2(tdVNoise(vec2(u, s) * 1.7), tdVNoise(vec2(s, u) * 1.7 + 40.0));
+        float row = floor(w.y / 0.55), aa = max(aaL, aaS);
+        float net = min(abs(fract(w.y / 0.55) - 0.5) * 0.55, abs(fract(w.x / 0.7 + 0.5 * mod(row, 2.0)) - 0.5) * 0.7);
+        k = max(k, rsLine(net, 0.013, aa) * step(0.6, tdVNoise(vec2(u * 0.45, s * 0.14 + 7.0))));
+    }
+    vec3 c = mix(tone, isSealed ? vec3(0.03, 0.03, 0.034) : tone * 0.4, k);
+    // a square patch cut in later, darker than the road round it, its joint tarred
+    float n = floor(s / 17.0), pr = tdHash(vec2(n, 31.3));
+    if (pr < (isOld ? 0.6 : 0.15)) {
+        vec2 half2 = vec2(0.7 + 1.1 * tdHash(vec2(n, 41.9)), 0.9 + 2.2 * tdHash(vec2(n, 57.1)));
+        vec2 e = abs(vec2(u - (tdHash(vec2(n, 67.7)) - 0.5) * 5.5, s - (n + 0.5) * 17.0)) - half2;
+        float in2 = (1.0 - smoothstep(-aaL, aaL, e.x)) * (1.0 - smoothstep(-aaS, aaS, e.y));
+        c = mix(c, vec3(0.12, 0.12, 0.132), in2);
+        c = mix(c, vec3(0.03, 0.03, 0.034), in2 * max(rsLine(abs(e.x), 0.05, aaL), rsLine(abs(e.y), 0.05, aaS)));
+    }
+    // old: the edge has broken away into the shoulder
+    if (isOld) c = mix(c, uShoulder, smoothstep(-aaL, aaL, 0.45 * tdVNoise(vec2(s * 1.1, side * 3.0 + 80.0)) - 0.05 - (uRoadHalf - abs(u))));
+    return c;
+}
+// FEAT-423: a loose road. kind 1 gravel, 2 dirt; u, s as above; track 0..1 fades the wheel paths out into a pad, which has no
+// lanes. Dirt: flat tones, and loose stones as single-colour angular chips.
+float rsLoose = 0.0;   // 1 where the road is loose: it takes the shoulder's bump below
+// One stone per cell, off its middle, a turned square with its corners cut, whole inside its cell. Returns its tone, 0 off it;
+// gone once a cell is a few pixels. (mod: tdHash needs small numbers, a world is kilometers wide.)
+float rsStone(vec2 p, float cell, float some, float px) {
+    vec2 g = floor(p / cell), id = mod(g, 197.0) + 0.5;
+    float h = tdHash(id), k = tdHash(id.yx + 31.7), t = 6.28 * k;
+    if (h > some || px > 0.5 * cell) return 0.0;
+    vec2 d = p / cell - g - 0.5 - 0.3 * (vec2(k, tdHash(id + 57.3)) - 0.5);
+    d = abs(vec2(d.x * cos(t) - d.y * sin(t), (d.x * sin(t) + d.y * cos(t)) * 1.35));
+    float r = 0.16 + 0.17 * h / some, e = max(max(d.x, d.y), 0.75 * (d.x + d.y)) - r, aa = 0.5 * px / cell;
+    return (1.0 - smoothstep(-aa, aa, e)) * (1.0 - smoothstep(0.2 * cell, 0.5 * cell, px)) * (k > 0.35 ? 0.3 : -0.4);
+}
+// DEC-882: gravel is what the POI driveways and the cut banks wear (terrain.js, a fully engineered rock face): the cut's colour,
+// its mottle, and the terrain's own broken-rock maps at the terrain's own scale, so a gravel road in a cut runs on into the bank.
+// The wheel paths are swept: paler, and half as rough. rsNrm: its relief, world xz, added below.
+vec2 rsNrm = vec2(0.0), rsDx = vec2(0.0), rsDy = vec2(0.0);
+vec3 rsGravel(vec2 p, float rut) {
+    vec3 c = uGravel * (1.0 + 0.18 * rut);
+    if (uDetailScale > 0.0) {
+        c *= 1.0 + uMottle * uDetailScale * (tdFbm(p * uNoiseScale) - 0.5);
+        if (uSurfOn > 0.5) {   // the mip derivatives come from outside the branch (rsRoad)
+            float rough = uDetailScale * (1.0 - 0.5 * rut);
+            c *= mix(vec3(1.0), textureGrad(uSurfAlbR, p * uSurfScale.z, rsDx * uSurfScale.z, rsDy * uSurfScale.z).rgb * 4.0, rough);
+            rsNrm = (textureGrad(uSurfNrmR, p * uSurfScale.z, rsDx * uSurfScale.z, rsDy * uSurfScale.z).xy * 2.0 - 1.0) * (uSurfNormal * rough);
+            rsLoose = 0.0;
+        }
+    }
+    return c;
+}
+// step(x, lim) over one pixel's width (aa = how much x - lim changes across a pixel): a bare step's edge crawls as the camera moves (BUG-351).
+float rsStep(float x, float lim, float aa) { return clamp((lim - x) / aa + 0.5, 0.0, 1.0); }
+// cut 0..1: the verge beside it is fill dirt or a cut's broken rock. aaL, aaS, px: a pixel's size across the road, along it, on the ground.
+vec3 rsLooseRoad(float kind, float u, float s, float track, float cut, vec2 p, float aaL, float aaS, float px) {
+    rsLoose = 1.0;
+    bool dirt = kind > 1.5;
+    float wob = (tdVNoise(vec2(s * 0.09, 17.0)) - 0.5) * 0.8, au = abs(abs(u + wob) - 2.2);   // each lane's two wheel paths: 0.8 m either side of its middle
+    float rut = rsStep(abs(au - 0.8) + 0.45 * (tdVNoise(vec2(s * 0.6, u * 1.5)) - 0.5) + 0.5 * (1.0 - track), 0.36, aaL + 0.4 * aaS);
+    vec3 c, verge;
+    float far = smoothstep(0.1, 0.4, px);   // the noises finer than 0.5 m run out into their mean before they are two pixels wide
+    if (dirt) {
+        c = uShoulder * mix(0.8, 0.55, rut) * (1.0 - 0.08 * rsStep(0.55, tdVNoise(p * 0.35), 0.5 * px));   // the wheel paths damp and packed
+        // grass down the middle, in broken tufts that thin out toward each stretch's ends
+        float g = track * smoothstep(0.45, 0.7, tdVNoise(vec2(s * 0.03, 3.0)));
+        c = mix(c, vec3(0.2, 0.205, 0.115), rsStep(abs(u + wob) + 0.9 * mix(tdVNoise(p * 2.3), 0.5, far), 0.95 * g, aaL + 2.0 * px));
+        // two sizes on two turned grids, so no row shows; the wheels have swept most of them off their paths
+        float some = 0.12 * (1.0 - 0.7 * rut);
+        c *= 1.0 + rsStone(mat2(0.83, 0.56, -0.56, 0.83) * p, 0.13, some, px) + rsStone(mat2(0.36, -0.93, 0.93, 0.36) * p, 0.24, 0.5 * some, px);
+        verge = mix(uShoulder, uGravel, cut);
+    } else {
+        c = rsGravel(p, rut);
+        verge = mix(uShoulder, c, cut);
+    }
+    // the edge runs out into the shoulder: ragged by the meter, crumbled by the hand
+    if (track > 0.0) {
+        float e = rsStep(uRoadHalf - abs(u), 0.8 * tdVNoise(vec2(s * 0.8, sign(u) * 3.0 + 80.0)) + 0.6 * mix(tdVNoise(p * 2.7), 0.5, far) - 0.3, aaL + aaS + 1.6 * px * (1.0 - far));
+        c = mix(c, verge, e);
+        rsNrm *= 1.0 - e * (1.0 - cut);
+    }
+    return c;
+}
+// The surface kind in aMark.z = 2·kind + (0..1). BUG-351: on a fill the 0..1 is exactly 0, and the GPU hands a pixel 2.0 back as 1.9999999 now and
+// then, so a bare floor drew dark asphalt dots on gravel that came and went with the camera. A quarter of slack each way.
+float rsKind(float z) { return floor(z * 0.5 + 0.25); }
+// The road at this fragment. mark = aMark: (uLat, arcS, 2·kind + q, feather) on a ribbon (loose: how far its verge is cut, for q); on a pad w = -1 and x, y are how far
+// it is gravel and dirt (1 at a loose road's mouth, 0 one mesh step in), cut by a noise into a ragged edge.
+vec3 rsRoad(vec4 mark, vec2 p, float aaL, float aaS, float px) {
+    rsDx = 2.0 * dFdx(p); rsDy = 2.0 * dFdy(p);   // BUG-351: the rock maps are read two pixels wide: at one, chips a pixel across crawl under a low sun
+    // One return, and the pad folded into the ribbon's arguments: Direct3D's compiler warned X4000 (a result it could not see set on every path)
+    // on each of this shader's programs when the pad returned early.
+    bool pad = mark.w < -0.5;
+    float kind = rsKind(mark.z);
+    if (pad) { float n = 0.25 + 0.5 * tdVNoise(p * 1.4); kind = mark.x > n ? 1.0 : (mark.y > n ? 2.0 : 0.0); }
+    vec4 m = pad ? vec4(0.0) : vec4(mark.x, mark.y, mark.w, max(0.0, mark.z - 2.0 * kind));
+    vec3 c;
+    if (kind > 0.0) c = rsLooseRoad(kind, m.x, m.y, m.z, m.w, p, aaL, aaS, px);
+    else c = rsAsphalt(mark.z, m.x, m.y, m.z, aaL, aaS);
+    return c;
+}
+`
+
 // ── RoadMeshSystem ────────────────────────────────────────────────────────────
 
 // PERF-50: the bore lining and the portal ring, ONE of each per page, never disposed. Each is a shader program no
@@ -89,7 +221,14 @@ export function boreMaterials () {
         side: THREE.DoubleSide, vertexColors: true,
     })
     // BUG-259: the arch's vertex color IS the bore shade (the foot's apron tint reads it 20 % low, so darker)
-    lining.onBeforeCompile = (sh) => { sh.fragmentShader = gateSunInBore(sh.fragmentShader, 'vColor.r') }
+    // FEAT-425: color 0 is the plug (buildTunnelTube's cap), drawn only in the built edge's last 64 m (sky.js BORE_CAP). A plug
+    // nearer than that is dropped whole in the vertex shader, so it costs no fill; every fragment of a triangle that straddles
+    // the 20 m margin still lies inside the band's start (the plug is 8 m in radius), where the fragment shader discards it.
+    lining.onBeforeCompile = (sh) => {
+        sh.fragmentShader = '#define BORE_CAP ( vColor.r < 0.01 )\n' + gateSunInBore(sh.fragmentShader, 'vColor.r')
+        sh.vertexShader = 'uniform vec2 skyEdge;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n' +
+            '\tif (color.r < 0.01 && length((mvPosition.xyz * mat3(viewMatrix)).xz) < skyEdge.x - 20.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);')
+    }
     lining.customProgramCacheKey = () => 'bug259-bore-lining'
     // Portal ring: procedural running-bond masonry (stone blocks + recessed mortar joints).
     const tex = makeMasonryTextures(7130)
@@ -112,8 +251,9 @@ export class RoadMeshSystem {
      * @param {number}          [worldSeed=0] — world seed for roadQuality determinism (D-03)
      * @param {THREE.Material}  [boreFloorMaterial] — BUG-112: the terrain's own material (TerrainSystem.boreFloorMaterial),
      *                                        so a bore's dirt floor wears the cut bench's gravel. Owned by the terrain.
+     * @param {object}          [ground] — DEC-882: the terrain's shader uniforms (TerrainSystem.groundUniforms), for the gravel roads.
      */
-    constructor(scene, roadSystem, terrainRef, params, worldSeed = 0, boreFloorMaterial = null) {
+    constructor(scene, roadSystem, terrainRef, params, worldSeed = 0, boreFloorMaterial = null, ground = null) {
         this._scene      = scene
         this._boreFloorMaterial = boreFloorMaterial
         this._road       = roadSystem
@@ -162,14 +302,23 @@ export class RoadMeshSystem {
             uShoulderBump: { value: params.roadShoulderBump    ?? 0.5  },
             // BUG-28: ribbon half-width drives the per-fragment edge-line distance test.
             uRoadHalf:     { value: params.roadHalfWidth       ?? 5    },
+            uShoulder:     { value: new THREE.Vector3(...[16, 8, 0].map((b) => ((params.roadDirtColor >> b) & 0xff) / 255)) },   // = _skirtColor's dirt
+            uGravel:       { value: new THREE.Vector3(...[16, 8, 0].map((b) => (((params.terrainCutoutColor ?? 0x757066) >> b) & 0xff) / 255)) },   // = its cut rock
+            // DEC-882: the terrain's own uniform objects, so its sliders and re-bakes reach the gravel road too.
+            uSurfAlbR:   ground?.uSurfAlbR   ?? { value: null },
+            uSurfNrmR:   ground?.uSurfNrmR   ?? { value: null },
+            uSurfScale:  ground?.uSurfScale  ?? { value: new THREE.Vector3(1, 1, 1 / 8) },
+            uSurfNormal: ground?.uSurfNormal ?? { value: 0 },
+            uSurfOn:     ground?.uSurfOn     ?? { value: 0 },
+            uMottle:     ground?.uMottle     ?? { value: 0 },
         }
         this._material.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, this._roadUniforms)
             addWorldVaryings(shader)
 
             // ── BUG-28: per-vertex marking coord → fragment ────────────────────
-            // aMark = vec4(uLat, arcS, q, markEnable). markEnable is 0 on the dirt skirt
-            // verts and on junction pads so stripes are confined to the paved top surface.
+            // aMark = vec4(uLat, arcS, 2·surface kind + q, markEnable). markEnable is 0 on the dirt skirt
+            // verts and −1 on junction pads (rsRoad) so stripes are confined to the paved top surface.
             shader.vertexShader = 'attribute vec4 aMark;\nvarying vec4 vMark;\n' + shader.vertexShader
             shader.vertexShader = shader.vertexShader.replace(
                 '#include <begin_vertex>',
@@ -177,7 +326,8 @@ export class RoadMeshSystem {
             )
 
             shader.fragmentShader =
-                'uniform float uDetailScale, uNoiseScale, uShoulderBump, uRoadHalf;\n' +
+                '#define ON_DECK ( abs( vColor.r - vColor.g ) < 0.002 && abs( vColor.b - vColor.g * 1.1333 ) < 0.002 )\n' +
+                'uniform float uDetailScale, uNoiseScale, uShoulderBump, uRoadHalf, uSurfOn, uSurfNormal, uMottle;\nuniform vec3 uShoulder, uGravel, uSurfScale;\nuniform sampler2D uSurfAlbR, uSurfNrmR;\n' +
                 'varying vec4 vMark;\n' +
                 // Marking spatial/dash constants baked from the JS module constants above.
                 `const float RS_CENTER_HALF = ${MARK_CENTER_HALF.toFixed(4)};
@@ -194,7 +344,7 @@ export class RoadMeshSystem {
                      float fall = 1.0 - smoothstep(onLen - w, onLen + w, ph);
                      return mix(clamp(rise * fall, 0.0, 1.0), onLen / period, smoothstep(0.5, 1.0, w / period));   // PERF-59: finer than a pixel → its mean
                  }\n` +
-                shader.fragmentShader
+                shader.fragmentShader.replace('void main() {', WEAR_GLSL + 'void main() {')
 
             // FEAT-05 shoulder gravel bump (unchanged — keys off vColor.r - vColor.b, which
             // is still clean dirt-vs-asphalt now that markings are no longer painted into vColor).
@@ -202,10 +352,11 @@ export class RoadMeshSystem {
                 '#include <normal_fragment_begin>',
                 `#include <normal_fragment_begin>
                 if (uDetailScale > 0.0) {
-                    float td_shoulder = smoothstep(0.04, 0.10, vColor.r - vColor.b);
+                    float td_shoulder = max(rsLoose, smoothstep(0.04, 0.10, vColor.r - vColor.b));
                     if (td_shoulder > 0.001) {
                         ${tdBumpGLSL('vWorldPos.xz * (uNoiseScale * 2.0)', '0.4', 'uShoulderBump * uDetailScale * td_shoulder')}
                     }
+                    normal = normalize(normal + mat3(viewMatrix) * vec3(rsNrm.x, 0.0, rsNrm.y));   // DEC-882: the gravel's relief, as terrain.js adds it
                 }`
             )
 
@@ -219,7 +370,12 @@ export class RoadMeshSystem {
             shader.fragmentShader = shader.fragmentShader.replace(
                 '#include <color_fragment>',
                 `#include <color_fragment>
-                if (vMark.w > 0.003) {
+                // BUG-112: in a bore the asphalt's vertex colour carries the bore shade (base green 0.15); the age tone and
+                // the paint take the same factor, or they glow down a dark tube. ON_DECK: the colour IS the asphalt's, not a skirt's.
+                float boreSh = clamp(vColor.g / 0.15, 0.0, 1.0);
+                if (ON_DECK) diffuseColor.rgb = boreSh * rsRoad(vMark, vWorldPos.xz, max(fwidth(vMark.x), 1e-4), max(fwidth(vMark.y), 1e-4), max(length(fwidth(vWorldPos.xz)), 1e-4));
+                else if (vMark.z >= 1.5) diffuseColor.rgb = mix(uShoulder, uGravel, clamp(vMark.z - 2.0 * rsKind(vMark.z), 0.0, 1.0));   // DEC-882: a loose road's skirt is its verge, not asphalt fading into it
+                if (vMark.w > 0.003 && vMark.z < 1.5) {
                     // vMark.w is a 0..1 FEATHER, not a binary gate (QUAL-11): 1 on open road,
                     // ramping to 0 over MARK_JUNCTION_FEATHER m into a junction mouth (and 0 on
                     // skirts/pads) — markings fade into the junction instead of hard-stopping.
@@ -236,9 +392,6 @@ export class RoadMeshSystem {
                     centerSpatial *= min(1.0, 2.0 * RS_CENTER_HALF / aaL);
                     edgeSpatial   *= min(1.0, 2.0 * RS_EDGE_HALF / aaL);
                     // Tier brightness + dash gating (matches roadQuality tiers).
-                    // BUG-112: in a bore the asphalt's vertex colour carries the bore shade (base green 0.15);
-                    // the paint takes the same factor, or the stripes glow down a dark tube.
-                    float boreSh  = clamp(vColor.g / 0.15, 0.0, 1.0);
                     float centerB = (q >= 0.66 ? 0.9 : (q >= 0.33 ? 0.65 : 0.3)) * boreSh;
                     float edgeB   = (q >= 0.66 ? 0.9 : 0.65) * boreSh;
                     float edgeGate = q >= 0.66 ? 1.0 : (q >= 0.33 ? rsDash(arcS, RS_E_PERIOD, RS_E_ON) : 0.0);
@@ -252,7 +405,7 @@ export class RoadMeshSystem {
             // BUG-259: no sun deep in a bore. The shade is read back off the asphalt's color as the paint does, and only
             // where the color IS the asphalt's (0.15, 0.15, 0.17) × shade: a dirt skirt keeps its sun, in the open and in a bore.
             shader.fragmentShader = gateSunInBore(shader.fragmentShader,
-                '( abs( vColor.r - vColor.g ) < 0.002 && abs( vColor.b - vColor.g * 1.1333 ) < 0.002 ? vColor.g / 0.15 : 1.0 )')
+                '( ON_DECK ? vColor.g / 0.15 : 1.0 )')
         }
         this._material.customProgramCacheKey = () => 'bug28-road-markings'
     }
@@ -341,6 +494,7 @@ export class RoadMeshSystem {
             return f < 0 ? 0 : (f > 1 ? 1 : f)
         }
 
+        const kind2 = 2 * this._kindOf(runKey)
         const sec = this._sectionScratch || (this._sectionScratch = new Float64Array((CROSS_SEGS + 1) * 3))
         for (let i = 0; i < N_LONG; i++) {
             // arcS: RUN-global arc-length (BUG-10), keyed by cumulative XZ (09-32) so gradeY/camber/
@@ -373,7 +527,7 @@ export class RoadMeshSystem {
                 const midx = (i * vertsPerSection + j) * 4
                 marks[midx    ] = (j / CROSS_SEGS - 0.5) * roadWidth
                 marks[midx + 1] = arcS
-                marks[midx + 2] = q
+                marks[midx + 2] = kind2 + q
                 marks[midx + 3] = feather
             }
             const L = 0, R = CROSS_SEGS * 3
@@ -390,7 +544,7 @@ export class RoadMeshSystem {
             positions[leftSkirtBase    ] = leftEdgeVx
             positions[leftSkirtBase + 1] = leftEdgeVy - skirtDepth
             positions[leftSkirtBase + 2] = leftEdgeVz
-            this._skirtColor(leftEdgeVx, leftEdgeVy, leftEdgeVz, params, colors, leftSkirtBase)
+            const cutL = this._skirtColor(leftEdgeVx, leftEdgeVy, leftEdgeVz, params, colors, leftSkirtBase)
             for (let c = 0; c < 3; c++) colors[leftSkirtBase + c] *= shade
             // BUG-28: markEnable=0 — the dirt skirt is the vertical shoulder wall; no stripes.
             marks[(i * vertsPerSection + (CROSS_SEGS + 1)) * 4 + 3] = 0
@@ -399,9 +553,15 @@ export class RoadMeshSystem {
             positions[rightSkirtBase    ] = rightEdgeVx
             positions[rightSkirtBase + 1] = rightEdgeVy - skirtDepth
             positions[rightSkirtBase + 2] = rightEdgeVz
-            this._skirtColor(rightEdgeVx, rightEdgeVy, rightEdgeVz, params, colors, rightSkirtBase)
+            const cutR = this._skirtColor(rightEdgeVx, rightEdgeVy, rightEdgeVz, params, colors, rightSkirtBase)
             for (let c = 0; c < 3; c++) colors[rightSkirtBase + c] *= shade
             marks[(i * vertsPerSection + (CROSS_SEGS + 2)) * 4 + 3] = 0
+            // DEC-882: a loose road has no age; its shader reads what the verge on that side is instead (0 fill dirt .. 1 cut rock).
+            if (kind2) {
+                for (let j = 0; j <= CROSS_SEGS; j++) marks[(i * vertsPerSection + j) * 4 + 2] = kind2 + (j * 2 < CROSS_SEGS ? cutL : j * 2 > CROSS_SEGS ? cutR : (cutL + cutR) / 2)
+                marks[(i * vertsPerSection + (CROSS_SEGS + 1)) * 4 + 2] = kind2 + cutL
+                marks[(i * vertsPerSection + (CROSS_SEGS + 2)) * 4 + 2] = kind2 + cutR
+            }
         }
 
         // ── Index buffer: quad strip → 2 triangles per quad (CCW winding) ────────
@@ -409,11 +569,14 @@ export class RoadMeshSystem {
         // Skirts: (N_LONG-1) * 2 quads — one left-edge skirt quad + one right-edge skirt quad
         //         per section pair. Total quads = (N_LONG-1) * (CROSS_SEGS + 2).
         const nQuads = (N_LONG - 1) * CROSS_SEGS  +  (N_LONG - 1) * 2
-        const indices = new Uint32Array(nQuads * 6)
+        // DEC-846: each pothole takes the quads round it out of the strip and fills their place with its own finer ones.
+        const stamp = this._stampHoles(runKey, arcS0, arcS1, camberSign, params, positions, colors, marks, N_LONG, vertsPerSection)
+        const indices = new Uint32Array((nQuads - (stamp?.cut.size ?? 0)) * 6 + (stamp?.idx.length ?? 0))
         let ii = 0
         for (let i = 0; i < N_LONG - 1; i++) {
             // ── Top-surface quad strip ─────────────────────────────────────────
             for (let j = 0; j < CROSS_SEGS; j++) {
+                if (stamp?.cut.has(i * CROSS_SEGS + j)) continue
                 const a = i       * vertsPerSection + j
                 const b = i       * vertsPerSection + (j + 1)
                 const c = (i + 1) * vertsPerSection + j
@@ -454,10 +617,13 @@ export class RoadMeshSystem {
             }
         }
 
+        if (stamp) indices.set(stamp.idx, ii)
+        // The stamped vertices go after the strip's, whose numbers stay as they are.
+        const all = (a, more) => { if (!more) return a; const r = new Float32Array(a.length + more.length); r.set(a); r.set(more, a.length); return r }
         const geo = new THREE.BufferGeometry()
-        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-        geo.setAttribute('color',    new THREE.BufferAttribute(colors,    3))
-        geo.setAttribute('aMark',    new THREE.BufferAttribute(marks,     4))  // BUG-28: per-fragment markings
+        geo.setAttribute('position', new THREE.BufferAttribute(all(positions, stamp?.pos), 3))
+        geo.setAttribute('color',    new THREE.BufferAttribute(all(colors, stamp?.col),    3))
+        geo.setAttribute('aMark',    new THREE.BufferAttribute(all(marks, stamp?.mark),    4))  // BUG-28: per-fragment markings
         geo.setIndex(new THREE.BufferAttribute(indices, 1))
 
         // computeVertexNormals: smooth normals reflecting crown/camber.
@@ -466,6 +632,78 @@ export class RoadMeshSystem {
         geo.computeVertexNormals()
 
         return geo
+    }
+
+    /**
+     * DEC-846: the potholes of one swept slice, as extra geometry. Each hole takes the smallest block of whole quads that holds it
+     * out of the strip (`cut`, quad numbers i·CROSS_SEGS + j) and puts its own rings there, joined to the block's border, whose
+     * vertices do not move: so the ribbon's edges, its mouths and the tile seams are the strip's own. The border and the rim both
+     * run once round the hole's middle, so joining them in order of angle covers the gap with no crack and no fold.
+     * Every new vertex's height is the one a tire at the hole reads there (surfacePatch, _sampleCarveWorld). null: no hole in this slice.
+     */
+    _stampHoles(runKey, arcS0, arcS1, camberSign, params, positions, colors, marks, nLong, stride) {
+        const road = this._road
+        if (!road.potholeCell || nLong < 2) return null
+        const holes = holesBetween(road, runKey, Math.min(arcS0, arcS1), Math.max(arcS0, arcS1))
+        if (!holes.length) return null
+        const base = positions.length / 3, patch = {}
+        const out = { cut: new Set(), pos: [], col: [], mark: [], idx: [] }
+        const f = this._rpScratch ??= { gradeY: 0, tx: 1, tz: 0 }
+        const u = (j) => (j / CROSS_SEGS - 0.5) * (params.roadWidth ?? 10)
+        // How far the hole's middle is ahead of section i.
+        const ahead = (h, i) => {
+            const a = i * stride * 3, b = a + CROSS_SEGS * 3, dx = positions[b] - positions[a], dz = positions[b + 2] - positions[a + 2]
+            return ((h.z - positions[a + 2]) * dx - (h.x - positions[a]) * dz) / Math.hypot(dx, dz)
+        }
+        for (const h of holes) {
+            const need = h.reach + 0.15, lat = h.lat * camberSign
+            let i0 = 0, j0 = CROSS_SEGS, j1 = 0
+            while (i0 < nLong - 1 && (marks[(i0 + 1) * stride * 4 + 1] - h.s) * camberSign < 0) i0++   // the last section short of it by arc
+            let i1 = i0
+            while (i0 >= 0 && ahead(h, i0) < need) i0--
+            while (i1 < nLong && ahead(h, i1) > -need) i1++
+            while (j0 >= 0 && lat - u(j0) < need) j0--
+            while (j1 <= CROSS_SEGS && u(j1) - lat < need) j1++
+            if (i0 < 0 || i1 >= nLong || j0 < 0 || j1 > CROSS_SEGS) continue   // road-potholes.js keeps holes off the slice's ends
+            for (let i = i0; i < i1; i++) for (let j = j0; j < j1; j++) out.cut.add(i * CROSS_SEGS + j)
+            // The border, in the strip's own winding; seen from above both it and the rings run with atan2(z, x) falling.
+            const loop = []
+            for (let i = i0; i < i1; i++) loop.push(i * stride + j0)
+            for (let j = j0; j < j1; j++) loop.push(i1 * stride + j)
+            for (let i = i1; i > i0; i--) loop.push(i * stride + j1)
+            for (let j = j1; j > j0; j--) loop.push(i0 * stride + j)
+            const angle = (v) => Math.atan2(positions[v * 3 + 2] - h.z, positions[v * 3] - h.x), a0 = angle(loop[0])
+            const turn = loop.map((v, k) => k ? ((a0 - angle(v)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) : 0)
+            turn.push(2 * Math.PI)
+            const first = base + out.pos.length / 3, v0 = loop[0]
+            const put = (rho, a, shade, worn = 0) => {
+                const r = rho * rimAt(h, a), x = h.x + r * Math.cos(a), z = h.z + r * Math.sin(a)
+                out.pos.push(x, road._sampleCarveWorld(x, z, 0, patch).gradeY, z)
+                for (let c = 0; c < 3; c++) out.col.push(colors[v0 * 3 + c] * shade)
+                const s = h.s + r * (Math.cos(a) * f.tx + Math.sin(a) * f.tz), l = h.lat + r * (Math.cos(a) * f.tz - Math.sin(a) * f.tx)   // what the paint and the cracks read
+                out.mark.push(l * camberSign, s, q, worn)   // 0 inside: the paint, the tar lines and the patches went with the surface
+            }
+            const N = HOLE_SEGS, side = (1 + h.flat) / 2, q = roadQuality(h.s, runKey, this._worldSeed)
+            road.runFrameAt(h.s, runKey, f); road.surfacePatch(h.x, h.z, undefined, patch)
+            // The rim and the floor's edge are each laid twice, once in either colour: a hard edge, in tone and in light, not a smudge.
+            for (const [rho, shade] of [[1, 1], [1, WALL_SHADE], [side, WALL_SHADE], [h.flat, WALL_SHADE], [h.flat, h.shade]]) for (let k = 0; k < N; k++) put(rho, a0 - 2 * Math.PI * k / N, shade, shade === 1 ? marks[v0 * 4 + 3] : 0)
+            put(0, 0, h.shade)
+            const at = (v, c) => v < base ? positions[v * 3 + c] : out.pos[(v - base) * 3 + c]
+            const up = (a, b, c) => (at(b, 2) - at(a, 2)) * (at(c, 0) - at(a, 0)) > (at(b, 0) - at(a, 0)) * (at(c, 2) - at(a, 2))
+            // Border to rim: step whichever is behind in angle, but only while the rim's next edge faces the border vertex it joins.
+            for (let i = 0, k = 0; i < loop.length || k < N;) {
+                const o = loop[i % loop.length], o1 = loop[(i + 1) % loop.length], r = first + k % N, r1 = first + (k + 1) % N
+                const behind = turn[i] + turn[i + 1] < 2 * Math.PI * (2 * k + 1) / N
+                if (k >= N || (i < loop.length && (!up(o, r1, r) || (behind && up(o1, r1, r))))) { out.idx.push(o, o1, r); i++ }
+                else { out.idx.push(o, r1, r); k++ }
+            }
+            for (let k = 0; k < N; k++) {
+                const n = (k + 1) % N
+                for (const o of [first + N, first + 2 * N]) out.idx.push(o + k, o + n, o + N + k, o + n, o + N + n, o + N + k)
+                out.idx.push(first + 4 * N + k, first + 4 * N + n, first + 5 * N)
+            }
+        }
+        return out.pos.length ? out : null
     }
 
     /**
@@ -502,11 +740,14 @@ export class RoadMeshSystem {
             const vx = posX + rightX * uLat, vz = posZ + rightZ * uLat
             const pY = Math.abs(uLat) < halfWidth ? potholeNoise(vx, vz, q, params) : 0
             out[j * 3] = vx
-            out[j * 3 + 1] = rp.gradeY + crownProfile(uLat, halfWidth, crownH) + uLat * sinCamber + pY
+            out[j * 3 + 1] = rp.gradeY + crownProfile(uLat, halfWidth, crownH) + uLat * sinCamber + (this._road.edgeDrop?.(runKey, arcS, uLat, vx, vz, pY) ?? pY)   // DEC-881
             out[j * 3 + 2] = vz
         }
         return q
     }
+
+    /** FEAT-423: a run's surface kind for the shader (data/road-surface.js): 0 asphalt, 1 gravel, 2 dirt. */
+    _kindOf(runKey) { return SURFACES[this._road._network?.get(runKey)?.surface]?.kind ?? 0 }
 
     /**
      * Skirt-bottom vertex color, written to out[o..o+2]. Dirt shoulder (SURF-05 / Plan 09-24,
@@ -515,6 +756,7 @@ export class RoadMeshSystem {
      * same broken rock as the ballast bench beside it (terrainCutoutColor), not a tan dirt line
      * against it. Same centered depth fade as terrain.js _writeChunkVertexColors: delta = dirt grade
      * − raw hill, cutness = smooth(−F, F, −delta). Shared by the ribbon and the junction skirts.
+     * Returns the cutness.
      */
     _skirtColor(edgeX, edgeY, edgeZ, params, out, o) {
         const dirtHex = params.roadDirtColor ?? 0x6b5a3e
@@ -532,6 +774,7 @@ export class RoadMeshSystem {
             const d = ((dirtHex >> sh) & 0xff) / 255, r = ((cutHex >> sh) & 0xff) / 255
             out[o + c] = d + (r - d) * k
         }
+        return k
     }
 
     /**
@@ -955,7 +1198,7 @@ export class RoadMeshSystem {
                         const t = this.buildTunnelTube(runKey, a, b, sp, this._params)
                         // BUG-112: the lining shades the bore — no sun on the deck or the truck inside it; the
                         // floor wears the terrain's own material (the lining's when none was handed, headless).
-                        if (t) { addTMesh(t.tube, this._getTunnelMaterial(), true); addTMesh(t.floor, this._boreFloorMaterial ?? this._getTunnelMaterial()) }
+                        if (t) { addTMesh(t.tube, this._getTunnelMaterial(), true); addTMesh(t.floor, this._boreFloorMaterial ?? this._getTunnelMaterial()); addTMesh(t.cap, this._getTunnelMaterial()) }
                     }
                     if (sp.s0 >= sLo && sp.s0 < sHi) addTMesh(this.buildPortalRing(runKey, sp.s0, -1, this._params), this._getPortalMaterial())
                     if (sp.s1 >= sLo && (sp.s1 < sHi || lastSlice)) addTMesh(this.buildPortalRing(runKey, sp.s1, +1, this._params), this._getPortalMaterial())
@@ -1121,7 +1364,7 @@ export class RoadMeshSystem {
      * cut bench gets there (terrainCutoutColor, aSurf rock + engineered), so the shoulder's gravel outside the mouth
      * runs on into the bore; it darkens by the same ramp (vertex color × boreShade).
      *
-     * @returns {{tube: THREE.BufferGeometry|null, floor: THREE.BufferGeometry|null}|null}
+     * @returns {{tube: THREE.BufferGeometry|null, floor: THREE.BufferGeometry|null, cap: THREE.BufferGeometry|null}|null}
      */
     buildTunnelTube(runKey, sA, sB, span, params) {
         const road = this._road
@@ -1185,6 +1428,7 @@ export class RoadMeshSystem {
         let uv  = new Float32Array(rings * vpr * 2)
         const CUT = _hexLin(params.terrainCutoutColor ?? 0x757066)   // terrain.js's cut-face color, same convention
         const prof = { gradeY: 0, tx: 1, tz: 0 }, lipProf = { gradeY: 0, tx: 1, tz: 0 }
+        const deep = []   // ring → in the full dark (FEAT-425's plugs)
         let vi = 0, ui = 0
         for (let r = 0; r < rings; r++) {
             const ir = Math.min(inner - 1, Math.max(0, r - nA))
@@ -1200,6 +1444,7 @@ export class RoadMeshSystem {
             // Brightness: 1 at the portals → dark deep inside (BUG-112: RoadSystem.boreShade, the one ramp
             // the ribbon, pads and truck darken by too).
             const shade = road.boreShade(runKey, s)
+            deep.push(shade < BORE_SHADE_DEEP + 0.01)
             // Dirt-apron Y (relative to gradeY) — the _carveDirtY fold at lateral L, minus the drop.
             // Camber from camberProfile, the SAME source the ribbon and the carve read.
             // BUG-221: the lip ring's FLOOR stands on the deck where it lies, the run's profile at s + ext. It took the
@@ -1361,7 +1606,26 @@ export class RoadMeshSystem {
             floor.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4))
             floor.computeVertexNormals()
         }
-        return { tube, floor }
+        // FEAT-425: a black plug across the tube in the full dark: at each end that is not a mouth (a slice boundary, a node
+        // underground) and where a mouth's daylight ends (a plug in the lit stretch showed a bright rim of lining in front of it).
+        // The lining's material draws it only past the band where content dissolves (boreMaterials above), so the bore ends in the
+        // dark wherever the built tiles stop, and never shows the sky through the undrawn inside of the hill.
+        // NO INDEX, on purpose: RoadPhysics colliders are built from indexed geometry only, and this must never stop a truck.
+        const cpos = []
+        for (let r = 0; r < rings; r++) {
+            const end = (r === 0 && (!extA || lipA === R)) || (r === rings - 1 && (!extB || lipB === R))
+            if (!deep[r] || !(end || deep[r - 1] === false || deep[r + 1] === false)) continue
+            const at = (k) => { const i = (r * vpr + k) * 3; return [pos[i], pos[i + 1], pos[i + 2]] }
+            for (let k = 1; k < vpr - 2; k++) cpos.push(...at(0), ...at(k), ...at(k + 1))
+        }
+        let cap = null
+        if (cpos.length) {
+            cap = new THREE.BufferGeometry()
+            cap.setAttribute('position', new THREE.Float32BufferAttribute(cpos, 3))
+            cap.setAttribute('color', new THREE.BufferAttribute(new Float32Array(cpos.length), 3))
+            cap.computeVertexNormals()
+        }
+        return { tube, floor, cap }
     }
 
     /**
@@ -1471,7 +1735,7 @@ export class RoadMeshSystem {
             // all. That was invisible while every junction geometry wrote aMark = 0 (pads are
             // deliberately unmarked); it became visible the moment the deg-2 connector started
             // carrying the centerline across a kink (junction-flow stage 3) and simply never drew.
-            // Re-attach the parent's hook; pads keep their all-zero aMark and stay unmarked.
+            // Re-attach the parent's hook; pads carry no feather in aMark and stay unmarked.
             m.onBeforeCompile = this._material.onBeforeCompile
             // PERF-50: and its cache key. Without it the key was three's default (the hook's source text), so the
             // same shader compiled as a second program set: 10 programs in one frame at the first junction tile.
@@ -1585,7 +1849,15 @@ export class RoadMeshSystem {
             }
             return null
         }
-        return this._buildPadGeometry(ring, samplePadY, params, mouthOf, snap)
+        // DEC-838: a pad wears the mean age of the roads that meet on it. FEAT-423: where a loose road meets it, its mouth is loose
+        // and the pad paved (or loose too, when every road is: road.js padSurface, which the tires read).
+        const kinds = m ? m.legs.map(l => this._kindOf(l.runKey)) : [], own = m ? this._road.padSurface(node).kind : 0
+        const markOf = (v) => {
+            const leg = mouthOf(v), k = leg < 0 ? own : kinds[leg]
+            return [k === 1 ? 1 : 0, k === 2 ? 1 : 0, m ? q : 1, -1]
+        }
+        const q = this._road.padQuality(node)
+        return this._buildPadGeometry(ring, samplePadY, params, mouthOf, snap, markOf)
     }
 
     /**
@@ -1651,6 +1923,9 @@ export class RoadMeshSystem {
         // 1: the ribbons no longer feather their markings at a connector node (see markFeather), so
         // there is nothing to cross-fade with — the stripe simply runs through.
         const mp = arc.markPhase
+        // FEAT-423: the connector wears its legs' surface. Where the two differ it is marked as a pad (rsRoad), each half in its own,
+        // so the change is a ragged edge across the bend's middle.
+        const kA = mp ? this._kindOf(mp.aKey) : 0, kB = mp ? this._kindOf(mp.bKey) : 0
         const cum = new Float32Array(center.length)
         for (let i = 1; i < center.length; i++) {
             cum[i] = cum[i - 1] + Math.hypot(center[i].x - center[i - 1].x, center[i].z - center[i - 1].z)
@@ -1697,6 +1972,11 @@ export class RoadMeshSystem {
                 // shader only ever reads |uLat|, so the strip and the ribbon agree either way.
                 marks[vi * 4] = off; marks[vi * 4 + 1] = arcS; marks[vi * 4 + 2] = q
                 marks[vi * 4 + 3] = mp ? 1 : 0
+                if (kA === kB) marks[vi * 4 + 2] = 2 * kA + (kA ? 0.5 : q)   // a loose strip has no age: a verge half fill, half cut
+                else {
+                    const wB = Math.max(0, Math.min(1, 0.5 + (cum[i] - mp.midCum) / 1.5)), w = (k) => (kA === k ? 1 - wB : 0) + (kB === k ? wB : 0)
+                    marks.set([w(1), w(2), q, -1], vi * 4)
+                }
             }
         }
         const tris = []
@@ -1730,8 +2010,8 @@ export class RoadMeshSystem {
      * behind it fired 0 times in 897 pads over 36 windows (33 seeds) and was cut (QUAL-37); road-pad-fill fails
      * on a trip.
      * Every vertex Y comes from sampleY (the asphalt-top surface → mesh == collision by
-     * construction). Vertex colours = ribbon asphalt base; aMark all-zero → no stripes on the pad
-     * (BUG-28 contract).
+     * construction). Vertex colours = ribbon asphalt base; aMark carries the surface and the age (markOf) → no stripes on
+     * the pad (BUG-28 contract).
      *
      * @param {Array<{x:number,z:number}>} ring — simple XZ boundary (open)
      * @param {(x:number,z:number)=>number} sampleY
@@ -1739,9 +2019,10 @@ export class RoadMeshSystem {
      * @param {(p:{x:number,z:number})=>number} mouthOf — leg index whose mouth chord p sits on, −1 if none
      * @param {(p:{x:number,z:number})=>({x:number,y:number,z:number}|null)} snap — the ribbon's own vertex
      *        for a mouth vert (the ribbon-pad weld), else null
+     * @param {(p:{x:number,z:number})=>number[]} markOf — a vertex's aMark (rsRoad: how far gravel, how far dirt, the asphalt's age, −1)
      * @returns {THREE.BufferGeometry|null}
      */
-    _buildPadGeometry(ring, sampleY, params, mouthOf, snap) {
+    _buildPadGeometry(ring, sampleY, params, mouthOf, snap, markOf) {
         const n = ring.length
         // Both ends on the SAME leg's chord → a mouth edge (no skirt; split to the ribbon's cross-section).
         const onMouth = (p, q) => { const k = mouthOf(p); return k >= 0 && k === mouthOf(q) }
@@ -1760,8 +2041,10 @@ export class RoadMeshSystem {
             const sh = this._road.boreShadeAt ? this._road.boreShadeAt(positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]) : 1   // BUG-112
             colors[v * 3] = 0.15 * sh; colors[v * 3 + 1] = 0.15 * sh; colors[v * 3 + 2] = 0.17 * sh
         }
-        // BUG-28: pads share the road shader (reads aMark). All-zero aMark (feather 0) → no stripes.
-        return this._withJunctionSkirt(positions, colors, new Float32Array(V * 4), tris, params,
+        // BUG-28: pads share the road shader (reads aMark), with no feather → no stripes, no cracks.
+        const marks = new Float32Array(V * 4)
+        for (let v = 0; v < V; v++) marks.set(markOf(verts[v]), v * 4)
+        return this._withJunctionSkirt(positions, colors, marks, tris, params,
             (a, b) => onMouth(verts[a], verts[b]))
     }
 }

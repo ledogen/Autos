@@ -32,7 +32,7 @@ const _html = (h) => {
 }
 
 /** Anchored hint: ABOVE the element (left-aligned), else right, else below; the first spot that is on screen and clear of the dash
- *  (#cluster) and the job block. An anchor inside the job block is placed against the block's edge (the hint never covers its rows).
+ *  (#cluster), the job block and the place's prompt. An anchor inside the job block is placed against the block's edge (the hint never covers its rows).
  *  No box (hidden / not built) → null. Rects are viewport px; the toast lives in the --ui-zoom layer, so left/top divide by z. */
 const _hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 function _place (sel) {
@@ -40,9 +40,13 @@ function _place (sel) {
   const jb = document.getElementById('job-block'), box = (jb?.contains(t) ? jb : t)?.getBoundingClientRect()
   if (!box || !box.width || !me.width) return null
   const z = me.width / _el.offsetWidth, w = me.width, hh = me.height, g = 8
-  const avoid = [document.getElementById('cluster'), jb].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
+  const dlg = document.getElementById('dialogue-panel')?.getBoundingClientRect()
+  const prompt = document.getElementById('poi-prompt'), pp = prompt?.getBoundingClientRect()
+  const avoid = [document.getElementById('cluster'), jb, { getBoundingClientRect: () => dlg }, prompt].map(e => e?.getBoundingClientRect()).filter((r, i) => r?.width && !(i === 1 && jb.contains(t)))
   const x0 = Math.min(Math.max(g, box.left), innerWidth - w - g)
   const spots = [[x0, box.top - hh - g], [box.right + g, box.top], [x0, box.bottom + g]]
+  if (dlg?.width) spots.push([x0, dlg.top - hh - g])   // over the card that is up
+  if (pp?.width) spots.push([x0, pp.top - hh - g])      // …or the place's prompt, beside an open job block
   const ok = ([x, y]) => x >= 0 && y >= 0 && x + w <= innerWidth && y + hh <= innerHeight &&
     !avoid.some(r => _hit({ left: x, right: x + w, top: y, bottom: y + hh }, r))
   const at = spots.find(ok)
@@ -55,8 +59,12 @@ let _cur = null
 export function placeHint () {
   if (!_cur) return
   _el.style.left = _el.style.top = _el.style.bottom = ''   // measure at the default spot: a box parked at the right edge shrink-wraps narrow and tall
-  const at = _cur.anchor && _place(_cur.anchor)
-  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
+  const at = _place(_cur.anchor ?? '#job-block')   // no anchor of its own: over the objective it used to cover (no block up: bottom left)
+  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto'; return }
+  // Bottom left lies on an open window's card (Big UI, a small screen): over the card instead, when there is room.
+  const me = _el.getBoundingClientRect(), g = 8
+  const card = [...document.querySelectorAll('.open > :is(.is-card, .ds-card), #mission-panel, #paper-panel')].find(e => e.checkVisibility())?.getBoundingClientRect()
+  if (card && _hit(me, card) && me.height + 2 * g <= card.top) { _el.style.top = g * _el.offsetWidth / me.width + 'px'; _el.style.bottom = 'auto' }
 }
 
 function _next () {
@@ -64,26 +72,37 @@ function _next () {
   if (!h) { _busy = false; return }
   _busy = true
   _el.innerHTML = _html(h)
+  _el.dataset.on = h.on ?? ''
   _cur = h
   placeHint()
   _el.classList.add('on')
   setTimeout(() => { _el.classList.remove('on'); setTimeout(_next, 600) }, SHOW_MS)
 }
 
-/** FEAT-403 slice 1 (DEC-746): one hint line for the loading screen, never the same one twice running. Anchored hints ("this meter")
- *  point at HUD that is not up yet, and a pad-only / kb-only row is skipped for the other device. Returns HTML, or '' when none fit. */
+/** FEAT-403 slice 1 (DEC-746): one hint line for the loading screen, never the same one twice running (but a new player's first load holds one line). Anchored hints ("this meter")
+ *  point at HUD that is not up yet, a noLoad row needs its moment, and a pad-only / kb-only row is skipped for the other device. Returns HTML, or '' when none fit. */
 let _lastLoad = -1
 export function hintLoadingHtml (pad) {
-  const ok = HINTS.map((h, i) => [h, i]).filter(([h]) => !h.anchor && (h.text || (pad ? h.pad : h.kb)))
+  const ok = HINTS.map((h, i) => [h, i]).filter(([h]) => !h.anchor && !h.noLoad && (h.text || (pad ? h.pad : h.kb)))
   if (!ok.length) return ''
   const pool = ok.length > 1 ? ok.filter(([, i]) => i !== _lastLoad) : ok
-  const [h, i] = pool[Math.floor(Math.random() * pool.length)]
+  const cam = _st.runs <= 1 && ok.find(([h]) => h.id === 'camera')   // a new player's first load, every stage of it: the one line that needs nothing learned yet
+  const [h, i] = cam || pool[Math.floor(Math.random() * pool.length)]
   _lastLoad = i
   return _html(h)
 }
 
 /** Wire the toast element and the settings switch. Call once at boot. */
-export function initHints (el, enabled) { _el = el; _enabled = enabled; globalThis.window?.addEventListener('resize', () => _el.classList.contains('on') && placeHint()) }
+export function initHints (el, enabled) {
+  _el = el; _enabled = enabled
+  const again = () => _el.classList.contains('on') && placeHint()
+  globalThis.window?.addEventListener('resize', again)
+  // FEAT-400: 'due' fires at the accept, a beat before the job block is on screen: with no box to stand by it took the bottom-left
+  // corner, and the block then came up under it. The block changing size (shown, details open or shut) places it again.
+  if (!globalThis.ResizeObserver) return
+  const ro = new ResizeObserver(again)
+  for (const id of ['job-block', 'camp-panel', 'poi-prompt']) ro.observe(document.getElementById(id))
+}
 
 /** Count a run (called when a story run starts): the clock the "comes back once" rule runs on. */
 export function hintsNewRun () { _st.runs++; _save() }

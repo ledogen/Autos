@@ -39,8 +39,8 @@ export const ITEM_PRICE = { tirePlugKit: 5, compressor: 20, quickJack: 30, tireI
     // card still reads the same price. Duct tape and emergency gas are "$5–10": $8 is the reading the
     // reward card already used [DEFAULT].
     coffee: 3, energyDrink: 4, ductTape: 8, emergencyGas: 8,
-    // FEAT-231 [DEFAULT]: inside the owner's ranges, the mat $5–10 (the $8 its reward card read), the bedliner $10–30
-    rubberBedMat: 8, bedliner: 20,
+    // DEC-972 (owner, 2026-12-24: "Reduce by 30 percent"): x 0.7; were 8 and 20 (FEAT-231)
+    rubberBedMat: 5.6, bedliner: 14,
     // FEAT-373 (DEC-656, owner 2026-12-09): every food below is x 0.8 (to the cent); the band below is x 0.8 too: $0.196-0.56 an hour, order kept.
     // FEAT-250 / DEC-377 / DEC-407 (owner, 2026-11-17: "allow +100% - 30% on the .35 cost/hr figure" and the order of the
     // places: groceries cheapest, the food vendor dear, the gas station the worst deal): $ per hour of satiety, by where it is sold.

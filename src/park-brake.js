@@ -17,6 +17,8 @@
  *     the latch, so a stray tap behind a card cannot roll the truck. The Space tap still does: it is the lever.
  */
 export const PARK_SPEED = 1.389   // m/s ≈ 5 km/h
+/** At rest, whatever the latch says: a latched truck can still slide down a bank (sleeping and making camp ask this). [DEFAULT] 0.5 m/s. */
+export const atRest = (v) => Math.hypot(v.x, v.y, v.z) < 0.5
 
 /** The latch after one step. `throttle` / `gearIn` are booleans for this step, `tap` Space's rising edge. */
 export function stepParkBrake (parked, { tap, throttle, gearIn, speed, lock }) {

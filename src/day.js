@@ -413,6 +413,11 @@ export class DaySystem {
         return Math.max(-DAY_PARAMS.sleepDebtMaxH, Math.min(DAY_PARAMS.fullEnergyH, settled))
     }
 
+    /** FEAT-400: whole hours of sleep here until the tank is full (the sleep slider's steps), 0 when it is. previewWake turned round. */
+    hoursToFull (vibe, rest = 0) {
+        return Math.max(0, Math.ceil((DAY_PARAMS.fullEnergyH + this._coffeeDebt - this._energyH) / this.recoveryRate(vibe, rest) - 1e-9))
+    }
+
     /** Hour-of-day (0..24) the clock would read after sleeping `hours`. Pure — the slider's readout. */
     previewWakeHour (hours) {
         const h = (this._hour + Math.max(0, hours)) % 24

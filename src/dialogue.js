@@ -27,14 +27,16 @@ export function cardSlide (prev, next) {
     return { out: prev ? 1 : 0, in: next ? -1 : 0 }
 }
 
+/** A card's words, markup stripped. */
+const wordsOf = (card) => String(card?.text ?? '').replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').split(/\s+/).filter(Boolean).length
 /** FEAT-403 (DEC-775): how long a live card stays up, in seconds — read at the wheel, so slower than a parked read.
  *  [DEFAULT] 3 words a second plus 1 s, never under 3 s (the dive's "1 s per 12 words" was the word stream's pace, not a
  *  reading pace). Words are the text's, markup stripped. */
 export const LIVE_WPS = 3, LIVE_MIN_S = 3
-export function liveS (card) {
-    const words = String(card?.text ?? '').replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/g, ' ').split(/\s+/).filter(Boolean).length
-    return Math.max(LIVE_MIN_S, 1 + words / LIVE_WPS)
-}
+export const liveS = (card) => Math.max(LIVE_MIN_S, 1 + wordsOf(card) / LIVE_WPS)
+/** The word stream's pace (dialogue-view.js), and how long a card takes to stand there whole, a speaker's slide included. */
+export const DLG_WORD_MS = 80   // [DEFAULT] ~12 words a second
+export const shownS = (card) => 0.4 + wordsOf(card) * DLG_WORD_MS / 1000
 
 /**
  * A card whose whole text is one `<word>` (authored HTML-escaped, `&lt;click&gt;`: DEC-354's hang-up, data/dialogue.js
@@ -49,6 +51,7 @@ export class DialogueSystem {
     /** `phone` (DEC-354): `{ ring, click }`, the two framing cards' words (data/dialogue.js PHONE); see _frame. */
     constructor (phone = null) {
         this._phone = phone
+        this.covered = () => false   // main.js: an offer or a result card is up (see waits)
         this._queue = []
         this._i = 0
         this._onDone = null
@@ -69,6 +72,8 @@ export class DialogueSystem {
      *  that says (and, in the tutorial, unlocks) what to do. */
     seen () { const open = this._queue.slice(this._i).some(c => c.until) ? this._key : null; return [...this._seen].filter(k => k !== open) }
     restoreSeen (keys) { for (const k of keys) this._seen.add(k) }
+    /** Mark `key` heard now, the latest of them: seen() lists them oldest first. */
+    hear (key) { this._seen.delete(key); this._seen.add(key) }
     /** Has `key` played this run? (FEAT-147: whether the run opened on the firing.) */
     has (key) { return this._seen.has(key) }
 
@@ -82,14 +87,25 @@ export class DialogueSystem {
      */
     get holding () { return this.active && !this._queue[this._i].until && !this._queue[this._i].live }
 
+    /** FEAT-400: a call (and any card read while driving) never lies over an open offer or result card: it waits until that closes. */
+    waits (card) { return !!(card?.live || card?.phone) && !card.until && this.covered() }
+    /** The card up is one of those: main.js draws nothing and gives it no key. Live only: a card that holds the sim cannot be covered. */
+    get waiting () { const c = this.current(); return !!c?.live && this.waits(c) }
+
     /**
      * FEAT-403 (DEC-775): a `live: true` card is read while driving — it holds neither the sim nor the keys (like `until`)
-     * and turns by itself once its reading time (liveS) has run on `nowS`, a clock that stops when the game pauses
-     * (main.js _playedS). Call on the HUD poll; true when it turned a card. No advance key: whether to add one is open.
+     * and turns by itself once its reading time (liveS) has run on `nowS`, a clock that stops when the sim is held but
+     * not under the pause menu (main.js _cardS, BUG-342). Call on the HUD poll; true when it turned a card. No advance key: whether to add one is open.
      */
     tickLive (nowS) {
         const c = this.current()
         if (!c?.live) { this._liveQ = null; return false }
+        if (this.waiting) {   // back with the card it was cut off in, from its start; one that stood there whole is not said again: the next card then. A phone still rings; a hang-up alone has nothing to come back for
+            const whole = this._liveQ === this._queue && this._liveI === this._i && c.call !== 'ring' && nowS - this._liveT0 >= shownS(c)
+            this._liveQ = null
+            if (c.call === 'click' || (whole && (this._queue[this._i + 1]?.live ?? true))) this.advance()
+            return false
+        }
         if (this._liveQ !== this._queue || this._liveI !== this._i) { this._liveQ = this._queue; this._liveI = this._i; this._liveT0 = nowS }
         if (nowS - this._liveT0 < liveS(c)) return false
         this.advance()
@@ -129,16 +145,19 @@ export class DialogueSystem {
      * carries `phone: true`; each run of them gets the ring card before it, unless its first card is `answered: true`
      * (the call was already going), and a click card in the caller's name after it, unless its last card is
      * `holds: true` (the caller stays on the line into a later script). Built here once, never typed per script.
+     * DEC-835: round a card that waits for a press the two are sounds alone (`rings` / `hangs` on her own cards,
+     * dialogue-view.js plays them): a card of its own cost a press and said nothing.
      */
     _frame (cards) {
         if (!this._phone || !cards.some(c => c.phone)) return cards
         const out = []
         const same = (a, b) => a?.phone && b?.phone && a.speaker === b.speaker   // FEAT-403 (DEC-805): a new caller is a new call
         cards.forEach((c, i) => {
-            const live = c.live ? { live: true } : {}   // FEAT-403: a live call's ring and click are live too
-            if (c.phone && !same(cards[i - 1], c) && !c.answered) out.push({ ...this._phone.ring, call: 'ring', ...live })
+            const rings = c.phone && !same(cards[i - 1], c) && !c.answered, hangs = c.phone && !same(c, cards[i + 1]) && !c.holds
+            if (!c.live) { out.push(rings || hangs ? { ...c, rings, hangs } : c); return }
+            if (rings) out.push({ ...this._phone.ring, call: 'ring', live: true })   // FEAT-403: a live call's ring and click are live too
             out.push(c)
-            if (c.phone && !same(c, cards[i + 1]) && !c.holds) out.push({ speaker: c.speaker, text: this._phone.click, call: 'click', ...live })
+            if (hangs) out.push({ speaker: c.speaker, text: this._phone.click, call: 'click', live: true })
         })
         return out
     }
@@ -159,6 +178,13 @@ export class DialogueSystem {
             done?.()          // last, so a callback that starts another sequence isn't clobbered
         }
     }
+
+    /** FEAT-424: `card` first, then the sequence goes on from the card that was up. */
+    cutIn (card) { this._queue = [...this._queue.slice(0, this._i), card, ...this._queue.slice(this._i)] }
+    /** FEAT-424: drop the sequence as if it had never been heard, so its cue plays it again from the start. */
+    putBack () { this._seen.delete(this._key); this.abort() }
+    /** The key of the sequence playing, or null. */
+    get key () { return this.active ? this._key : null }
 
     /**
      * Drop the sequence WITHOUT firing onDone — leaving story mode, not finishing a briefing.

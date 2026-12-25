@@ -38,6 +38,10 @@ export const VEHICLES = {
 
     // ── Wheels ───────────────────────────────────────────────────────────────
     wheelMass:    14,
+    // DEC-845: 30 kg unsprung a corner (range 28–36). Front strut: hub 4, rotor 6, caliper 4, arm and strut share 2;
+    // rear multilink the same (its diff hangs on the body). Tire and wheel 14.
+    carrierMassFront: 16,
+    carrierMassRear:  16,
     wheelInertia: 0.90,   // 0.5 × 14 × 0.320²  ≈ 0.72; rounded up for assembly
 
     // ── Tire ─────────────────────────────────────────────────────────────────
@@ -76,8 +80,8 @@ export const VEHICLES = {
     suspensionRestLengthRear:  0.20,
     suspensionTravelFront:     0.20,
     suspensionTravelRear:      0.22,
-    suspensionBodyOffsetFront: 0.0,
-    suspensionBodyOffsetRear:  0.0,
+    suspensionBodyOffsetFront: 0.0035,   // DEC-845: 16 kg × g / the spring rate, so the ride height stays
+    suspensionBodyOffsetRear:  0.0039,
     bumpStopStiffness:        330000,
 
     // ── ARB — stiff front, open rear for oversteer character ─────────────────

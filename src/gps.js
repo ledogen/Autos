@@ -39,13 +39,24 @@ const START_HOVER  = 0.3    // m: the flat start arrow floats this far above the
 const ARROW_HOVER  = 2.0    // m: the board's bottom edge clears the road by this much (owner-set)
 const ARROW_IN     = 140    // m: arrow starts fading in
 const ARROW_FULL   = 110    // m: fully opaque
-const ARROW_PAST   = 12     // m past the node before it is dropped
+// FEAT-400: the 7.6 m board filled the view of a truck at the junction, and hid the road it points down. It goes before that:
+// from the chase camera, 6.5 m behind, it is about 1/7 of the screen's width at NEAR and would be 1/4 at GONE. The chevrons take over.
+export const ARROW_NEAR = 22   // m short of the node: it starts to fade out
+export const ARROW_GONE = 9    // m short of the node: gone, and the next junction's board may show
 const RING_HOVER   = 1.4
 // FEAT-215: wrong way. True while the truck points >120° off the route's direction (cos < UT_ON),
 // clears once it is within ~100° (cos > UT_OFF) — the gap is the hysteresis so it does not flicker at 90–120°.
 const UT_MIN_SPEED = 1.0   // BUG-332: m/s; below this the truck is parked and "wrong way" stays closed
 const UT_ON        = -0.5
 const UT_OFF       = -0.2
+// FEAT-400: a hairpin's two legs lie ~17 m apart, and a truck turning wide in it is as near the leg it has not reached as the one it is on:
+// the nearest point alone read "wrong way" mid-bend. So the truck is only wrong against EVERY stretch of the line it stands beside.
+const UT_BEND_M    = 20    // m from the truck to a stretch it stands beside
+const UT_BEND_ARC  = 60    // m of line looked along, either way of the truck's place on it
+// FEAT-400: "GOING the wrong way" (DEC-287) is a distance, not a pose: a truck turning round after a paper throw, or swinging through a
+// sharp junction as the line is re-planned from it, points against the line for a few meters and is doing it right.
+const UT_GO_M      = 15    // m covered, nose first, against the line before the alert opens
+const UT_ROAD_M    = 12    // m off the line: past this the truck is on a pad or in a field, going no way along the road yet
 // DEC-287: the wrong-way flag feeds the HUD alert (main.js); the 3D U-turn arrow is gone.
 // Mission start (DEC-287, DEC-297): ONE fixed arrow (DEC-303: laid flat on the road like a painted one, so it reads from any side) STAND_BEHIND m BEHIND the truck's route progress, along the road
 // the other way from the route, pointing down the route: a player facing the wrong way sees it ahead. Gone START_GONE_M away.
@@ -369,7 +380,9 @@ export class GpsSystem {
    *   getRoad returns the RoadSystem, read ONLY at bake time (not per frame) for the design
    *   profile the carve actually uses — see bakeRoute's ELEVATION SOURCE note.
    */
-  constructor (scene, { getRoute, getCar, getFwd = null, getSpeed = null, getRoad = null, getObjectiveTopY = null }) {
+  constructor (scene, { getRoute, getCar, getFwd = null, getSpeed = null, getRoad = null, getObjectiveTopY = null, inArea = null }) {
+    this._inArea = inArea   // FEAT-400: true while the job's goal is the area the truck is in (a demolition site): no way there is wrong
+    this._utFrom = null     // { x, z }: where the truck began to point against the line (_updateWrongWay)
     this._scene = scene
     this._getRoute = getRoute
     this._getCar = getCar
@@ -530,7 +543,7 @@ export class GpsSystem {
 
     this._placeChevrons(route, prog.s)
     this._placeArrow(route, prog.s)
-    this._updateWrongWay(route, prog.s)
+    this._updateWrongWay(route, prog, car)
     this._placeStart(route, prog.s, car)
     // FEAT-187: a route flagged noRing (a demolition job's) has no destination circle — its targets wear halos.
     this._placeRing(route, prog.s)
@@ -606,7 +619,7 @@ export class GpsSystem {
     // entry here is somewhere the driver genuinely has a choice.
     let j = null
     for (const jn of route.junctions) {
-      if (jn.s - s < -ARROW_PAST) continue
+      if (jn.s - s < ARROW_GONE) continue
       if (jn.s - s > ARROW_IN) break
       j = jn; break
     }
@@ -615,7 +628,7 @@ export class GpsSystem {
     const dist = j.s - s
     const fade = dist > ARROW_FULL
       ? 1 - (dist - ARROW_FULL) / (ARROW_IN - ARROW_FULL)
-      : Math.min(1, (dist + ARROW_PAST) / ARROW_PAST)      // fades back out just past the node
+      : Math.min(1, (dist - ARROW_GONE) / (ARROW_NEAR - ARROW_GONE))
     this._arrow.position.set(
       route.px[j.i],
       route.py[j.i] + ARROW_HOVER + Math.sin(this._t * 1.6) * 0.12,
@@ -627,17 +640,30 @@ export class GpsSystem {
     this._arrow.visible = this._arrowMat.opacity > 0.02
   }
 
-  _updateWrongWay (route, s) {
+  _updateWrongWay (route, { s, idx, lat }, car) {
     const f = this._getFwd?.()
-    if (!f || route.length - s < 30 || this._getSpeed?.() < UT_MIN_SPEED) { this._uturn = false; return }   // BUG-332: a parked truck points nowhere in particular
+    if (s <= 0) {   // behind the line's first point (driven off the wrong way at the accept): off the road is sideways of it, not back along it
+      const t0 = sampleRoute(route, 0)
+      lat = Math.abs((car.x - route.px[0]) * t0.dz - (car.z - route.pz[0]) * t0.dx)
+    }
+    if (!f || this._inArea?.() || route.length - s < 30 || lat > UT_ROAD_M || this._getSpeed?.() < UT_MIN_SPEED) { this._uturn = false; this._utFrom = null; return }   // BUG-332: a parked truck points nowhere in particular
     // FEAT-406: the route's direction UNDER the truck, not 8 m on: a route's own 130-160° junction turn read 8 m ahead points
     // against a truck that is driving it correctly.
-    const t = sampleRoute(route, s)
-    const c = f.x * t.dx + f.z * t.dz
-    this._uturn = c < UT_ON || (this._uturn && c < UT_OFF)
+    const { px, pz, cum, n } = route, t = sampleRoute(route, s)
+    let c = f.x * t.dx + f.z * t.dz
+    let i = idx
+    while (i > 0 && s - cum[i] < UT_BEND_ARC) i--
+    for (; i < n - 1 && cum[i] - s < UT_BEND_ARC; i++) {
+      if (Math.hypot(px[i] - car.x, pz[i] - car.z) > UT_BEND_M) continue
+      const d = _unit(px[i + 1] - px[i], pz[i + 1] - pz[i])
+      if (d) c = Math.max(c, f.x * d.x + f.z * d.z)
+    }
+    if (c >= (this._utFrom ? UT_OFF : UT_ON)) { this._uturn = false; this._utFrom = null; return }
+    const from = this._utFrom ??= { x: car.x, z: car.z }
+    this._uturn ||= (car.x - from.x) * f.x + (car.z - from.z) * f.z > UT_GO_M
   }
 
-  /** True while the truck points against the route (hysteresis UT_ON / UT_OFF). */
+  /** True once the truck has gone UT_GO_M against the route, until it points along it again (hysteresis UT_ON / UT_OFF). */
   get wrongWay () { return this._uturn }
 
   /** DEC-287: a mission was accepted: the next baked frame stands the start board on the road ahead, fixed. */

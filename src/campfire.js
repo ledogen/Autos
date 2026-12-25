@@ -26,11 +26,8 @@
 // extra shadow passes (a cube map); with no camp props on the pad yet there is nothing near the fire
 // for them to show — the truck is parked out of shot. Revisit when FEAT-66 puts the tent/tarp down.
 //
-// THE LIGHT IS A SHADER-PROGRAM VARIANT. three.js compiles the number of point lights into every lit
-// material's shader, so the first frame the fire light is visible would recompile terrain, props,
-// road and water mid-game. prewarm() compiles that variant at boot, the same way PERF-21's
-// prewarmLightPrograms does for the vehicle lamps. While no camp is up the light is visible=false,
-// which removes it from the light loop entirely — zero per-pixel cost when you are not camped.
+// THE LIGHT hangs beside the fire's group, not in it: hiding the group would take one light out of the scene on its own, a
+// count no shader was built for (BUG-344). While no fire burns it is dark (intensity 0); light-set.js does the rest.
 //
 // Render-only module: main.js hands it a pad position and a nightFactor, and nothing in the story
 // layer (camp.js stays THREE-free) ever imports it.
@@ -163,8 +160,8 @@ export class CampfireFx {
 
     this.light = new THREE.PointLight(LIGHT_COLOR, 0, CAMPFIRE_PARAMS.lightDistance, CAMPFIRE_PARAMS.lightDecay)
     this.light.castShadow = false
-    this.light.visible = false
-    this._rig.add(this.light)
+    this.light.name = 'campfire'
+    parent.add(this.light)
 
     this._coalMats = []
     // Hot coals: one material each so each can pulse on its own phase (5 draws, trivial).
@@ -190,7 +187,7 @@ export class CampfireFx {
     this._s = new THREE.Vector3()
     this._smokeAt = new THREE.Vector3()
 
-    const live = getModel('campfire').then((rec) => {
+    getModel('campfire').then((rec) => {
       const inst = rec.template.clone(true)
       inst.updateMatrixWorld(true)
       inst.traverse((o) => {
@@ -214,14 +211,13 @@ export class CampfireFx {
     })
     // ASSET-90: the burnt-out model (ashes, no logs), swapped in by setDead. Same ring, seat and anchor as the
     // live one, so the rig position read above holds for both. Nothing in it glows, so its materials stay shared.
-    const dead = getModel('campfireDead').then((rec) => {
+    getModel('campfireDead').then((rec) => {
       const inst = rec.template.clone(true)
       inst.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } })
       inst.visible = this._dead
       this._deadModel = inst
       this.root.add(inst)
     })
-    this._ready = Promise.all([live, dead])
   }
 
   /**
@@ -232,7 +228,6 @@ export class CampfireFx {
     this.root.position.set(x, y, z)
     this.root.rotation.y = (hash32(`campfire:${x.toFixed(2)}:${z.toFixed(2)}`) / 4294967296) * Math.PI * 2
     this.root.visible = true
-    this.light.visible = true
     this.setDead(false)
   }
 
@@ -244,11 +239,10 @@ export class CampfireFx {
     this._dead = dead
     if (this._liveModel) this._liveModel.visible = !dead
     if (this._deadModel) this._deadModel.visible = dead
-    this.light.visible = !dead && this.root.visible
     for (const f of this._flames) f.visible = !dead
     for (const m of this._hotCoals) m.visible = !dead
     for (const m of this._coalMats) m.emissiveIntensity = dead ? 0 : CAMPFIRE_PARAMS.coalGlow
-    if (dead) { this._embAlive = 0; this._embers.count = 0 }
+    if (dead) { this.light.intensity = 0; this._embAlive = 0; this._embers.count = 0 }
   }
 
   /** Burning: a camp is up and the fire is not out (the fire's sound follows it). */
@@ -263,10 +257,10 @@ export class CampfireFx {
     return this.root.visible && this._dead ? this._rig.getWorldPosition(this._smokeAt) : null
   }
 
-  /** Put it out. The light leaves the light loop entirely (visible=false), so a cold camp costs nothing. */
+  /** Put it out. */
   hide () {
     this.root.visible = false
-    this.light.visible = false
+    this.light.intensity = 0
     this._embAlive = 0
     this._embers.count = 0
   }
@@ -303,10 +297,10 @@ export class CampfireFx {
     this.light.intensity = P.lightIntensity * scale * (1 + P.flicker * wobble(t, 2.7, 0.3))
     this.light.distance = P.lightDistance
     this.light.decay = P.lightDecay
-    this.light.position.set(
+    this._rig.localToWorld(this.light.position.set(
       P.jitterM * wobble(t, 1.9, 5.1),
       P.lightHeight + 0.5 * P.jitterM * wobble(t, 2.3, 1.9),
-      P.jitterM * wobble(t, 1.7, 3.3))
+      P.jitterM * wobble(t, 1.7, 3.3)))   // the camp group stands at the origin, unturned
 
     this._updateEmbers(dt)
   }
@@ -351,20 +345,6 @@ export class CampfireFx {
     }
     this._embers.count = live
     this._embers.instanceMatrix.needsUpdate = true
-  }
-
-  /**
-   * Compile the fire-lit shader variant at boot (see header). Waits for the .glb so the coal material
-   * is compiled too; restores everything after. Best-effort — a failure just means one hitch later.
-   */
-  async prewarm (renderer, scene, camera) {
-    await this._ready
-    const rootVis = this.root.visible, lightVis = this.light.visible
-    this.root.visible = true
-    this.light.visible = true   // lit or not: the program variant must be compiled once
-    try { await renderer.compileAsync(scene, camera) } catch (_) { /* best-effort */ }
-    this.root.visible = rootVis
-    this.light.visible = lightVis
   }
 
   addGui (gui) {

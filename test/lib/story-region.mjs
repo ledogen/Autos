@@ -14,6 +14,7 @@ import { PoiSystem, POI_ROSTER, POI_PARAMS } from '../../src/poi.js'
 import { validateArea, discArea } from '../../src/world-validate.js'
 import { REGION_MARGIN } from '../../src/mission.js'
 import { REGION_RADIUS_M, REGION_WARM_RADIUS_M } from '../../src/story.js'
+import { buildBossWorld } from '../../src/boss-slide.js'
 import { makeTerrainHeadless } from './terrain-headless.mjs'
 import { spawnDecision } from './spawn-decision.mjs'
 import { wirePondNoGo } from './pond-no-go.mjs'
@@ -69,6 +70,14 @@ export function buildStoryRegion (s) {
     const r = { seed: s, C, road, rep, poi, out, ...padHeadroom(poi, out, offWall) }
     if (_shared) _poi.set(s, r)
     return r
+}
+
+/** The boss world on a built region (main.js _bossRoads: the trim, the open exit, the camp leg, the boss road). It changes the
+ *  region's roads for good, so never on a shared one. */
+export function addBossWorld ({ C, road, poi }) {
+    const water = poi._d.getWater(), terr = poi._d.getTerrain()
+    return buildBossWorld({ road, pois: poi, center: C, R: REGION_RADIUS_M, rawH: (x, z) => terr.rawHeightWorld(x, z), heightAt: (x, z) => terr.analyticHeight(x, z),
+        isWet: (x, z) => { const h = water.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!water.isRoadNoGo(x, z) } })
 }
 
 function padHeadroom (poi, out, offWall) {

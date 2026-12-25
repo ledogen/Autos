@@ -41,6 +41,7 @@ import { DAMAGE_PARAMS, TRACKS, TRACK_IDS } from './damage.js' // SM-3: componen
 import { FREIGHT } from '../data/freight.js'                     // FEAT-96 scaffolding: Load Cargo
 import { ENGINES } from '../data/engines.js'                     // engine swap selector
 import { fitTransmission } from './drivetrain.js'                 // gearbox swap selector (FEAT-126)
+import { HEAD_PARAMS } from './head-cam.js'                       // FEAT-425: the cockpit view's head
 import { PAD_PARAMS } from './gamepad.js'                          // FEAT-125: controller feel
 
 // Module-level bindings so updatePacejkaCurve and updateTravelBars (defined at module scope)
@@ -206,6 +207,17 @@ export function initDebug (params, callbacks = {}, options = {}) {
   padFolder.add(PAD_PARAMS, 'mapZoomRate', 0.5, 5, 0.1).name('Map stick zoom rate (e-folds/s)')
   padFolder.add(PAD_PARAMS, 'throwTapMs', 80, 400, 10).name('RB throw tap, max (ms)')
   padFolder.close()
+
+  // ── Cockpit head (FEAT-425) ────────────────────────────────────────────────────
+  const headFolder = vehicleFolder.addFolder('Cockpit head (FEAT-425)')
+  headFolder.add(HEAD_PARAMS, 'motion', 0, 2, 0.05).name('Head motion (x, 0 = bolted)')
+  headFolder.add(HEAD_PARAMS, 'hz', 1.5, 6, 0.1).name('Neck stiffness (Hz, lower = leans more)')
+  headFolder.add(HEAD_PARAMS, 'creep', 0, 0.06, 0.005).name('Drift in a long corner (m per g)')
+  headFolder.add(HEAD_PARAMS, 'lagMs', 0, 200, 10).name('View behind pitch / roll (ms)')
+  headFolder.add(HEAD_PARAMS, 'backYaw', 120, 175, 1).name('Reversing: head turn (deg)')
+  headFolder.add(HEAD_PARAMS, 'backLean', 0, 0.3, 0.01).name('Reversing: lean to the middle (m)')
+  headFolder.add(HEAD_PARAMS, 'turnHz', 0.5, 3, 0.1).name('Head turn speed (Hz)')
+  headFolder.close()
 
   // ── Mass & CG ──────────────────────────────────────────────────────────────────
   const massCgFolder = vehicleFolder.addFolder('Mass & CG')

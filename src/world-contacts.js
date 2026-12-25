@@ -24,7 +24,7 @@ import { tireContact } from './tire-contact.js'
  *   pois()            the PoiSystem whose marker cubes are solid (queryContact), or null
  *   tunnelWall(cx, cy, cz, r)   a bore wall hit {normal, depth, contactPoint}, or null
  *   extra(cx, cy, cz, r, hits)  any further contacts appended in place (the lab's ramp, the barrel cube's kick)
- * @returns {(cx, cy, cz, r, footprint?, axle?) => Array<{normal, depth, contactPoint}>}
+ * @returns {(cx, cy, cz, r, footprint?, axle?) => Array<{normal, depth, contactPoint, surface?}>}
  */
 export function makeQueryContacts (w) {
   let qy = 0, qh   // the query's height, and the surface patch shared by one tire's samples (undefined = none)
@@ -45,8 +45,9 @@ export function makeQueryContacts (w) {
       // what a fresh evaluation there gives (test/hint-reuse.mjs). PERF-39 shared one road resolve the same way.
       qh = w.patchAt?.(cx, cz, cy, patch)
       const c = tireContact(gH, gN, cx, cy, cz, r, w.params.wheelWidth, axle, tire)
+      const surface = qh?.surface   // FEAT-423: what the tire stands on (road.js surfaceAt); undefined in the lab
       qh = undefined
-      if (c) hits.push({ normal: new THREE.Vector3(c.nx, c.ny, c.nz), depth: c.depth, contactPoint: new THREE.Vector3(c.px, c.py, c.pz) })
+      if (c) hits.push({ normal: new THREE.Vector3(c.nx, c.ny, c.nz), depth: c.depth, contactPoint: new THREE.Vector3(c.px, c.py, c.pz), surface })
     } else {
       const h = gH(cx, cz), gd = h + r - cy
       if (gd > 0) {

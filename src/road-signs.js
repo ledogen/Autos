@@ -38,6 +38,7 @@
  */
 
 import { computePar, PAR_REF } from './par.js'
+import { SURFACES } from '../data/road-surface.js'
 import { runAt } from './rockslide.js'
 import { throughPair } from './road.js'
 import { overDropZone } from './poi.js'   // BUG-287: a POI's parking spot, in its own frame
@@ -76,7 +77,7 @@ const G = 9.81
 
 // ── Run geometry (the census's readings, on the registered deck points) ──────────────────────────────
 
-function resample (e, ds) {
+export function resample (e, ds) {
     const pc = e.polyCum, pts = e.points, L = pc[pc.length - 1]
     const n = Math.max(2, Math.ceil(L / ds)), out = []
     let j = 0
@@ -127,7 +128,7 @@ export function postedMph (R, vLim, P = SIGN_PARAMS) {
 }
 
 /** Same-hand stretches with |κ| ≥ 1/bendR turning ≥ bendTurnDeg: [{ i0, i1, imin, R, turn (signed rad, +arc sense) }]. */
-function bendsOf (kap, P) {
+export function bendsOf (kap, P) {
     const out = [], n = kap.length, kMin = 1 / P.bendR
     for (let i = 0; i < n;) {
         if (Math.abs(kap[i]) < kMin) { i++; continue }
@@ -150,6 +151,8 @@ function bendsOf (kap, P) {
 export function runHazards (road, e, P = SIGN_PARAMS) {
     const S = resample(e, P.ds), n = S.length, L = S[n - 1].s
     const { kap, gr } = runReadings(S, P.kWin)
+    const grip = SURFACES[e.surface]?.grip ?? 1   // FEAT-423: a loose bend is posted for what it holds, as par prices it
+    P = { ...P, advisoryG: P.advisoryG * grip }
     const bends = bendsOf(kap, P), out = []
     const step = L / (n - 1)
     for (const dir of [1, -1]) {
@@ -162,7 +165,7 @@ export function runHazards (road, e, P = SIGN_PARAMS) {
         for (const o of order) {
             let vA = 0
             for (let t = prevExit; t <= o.entry; t++) vA = Math.max(vA, v[t])
-            const vLim = Math.sqrt(PAR_REF.mu * G * o.b.R)   // computePar's envelope (its step 1) at the bend's tightest
+            const vLim = Math.sqrt(PAR_REF.mu * grip * G * o.b.R)   // computePar's envelope (its step 1) at the bend's tightest
             Object.assign(o, { vA, vLim, lo: arcT(prevExit), loM: prevExit * step, entryM: o.entry * step, exitM: o.exit * step,
                 right: dir * o.b.turn > 0, hairpin: Math.abs(o.b.turn) >= P.hairpinDeg * Math.PI / 180,
                 drop: (vA - vLim) * 3.6 })
@@ -247,7 +250,7 @@ export function junctionLegs (road) {
  * The first clear spot for a sign facing travel `dir` on run e, `dist` m before arc h, trying the distances in `tries`
  * order. Returns { x, y, z, yaw, s, dist }, or { why } (each failed check's count) when none fits.
  */
-function seat (ctx, e, h, dir, tries, placed) {
+export function seat (ctx, e, h, dir, tries, placed) {
     const { road, height, isWater, inRegion, P } = ctx
     const L = e.polyCum[e.polyCum.length - 1], why = {}
     const no = (r) => { why[r] = (why[r] || 0) + 1 }

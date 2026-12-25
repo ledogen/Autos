@@ -105,14 +105,30 @@ const FROM = arg('from', null)?.split(',').map(Number), PARAMS = arg('params', n
 const JOB = arg('job', null)
 function jobRoute (net, road) {
   while (net.path.at(-1).s < KM * 1000 + 300 && net.extend()) { /* grow */ }
-  const P = net.path, i0 = P.reduce((b, q, i) => Math.hypot(q.x - FROM[0], q.z - FROM[1]) < Math.hypot(P[b].x - FROM[0], P[b].z - FROM[1]) ? i : b, 0)
+  const P = net.path, i0 = !FROM ? 0 : P.reduce((b, q, i) => Math.hypot(q.x - FROM[0], q.z - FROM[1]) < Math.hypot(P[b].x - FROM[0], P[b].z - FROM[1]) ? i : b, 0)
   const step = JOB === 'map' ? 25 : 4, pts = []
-  for (let s = P[i0].s, j = i0; j < P.length - 1; s += step) {
+  // every `step` m, and at each junction's node point (the one before the mark), as the game's own segments end there
+  const at = Array.from({ length: Math.ceil((P.at(-1).s - P[i0].s) / step) }, (_, k) => P[i0].s + k * step)
+    .concat(JOB === 'deck' ? P.filter((q, k) => k >= i0 && P[k + 1]?.turn !== undefined).map(q => q.s) : []).sort((a, b) => a - b)
+  let j = i0
+  for (const s of at) {
     while (j < P.length - 1 && P[j + 1].s < s) j++
     const a = P[j], b = P[Math.min(j + 1, P.length - 1)], t = b.s > a.s ? clamp01((s - a.s) / (b.s - a.s)) : 0, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
     pts.push(JOB === 'map' ? { x, y: 0, z } : { x, y: road.sampleRoadTopY(x, z) ?? 0, z })
   }
-  return makeRoute([{ points: pts }], () => 0.5, { x: pts[0].x, z: pts[0].z, dir: { x: pts[1].x - pts[0].x, z: pts[1].z - pts[0].z } })
+  return makeRoute([{ points: pts }], () => 0.5, { x: pts[0].x, z: pts[0].z, dir: { x: pts[1].x - pts[0].x, z: pts[1].z - pts[0].z } }, { onDeck: deckOf(road, RANGER_PARAMS.roadHalfWidth ?? 5) })
+}
+// --passages (BUG-352): one line per passage of a junction (a node of degree 3 or more, entered to 40 m): seconds inside, entry
+// and lowest speed, stops, seconds off the deck, trouble. With --job=deck and no --from the line is a mission's: node to node along
+// the network, a point every 4 m, one edge, which is how the playtest drives the tutorial (--pace=0.75) and the jobs (--pacex=1.3).
+const PASS = process.argv.includes('--passages'), NODE_R = 40
+function junctionsOf (road) {
+  const nodes = []
+  for (const e of road._network.values()) if (e.points?.length >= 2) for (const [q, q2] of [[e.points[0], e.points[1]], [e.points.at(-1), e.points.at(-2)]]) {
+    const n = nodes.find(n => Math.hypot(n.x - q.x, n.z - q.z) < 6)
+    if (n) n.deg++; else nodes.push({ x: q.x, z: q.z, deg: 1 })
+  }
+  return nodes.filter(n => n.deg >= 3)
 }
 const BANDS = [0.08, 0.15, 0.24, Infinity], BAND_NAMES = ['<8%', '8-15%', '15-24%', '>24%']
 const band = g => BANDS.findIndex(b => Math.abs(g) < b)
@@ -150,10 +166,16 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
   const keep = (x, z) => Math.hypot(x, z) < RADIUS - 150
   const clutch = makeClutchAssist()
   const deck = deckOf(w.road, P.roadHalfWidth ?? 5)   // BUG-323: the real deck, junction pads included (the off-deck test)
-  let route = makeRoute(() => w.road._network.values(), rng, FROM ? { x: FROM[0], z: FROM[1], dir: { x: FROM[2], z: FROM[3] } } : { x: 0, z: 0 }, { keep, onDeck: deck })   // across pads on an arc (BUG-323, DEC-678)
-  if (JOB && FROM) route = jobRoute(route, w.road)
+  let route = makeRoute(() => w.road._network.values(), rng, FROM ? { x: FROM[0], z: FROM[1], dir: { x: FROM[2], z: FROM[3] } } : { x: 0, z: 0 }, { keep, onDeck: JOB ? null : deck })   // across pads on an arc (BUG-323, DEC-678)
+  if (JOB && !FROM) for (let k = 0; k < 20; k++) {   // the longest of 20 random walks: a walk ends at its first dead end
+    const far = makeRoute(() => w.road._network.values(), rng, { x: 0, z: 0 }, { keep })
+    while (far.path.at(-1).s < KM * 1000 + 300 && far.extend()) { /* grow */ }
+    if (far.path.at(-1).s > route.path.at(-1).s) route = far
+  }
+  if (JOB) route = jobRoute(route, w.road)
+  const nodes = PASS ? junctionsOf(w.road) : []
   const inBore = (x, z) => { const nr = w.road.queryNearest(x, z, 15); return !!nr && !!w.road.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
-  const ap = createAutopilot({ car: P, route, inBore, flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
+  const ap = createAutopilot({ car: P, route, inBore, surfaceAt: (x, z) => w.road.surfaceAt(x, z), flat: () => damage.flat.some(Boolean), ...(prof && { ...prof, seed: seed ^ 0x5bd1e995 }) })
   const seat = (i) => {
     const a = route.path[i], b = route.path[Math.min(i + 3, route.path.length - 1)]
     const top = w.road.sampleRoadTopY(a.x, a.z) ?? w.terr.analyticHeight(a.x, a.z)
@@ -209,6 +231,7 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
     st = null
   }
   while (ap.dist < KM * 1000 && t < simCap) {
+    if (JOB && !FROM && ap.state === 'turn') break   // the line's end
     const t1 = performance.now(), j0 = route.junctions
     const c = ap.step(vs, DT)
     const us = (performance.now() - t1) * 1000
@@ -293,6 +316,18 @@ async function soakSeed (seed, { box = BOX, assist = ASSIST, prof = PROF } = {})
           if (L) L.s1 = end(L.e, L.ed)
           st.legs.push({ e: q.e, ed: q.ed, s0: L ? end(q.e, 1 - q.ed) : s, s1: s })
         } else L.s1 = s
+      }
+    }
+    for (const n of nodes) {
+      const d = Math.hypot(n.x - vs.position.x, n.z - vs.position.z), hd = Math.atan2(vs.velocity.x, vs.velocity.z)
+      if (d < NODE_R) {
+        n.p ??= { seed, at: [Math.round(n.x), Math.round(n.z)], deg: n.deg, t0: +t.toFixed(1), s: 0, vIn: +v.toFixed(1), vMin: 99, stopS: 0, offS: 0, near: 99, hd, trouble: [] }
+        const q = n.p; q.s += DT; q.near = Math.min(q.near, d); if (v < 0.5) q.stopS += DT; if (!deck(vs.position.x, vs.position.z)) q.offS += DT
+        if (v < q.vMin) { q.vMin = v; q.rNear = ap.dbg?.rNear; q.vT = ap.vT; q.lock = Math.abs(c.steer) > 0.95 * c.steerLimit }
+        if (c.state !== 'drive' && q.trouble.at(-1) !== c.state) q.trouble.push(c.state)
+      } else if (n.p) {
+        const q = n.p; n.p = null
+        if (q.near < 25) { const f1 = x => +x.toFixed(1), { hd: h0, ...o } = q; (rec.passages ??= []).push({ ...o, s: f1(q.s), vMin: f1(q.vMin), vOut: f1(v), stopS: f1(q.stopS), offS: f1(q.offS), near: f1(q.near), rNear: f1(q.rNear ?? 0), vT: f1(q.vT), turn: Math.round(Math.atan2(Math.sin(hd - h0), Math.cos(hd - h0)) * 180 / Math.PI) }) }
       }
     }
     // book-keeping
@@ -489,6 +524,7 @@ for (const seed of seeds) {
     lat: { med: +pct(lat, 0.5).toFixed(2), p99: +pct(lat, 0.99).toFixed(2), worst: +Math.max(0, ...lat).toFixed(2) }, offDeckS: +r.offDeckS.toFixed(1), latWorst: r.latWorst,
     tireWearPctPerKm: r.tireWear, stepUs: { med: +pct(us, 0.5).toFixed(1), p99: +pct(us, 0.99).toFixed(1), worst: r.worstStep },
     pathYErr: +pct(r.yErr, 0.5).toFixed(2), pedals: pedStr([r]) }
+  if (PASS) for (const p of r.passages ?? []) console.log('P ' + JSON.stringify(p))
   all.push(line)
   console.log(JSON.stringify(line))
   if (OUT) { mkdirSync(dirname(OUT), { recursive: true }); appendFileSync(OUT, JSON.stringify(line) + '\n') }

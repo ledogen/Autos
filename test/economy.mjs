@@ -24,7 +24,7 @@
 import {
   ECONOMY_PARAMS, dayTier, rankTable, payoutFor, pointsFor,
   runEconomy, EconomySystem, formatDeeds, deedLabel, basePay, payRange, splitPayout, bonusEarned, RANKS,
-  expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid,
+  expeditionGrade, gradePoints, EXPEDITION, econDayOf, sharesPaid, dockLines, deedsFor,
 } from '../src/economy.js'
 import { RANK_COLOR } from '../src/ui-colors.js'
 import { gradeRun, rankBand, RANK_THRESHOLDS_DEFAULT, amountGrade, PAR_SLACK } from '../src/par.js'
@@ -431,6 +431,52 @@ check('tipZero is the D band\'s end: past region 1\'s C line (1.0)', P.tipZero >
     itemCost(dear.id) > cheap.payout && charge === cheap.payout && eco.spend(charge) && runEconomy.money === before,
     `${dear.id} $${itemCost(dear.id)} on a $${cheap.payout} job → $${charge}`)
   check('the cap leaves an item cheaper than the pay at its price', itemCost(dear.id, itemCost(dear.id) + 1) === itemCost(dear.id))
+  // The care bonus: the dock's mirror. At or above the tier's top line (eased per km like the dock) +dockPct % of base + tip.
+  for (const tier of ['veryFragile', 'fragile', 'sturdy']) for (const km of [0, 2.4]) {
+    const job = { terms, fragile: { tier }, distance: km * 1000 }, top = dockLines(tier, km)[0], c = (v) => Math.round(v * 100)
+    let bad = 0
+    for (const [ratio, letter] of [[0.5, 'S'], [0.8, 'B'], [1, 'C'], [1.5, 'D']]) for (const p of [par, 187.3, 61.7]) {
+      const at = (health, j = job) => eco.settle({ par: p, ratio, letter, health }, j)
+      const plain = at(undefined, { terms }), on = at(top), full = at(1), under = at(top - 1e-6), gone = at(0)
+      const step = Math.round((c(plain.base) + c(plain.tip)) * ECONOMY_PARAMS.dockPct / 100)
+      const adds = (s) => c(s.base) + c(s.tip) + c(s.care ?? 0) - c(s.dock) === c(s.payout)
+      if (!(c(on.care) === step && c(full.care) === step && on.dock === 0 && under.care === 0 && c(under.dock) === step
+        && !('care' in plain) && gone.payout === 0 && gone.care === 0 && [plain, on, full, under, gone].every(adds)
+        && [on, full, under].every(s => s.base === plain.base && s.tip === plain.tip))) bad++
+    }
+    check(`care bonus: ${tier} at ${km} km is paid on ${top} and at 100 %, docked a hair under, adds up, same base and tip`, bad === 0, `${bad} off`)
+  }
+  // DEC-848: the deed by letter × condition × tier (eased and not), fragile or not. Up on exactly the line that pays the care bonus.
+  {
+    const want = { S: [1, 1, 0.5], A: [1, 1, 0.5], B: [1, 1, 0.5], C: [1, 0.5, 0.5], D: [0.5, 0, 0] }   // cared for, between, smashed
+    const ratioOf = { S: 0.3, A: 0.7, B: 0.8, C: 0.95, D: 1.5 }, eps = 1e-6
+    let bad = '', n = 0, half = 0
+    eco.start()
+    for (const tier of ['veryFragile', 'fragile', 'sturdy']) for (const km of [0, 2.4]) {
+      const L = dockLines(tier, km), low = L.at(-1), at = [[1, 0], [L[0], 0], [L[0] - eps, 1], [L[1], 1], [low, 1], [low - eps, 2], [0.01, 2]]
+      for (const [letter, w] of Object.entries(want)) for (const [health, col] of at) for (const deeds of [undefined, 'none', 'extraHalf']) {
+        const r = { par, ratio: ratioOf[letter], letter, health }, base = [1, 0.5, 0][Math.max(0, 'BCD'.indexOf(letter))]
+        const extra = deeds === 'extraHalf' && letter !== 'D' ? 0.5 : 0, exp = deeds === 'none' ? 0 : w[col] + extra
+        const s = eco.settle(r, { terms, deeds, fragile: { tier }, distance: km * 1000 }), plain = eco.settle(r, { terms, deeds, distance: km * 1000 })
+        half += 2 * (s.points + plain.points); n++
+        if (s.points !== exp || (s.deedMove ?? 0) !== (deeds === 'none' ? 0 : Math.sign(w[col] - base)) || (s.care > 0) !== (col === 0)
+          || plain.points !== (deeds === 'none' ? 0 : base + extra) || 'deedMove' in plain || runEconomy.halfPoints !== half || !Number.isInteger(runEconomy.halfPoints))
+          bad ||= JSON.stringify({ tier, km, letter, health, deeds, exp, got: s, plain: plain.points })
+      }
+    }
+    check(`DEC-848: the deed table, fragile and not, and the run's half-deed tally (${n} settles each)`, n === 630 && !bad, bad)
+    check('DEC-848: a destroyed load earns no deed', ['S', 'C', 'D'].every(l => deedsFor(l, 0, dockLines('fragile', 1)) === 0 && deedsFor(l, NaN, dockLines('fragile', 1)) === 0))
+    eco.start(); eco.settle({ par, ratio: 0.95, letter: 'C', health: 0.99 }, { terms, fragile: { tier: 'fragile' } })
+    eco.settle({ par, ratio: 1.5, letter: 'D', health: 0.99 }, { terms, fragile: { tier: 'fragile' } })
+    const saved = JSON.parse(JSON.stringify(runEconomy)); eco.start(); Object.assign(runEconomy, saved)
+    check('DEC-848: 1 + 1/2 deeds survive a save as 3 halves', runEconomy.halfPoints === 3 && formatDeeds(runEconomy.halfPoints) === '1.5' && runEconomy.ranks.C === 1 && runEconomy.ranks.D === 1)
+  }
+  { // FEAT-400: the playtest's tomatoes, 365 kg in 220.3 s on a 262.69 s par: a B by weight (a whole deed), the tip a C's by time (DEC-018, DEC-572)
+    const letter = amountGrade(365, rankTable('freight', 1)), job = { terms, par: 262.6898, payMult: 1.1095, tipMult: 0.5, cargoKg: 365 }
+    const at = (elapsed) => eco.settle({ par: job.par, ratio: elapsed / job.par, letter }, job), slow = at(220.3), quick = at(150)
+    check('a heavy freight job ranks and earns its deed by weight, and is tipped by time alone',
+      letter === 'B' && rankBand(220.3 / job.par, terms.thresholds) === 'C' && slow.points === 1 && quick.points === 1
+      && Math.abs(slow.tip / quick.tip - ECONOMY_PARAMS.TIP_SHARE.C) < 0.005, JSON.stringify([letter, slow, quick])) }
   const pr = payRange(par, terms.payTier)
   check('payRange: base is basePay, max is the whole line at ratio 0 (R-03)',
     pr.base === basePay(par, terms.payTier) && pr.max === cents(payoutFor(par, 0, terms.payTier)))

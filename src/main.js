@@ -17,13 +17,13 @@
  */
 
 import * as THREE from 'three'
-import { formatDistance, formatMass, formatMph, pricePerVolume, setUnits } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
+import { bearingWord, formatDistance, formatMph, pricePerVolume, setUnits } from './units.js'   // FEAT-332 (DEC-519): every distance the player reads is miles / feet
 import { LiveExposure } from './exposure.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { stepPhysics, createVehicleChassis, classifyImpactRegion, readRimStrikes, setBodyRestitution, setBodyGrip, setBedGrip, syncChassisMass, rollBalance, resetStepCarry, CHASSIS_PROFILE } from './physics.js'
 import { HiLift, basin, rollDeg } from './hilift.js'
 import { DEFAULT_VEHICLE_MODEL } from '../data/vehicle-models.js'   // the hero truck's open-bed collider
-import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD } from './physics-engine.js'
+import { createPhysicsEngine, GROUP_STATIC, GROUP_ROAD, GROUP_TERRAIN } from './physics-engine.js'
 import { TerrainPhysics, RoadPhysics, PropPhysics, PoiPhysics } from './terrain-physics.js'
 import { RockslideDirector, storySlideLines, storySlideGate } from './rockslide.js'   // FEAT-26: rock slides (DEC-400, DEC-425)
 import { BossSlide, buildBossWorld, heapLenM, sparedOnWay, campOffer, LegSlides, legSignSpots, bossClock, takeSkipH, failSkipH, BypassGuard, failRun } from './boss-slide.js'   // FEAT-326 PROTOTYPE: the blasting-run boss (slice 4: its roads; slice 5: the camp, the leg's slides)
@@ -40,9 +40,9 @@ import { DamageHUD } from './damage-hud.js'                 // SM-3: the diagnos
 import { DamageScreen, bandColor } from './damage-screen.js'   // FEAT-90: the player's damage pictogram (V, park-gated)
 import { parkPrompt, leavePrompt, endJobPrompt, keycap, hintPark } from './park-badge.js'        // FEAT-90 / FEAT-322: the "park [Space] …" prompt
 import { updateVehicle, setLaunchHold, setParkLock, setThrottleCut, setControlAttenuation, setSteerRateScale } from './vehicle.js'
-import { PARK_SPEED } from './park-brake.js'
+import { PARK_SPEED, atRest } from './park-brake.js'
 import { makeIgnitionState, keyPosition, seized, catchTime, OFF as IGN_OFF, RUNNING as IGN_RUNNING, CRANKING as IGN_CRANKING } from './ignition.js'
-import { updateCamera, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles, getDrawnView } from './camera.js'
+import { updateCamera, stepCockpitHead, getCameraMode, getFreecamPosition, getFreecamYaw, exitFreecam, placeFreecam, setCameraFocus, setCameraViews, setCameraBoomProbe, setAimMode, isAiming, isPadLooking, snapCamera, getOrbitAngles, getDrawnView } from './camera.js'
 // Dev handle (mirrors window.terrain / window.sky): jump the freecam to a spot for visual troubleshooting.
 // window.__view(x, y, z, yaw, pitch) — used by test/screenshot.mjs (headless CDP) and the browser console.
 window.__view = placeFreecam
@@ -80,14 +80,15 @@ import { initHints, hintsNewRun, hintFire, hintUse, hintsSeen, hintsReset, hintL
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
-import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
+import { createFrameCap, createFpsMeter } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
 import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, claimRun, runTaken, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
 import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearbox run setting
-import { pad, PAD_PARAMS, BINDINGS, steerCurve, padOf, padRoleName, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
+import { pad, PAD_PARAMS, BINDINGS, cardButton, steerCurve, padOf, padRoleName, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
 import './hud-menu.js'                                     // the pad's B-hold icon menu (registers pad.hudMenu)
-import { initTutGate, stepFor, allows, betweenFor } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
+import { initTutGate, stepFor, allows, betweenFor, storeShut } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
 import { createVehicleModel } from './vehicle-model.js'
+import { switchLights, lightStates, buildLightState, installLightSkip } from './light-set.js'   // BUG-344: which lamps and point lights are in the scene
 import { Map2D } from './map2d.js'                       // FEAT-16: 2D top-down map dev/validation overlay
 import { GaugeCluster } from './cluster.js'              // FEAT-49: 1992 Ranger gauge cluster overlay
 import { MissionSystem, REGION_MARGIN, secPerGameH, routeLeftM, joinLegs } from './mission.js'  // story mode (beta)
@@ -98,47 +99,51 @@ import { PoiSystem, POI_PARAMS, poiTopY, dropZoneWorld, overDropZone, onPoiGroun
 import { driveRibbon } from './road-carve.js'   // FEAT-302: a set-back pad's gravel driveway (drawn + collider)
 import { _hexLin } from './terrain-texture.js'   // FEAT-302: the terrain's cut-bench color for the gravel driveway
 import { HAUL_PAR_SLACK, HAUL_BUNDLE_KG, FREIGHT_PAR_SLACK_PER_KG, FREIGHT_TIP_MULT, BONUS_LEG_MIN_M, THINGS, LINE_SUPPLY } from '../data/offers.js'   // FEAT-88/96: a loaded job's par is longer
-import { FREIGHT } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
-import { PROP_MODELS } from '../data/prop-models.js'   // …and each load's strap-free width
+import { FREIGHT, smallLoad } from '../data/freight.js'          // FEAT-96 scaffolding: the debug "Load Cargo" list
+import { PROP_MODELS, knockSpec, satPieces } from '../data/prop-models.js'   // …and each load's strap-free width
 import { DaySystem, DAY_PARAMS, clockHeld } from './day.js'   // FEAT-47: story-mode day clock (drives the sky)
-import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, missionDockLines, dockAt, expeditionGrade, gradePoints, econDayOf } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
+import { EconomySystem, ECONOMY_PARAMS, formatDeeds, deedLabel, formatMoney, payRange, runEconomy, rankTable, missionDockLines, dockAt, expeditionGrade, gradePoints, econDayOf, dayTier } from './economy.js'  // FEAT-53: payout, wallet, good deeds; FEAT-138 per-type rank thresholds; FEAT-139 fragile lines
 import { STAGE_COLOR, RANK_COLOR } from './ui-colors.js'   // INFRA-19: the HUD color tables
 import { InventorySystem, runInventory, entryKg, startingPack } from './inventory.js'   // FEAT-122: what the player owns this run
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
-import { prepLines, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
+import { prepLines, onCrewList, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
-import { ServiceCenter, goalFrom } from './service.js'              // SM-3: repairs and part swaps at an auto shop
+import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
-import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
-import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
+import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
+import { PARTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
 import { TIER, VENDOR } from '../data/shop-stock.js'   // FEAT-378: the shelves' tier sliders (Economy folder)
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
 import { rollJalopy } from './jalopy.js'   // SM-3: the run's starting truck (SM-INV-7)
 import { InventoryScreen, condLine } from './inventory-screen.js'   // FEAT-122: Tab screen + quick keys 1–4
-import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
-import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
+import { OfferBoard, formatGameDuration, formatDue, gateText, gateLine, stockPrice, itemCost, itemPrice, deedRule, personLabel } from './offer-board.js'   // FEAT-67: the mission board; R-17 the promise lines
+import { CampSystem, CAMP_PARAMS, VIBE_W, vibeAssist, vibeParts, campFastLine } from './camp.js'  // FEAT-45: story-mode dispersed-camping zones
 import { CampfireFx } from './campfire.js'   // FEAT-66 fire slot: ASSET-24 + flames/light
-import { CampGear, slotXZ } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
+import { whoAt, standPeople, figureKey } from './people.js'   // DEC-836: who stands at a POI
+import { figureFor } from './portraits.js'
+import { Puppet } from './people-rig.js'   // FEAT-427: the idle, the wave, the cards' poses
+import { CampGear, slotXZ, guestView } from './camp-gear.js'   // FEAT-66: the packed camp gear on the pad
 import { initRunHud, _previewEat, _previewJob, _updateEnergyMeter, _updateRankTimer, _updateJobDue, _updateJobPromise, _jobBeat, _jobDueText, _liveDueH } from './run-hud.js'   // QUAL-38 step 5: the scrollers, promise lines, job-due text
 import { initScenarioView, _clearScenarioColumns, _buildScenarioColumns, _seatScenarioColumns, _syncScenarioColumns, _renderScenarioUI, _renderPaperScenarioCard } from './scenario-view.js'   // QUAL-38 step 6: the scenario's columns, HUD and result cards
-import { initDialogueView, _renderDialogue, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
-import { DialogueSystem } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
-import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, BOSS_CHECK, TUT, DLG, COMPASS, MIDNIGHT, PHONE } from '../data/dialogue.js'
+import { initDialogueView, _renderDialogue, paintAdvance, _dlgFill } from './dialogue-view.js'   // QUAL-38 step 3: the dialogue card's DOM
+import { BEAT, beatDue, shopBeat, doorLine, doorMood, rideLine } from './story-beats.js'   // FEAT-396: when a free-play story beat is due
+import { DialogueSystem, liveS } from './dialogue.js'   // FEAT-61: sequential character cards; FEAT-288 P8: the speaker slide
+import { PAPER_ROUTE_INTRO, RUN_INTRO, FIRING, MOM_CALL, LARRY_CALL, PAYCHECK, LARRY_PACK, MAP_AGAIN, SKIP_HOME, TUT, BEATS, CAMP_GATE, DLG, MIDNIGHT, PHONE } from '../data/dialogue.js'
 import { rollPaint, paintHex } from '../data/factory-paints.js'   // FEAT-241
-import { TUTORIAL, PACK_TOSS, flatRadius, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
-import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
+import { TUTORIAL, packToss, flatDue, FIRING_CAM, TUT_JOB, TUT_TOPUP, DRIVE_CALLS, callDue } from '../data/tutorial.js'   // FEAT-184: the tutorial seed (DEC-149); FEAT-288 P6: the firing's orbit
+import { landingSpot, launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT-61/277: the thrown roll
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, intactLine, rankGapLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
-import { AlertCycle, pollWords, stepOf, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
+import { damageLine, knockLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, clockText, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
-import { _esc, _jobBand, _jobCardHtml, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
-import { formatTime, amountGrade } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
+import { _esc, _jobBand, _jobCardHtml, _moves, _stampAccepted, _lineRows, _revealResult, _totalLine, _expiredCard, _abandonedCard, _upgradeRows, _rankChip, _doorRow } from './job-card.js'   // QUAL-38 step 2: the job / result card HTML
+import { formatTime, amountGrade, gradeRun, rankBand, fragilePar, clockPar } from './par.js'   // FEAT-29 par time formatting; FEAT-87 rank bar fallback bands; FEAT-138 haul/freight letter
 import { SCENARIOS } from '../data/scenarios.js'   // FEAT-62: authored scenarios
 import { ScenarioSystem, CIRCUIT_LAPS, boardKey } from './scenario.js'   // FEAT-62: countdown / gates / finish rules; FEAT-363 circuits
 import { Leaderboard, localStore } from './leaderboard.js'             // FEAT-62: best times (save-file hook in its header)
@@ -157,7 +162,7 @@ import { setPhoneAudio } from './phone-audio.js'   // FEAT-288 P7: the phone's r
 import { stepRockSlideAudio, playRockBlast } from './rockslide-audio.js'   // FEAT-379: the slides' beds, impacts and the recorded blast
 import { stepFuseAudio, playBlast } from './charge-audio.js'   // FEAT-341 PROTOTYPE: the charge's fuse and blast
 import { playCargoHit } from './glass-audio.js'   // FEAT-97 cargo hits
-import { makeFragile, makePianoRing, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
+import { makeFragile, makeKnock, makePianoRing, protectRow, padWarning, feltG, onePctG, tenPctG, meterPos } from './fragile.js'   // FEAT-97: a fragile load's condition
 import { snapshotRoadParams } from './road-network-worker.js'   // spawn memo key: the params the router actually reads
 import { RoadNetworkClient } from './road-network-client.js'  // PERF-30: whole-network build Worker (routing + plan layer off-thread)
 import { loadMenuBake, decodeMenuBake, menuBakeFits } from './menu-bake.js'   // PERF-58: the menu seat's baked road network
@@ -166,17 +171,19 @@ import { StreamMotion } from './stream-priority.js'         // PERF-33: travel d
 import { StreamBudget } from './stream-budget.js'           // PERF-33: one shared per-frame streaming budget
 import { createGenHold } from './gen-hold.js'              // PERF-33: the freeze guard's hold/warn timing (pure)
 import { ClutterQueue } from './clutter.js'                // FEAT-278: world clutter streams in after the loading screen
+import { markRoadSurfaces } from './road-surface.js'   // FEAT-423 (DEC-838): which roads are gravel or dirt
 import { placeRoadSigns } from './road-signs.js'          // FEAT-72 (DEC-501): warning signs derived from the road
+import { placeRoadside } from './roadside.js'             // DEC-837: a few cones, barriers and farm things on the shoulder
 import { scatterTreePositions } from './props/prop-scatter.js'  // FEAT-45: read-only tree re-roll (camp shade score)
 import { ShadowBakeSystem, ATLAS_N, TILE_PX, shearFromSun } from './props/prop-shadow-bake.js'  // PERF-07: baked prop-shadow atlas
 import { TerrainBake } from './terrain-bake.js'   // PERF-48 lever 6: far terrain baked into an atlas (DEC-234)
 import { installShadowEdgeFade, installNearShadowCoupling } from './shadow-fade.js'   // QUAL-18 edge fade · BUG-78 near/far coupling
 import { addPropGui } from './props/prop-debug.js'         // FEAT-06: live tuning folder (self-contained)
-import { lampsOn, homeLamps, shopLamps, setGlow } from './poi-night.js'   // FEAT-214: POI night lights
+import { lampsOn, homeLamps, shopLamps, setGlow, PORCH, porchOn, addPorchLamp } from './poi-night.js'   // FEAT-214: POI night lights; DEC-844: mom's porch
 import { PumpFaces } from './pump-face.js'   // FEAT-233: the pump in use shows the sale on its own face
-import { spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
-import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf } from './landing.js'   // BUG-286: put-downs land clear
-import { siteTargets, siteStops, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
+import { loadedModels, modelsPending, kindMaterials, spawnModel, getModel } from './model-service.js'            // FEAT-59: hand-modeled asset import service
+import { clearLanding, solidRects, placedRects, placedRect, propRects, modelHalf, restoodInside, TRUCK_TOP_M } from './landing.js'   // BUG-286: put-downs land clear
+import { siteTargets, siteStops, sitePar, DEMOLITION_PARAMS, TARGET_TYPES } from './demolition.js'   // FEAT-65: where a demolition job's targets stand
 import { FLORA_PARAMS } from '../data/flora.js'
 import { WaterSystem } from './water.js'                   // FEAT-22/17/18: ponds + streams detection (leaf, injected heightFn)
 import { WaterRenderer } from './water-render.js'          // FEAT-17/18: pond discs + stream ribbons
@@ -299,7 +306,7 @@ function rebuildWaterSystem () {
   // Closures read module-scope waterSystem at CALL time (same convention as makePropSamplers), so
   // they survive water rebuilds without re-injection.
   const waterNoGoFn = (x, z) => waterSystem.isRoadNoGo(x, z)
-  if (roadSystem) roadSystem.setWaterNoGo(waterNoGoFn, _pondDiscs)
+  if (roadSystem) roadSystem.setWaterNoGo(waterNoGoFn, _pondDiscs, (x, z) => !!waterSystem.streamChannelAt(x, z).stream)
   // The map's own read-only RoadSystem must route with the identical exclusion (it validates the
   // network the player drives).
   map2d.setWaterNoGo(waterNoGoFn, _pondDiscs)
@@ -569,6 +576,7 @@ function _looseSurfaceFactorAt (x, z) {
   const hw = RANGER_PARAMS.roadHalfWidth ?? 5
   const paved = RANGER_PARAMS.dustPavedFactor ?? 0.1
   const band = 1.5                                        // m — edge feather into the shoulder
+  if (lat < hw && roadSystem._network.get(nr.runKey)?.surface) return 0.99   // FEAT-423: gravel and dirt fly like the ground; under 1, so no grass flies with them
   if (lat <= hw - band) return paved
   if (lat >= hw) return 1
   return paved + (1 - paved) * (lat - (hw - band)) / band
@@ -927,7 +935,8 @@ async function _rebuildFullNow () {
         (x, z) => terrainSystem.rawHeightWorld(x, z),  // CR-04 / BUG-74: raw, like the boot-time construction below
         RANGER_PARAMS,
         worldSeed,  // D-03: roadQuality determinism
-        terrainSystem.boreFloorMaterial   // BUG-112: the bore floor wears the terrain's gravel
+        terrainSystem.boreFloorMaterial,   // BUG-112: the bore floor wears the terrain's gravel
+        terrainSystem.groundUniforms   // DEC-882: and so do the gravel roads
       )
       terrainSystem.farRoadMaterial = roadMeshSystem.material   // PERF-59: the road past the last tile
       if (!_labActive) roadMeshSystem.setPhysicsHook(roadPhysics)   // FEAT-48: re-attach after the seed-rebuild swap (exitLab does it in the lab, S-65)
@@ -986,7 +995,7 @@ function applyWorldSeed (v) {
   _spawnOverride = null
   _labSavedSpawn = null   // QUAL-41 MAIN-03: a spawn point saved by the lab is the OLD world's; exitLab must not restore it
   _menuWorld = false   // FEAT-365: whatever the menu showed is going
-  _menuBuilt = false   // PERF-58: the next menu world waits for its own scene
+  _menuBuilt = _menuSwept = false   // PERF-58: the next menu world waits for its own scene
   offerBoard?.clearRoutes()   // FEAT-67: memoized offer routes pin centerlines from the outgoing network
   _dropLarryTour()
   map2d.reset()   // a new seed is a new world — the map closes and rebuilds from nothing on next open
@@ -1117,7 +1126,7 @@ let _show = null   // the menu world's show while it runs (_menuShow): { fov, ho
 // carved against the adopted network, the far ring, the road tiles and the prop scatter all drained, and the truck settled
 // on it behind the stage (_menuSettle). Latched, so a later re-carve (a quality change on the settings page) never drops the
 // menu back to the stage; every seat and reseed clears it.
-let _menuBuilt = false
+let _menuBuilt = false, _menuSwept = false   // _menuSwept: the shader sweep was asked for this scene (_menuWarm)
 const _menuSceneBuilt = () => (!terrainSystem || (terrainSystem.isRingSettled() && (!terrainSystem._far.R || !!terrainSystem._far.mesh)))
   && !propSystem?.isFilling() && !roadMeshSystem?.isFilling()
 const _menuWorldShown = () => _menuWorld && _menuOpen && _worldInit && _menuBuilt
@@ -1219,6 +1228,7 @@ function _seatOnGroundPlane (cx, cz, heading, eq, drop) {
 // trees stream; they are kept off roads and pads by the scatter, so only a free-cam drop in the woods can meet one.
 const LANDING_SCAN_M = 40   // m round the seat the blockers are gathered from (clearLanding's reach plus the widest thing)
 const _modelHalves = new Map()   // model key → its plan reach (landing.js modelHalf), measured once
+const _modelLowHalves = new Map()   // …and the reach of what stands below the truck's roof
 function _landingPlaced (x, z) {
   const near = (t) => Math.hypot(t.x - x, t.z - z) < LANDING_SCAN_M
   return [...poiSystem.list().flatMap(q => q.satellites ?? []), ...poiSystem.mailboxes(), ..._roadSigns].filter(near)
@@ -1226,8 +1236,11 @@ function _landingPlaced (x, z) {
 /** The knockables near (x, z) need their model's reach; the seat awaits it (a cold boot's models may still be loading). */
 function _loadLandingModels (x, z) {
   const keys = new Set([..._landingPlaced(x, z), ..._ornaments.map(o => o.sat)].map(t => t.key)).add('roadBarrier')
-  return Promise.all([...keys].filter(k => !_modelHalves.has(k)).map(k => getModel(k).then(r => { _modelHalves.set(k, modelHalf(r.template)) })))
+  return Promise.all([...keys].filter(k => !_modelHalves.has(k)).map(k => getModel(k).then(r => { _modelHalves.set(k, modelHalf(r.template)); _modelLowHalves.set(k, modelHalf(r.template, TRUCK_TOP_M)) })))
 }
+/** A saved pose with something standing inside the truck again (landing.js restoodInside). */
+const _restoodInside = (x, z, heading) => restoodInside({ x, z, heading }, [..._landingPlaced(x, z).filter(s => PROP_MODELS[s.key]?.knockable),
+  ...poiSystem.barricades().map(b => ({ key: 'roadBarrier', x: b.x, z: b.z, yaw: b.yaw }))], k => _modelLowHalves.get(k), CHASSIS_PROFILE)
 function _landingBlockers (x, z) {
   const halfOf = k => _modelHalves.get(k)
   const out = solidRects([...poiSystem.list().filter(q => !q.hidden), ...poiSystem.routeHouses()], POI_PARAMS.poiCubeSize)
@@ -1296,7 +1309,8 @@ async function _reseatTruckAtSpawnInner () {
     // again on the resume, DEC-473) becomes a ground seat at the nearest clear spot, same heading, a 0.3 m drop.
     _headingProbe.set(0, 0, -1).applyQuaternion(_spawnOverride.quat)
     await _loadLandingModels(_spawnOverride.x, _spawnOverride.z)
-    land = _clearLanding(_spawnOverride.x, _spawnOverride.z, Math.atan2(-_headingProbe.x, -_headingProbe.z))
+    const h = Math.atan2(-_headingProbe.x, -_headingProbe.z)
+    land = _spawnOverride.saved && !_restoodInside(_spawnOverride.x, _spawnOverride.z, h) ? { moved: false } : _clearLanding(_spawnOverride.x, _spawnOverride.z, h)
   }
   if (exact && !land.moved) {
     // Exact pose (free-cam "teleport here", Shift+R, a resumed run) — floating/off-road allowed, applied verbatim.
@@ -1359,7 +1373,7 @@ async function _reseatTruckAtSpawnInner () {
   // out from under the show's fixed camera and handed it back fresh (engine running, handbrake off: the held show never
   // runs updateVehicle), so it crept off at ~1 m/s (smoke menuWin, seed 3536081374: 10.3 m in 10 s).
   _menuWorld = !!ov?.menu && ov === _spawnOverride
-  _menuBuilt = false   // PERF-58: shown only once the ground around THIS seat is built (_menuWorldShown)
+  _menuBuilt = _menuSwept = false   // PERF-58: shown only once the ground around THIS seat is built (_menuWorldShown)
 }
 
 // Story entry seats the truck on the spawn-band network (resolveSpawn), then routes the whole region
@@ -1399,6 +1413,7 @@ let _resumeHold = false   // FEAT-42: a resumed run opens frozen under #resume-c
 let _runEndOpen = false   // FEAT-146: the run's summary card is up — nothing behind it is in play
 let _tutCardOpen = false  // FEAT-184: the intro's card (play / skip) is up — it holds the sim like a menu
 let _edgeArmed = false    // FEAT-154: the edge fade is live (a deliberate teleport disarms it, like the wall; read early)
+let _cardS = 0            // BUG-342: a live card's clock. The pause menu does not stop it (DEC-477: the truck drives on behind it), or the card stands there until you leave the menu
 let _playedS = 0          // FEAT-146: real seconds of a live, unpaused run (the summary's playtime; the save carries it)
 // FEAT-147: a HOLDING card sequence was started (the firing, mom's call, a first-use card). It holds only
 // while a card is actually up, and _renderDialogue clears it once none is — so a sequence that another
@@ -1432,13 +1447,14 @@ function _closeMenus (except = null) {
 function _toggleMap (closeMenus = false) {
   if (!map2d.isOpen()) { if (fuelStop.isOpen) return; if (closeMenus) _closeMenus('map') }   // BUG-187: a card at the POI would sit on the map's own
   map2d.toggle()
-  if (map2d.isOpen()) { hintFire('mapPan'); hintFire('mapShop') } else hintFire('camera')   // FEAT-395
+  if (map2d.isOpen()) { hintFire('mapPan'); hintFire('mapStep') } else hintFire('camera')   // FEAT-395
 }
-// FEAT-395: the map's re-center (C) and shopping list (Q) retire their hints; C with the map shut is the camera view. The pad's clicks arrive as these keys.
-document.addEventListener('keydown', (e) => {
+// FEAT-395: the map's re-center (C) and its arrows retire their hints; C with the map shut is the camera view. The pad's presses arrive as
+// these keys. On window, capture: the open map stops its own keys there, and this listener is the earlier one.
+window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase()
-  if (map2d.isOpen()) { if (k === 'c') hintUse('mapPan'); else if (k === 'q') hintUse('mapShop') } else if (k === 'c' && !e.shiftKey) hintUse('camera')
-})
+  if (map2d.isOpen()) { if (k === 'c') hintUse('mapPan'); else if (k.startsWith('arrow')) hintUse('mapStep') } else if (k === 'c' && !e.shiftKey) hintUse('camera')
+}, true)
 window.__openMenus = () => _menus.filter(m => m.isOpen()).map(m => m.name)   // dev handle — test/cdp-smoke.mjs skipMenus
 
 // ── "spawn point set" toast (feature/teleport) ────────────────────────────────────────────
@@ -1493,9 +1509,9 @@ const _CORNER_NAME = ['front-left', 'front-right', 'rear-left', 'rear-right']
 const _MACHINE_WORD = [
   [null, 'the engine is knocking', 'the engine seized'],
   ...(_CORNER_NAME.map(c => [null, `the ${c} wheel is damaged`, `the ${c} wheel gave out`])),
-  // FEAT-216 damage alerts (words are the owner's to approve): a wheel bent 10 %, a tire flat / failed,
+  // FEAT-216 damage alerts (words are the owner's to approve): a wheel bent 10 % further (_bentWord, BUG-342), a tire flat / failed,
   // the air filter and the oil at their wear thresholds. Spring and body-panel damage stay sound-only.
-  ...(_CORNER_NAME.map(c => [null, `the ${c} wheel is bent`])),
+  ...(_CORNER_NAME.map(() => [null, ''])),
   ...(_CORNER_NAME.map(c => [null, `the ${c} tire is flat`, `the ${c} tire failed`])),
   [null, 'the air filter is dirty', 'the air filter is very dirty'],
   [null, 'the oil is dirty', 'the oil is very dirty'],
@@ -1509,6 +1525,7 @@ const _MACHINE_WORD = [
   // condition now and, under the puncture line, what it means: _tireWornWord, written per poll (_machineWords).
   ...(_CORNER_NAME.map(() => [null, ''])),
 ]
+const _bentWord = (i, c) => `the ${_CORNER_NAME[i]} wheel is bent: ${Math.round(c * 100)}%`   // the number the damage page and the shop show for it
 const _tireWornWord = (i, c) => `the ${_CORNER_NAME[i]} tire is worn: ${Math.round(c * 100)}%${c <= DAMAGE_PARAMS.punctureCond ? ', may puncture' : ''}`
 // FEAT-216 / DEC-327: critical failures stay up while true (a failed wheel, a flat or failed tire); the other words
 // re-report at each further 10 % lost. Slots: 0 engine · 1-4 wheel · 5-8 bent · 9-12 tire · 13 filter · 14 oil · 15-16 springs · 17-18 shocks · 19-22 tire worn (not critical).
@@ -1518,7 +1535,7 @@ const _isCrit = (i, l) => (i === 0 && l > 0) || (i >= 1 && i <= 4 && l === 2) ||
 // Turn around" is open while the GPS says the truck points against the route.
 const _alerts = new AlertCycle()
 const ALERT_WORD_S = 4
-const _wordState = { levels: null, steps: null }
+const _wordState = { levels: null, said: null }
 const _wordExpiry = new Map()   // alert id -> performance.now() ms it closes
 function _machineWords () {
   if (!DAMAGE_PARAMS.enabled || menuStage.isActive() || storySystem.isEntering()) {
@@ -1531,13 +1548,13 @@ function _machineWords () {
     ...TIRE_IDS.map(id => damageModel.get(id)), damageModel.get('airFilter'), damageModel.get('oil'),
     damageModel.get('springFront'), damageModel.get('springRear'), damageModel.get('damperFront'), damageModel.get('damperRear'), ...TIRE_IDS.map(id => damageModel.get(id))]
   const now = [engineLevel(cond[0], KNOCK_FROM), ...WHEEL_IDS.map((id, i) => lv(cond[1 + i])),
-    ...WHEEL_IDS.map((id, i) => cond[5 + i] <= 0.9 ? 1 : 0),
+    ...WHEEL_IDS.map(() => 1),   // BUG-342: bent has no line to cross, only the re-report: 10 % lost since it was last said (or since the run began)
     ...TIRE_IDS.map((id, i) => cond[9 + i] <= 0 ? 2 : damageModel.flat[i] ? 1 : 0),
     wearLevel(cond[13]), wearLevel(cond[14]), wearLevel(cond[15]), wearLevel(cond[16]), wearLevel(cond[17]), wearLevel(cond[18]),
     ...TIRE_IDS.map((id, i) => tireWornLevel(cond[19 + i]))]
+  WHEEL_IDS.forEach((id, i) => { _MACHINE_WORD[5 + i][1] = _bentWord(i, cond[5 + i]) })
   TIRE_IDS.forEach((id, i) => { _MACHINE_WORD[19 + i][1] = _tireWornWord(i, cond[19 + i]) })
-  const steps = cond.map(stepOf)
-  pollWords(_alerts, _wordExpiry, _wordState, now, steps, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
+  pollWords(_alerts, _wordExpiry, _wordState, now, cond, _isCrit, _MACHINE_WORD, performance.now(), ALERT_WORD_S, serviceScreen.isOpen)
 }
 // FEAT-410 (DEC-767): plain System lines on the alert strip, each its own alert that closes after ALERT_WORD_S like a word.
 let _rotAt = 0
@@ -1612,6 +1629,7 @@ function _paintAlerts (dt) {
     const zd = Math.min(z, Math.max(0.4, (innerHeight - 290 * zc) / 425))
     if (root.style.getPropertyValue('--dock-zoom') !== String(zd)) root.style.setProperty('--dock-zoom', zd)   // unchanged = no style mutation, so the observer below cannot loop
     document.body.style.setProperty('--win-pad', innerWidth < (big ? 718 : 718 * z) + 2 * (331 * zd + 14) ? '330px' : '0px')
+    document.body.style.setProperty('--dmg-zoom', Math.min(z, innerHeight / (big ? 536 : 668)))   // the diagnostics card is up to 520 css px tall at Big (a 1000 px wide window), 652 below, + 16: the UI size, capped so title and foot stay on screen
     document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom / z + 8}px`)
   }
   if (dock) {
@@ -1741,6 +1759,8 @@ installShadowEdgeFade({ fadeStart: 0.82 })
 // shadow dropping to the near light's 40 % share; and ground the far map shades ignores the near map, so
 // the near map's box and its clipped casters never show as a brightness edge (equations in shadow-fade.js).
 installNearShadowCoupling()
+// BUG-344: a lamp or point light that is off costs the shader one compare, so all eight can be in the scene together (light-set.js).
+installLightSkip()
 // BUG-228: dither at the output. The canvas holds 8 bits per channel, so a smooth, dark ramp (the menu floor, a
 // dusk sky, distance fog) shows as visible steps, and the exposure meter slides them across the scene. A static
 // screen-space noise of about one 8-bit level, added just before the 8-bit write (after tone mapping, the sRGB
@@ -1781,11 +1801,14 @@ renderer.shadowMap.needsUpdate = true
 // a dirt mound. The stage is still constructed (so the pause menu's way back to it works), just
 // never raised.
 const _noMenu = _urlParams.has('nomenu')
+const _frameDue = createFrameCap()   // PERF-48: one cap for the stage's own loop and loop(), so the display rate is known by the handover
 const menuStage = new MenuStage({
   active: !_noMenu,
   // The boot splash must not lift before there is something behind it: this fires after the
   // stage's first PAINTED frame, not merely when it is built.
   onFirstFrame: () => { const bl = document.getElementById('boot-loading'); if (bl) bl.style.display = 'none' },
+  // The frames the stage draws itself, until loop() starts: capped like loop()'s, and counted (FEAT-432).
+  onFrame: (t) => { const due = _frameDue(t, _settings.frameCap); if (due && _fpsTick) _countFrame(t); return due },
 })
 void menuStage.begin(renderer)   // deliberately not awaited — it must run DURING the init below
 if (_noMenu) {
@@ -1797,6 +1820,7 @@ if (_noMenu) {
 // which lives after it — keeps running, and terrain/roads keep streaming. That is the whole trick
 // behind "the load animates".
 let _simHeld = !_noMenu
+let _loadSweep = false   // BUG-344: a load's shader sweep is on (or done), until the loading screen goes (_shadersWarm)
 
 // THE MENU IS WIRED HERE, not at the bottom of this module with every other listener. main.js's
 // remaining body is a long run of top-level awaits, so a listener registered down there does not
@@ -1851,6 +1875,8 @@ const _difficultyOf = (w, r) => Object.keys(DIFFICULTY_PRESETS).find(id => {
   return presetOf(w) === p.world && Object.keys(_RULE_KEY).every(row => p[row] === r[row])
 }) ?? null
 const _ruleRow = (row, name) => ({ name, show: () => _setupMode === 'story', opts: Object.keys(DIFFICULTY_ROWS[row]).map(l => [l, l]) })
+const FRAME_CAPS = [60, 30, 90, 120, 0]
+const _sameCap = (cap) => (_frameDue.rate(0) && FRAME_CAPS.find(c => _frameDue.rate(c) === _frameDue.rate(cap))) || cap
 const SELECTORS = {
   // FEAT-156: the new-game page's mode. Page state, never saved (owner, 2026-10-31): get/set, no key.
   gameMode:     { name: 'mode', opts: [['story', 'story'], ['scenarios', 'scenarios'], ['freeroam', 'free roam'], ['lab', 'testing lab']],
@@ -1900,7 +1926,13 @@ const SELECTORS = {
   vibration:    { name: 'controller vibration', opts: [[0, 'off'], [0.5, 'low'], [1, 'normal'], [1.5, 'high']] },   // FEAT-247 (src/pad-rumble.js)
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
-  frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
+  quality:      { name: 'quality', opts: [['Low', 'low'], ['Normal', 'normal'], ['High', 'high'], ['Ultra', 'ultra']] },   // owner, 2026-12-24 (QUALITY_PRESETS)
+  // PERF-48, DEC-185, PERF-63: each cap reads as the rate it gives on this screen (60 on 165 Hz: "55 fps"); caps that give the
+  // same rate show once, as the first of them. The saved value stays the cap. Rate not known yet: the plain names.
+  frameCap:     { name: 'frame rate',
+                  get opts () { return FRAME_CAPS.filter(c => _sameCap(c) === c).map(c => [c, c ? `${Math.round(_frameDue.rate(c) || c)} fps` : 'display rate']) },
+                  get: () => _sameCap(_settings.frameCap) },
+  fpsCounter:   { name: 'fps counter', opts: [[false, 'off'], [true, 'on']] },   // FEAT-432 (DEC-980)
   // FEAT-363: a circuit scenario's laps and layout, on its options page (FEAT-366) only; the board shown follows them. Page
   // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
   scnLaps:      { name: 'laps', opts: CIRCUIT_LAPS.map(n => [n, `${n}`]), show: () => _scoDef()?.kind === 'circuit',
@@ -1915,6 +1947,15 @@ function _applyUiScale (pct) {
   placeHint()
 }
 _applyUiScale(_settings.uiScale)
+// FEAT-432 (DEC-980): in src/ because it is a player's setting (to report lag), not a diagnostic. null = off.
+let _fpsTick = null
+const _fpsEl = document.getElementById('fps-counter')
+function _applyFpsCounter (on) {
+  _fpsTick = on ? createFpsMeter() : null
+  _fpsEl.textContent = ''   // empty = hidden (index.html :empty) until the first half second is counted
+}
+function _countFrame (t) { const s = _fpsTick(t); if (s) _fpsEl.textContent = s }
+_applyFpsCounter(_settings.fpsCounter)
 window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs sizes the UI
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
 let _setupTruck = 'stock'   // FEAT-205
@@ -1962,6 +2003,8 @@ function _cycleSelector (b, dir) {
   saveSettings(_settings)
   if (_LIVE[key]) _LIVE[key][key] = _settings[key]
   if (key === 'uiScale') _applyUiScale(next)
+  if (key === 'fpsCounter') _applyFpsCounter(next)
+  if (key === 'quality') applyQuality(next)
   if (key === 'padLayout') _syncPadLayout()
   if (key === 'screenShake') setShakeOn(next)
   if (key === 'units') { setUnits(next); gaugeCluster.repaintUnits() }
@@ -2064,7 +2107,7 @@ document.getElementById('su-seed')?.addEventListener('keydown', (e) => {
  *  table, the side menu's "hold B" line (index.html #hud-b-hint) and the pedals prompt's handbrake. Run at boot and when the layout changes. */
 function _syncPadLayout () {
   const t = document.getElementById('cs-bindings')
-  const keyName = (k) => k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k
+  const keyName = (k) => k === ' ' ? 'Space' : k === 'Escape' ? 'Esc' : k.length === 1 ? k.toUpperCase() : k
   if (t) t.innerHTML = `<tr><td></td><td>keyboard</td><td>pad (${PAD_PARAMS.padLayout})</td></tr>`
     + BINDINGS.map(b => `<tr><td>${b.action}</td><td>${keyName(b.key)}</td><td>${padOf(b)}</td></tr>`).join('')
   const m = padRoleName('menu'), hint = document.querySelector('#hud-b-hint .kc-pad')   // FEAT-342: the glyph sits inside the Close menu row's button
@@ -2448,8 +2491,8 @@ const dirtSpraySystem = new DirtSpraySystem(scene, RANGER_PARAMS)
 
 // Vehicle visual model (body, wheels, lights) + per-frame mesh sync now live in
 // src/vehicle-model.js. syncMeshesToState(state) is called once per render frame below.
-const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode, prewarmLightPrograms,
-  compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook } = createVehicleModel(scene, RANGER_PARAMS)
+const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
+  setBoreShade, setBakedShade, headlightSpots, lamps, setMods, setBedLook, setBedParcels, parcelMat } = createVehicleModel(scene, RANGER_PARAMS)
 FAR_SHADOW_HIDE.push(carGroup)   // BUG-78: the truck never casts into the far shadow cascade
 
 // ── FEAT-16: 2D top-down map (dev/validation overlay, toggle M) ──────────────────
@@ -2577,11 +2620,13 @@ const map2d = new Map2D({
   // guide: the waypoint is then only a pin), or null; and the drop / clear (null) from the map's input, true if it acted.
   getWaypoint: () => _waypoint ? { x: _waypoint.x, z: _waypoint.z, poly: _waypointOn() ? _tutLine(_waypoint.route)?.poly ?? null : null }
     : scenarioSystem.isActive() ? _scnMapLeg() : _tutMapLeg(),   // FEAT-363: a scenario's next gate; DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
-  onWaypoint: (p) => !dialogueSystem.holding && _tutWaypointOk(p) && _setWaypoint(p),   // a dialogue over the map keeps its Enter
+  onWaypoint: (p) => !dialogueSystem.holding && allows('map: drop / clear the waypoint') && _setWaypoint(p),   // a dialogue over the map keeps its Enter
+  // FEAT-400: Larry's lesson drops its waypoint on the place the day goes next, not on any shop: a place of its own on the map until she is there
+  getNextStop: () => { const d = _tutRanchPin(); return d && { x: d.x, z: d.z, name: 'The old McGill ranch' } },
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
   // Parked at a giver = "I want one of the jobs HERE": the map shows no other POI's card meanwhile.
-  hoverLocked: () => missionSystem?.state === 'offer',
+  hoverLocked: () => missionSystem?.state === 'offer' ? missionSystem.offers.length || 1 : +(paperRouteSystem?.state === 'offer'),
   // (FEAT-60 dropped getMomsHouse: mom's house is a POI now, so it arrives through getPois with
   // its own glyph — the map no longer needs a second, separate channel for the same place.)
   onTeleport: ({ x, z, heading }) => {
@@ -2720,10 +2765,19 @@ const _hudText = (el, s) => { if (el && el.textContent !== s) el.textContent = s
 // PERF-48: the same for markup, for the prompts the 10 Hz poll rewrites. An innerHTML write replaces the children even
 // when the markup is the same, and the frame then pays a whole-document style recalculation for it (~0.8 ms). The
 // element's serialization is kept beside the markup, so a write by anything else (a textContent) still counts as a change.
-const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
+// FEAT-435: the menu cursor's own classes (menu-nav.js) are no reason to rewrite: they were, so the 10 Hz poll wiped the cursor off a
+// job card's expandable fact a moment after it landed there, and its detail never opened on a controller.
+const _hudHtml = (el, s) => { if (!el || (el._html === s && el.innerHTML.replace(/ nav-(focus|rest)/g, '') === el._htmlOut)) return; el.innerHTML = s; el._html = s; el._htmlOut = el.innerHTML }
+/** A "park [Space] to …" line for a truck that IS parked: the first tap lets the brake go, the second parks afresh, which is what the place answers. */
+const _brakeFirst = (s) => { const cap = keycap('Space'); return vehicleState.parked ? s.replace(`park ${cap}`, `tap ${cap} twice`) : s }
 /** The POI prompt's text, plus the way off the pad while the truck sits parked there with no window up (park-badge.js
- *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone. */
-const _poiHtml = (el, s) => _hudHtml(el, vehicleState.parked && !_winOpen() ? `${s}<span class="pp-leave">${leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)}</span>` : s)
+ *  leavePrompt): a lost player's brake only reopens the card. Driving, or under a card, the prompt is the place's alone.
+ *  `done`: nothing is left to do here (the tutorial's shop after the fix): parked, only the way off. */
+const _poiHtml = (el, s, done = false) => {
+  if (!vehicleState.parked || _winOpen()) return _hudHtml(el, s)
+  const leave = leavePrompt(vehicleState.ignition?.state === IGN_RUNNING)
+  _hudHtml(el, done ? leave : `${_brakeFirst(s)}<span class="pp-leave">${leave}</span>`)
+}
 
 // ── Debug panel ──────────────────────────────────────────────────────────────
 // D-10: passes mutable RANGER_PARAMS ref so sliders write directly to the object physics.js reads.
@@ -3259,12 +3313,14 @@ const rockslides = new RockslideDirector({ debris: debrisSystem, road: () => roa
   heightAt: (x, z) => terrainSystem ? terrainSystem.analyticHeight(x, z) : 0, hasGround: (x, z) => terrainPhysics.hasChunkAt(x, z),
   clockH: () => daySystem.clockH(), freeze: (bodies, on) => debrisSystem.setEnabled(bodies, !on) })
 // PERF-50: materials whose first mesh enters the scene mid-play (a rock slide, the first tunnel) are warmed at boot, in
-// every light state, by the light prewarm below (prewarmLightPrograms). Each rides in as one mesh scaled to zero: drawn,
-// so compiled, but no pixel. In the scene only until the prewarm ends. Lazily, the slide's fade shader was one 267 ms
+// every light state, by the shader sweep below (_lampSweepStep). Each rides in as one mesh scaled to zero: drawn,
+// so compiled, but no pixel. Lazily, the slide's fade shader was one 267 ms
 // frame at the spawn, and the bore lining + portal ring the 44–53 ms "prog 2" frames when the first tunnel streamed in.
 const _bootWarm = new THREE.Group()
-for (const [geo, mat] of [[rockslides._geos[0], rockslides.fadeMaterial()], ...boreMaterials().map(m => [new THREE.PlaneGeometry(), m])]) {
+// BUG-344: and a job's cargo, which loads or is drawn when the job is taken: one of every kind of model material, and the parcels in the bed.
+for (const [geo, mat] of [[rockslides._geos[0], rockslides.fadeMaterial()], ...[...boreMaterials(), ...kindMaterials(), parcelMat].map(m => [new THREE.PlaneGeometry(), m])]) {
   const m = new THREE.Mesh(geo, mat)
+  m.castShadow = m.receiveShadow = true
   m.scale.setScalar(0); m.frustumCulled = false
   _bootWarm.add(m)
 }
@@ -3290,25 +3346,26 @@ bossSlide.onBlast = c => {   // FEAT-341: the blast heard from the camera, and i
 // Slice 5: the camp leg throws 3–5 live slides at every drive (DEC-507, boss-slide.js LegSlides), and a barricade row
 // closes the boss road until the mission is taken (DEC-509).
 let _boss = null   // { way, wayBoss, gate, sites: [{ e, s, built }], camp, end, taken, done, marker }
+let _bossLost = false   // the resumed save had an attempt live: _bossTick fails it once the player has the truck
 let _legSlides = null   // FEAT-326 slice 5 (DEC-507): the camp leg's live slides
 const _legSigns = new THREE.Group(); scene.add(_legSigns)   // DEC-507/512: the ROCK SLIDE sign at each end of the leg
 const BOSS_LOAD_M = (QUALITY_PRESETS.Low.ring + 0.5) * CHUNK_SIZE   // DEC-507: "the low quality render distance" (96 m)
 const BOSS_END_M = 20   // [DEFAULT] the end pad's reach
-/** The boss world's roads on the play network (boss-slide.js buildBossWorld); `pois` null = roads only (FEAT-381's trial). */
-function _bossRoads (center, radius, pois) {
+/** The boss world's roads on the play network (boss-slide.js buildBossWorld); `pois` null = roads only (FEAT-381's trial); `nodes` the region's main piece. */
+function _bossRoads (center, radius, pois, nodes) {
   const isWet = (x, z) => { const h = waterSystem?.streamChannelAt(x, z); return !!(h?.inChannel || h?.inBank) || !!waterSystem?.isRoadNoGo(x, z) }
-  return buildBossWorld({ road: roadSystem, pois, center, R: radius, isWet,
+  return buildBossWorld({ road: roadSystem, pois, center, R: radius, nodes, isWet,
     rawH: (x, z) => terrainSystem.rawHeightWorld(x, z), heightAt: (x, z) => terrainSystem.analyticHeight(x, z) })
 }
 /** QUAL-41 LIFE-03: the boss world is the run's — dropped at every build and every region exit (free roam has none). */
 function _clearBossWorld () {
   if (_boss?.marker) { scene.remove(_boss.marker); _boss.marker.geometry.dispose() }
-  _boss = null; _legSlides = null; _legSigns.clear(); bossSlide.clear()
+  _boss = null; _bossLost = false; _legSlides = null; _legSigns.clear(); bossSlide.clear()
 }
 function _buildBossWorld (center, radius) {
   _clearBossWorld()
   const heightAt = (x, z) => terrainSystem.analyticHeight(x, z)
-  const bw = _bossRoads(center, radius, poiSystem)
+  const bw = _bossRoads(center, radius, poiSystem, storySystem.region()?.nodes ?? null)
   window.__bossWorld = bw && Object.assign(bw, { region: { x: center.x, z: center.z, r: radius } })   // dev handle — the sheet, the owner's coordinates
   if (!bw?.leg) { console.warn('[FEAT-326] no boss world for this seed'); return false }
   _legSlides = new LegSlides({ road: roadSystem, leg: bw.leg })
@@ -3352,8 +3409,13 @@ function _onBossRoads (x, z) {
 const _bossStartH = () => _boss?.clock?.startH ?? 24
 /** A clock hour (0..24) as "8:18 pm". */
 const _hm = (h) => formatDue(h).split(', ')[1]
-/** FEAT-326 slice 11: the preparation card's body — each recommended line, marked met or not from the live state (src/boss-prep.js). */
-function _prepHtml () {
+/** What src/boss-prep.js needs to know whose list it is: `seen` is set by the first visit to the camp and rides the save with the goals. */
+const _crew = () => ({ seen: !!runEconomy.goals?.crew, offer: _campOffer(), fitted: runParts.fitted })
+/** The tag of an item on the crew's list (the shop's rows, a job's optional item), else null. Null until the player has seen the list. */
+const _wanted = (id) => onCrewList(id, _crew()) ? PREP_TEXT.tag : null
+/** FEAT-326 slice 11: the crew's list — each recommended line, marked met or not from the live state (src/boss-prep.js). The camp card
+ *  shows it on every visit until the run is taken (before six deeds with the deeds still to earn), the preparation card (`prep`) with the run's hours. */
+function _prepHtml (prep) {
   const c = _boss.clock, T = PREP_TEXT
   const rows = prepLines({
     fitted: runParts.fitted, cond: damageModel.condition, fuelGal: vehicleState.fuel.gal, tankGal: RANGER_PARAMS.fuelTankGal,
@@ -3361,10 +3423,12 @@ function _prepHtml () {
   })
   const mark = (m) => m === null ? '<span class="cp-dim">&middot;</span>' : m ? '<span class="cp-ok">&#10003;</span>' : '<span class="cp-no">&#10007;</span>'
   // DEC-529: shown at any hour; outside the window an explicit line says when the run can be taken.
-  const shut = takeSkipH(daySystem.hour(), _bossStartH()) === null
-  return `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{end}', c ? _hm(c.endH) : '—')}</span>`
-    + (shut ? `<br><span class="cp-warn">${T.window.replace('{start}', _hm(_bossStartH()))}</span>` : '')
-    + rows.map(r => `<br>${mark(r.met)} ${r.text}` + (r.note ? ` <span class="cp-dim">&middot; ${r.note}</span>` : '')).join('')
+  const shut = takeSkipH(daySystem.hour(), _bossStartH()) === null, left = 2 * ECONOMY_PARAMS.campDeeds - economySystem.snapshot().halfPoints
+  const foot = left > 0 ? T.deeds.replace('{n}', formatDeeds(left)) : shut ? T.window.replace('{start}', _hm(_bossStartH())) : ''
+  return (prep ? `<span class="cp-dim">${T.intro.replace('{start}', _hm(_bossStartH())).replace('{end}', c ? _hm(c.endH) : '—')}</span>` : '')
+    + `<div class="cp-list"><b>${T.head}</b><br><span class="cp-dim">${T.advice}</span>`
+    + rows.map(r => `<br>${mark(r.met)} ${r.text}` + (r.note ? ` <span class="cp-dim">&middot; ${r.note}</span>` : '')).join('') + '</div>'
+    + (foot ? `<b>${foot}</b>` : '')   // under the list, never in it: neither is a failed check
 }
 /** DEC-120 / DEC-507: what the camp has for the driver ('deeds' | 'offer' | 'taken' | 'done'), or null with no boss road. */
 function _campOffer () {
@@ -3416,18 +3480,20 @@ function _bossComplete () {
 function _bossFail (why) {
   const b = _boss
   runLog.on && runLog.event('bossFail', { why, leftS: Math.round(_bossLeftS() ?? 0), charges: bossSlide.charges })   // FEAT-242
-  failRun(b); bossSlide.clear(); bossSlide.charges = 0; _bossGuard.offS = 0
-  poiSystem.closeBossGate(b.gate); _placeBarricades()
+  if (b?.camp) { failRun(b); poiSystem.closeBossGate(b.gate); _placeBarricades() }   // none: a resume on a world with no boss road
+  _bossLost = false; bossSlide.clear(); bossSlide.charges = 0; _bossGuard.offS = 0
   const skip = failSkipH(daySystem.hour())
-  if (skip > 0) daySystem.advanceMinutes(skip * 60)
-  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), at = c?.park ? dropZoneWorld(c, c.park) : b.camp
-  _edgeReturn({ x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() })
-  _showThrowReadout(`the run is off (${why}): back at the camp, ${_hm(daySystem.hour())}`)   // PLACEHOLDER words (the owner's)
+  if (skip > 0) { daySystem.advanceMinutes(skip * 60); daySystem.takeSkip() }   // the fail has its own line, not the afternoon's
+  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), at = c?.park ? dropZoneWorld(c, c.park) : b?.camp
+  _edgeReturn(at && { x: at.x, z: at.z, heading: c ? Math.atan2(-(at.x - c.roadX), -(at.z - c.roadZ)) + Math.PI / 2 : _currentHeading() },
+    `the run is off (${why}): back at the camp, ${_hm(daySystem.hour())}`)   // PLACEHOLDER words (the owner's)
   console.info(`[FEAT-326] boss attempt failed (${why}): camp at ${_hm(daySystem.hour())}, day ${daySystem.day()}`)
 }
 let _bossWarnN = 0
 function _bossTick (dt) {
   const b = _boss, p = vehicleState.position
+  // Owner, 2026-12-22: an attempt does not survive a reload ("it prevents save scumming"); it ends as any failed one, told to the player.
+  if (_bossLost) { _bossFail('it was left partway'); return }   // PLACEHOLDER words
   if (!b || b.done || !b.taken) return
   if (b.deadlineH != null && daySystem.clockH() >= b.deadlineH) { _bossFail('out of time'); return }
   // The bypass guard (FEAT-326, 2026-11-23): past the region's line only (inside it the run just carries on), more than 25 m
@@ -3491,6 +3557,7 @@ async function _loadFreight (key, massKg, mission = null, health = null) {
   const joint = physicsEngine.createWeldJoint(vehicleChassis, body, _fP)
   _freight = { body, joint, key, massKg, mission, blink: 0, sound: fragile?.sound ?? null,
                ring: fragile?.sound === 'piano' ? makePianoRing(fragile) : null,   // DEC-820
+               knock: makeKnock(),
                health: fragile ? (health ?? makeFragile(fragile, mission?.fragileRed ?? 0)) : null }
 }
 /**
@@ -3630,6 +3697,12 @@ function _fragileStep () {
   const note = f.ring?.step(g)
   if (note) playPianoHit(note)
   const ev = f.health.step(g)
+  const k = f.knock.step(PHYSICS_DT, ev, f.health.health, vehicleState.velocity.length(), vehicleState.wheelDebug.every(w => !(w.fn > 0)))
+  if (k && f.mission) {   // FEAT-400: the blow that cost it, said as it happens; the worst one is kept for the result card
+    _say(knockLine(f.mission.phrase, k))
+    const w = f.mission.worstKnock
+    if (!w || k.from - k.to > w.from - w.to) f.mission.worstKnock = k
+  }
   if (!ev) return
   if (!f.ring) playCargoHit(f.sound, ev.cost)
   f.blink = Math.max(f.blink, Math.min(1, 0.4 + 2 * ev.cost))
@@ -3696,7 +3769,7 @@ function _updateFragileG (dt) {
     _jgDock = d.pct
     _jgEls.next.classList.remove('jg-hit')
     if (d.pct) { void _jgEls.next.offsetWidth; _jgEls.next.classList.add('jg-hit') }   // restart the CSS animation
-    _jgEls.next.textContent = [d.pct && `−${d.pct}% pay`, d.next && `next dock under ${Math.round(d.next * 100)}%`].filter(Boolean).join(' · ')
+    _jgEls.next.textContent = [d.pct && `−${d.pct}% pay`, d.next && `${d.pct ? 'next cut' : 'pay drops'} below ${Math.round(d.next * 100)}%`].filter(Boolean).join(' · ')
     _jgEls.dock.style.display = d.next ? '' : 'none'
     _jgEls.dock.style.setProperty('--jg-pos', d.next ?? 0)
   }
@@ -3923,6 +3996,7 @@ const _poiMeshes = new Map()
 // customer.id → [ring, pip]. FEAT-61: a delivery target is only lit when it is ON your route and
 // still owed a paper — see _updateCustomerRings.
 const _customerRings = new Map()
+const _figures = []   // DEC-836: the people at the POIs (q.people), rebuilt with the markers; a row is _figure()'s
 const _ornaments = []   // FEAT-149: [{ kind, mesh, lift, body }] — knockable yard ornaments, rebuilt with the markers
 // FEAT-278: world clutter goes in after the loading screen, nearest the truck first, inside the PERF-33 streaming budget
 // (src/clutter.js). Its own ceiling per frame: a yard piece is one clone, ~0.1–0.3 ms.
@@ -3930,7 +4004,9 @@ const _clutter = new ClutterQueue()
 const CLUTTER_MS = 1
 // FEAT-72 (DEC-501): the region's road signs, placed once at go-live (src/road-signs.js) and streamed in with the yards.
 // Knocked like the lawn furniture (_ornaments): "it stands again when its patch re-streams" (DEC-473's path).
+// DEC-837: and the roadside clusters (src/roadside.js; their rows carry `roadside`).
 let _roadSigns = []
+window.__roadSigns = () => _roadSigns   // dev handle — test/dec837-shots.mjs finds the clusters
 // FEAT-72 (DEC-512, owner: "dont glow at night unless illuminated by the headlights … real signs have retroreflectors").
 // A sign face is RETROREFLECTIVE sheeting, which sends light back toward its source. Two terms, both honest:
 //  • by day the open sky lights the face whichever side the sun is on: an emissive of SIGN_SKY × its own paint, scaled
@@ -3988,6 +4064,7 @@ function _rebuildPoiMarkers () {
   drivePhysics.clear()
   _poiRings.clear()
   _poiMeshes.clear()
+  _figures.length = 0
   _homeLamps.clear(); _shopLampMats.clear(); _shopLampsOn = null
   for (const { mesh } of _dropMarks.values()) mesh.geometry.dispose()   // per-mark geometry, not shared
   _dropMarks.clear()
@@ -4028,6 +4105,16 @@ function _rebuildPoiMarkers () {
       cube.castShadow = true
       yard.add(cube)
       _poiMeshes.set(q.id, cube)
+    }
+    // DEC-836: its people, in the marker's frame, so they stand, hide and retire with it (the wreck's driver). Solid: q.collision.
+    for (const p of q.people ?? []) {
+      const g = new THREE.Group()
+      g.position.set(p.x, p.y - (q.modelKey ? 0 : half), p.z)
+      g.rotation.y = p.yaw
+      _poiMeshes.get(q.id).add(g)
+      const f = _figure(p, q, spawnModel(figureKey(p, p.pose === 'wave' ? 'stand' : p.pose), { receiveShadow: true }), g)
+      g.add(f.stand)
+      _figures.push(f)
     }
     const rib = driveRibbon(q, (x, z) => terrainSystem.analyticHeight(x, z), 0.02)
     if (rib) {
@@ -4140,9 +4227,16 @@ function _rebuildPoiMarkers () {
     _poiYards.push(g)
     _clutter.add(sat.x, sat.z, () => _spawnSatellite(sat, g)); clutterKeys.add(sat.key)
   }
-  void _clutter.openWhen(Promise.all([...clutterKeys].map(getModel)))   // FEAT-278: no clone waits on a fetch
+  void _clutter.openWhen(Promise.all([...clutterKeys].flatMap(key => satPieces({ key })).map(p => getModel(p.key))))   // FEAT-278: no clone waits on a fetch
 }
 
+
+/** A satellite's model at its solved pose (a knocked one stands here again). */
+function _standSat (m, sat) {
+  m.position.set(sat.x, sat.y, sat.z)
+  m.rotation.set(0, sat.yaw, 0)
+  if (sat.up) m.quaternion.premultiply(_ornQ.setFromUnitVectors(_ornUp.set(0, 1, 0), sat.up))   // DEC-837: square to a banked shoulder
+}
 
 /**
  * FEAT-71: one satellite — lawn furniture at a residence, clutter at a farm, a route house's mailbox (FEAT-275). Its
@@ -4155,18 +4249,15 @@ function _spawnSatellite (sat, parent) {
   const onReady = sat.key.startsWith('sign') ? (inst) => inst.traverse(o => {   // FEAT-72: shared, so patched once
     if (o.isMesh && /SignFace/.test(o.material?.name)) _retroSignFace(o.material)
   }) : null
-  const m = spawnModel(sat.key, { castShadow: true, variant: sat.variant, onReady })
-  m.position.set(sat.x, sat.y, sat.z)
-  m.rotation.y = sat.yaw
-  if (sat.mirror) m.scale.x = -1   // FEAT-72: a winding-road / hairpin sign turns the way its bend does
-  parent.add(m)
-  const knock = PROP_MODELS[sat.key]?.knockable
-  if (knock) {
-    const kind = `ornament:${sat.key}`
-    // FEAT-268: a drum or crate loads at its empty mass; each one's own load is set at spawn (poi.js knockMass).
-    void debrisSystem.load(kind, { model: sat.key, massKg: knock.massKg ?? knock.emptyKg, friction: 0.6,
-      restitution: knock.restitution ?? 0.3, crushN: knock.crushN })
-    _ornaments.push({ kind, mesh: m, lift: sat.lift ?? 0, body: null, sat })
+  for (const part of satPieces(sat)) {   // DEC-837: a stack (three tires, a can and its lid) is one body a piece
+    const m = spawnModel(part.key, { castShadow: true, variant: part.variant, onReady })
+    _standSat(m, part)
+    if (part.mirror) m.scale.x = -1   // FEAT-72: a winding-road / hairpin sign turns the way its bend does
+    parent.add(m)
+    if (!PROP_MODELS[part.key]?.knockable) continue
+    const kind = `ornament:${part.key}`
+    void debrisSystem.load(kind, knockSpec(part.key))
+    _ornaments.push({ kind, mesh: m, lift: part.lift ?? 0, body: null, sat: part })
   }
 }
 
@@ -4231,27 +4322,93 @@ function _updateCustomerRings () {
 const _SHOP_TYPES = new Set(['gasPump', 'gasStation', 'autoShop', 'foodVendor', 'generalStore', 'tackleShop'])
 const _shopLampMats = new Set()
 const pumpFaces = new PumpFaces()   // FEAT-233
-const _homeLamps = new Map()   // poi id → { mats, on }
+const _homeLamps = new Map()   // poi id → { mats, on, porch, porchLit }: porch = mom's bulb material (DEC-844), null elsewhere
 let _shopLampsOn = null
 function _wirePoiLamps (q, inst) {
   if (_SHOP_TYPES.has(q.type)) { shopLamps(inst, _shopLampMats); _shopLampsOn = null }
   else if (q.type === 'residence' || q.tags?.includes('residence')) {
     const mats = homeLamps(inst)
-    if (mats.length) _homeLamps.set(q.id, { mats, on: null })
+    if (mats.length) _homeLamps.set(q.id, { mats, on: null, porch: q.type === 'momsHouse' ? addPorchLamp(inst, mats[0]) : null, porchLit: false })
   }
 }
 function _updatePoiNightLights () {
-  _placePoiLight()
   const h = SKY_CYCLE.hour   // the sky's hour: the day clock pushes it in a run, free roam cycles it
   const on = lampsOn('shop', h)
   if (on !== _shopLampsOn) { _shopLampsOn = on; setGlow(_shopLampMats, on) }
-  if (!_homeLamps.size) return
   const now = daySystem.clockH(), m = missionSystem?.mission
   for (const [id, hl] of _homeLamps) {
     const keep = !!m && (m.endPoiId === id || m.stopIds?.includes(id)) ||
                  !!offerBoard && offerBoard.slotStates(id, now).some(s => s.state === 'live')
     const lit = lampsOn('home', h, keep)
     if (lit !== hl.on) { hl.on = lit; setGlow(hl.mats, lit) }
+    if (!hl.porch) continue
+    const q = _mom(), vp = vehicleState.position
+    const porch = !!q && porchOn(h, _firingDay(), keep, Math.hypot(q.x - vp.x, q.z - vp.z), hl.porchLit)
+    if (porch !== hl.porchLit) { hl.porchLit = porch; setGlow([hl.porch], porch) }
+  }
+  _placePoiLight()   // after the porch's switch, which it reads
+}
+// FEAT-427: a person moves (src/people-rig.js) this near the camera and in view; farther off they are one still mesh.
+const FIGURE_NEAR_M = 60, FIGURE_WATCH_M = 25   // …and their head follows the truck driving by this near [DEFAULT]
+const _figFrustum = new THREE.Frustum(), _figM = new THREE.Matrix4(), _figBall = new THREE.Sphere(new THREE.Vector3(), 1.4)
+/** One person: `stand` = their model, moved by `pup` once it is in; `wave` = the arm-up model, what somebody hailing the truck
+ *  looks like from far off. `g` places them. */
+const _figure = (p, q, stand, g) => ({ p, q, g, stand, wave: null, pup: null, hail: false, met: false, speaks: false, at: null, yaw: 0, near: false })
+let _guestFigure = null   // Katie by the fire (camp-gear.js `guest`)
+let _hostSeen = null      // the host of the stop the truck is parked at: waves as it parks, and once more as it leaves
+/** DEC-836: a giver with a job on offer hails the truck; anybody else keeps the pose data/people.js gives them. The offers come through
+ *  _takeableOffers, as every reader's do (BUG-341): nobody waves for an offer that opens nothing. FEAT-427: whoever you have
+ *  parked by knows you are here, and hails you no more till you have been away. */
+function _updateFigures () {
+  const quiet = _tutDrive(), now = daySystem.clockH()   // no giver has work while the tutorial drives (DEC-152)
+  if (campGear.guest !== (_guestFigure?.g ?? null)) _guestFigure = campGear.guest && _figure({ name: 'Katie' }, null, campGear.guest, campGear.guest)
+  const card = dialogueSystem.waiting ? null : dialogueSystem.current(), speaker = card && !card.phone ? card.speaker : null
+  for (const f of _guestFigure ? [..._figures, _guestFigure] : _figures) {
+    f.hail = !!f.q && !f.met && (f.p.pose === 'wave' || (!quiet && _takeableOffers(f.q.id, now).some(o => { const p = offerBoard.spec(o).person; return p && personLabel(p) === f.p.name })))
+    if (f.hail && !f.wave) f.g.add(f.wave = spawnModel(figureKey(f.p, 'wave'), { receiveShadow: true }))
+    f.speaks = !!speaker && figureFor(speaker) === figureFor(f.p.name)
+    f.pup?.pose(f.speaks ? card.pose : null)
+  }
+  if (_hostSeen && !_figures.includes(_hostSeen)) _hostSeen = null   // the markers were rebuilt
+  if (!vehicleState.parked) {
+    if (_hostSeen && Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) > 1) { _greet(_hostSeen); _hostSeen = null }   // as it sets off, while the driver can still see it
+  } else if (!_hostSeen || !_inPoiSpot(_hostSeen.q)) {
+    _hostSeen = _figures.find(f => f.pup && f.p === f.q.people[0] && !f.q.hidden && _inPoiSpot(f.q)) ?? null
+    if (_hostSeen) { _hostSeen.met = true; _greet(_hostSeen) }
+  }
+}
+/** A wave to the truck, unless they have their back to it or no wish to (data/people.js `noWave`). */
+const _greet = (f) => { if (f.at && !f.p.noWave && Math.abs(_figureYawTo(f)) < 1.6) f.pup.wave() }
+/** Where the truck is off a figure's front, rad, + = their left. */
+function _figureYawTo (f) {
+  const a = Math.atan2(f.at.x - vehicleState.position.x, f.at.z - vehicleState.position.z) - f.yaw
+  return Math.atan2(Math.sin(a), Math.cos(a))
+}
+/** FEAT-427: every frame, the people near the camera. A held sim holds nobody's breath: a card is up most of the time they are looked at. */
+function _moveFigures (dt) {
+  const t = performance.now() / 1000, v = vehicleState.velocity, moving = Math.hypot(v.x, v.z) > 1
+  _figFrustum.setFromProjectionMatrix(_figM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  for (let i = _guestFigure ? -1 : 0; i < _figures.length; i++) {
+    const f = i < 0 ? _guestFigure : _figures[i]
+    if (!f.at) {
+      f.g.updateWorldMatrix(true, false)
+      const e = f.g.matrixWorld.elements
+      f.at = new THREE.Vector3(e[12], e[13] + 0.9, e[14]); f.yaw = Math.atan2(e[8], e[10])
+    }
+    if (!f.pup && f.stand.children[0]) f.pup = new Puppet(f.stand.children[0], f.p.name)
+    const near = !!f.pup?.rig && f.at.distanceToSquared(camera.position) < FIGURE_NEAR_M ** 2
+    if (near !== f.near) {
+      f.near = near
+      f.pup.show(near)
+      if (near && f.hail) f.pup.armUp()
+      if (!near && f !== _hostSeen) f.met = false
+    }
+    if (f.wave) { f.wave.visible = f.hail && !near; f.stand.visible = !f.wave.visible }
+    if (!near || f.q?.hidden || (!f.pup.busy && !_figFrustum.intersectsSphere(_figBall.set(f.at, 1.4)))) continue   // a wave is finished out of view too
+    f.pup.hailing = f.hail
+    const watch = f.speaks || f.pup.waveT >= 0 || (moving && Math.hypot(f.at.x - vehicleState.position.x, f.at.z - vehicleState.position.z) < FIGURE_WATCH_M)
+    f.pup.lookAt(watch ? _figureYawTo(f) : null)
+    f.pup.update(t, dt)
   }
 }
 function _updatePoiPresence (force = false) {
@@ -4313,14 +4470,15 @@ function _updateMissionRings () {
   const appr = _approachPoi()?.id   // FEAT-103: or a line's source
   if (!pickIds.length && appr) pickIds.push(appr)
   const showR = poiRingShowR()
+  const shutStore = _firingDay() && storeShut(_dayStop()) ? _gasShop()?.id : null   // FEAT-424: the station's stall lights when the peanuts are the stop, never at the fill-up
   for (const [id, ring] of _poiRings) {
     const near = Math.hypot(ring.position.x - vp.x, ring.position.z - vp.z) <= showR
     // BUG-337: parked on the shop's lift you stand INSIDE its orange curtain; its strands streaked across the truck in the service view.
-    ring.visible = !serviceScreen.isOpen && (pickIds.includes(id) || (near && id !== activeId && !onMission && !ring.userData.hidden))
+    ring.visible = !serviceScreen.isOpen && (pickIds.includes(id) || (near && id !== activeId && id !== shutStore && !onMission && !ring.userData.hidden))
   }
   // FEAT-50: pump zones show on a job too — running low mid-route is exactly when you need them —
   // and drop away while the pump is open (you are already in one).
-  const pumpsShut = _pumpsShut()   // DEC-323: the tutorial's snack stop
+  const pumpsShut = _pumpsShut()   // the tutorial's other stops
   for (const m of _pumpZoneMarks)
     m.visible = !fuelStop.isOpen && !pumpsShut && Math.hypot(m.position.x - vp.x, m.position.z - vp.z) <= showR
   // BUG-164: a building draws exactly when the terrain chunk under it is built (owner, 2026-11-13: "push the poi
@@ -4620,8 +4778,9 @@ const serviceCenter = new ServiceCenter({
   // FEAT-184 (DEC-151): on the evening, one tire is on mom — a mounted one or a bare one (the shelf's old tire is always
   // there), the part once and its fitting once.
   locked: (e) => _snackLock(e),   // DEC-356: the tutorial's snack stop sells the peanuts alone
-  mealNote: (h) => _mealNote(h),
+  mealNote: (h) => _mealNote(h), wanted: _wanted,
   goal: (k) => { if (!_tutDrive()) runEconomy.goals[k] = true },   // FEAT-403 (DEC-805): the tutorial's own buys (peanuts, mom's tire) tick nothing
+  paid: (lines, spend) => { if (lines.some(l => l.m === 'patchOwned')) hintUse('spareFlat'); _shopBeat(shopBeat(lines.map(l => ({ m: l.m, goal: l.goal, tire: PARTS[l.id]?.slot === 'tire', family: PARTS[l.id]?.family })), spend, k => dialogueSystem.has(k))) },   // FEAT-396
   onMom: (id, k) => _firingDay() && _momOwes[k] && (k === 'patch' ? id === 'patch' : id === 'spareTire' || PARTS[id]?.slot === 'tire'), useMom: (id, k) => { _momOwes[k] = false },
   onChange: () => serviceScreen.render(),
 })
@@ -4657,22 +4816,20 @@ const POI_LIGHT = {
   gasPump: { color: 0xfffaee, intensity: 120, distance: 10, at: [0.28, 3.3, 0] },
 }
 // FEAT-227 light cull (owner, 2026-11-16: "can we not just cut off the light beyond a certain distance? say 200m away"):
-// the light leaves the light loop (visible=false) while no lit place is within POI_LIGHT_CUTOFF_M of the truck. three.js
-// compiles the point-light COUNT into every lit material's shader, so with it out the world runs the zero-point-light
-// programs: measured -3.1 to -4.1 % GPU active cycles away from any station. Each switch changes that count, which is a
-// shader variant (BUG-175): prewarmLightPrograms / the late sweep compile and draw 0, 1 and 2 point lights (this light
-// and the campfire's) for every lamp state, so a switch never compiles mid-drive.
+// the light is dark (intensity 0) while no lit place is within POI_LIGHT_CUTOFF_M of the truck: by day it is then out of the
+// scene, at night the shader steps over it (light-set.js). Shaded all the same it was 3.1 to 4.1 % of the GPU's active cycles.
 const POI_LIGHT_CUTOFF_M = 200
 const _poiLight = new THREE.PointLight(0xffffff, 0, 1, 2)
-_poiLight.visible = false
+_poiLight.name = 'station'
 scene.add(_poiLight)
+/** The light's settings at POI `q`, or undefined where it has none. DEC-844: mom's porch is one more place it goes, while her lamp is lit. */
+const _poiLightAt = (q) => _homeLamps.get(q.id)?.porchLit ? PORCH : POI_LIGHT[q.modelKey]
 function _placePoiLight () {
   const vp = vehicleState.position
   let best = null, bd = POI_LIGHT_CUTOFF_M ** 2
-  for (const q of poiSystem.list()) if (POI_LIGHT[q.modelKey]) { const d = (q.x - vp.x) ** 2 + (q.z - vp.z) ** 2; if (d < bd) { bd = d; best = q } }
-  _poiLight.visible = !!best
-  if (!best) return
-  const L = POI_LIGHT[best.modelKey], w = dropZoneWorld(best, { x: L.at[0], z: L.at[2] })
+  for (const q of poiSystem.list()) if (_poiLightAt(q)) { const d = (q.x - vp.x) ** 2 + (q.z - vp.z) ** 2; if (d < bd) { bd = d; best = q } }
+  if (!best) { _poiLight.intensity = 0; return }
+  const L = _poiLightAt(best), w = dropZoneWorld(best, { x: L.at[0], z: L.at[2] })
   _poiLight.position.set(w.x, best.baseY + L.at[1], w.z)
   _poiLight.color.setHex(L.color); _poiLight.intensity = L.intensity; _poiLight.distance = L.distance
 }
@@ -4688,6 +4845,7 @@ const serviceScreen = new ServiceScreen(serviceCenter, vehicleState, {
     missionSystem.enterFromPoi(_servicePoi, offers, _planOffer)
     _jobsShop = _servicePoi
   },
+  say: (t) => _say(t),   // FEAT-400: what a fit changed, when the checkout closed the shop
   openDiagnostics: () => damageScreen.open(),   // FEAT-212: Maintenance's first item, the V-key screen over the shop's
   nowH: () => daySystem.clockH(),
   outlook: (h) => { const o = h > 0 ? daySystem.outlookAfter(h) : null; _previewJob(o); return o && outlookLine(o, inventorySystem.spoilingIn(h)) },   // FEAT-372
@@ -4730,7 +4888,7 @@ function _serviceInReach () {
   const q = poiSystem.list().find(q => SHOP_TYPES.has(q.type) && q.type !== 'expeditionCamp' && !q.hidden && _inPoiSpot(q))
   // FEAT-104: a storefront's shop too, except on the tutorial's firing day (the givers' rule, _poiInReach) — but for
   // the snack's station at its stop (DEC-304).
-  if (!SHOP_TYPES.has(q?.type) || (q.type !== 'autoShop' && _firingDay() && !(_dayStop() === 'snack' && q === _snackShop()))) return null
+  if (!SHOP_TYPES.has(q?.type) || (q.type !== 'autoShop' && _firingDay() && (q !== _gasShop() || storeShut(_dayStop())))) return null
   return q   // FEAT-178: on the lift (its park box), not just near
 }
 
@@ -4738,6 +4896,7 @@ function _serviceInReach () {
 function _openShop (shop) {
   _servicePoi = shop
   const store = shop.type !== 'autoShop'
+  if (!store && !_tutDrive() && inventorySystem.list().some(r => r.flat)) hintFire('spareFlat')   // FEAT-400
   serviceScreen.open(_tutWork(shop.id) ? 'Work' : offerBoard?.poiName(shop.id) ?? (store ? 'Store' : 'Auto shop'), store)
   return store
 }
@@ -4764,6 +4923,7 @@ _menu('offers', () => (missionSystem?.state === 'offer' && !!missionSystem.missi
 // FEAT-61: the character channel. No deps — it owns a queue and a once-per-run seen set, and this
 // file owns the DOM (the mission-panel pattern).
 const dialogueSystem = new DialogueSystem(PHONE)   // DEC-354: phone calls framed (ring, <click>)
+dialogueSystem.covered = () => ['offer', 'done'].includes(missionSystem?.state) || ['offer', 'done'].includes(paperRouteSystem?.state)   // FEAT-400: the other cards it is placed clear of (tut-gate.js placeCard)
 
 initDialogueView({ dialogueSystem, damageScreen, inventoryScreen, setCardHold: (v) => { _cardHold = v } })   // QUAL-38 step 3: after the screens it shuts exist
 
@@ -4839,6 +4999,58 @@ function _showThrowReadout (html) {
 }
 
 /**
+ * Where a throw leaves the truck, world space: `up` m over the truck's origin and `out` m along the aim — above the cab, because
+ * from the origin a flat throw clips the truck's own roof on the first step and lands on the bonnet. BUG-354: from the
+ * cockpit it leaves by the side window the aim is on, at the driver's eye height, where his sight line through the reticle
+ * crosses the window (or at the window's nearer end), so it goes where he aims.
+ */
+const WINDOW_OUT = 1.3                      // m from the centerline, clear of the truck: its half width (CHASSIS_PROFILE slabHalfW 0.85) + a paper's half length (0.42)
+const WINDOW_Z0 = -0.6, WINDOW_Z1 = 0.4     // m, body space: the door window's front and back ends
+function _launchPoint (out, up) {
+  const p = vehicleState.position, q = vehicleState.quaternion
+  if (getCameraMode() !== 'cockpit') return { x: p.x + _aimDir.x * out, y: p.y + up, z: p.z + _aimDir.z * out }
+  const inv = q.clone().invert(), aim = _aimDir.clone().applyQuaternion(inv)
+  const at = camera.position.clone().sub(p).applyQuaternion(inv), x = aim.x < 0 ? -WINDOW_OUT : WINDOW_OUT   // `at`: the eye, body space
+  at.z = Math.min(WINDOW_Z1, Math.max(WINDOW_Z0, at.z + (x - at.x) * aim.z / (aim.x || 1e-9)))
+  at.x = x
+  return at.applyQuaternion(q).add(p)
+}
+
+// Aim THROUGH the reticle, not along the camera's own forward axis. The reticle sits a quarter of
+// the way down the screen, so those two directions are ~15° apart — using the camera axis is what
+// made the throw land short of everything you were pointing at.
+function _takeAim () { _aimDir.set(0, 1 - 2 * AIM_RETICLE_Y, 0.5).unproject(camera).sub(camera.position).normalize() }
+
+/**
+ * BUG-354: from the cockpit a quarter down the screen is the roof lining, so there the reticle marks the spot the throw will
+ * land on, seen through the glass; the throw itself is the same. The truck's speed carries that spot forward, so it can leave
+ * the frame: the reticle then waits at the edge it left by. A spot below the window sill (a bank falling away) keeps it on the
+ * sill, never on the door or the seat. Every other view keeps the fixed point (index.html).
+ */
+const WINDOW_X = 0.85, WINDOW_SILL_Y = 0.47   // m, body space: the door glass, and a ring's radius above its lower edge
+const _ringAt = new THREE.Vector3(), _ringEye = new THREE.Vector3(), _ringQ = new THREE.Quaternion()
+const _ringRay = { collidesWith: GROUP_TERRAIN | GROUP_ROAD | GROUP_STATIC }
+const _solidBetween = (a, b) => physicsEngine.castRay(a, { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, 1, _ringRay)?.point ?? null
+function _placeReticle () {
+  const rt = document.getElementById('aim-reticle')
+  if (!rt || rt.style.display !== 'block') return
+  if (getCameraMode() !== 'cockpit') { rt.style.left = rt.style.top = ''; return }
+  camera.updateMatrixWorld()
+  _takeAim()
+  const paper = !bossSlide.active && (RANGER_PARAMS.throwProjectile ?? 'paper') === 'paper'
+  _ringAt.copy(landingSpot(_launchPoint(), launchVelocity(_aimDir, vehicleState.velocity), _solidBetween, paper ? THROW_PARAMS.dragK : 0))
+    .sub(camera.position).applyQuaternion(_ringQ.copy(vehicleState.quaternion).invert())   // from the eye, body space
+  _ringEye.copy(camera.position).sub(vehicleState.position).applyQuaternion(_ringQ)
+  const at = (Math.sign(_ringAt.x) * WINDOW_X - _ringEye.x) / _ringAt.x   // how far along that sight line the side window is
+  if (at < 1) _ringAt.y = Math.max(_ringAt.y, (WINDOW_SILL_Y - _ringEye.y) / at)
+  _ringAt.applyQuaternion(vehicleState.quaternion).add(camera.position).applyMatrix4(camera.matrixWorldInverse)
+  _ringAt.z = Math.min(_ringAt.z, -0.1)   // behind the eye: off the side it is on
+  _ringAt.applyMatrix4(camera.projectionMatrix)
+  const pct = (v) => `${Math.min(97, Math.max(3, 50 + 50 * v))}%`
+  rt.style.left = pct(_ringAt.x); rt.style.top = pct(-_ringAt.y)
+}
+
+/**
  * Throw a roll from the truck along the camera's aim. FEAT-277: it is an engine body now (throw.js PaperThrows),
  * so it hits walls, porches and props, slides, and scores where it comes to REST (_paperStep).
  *
@@ -4849,15 +5061,11 @@ function _showThrowReadout (html) {
  */
 function _throwRoll () {
   hintUse('paperThrow')   // FEAT-395
-  // Aim THROUGH the reticle, not along the camera's own forward axis. The reticle sits a quarter of
-  // the way down the screen, so those two directions are ~15° apart — using the camera axis is what
-  // made the throw land short of everything you were pointing at.
-  _aimDir.set(0, 1 - 2 * AIM_RETICLE_Y, 0.5).unproject(camera).sub(camera.position).normalize()
+  _takeAim()
 
   // FEAT-326 PROTOTYPE: while a boss slide stands, the throw is a charge (no paper spent, nothing scored).
   if (bossSlide.active) {
-    const pd = vehicleState.position
-    if (bossSlide.throwCharge({ x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }, launchVelocity(_aimDir, vehicleState.velocity)))
+    if (bossSlide.throwCharge(_launchPoint(1.6, 1.6), launchVelocity(_aimDir, vehicleState.velocity)))
       runLog.on && runLog.event('bossCharge', { left: bossSlide.charges })   // FEAT-242
     return null   // refused while the delay runs or when none are left; the Charges row (_bossRows) says which
   }
@@ -4865,18 +5073,11 @@ function _throwRoll () {
   // FEAT-36/FEAT-48: debug projectile selector. Barrels and rocks are DYNAMIC ENGINE BODIES too, with
   // no scoring: the engine flies them, bounces them and lets you drive over them (the whole point).
   if ((RANGER_PARAMS.throwProjectile ?? 'paper') !== 'paper') {
-    const pd = vehicleState.position
-    const pd0 = { x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }
-    const vd0 = launchVelocity(_aimDir, vehicleState.velocity)
-    debrisSystem.spawn(RANGER_PARAMS.throwProjectile, pd0, vd0)
+    debrisSystem.spawn(RANGER_PARAMS.throwProjectile, _launchPoint(1.6, 1.6), launchVelocity(_aimDir, vehicleState.velocity))
     return
   }
 
-  // Launch from above the cab rather than the body origin: from the origin a flat throw clips the
-  // truck's own roof on the first step and lands on the bonnet.
-  const p = vehicleState.position
-  const p0 = { x: p.x + _aimDir.x * 1.2, y: p.y + 1.5, z: p.z + _aimDir.z * 1.2 }
-  return paperThrows.throw(p0, launchVelocity(_aimDir, vehicleState.velocity))
+  return paperThrows.throw(_launchPoint(1.2, 1.5), launchVelocity(_aimDir, vehicleState.velocity))
 }
 
 /**
@@ -4972,7 +5173,7 @@ const PAD_THROW_NEAR_M    = 30      // m to a customer still owed a paper
 // FEAT-326 PROTOTYPE (DEC-496, "rb should throw the charges"): while a boss slide stands an RB tap throws a charge at any
 // speed and with no stick aim needed (the reticle stays up); a hold past throwTapMs is still RB's drive role.
 pad.canThrow = () => {
-  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() !== 'chase' || _menuUp()) return false
+  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() === 'freecam' || _menuUp()) return false
   if (bossSlide.active) return true
   if (!paperRouteSystem.isRunning()) return false
   const v = vehicleState.velocity, p = vehicleState.position
@@ -4980,7 +5181,16 @@ pad.canThrow = () => {
 }
 pad.throwReady = () => pad.active && (isPadLooking() || bossSlide.active) && pad.canThrow()
 pad.cardHolds = () => dialogueSystem.holding || pad.cardLive()   // FEAT-288: B turns a press-any-key card (gamepad.js)
-pad.cardLive = () => !!dialogueSystem.current()?.live             // FEAT-403 (DEC-804): …and a live one, early, as Enter
+// BUG-342: a live card is cleared by a press in EVERY state: by A / Enter with nothing open; over a screen, the map or the pause
+// menu, whose A / Enter is its own, by the back button (B / Esc), before it backs out of anything. True when it turned one.
+pad.cardTurn = () => {
+  if (!pad.cardLive()) return false
+  if (!_dlgFill()) { dialogueSystem.advance(); _renderDialogue() }
+  return true
+}
+pad.cardUnder = () => pad.cardLive() && (pad.cardActive() || pad.mapActive() || pad.menuActive())
+pad.cardKey = () => cardButton(damageModel.manualBox, pad.cardUnder())   // DEC-870
+pad.cardLive = () => !!dialogueSystem.current()?.live && !dialogueSystem.waiting             // FEAT-403 (DEC-804): …and a live one, early, as Enter
 let _padReticle = false   // the pad's aim put the reticle up
 // FEAT-389: F2 hides the UI (a screenshot view); F2 again brings it back.
 document.addEventListener('keydown', e => {
@@ -4992,7 +5202,7 @@ document.addEventListener('keydown', e => {
   // Not while the world is still building (storySystem is declared after the cold-spawn await, so
   // _canThrow would throw on it) and not behind the menu/loading stage.
   if (!_worldInit || _simHeld) return
-  if (getCameraMode() !== 'chase') return      // hood and freecam own their own look
+  if (getCameraMode() === 'freecam') return    // the dev camera owns its own look; every driving view throws (BUG-354)
   if (!_canThrow()) return                     // no reticle either: nothing to aim with
   clearTimeout(_aimHoldTimer)                  // re-aiming during the post-throw hold keeps the view
   setAimMode(true, _lastCursorX, _lastCursorY)
@@ -5033,18 +5243,24 @@ document.addEventListener('keyup', e => {
   _aimHoldTimer = setTimeout(() => setAimMode(false), ((throwingPaper ? (hit ? THROW_PARAMS.maxFlightS : 0) : 1.5) + AIM_HOLD_S) * 1000)
 })
 
+// BUG-342: Esc (the pad's B sends it) clears a live card over whatever is open, then backs out of it. On window, ahead of the map's own keys.
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !e.repeat && pad.cardUnder()) { e.preventDefault(); e.stopImmediatePropagation(); pad.cardTurn() }
+}, true)
+
 // Press-any-key advances, and the key goes NOWHERE else. Capture phase on document, which runs
 // before every other keydown listener in the project (camera.js, vehicle.js, debug.js and the
 // handlers further down this file all bind bubble-phase on document) — so a briefing cannot be
 // driven through, paused out of, or logged over. Cards only appear while parked, but "only" is not
 // a guarantee worth relying on.
 document.addEventListener('keydown', e => {
+  if (dialogueSystem.waiting) return   // FEAT-400: Enter is the offer's
   // FEAT-403 (DEC-804): a live card (read while driving) needs no press; Enter (the pad's B) turns it early, every other
   // key drives on under it.
   if (dialogueSystem.current()?.live) {
-    if (e.key !== 'Enter' || e.repeat) return
+    if (e.key !== 'Enter' || e.repeat || pad.cardUnder()) return
     e.preventDefault(); e.stopPropagation()
-    if (!_dlgFill()) { dialogueSystem.advance(); _renderDialogue() }
+    pad.cardTurn()
     return
   }
   if (!dialogueSystem.holding) return   // DEC-359: a card that waits for an action lets every key through
@@ -5083,6 +5299,12 @@ let _dozeLastV = -1
 function _updateDozeOverlay (f) {
   if (!_dozeTopLid || f === _dozeLastF) return   // skip the DOM write when nothing moved
   _dozeLastF = f
+  // FEAT-400: the first time the lids close in a run says what the black bars are (the seen set rides the save). Not in the tutorial:
+  // there the drive is home to mom, who explains energy herself (DEC-357).
+  if (f > 0 && !dialogueSystem.has('first-blink') && !_tutDrive()) {
+    dialogueSystem.restoreSeen(['first-blink'])
+    _say("You're falling asleep. Find a place to camp.")
+  }
   const pct = (1 - f) * 100
   _dozeTopLid.style.transform = `translateY(${-pct}%)`
   _dozeBotLid.style.transform = `translateY(${pct}%)`
@@ -5116,6 +5338,10 @@ function _setMapOpen (open, mk) {
     map2d.setRadiusTarget(reach + 300)
   }
 }
+
+/** DEC-573: an offer card's "go to map". The map is open behind the card already, so the card is what goes: put away (index.html
+ *  .card-away) until Esc / B (_topWindowClose) or the map closing brings it back, the sheet framed on the whole route. */
+function _goToMap (mk) { _setMapOpen(true, mk); document.body.classList.add('card-away') }
 
 // Which system owns the result card currently on screen — set by whichever card last rendered in
 // its 'done' state. The felt/export buttons are shared DOM, so without this they would always ask
@@ -5229,7 +5455,7 @@ missionSystem = new MissionSystem({
     // was loaded: the rank is chosen at the dock, and the job is surviving the drive with it.
     if (mission?.cargoKg && !mission.fragile) result.letter = amountGrade(mission.cargoKg, rankTable('freight', region))
     // DEC-822 (was FEAT-97's condition letter): a fragile job keeps mission.js's TIME letter, like a courier's. The condition it
-    // arrived in only docks the pay (economy.js splitPayout, dockLines). Read here, before the load comes off.
+    // arrived in moves the pay, a dock or the care bonus (economy.js splitPayout), and the deed one step (DEC-848, deedsFor). Read here, before the load comes off.
     if (mission?.fragile) result.health = _freight?.mission === mission && _freight.health ? _freight.health.health : 0
     // FEAT-267 (DEC-399): a demolition job is hurried — lettered on time like courier and the paper round (mission.js
     // gradeRun), and it settles only with every target down, so it pays the whole line. The count rides to the card.
@@ -5259,11 +5485,12 @@ missionSystem = new MissionSystem({
       return { payout: 0, base: 0, tip: 0, points: 0 }
     }
     const s = economySystem.settle(result, mission)
+    if (mission?.thingId === 'note') dialogueSystem.restoreSeen(['note-given'])   // FEAT-400: 'beat-note' is due once he drives; the seen set is what the save carries
     // FEAT-199: an earned item is a CHOICE on the result card — the full cash (already paid), or the cash
     // less its cost with the item (the mp-item button). Nothing is granted here. A dine-in meal (the dinner
     // invitation) is never stowed: 'dinner' marks it, and staying is the same choice. The cost is capped at
     // this payout (owner, 2026-11-13), so the choice never goes below $0.
-    if (s.award) { s.award.cost = itemCost(s.award.rewardId, s.payout); s.award.stowed = mission.bonus.dineIn ? 'dinner' : null }
+    if (s.award) { s.award.cost = Math.min(s.payout, mission.bonus.cost ?? itemCost(s.award.rewardId)); s.award.stowed = mission.bonus.dineIn ? 'dinner' : null }
     if (mission?.offerId) offerBoard?.complete(mission.offerId, daySystem.clockH())
     return s
   },
@@ -5278,8 +5505,8 @@ missionSystem = new MissionSystem({
  *  direction from the spawn and its deed gate filled in. */
 function _fillCamp (cards) {
   const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), r = storySystem.region()
-  const deg = c && r ? (Math.atan2(c.x - r.x, -(c.z - r.z)) * 180 / Math.PI + 360) % 360 : 0
-  return cards.map(card => ({ ...card, text: card.text.replace('{dir}', COMPASS[Math.round(deg / 45) % 8])
+  const dir = c && r ? bearingWord(c.x - r.x, c.z - r.z) : 'north'
+  return cards.map(card => ({ ...card, text: card.text.replace('{dir}', dir)
     .replace('{deeds}', String(ECONOMY_PARAMS.campDeeds)) }))
 }
 const _runIntro = () => _fillCamp(RUN_INTRO)
@@ -5289,17 +5516,17 @@ const _runIntro = () => _fillCamp(RUN_INTRO)
 // burger joint (the foodVendor POI) with the Story cards over it — no scene art (owner, 2026-11-05) —
 // so the run starts with the truck parked on the joint's lay-by, at 07:00 on DAY −1 (DEC-299; DEC-159: the
 // tutorial's 24 h are the day before free will's day 0). FEAT-184 (DEC-147): the intro ends on a card, play the
-// tutorial or skip it (#tut-card). FEAT-229 (DEC-304, errands first): played, mom's call sends you to her house — the
-// FIRING DAY: no job, the GPS and the HUD line to each stop in turn (_dayStop), every other giver quiet: her hand-over
-// and Larry's old pack (DEC-305), Larry's (DEC-322) and Katie's call there (the picnic at the old McGill ranch, DEC-345),
-// the station nearest his (the peanuts from a shopping spot, then mom's call and the pump, DEC-323), the camping area
-// nearest it on a waypoint (Katie walks you through the camp, DEC-346; make camp, eat), Katie's talk there in person
+// tutorial or skip it (#tut-card). FEAT-229 (DEC-304), DEC-835: played, mom's call sends you off — the FIRING DAY: the GPS
+// and the HUD line to each stop in turn (_dayStop), every giver quiet: the station nearest the joint (the pump on her $3, then
+// the peanuts from its store), her hand-over and Larry's old pack (DEC-305), Larry's (jobs and the map), and Katie's call
+// leaving there (the picnic at the old McGill ranch, DEC-345), the camping area nearest the station on a waypoint (Katie walks
+// you through the camp, DEC-346; make camp, eat), Katie's talk there in person
 // (the clock to 17:00, DEC-347), the flat halfway home, the
 // tow, the shop, home in the dark, her welcome home (DEC-325) and her bed. Any sleep ends it (only hers is offered, DEC-308), as does
-// 07:00 reached awake; then the MORNING LEG: breakfast, her reminder, back to the joint, and parked there the last
-// paycheck (DEC-153) at 07:00 on day 0, 24 h after the firing; then Larry's two cards (LARRY_CALL, DEC-326). The clock is held while driving (clockHeld); each stop
-// stamps its time (TUT_STAMPS). Holding M (the pad's View) skips it all at any point before then; a skip lands outside
-// the joint at 07:00 on day 0 (or later) with the manager's check. Either way, Larry's call and RUN_INTRO (DEC-155),
+// 07:00 reached awake; then the MORNING: breakfast at her table and the last paycheck from her hand (DEC-835) at 07:00, 24 h
+// after the firing; then Larry's two cards (LARRY_CALL, DEC-326). The clock is held while driving (clockHeld); each stop
+// stamps its time (TUT_STAMPS). Holding M (the pad's View) skips it all at any point before then; a skip lands where
+// the played one ends, parked at mom's at 07:00 on day 1 (DEC-874), the paycheck from her hand. Either way, Larry's call and RUN_INTRO (DEC-155),
 // and the opening is done.
 // DEC-157/158: a run that is not on the tutorial seed plays its intro on its own world; "play" loads the tutorial seed
 // (_returnSeed = the run's own) and the tutorial's end loads the run's world back (_returnToRunWorld).
@@ -5325,7 +5552,7 @@ const TUT_SEED_RETURNS = false
 let _firingCam = null     // { p, theta, phi, idle } while the firing's cards are up (FIRING_CAM, data/tutorial.js)
 let _eveningGuide         // undefined = not planned yet: the line to the tutorial's current stop, planned once per stop (not saved)
 const EVENING_PARK_M = 150   // m from her house: the parking lesson [DEFAULT]
-// FEAT-184 stage 3 (the worst day): a played opening starts on a nearly empty tank, filled at the snack's station (DEC-306).
+// FEAT-184 stage 3 (the worst day): a played opening starts on a nearly empty tank, filled at the station by work (DEC-776).
 // FEAT-229 (DEC-306, [DEFAULT]): mom's gas money, on top of the peanuts' price — the old pocket change ($ — at the
 // day-1 $0.50/gal it buys ~6 gal, so a fill from an eighth stops near half: "will run out of cash half tank"), and the
 // seconds off the road before the tutorial puts the truck back on it ("you drive off the road > reset"). Both [DEFAULT].
@@ -5340,20 +5567,20 @@ const TUT_PARAMS = { lowTankFrac: 0.125, gasCash: 3, offRoadS: 4,
 // FEAT-229 (DEC-304, the dive's "held, with stamps" [DEFAULT]): the clock holds while the tutorial drives; each stop, once
 // reached, lifts it to at least its hour on the firing day. home: Katie's talk at the camping area (the one long jump);
 // bed: at her door that night. The tow's own hours (towHours) land between them.
-const TUT_STAMPS = { pack: 8, larry: 8, snack: 9, camp: 10, home: 17, bed: 21.5, joint: 31 }   // joint: 07:00 next morning (FREE_WILL), DEC-357
+const TUT_STAMPS = { pack: 8, larry: 8, camp: 10, home: 17, bed: 21.5, morning: 31 }   // morning: 07:00 (FREE_WILL), DEC-357
 let _waypoint = null  // FEAT-211: { x, z, door, route } while one is set: the road point, its planner stop, the line to it (see _setWaypoint)
 let _evePump = null   // { q, done }: the early fill-up's pump (FEAT-403, DEC-776) while it is due, or null (saved: `eve` in _runSnapshot)
-// FEAT-184 stage 4: the flat on the drive home. _eveFlatR is the crow radius round mom's inside which it goes off, once
-// (data/tutorial.js flatRadius: FLAT.alongM along the drive home's line, FEAT-288 P4). Both flags are saved
+// FEAT-184 stage 4: the flat on the drive home. _eveFromM is the line's meters left where the truck set off from the camp
+// (data/tutorial.js flatDue: FLAT.alongM on from there, FEAT-424). All three are saved
 // (`eve` in _runSnapshot): re-derived on a resume, the flat came back on a mended tire.
-let _eveFlatR = null, _eveFlat = false, _eveTowed = false   // _eveTowed: stage 5 — the tow happened, it's night
+let _eveFromM = null, _eveFlat = false, _eveTowed = false   // _eveTowed: stage 5 — the tow happened, it's night
 // FEAT-184 (DEC-151): the evening's tire is on mom — the part once and its fitting once (ServiceCenter onMom). Saved with the
 // flags above: owed again on a resume, a tire she had paid for never brought the headlights' lesson.
 const _momOwes = { part: true, labour: true, patch: true }   // patch: FEAT-217, the first flat patched at the shop
 let _eveOffAt = null   // _playedS when the truck left the road on the evening, or null on it (the off-road reset)
 // dev handle — test/cdp-smoke.mjs and run-soak read where the tutorial stands (FEAT-184): 'intro' (the firing) · 'card' ·
 // 'day' (the firing day) · 'morning' · 'free' (the paycheck heard, or skipped), the run's own world while it plays on the
-// tutorial seed, the stop (_dayStop; 'joint' in the morning) and where the errand's pack lies (DEC-305)
+// tutorial seed, the stop (_dayStop; 'morning' the next day) and where the errand's pack lies (DEC-305)
 window.__tutorial = () => ({ phase: _tutCardOpen ? 'card' : _firingDay() ? (dialogueSystem.has(DLG.played) ? 'day' : 'intro')
   : _morningLeg() ? 'morning' : 'free', returnSeed: _returnSeed, seed: _seedString,
   stop: _tutDrive() && dialogueSystem.has(DLG.played) ? _dayStop() : null, pack: (({ x, z } = {}) => x == null ? null : { x, z })(_packOnGround() ?? undefined),
@@ -5362,7 +5589,7 @@ window.__tutorial = () => ({ phase: _tutCardOpen ? 'card' : _firingDay() ? (dial
   live: !!dialogueSystem.current()?.live,   // FEAT-403: the card up is a live one (it turns by itself; no press does)
   wpt: _waypoint && { x: _waypoint.x, z: _waypoint.z } })   // FEAT-288 P3b: the player's own pin (the map also draws the leg's, P4)
 // dev handle — test/cdp-smoke.mjs walks the worst day's beats
-window.__worstDay = () => ({ pump: _evePump && { id: _evePump.q.id, done: _evePump.done, sale: fuelStop.sale }, pumpsShut: _pumpsShut(), flatR: _eveFlatR, flat: _eveFlat, towed: _eveTowed, held: damageModel.held,
+window.__worstDay = () => ({ pump: _evePump && { id: _evePump.q.id, done: _evePump.done, sale: fuelStop.sale }, pumpsShut: _pumpsShut(), fromM: _eveFromM, flat: _eveFlat, towed: _eveTowed, held: damageModel.held,
   snackLock: (id) => _snackLock({ id }) })   // DEC-356's shelf guard (the smoke: her cards lock the rows it would refuse)
 
 /** The burger joint: the region's one foodVendor (poi.js POI_ROSTER), or null. */
@@ -5378,7 +5605,7 @@ const _jointQuiet = (poiId, now) => now < FREE_WILL_H && poiId === _joint()?.id
 const _mom = () => poiSystem.list().find(q => q.type === 'momsHouse') ?? null
 const _larry = () => poiSystem.list().find(q => q.type === 'larrysHouse') ?? null
 
-/** Park the truck at POI q — the joint's lay-by at a new run and on a skip — like _restoreRun's seat.
+/** Park the truck at POI q — the joint's lay-by at a new run, mom's on a skip — like _restoreRun's seat.
  *  Where is poi.js startSeat (BUG-135: never in a yard). */
 function _seatAt (q) {
   if (!q) return
@@ -5393,23 +5620,24 @@ const _inTutorial = () => storySystem.isActive() && dialogueSystem.has(DLG.firin
 /** FEAT-229 (DEC-304): the firing day is on — the firing played, the night not over yet (nor skipped). Includes the
  *  intro's card. */
 const _firingDay = () => !!offerBoard && dialogueSystem.has(DLG.firing) && !dialogueSystem.has(DLG.morning) && !dialogueSystem.has(DLG.skipped)
-/** FEAT-184 (DEC-153): the morning leg — woken, on the way back to the joint, the paycheck not heard yet. */
+/** DEC-835: the morning — woken, the last paycheck not handed over yet. */
 const _morningLeg = () => !!offerBoard && dialogueSystem.has(DLG.morning) && !dialogueSystem.has(DLG.paycheck) && !dialogueSystem.has(DLG.skipped)
-/** Either leg: the tutorial's traps (no fuel burn, off the road puts you back, the tow on mom, no givers) and its line. */
+/** Either day: the tutorial's traps (no fuel burn, off the road puts you back, the tow on mom, no givers) and its line. */
 const _tutDrive = () => _firingDay() || _morningLeg()
 
-/** FEAT-229 (DEC-304): the tutorial's stop — on the firing day 'mom' (park at her door: her hand-over, DEC-305), 'pack'
- *  (load it by her steps), 'offer' (FEAT-395, DEC-713: take her job to run it over; past once its accept card,
- *  tut-abandon, is heard), 'larry' (take it to his), 'snack' (buy the peanuts at the station nearest his), 'pump' (fill
- *  until broke there, DEC-306), 'camp' (make camp in the camping area nearest it and eat; Katie's call ends it),
- *  'home' (the flat, the tow, the shop, her bed); in the morning, 'joint' (the last paycheck). Read off the seen keys,
- *  the truck and the ground (the save carries all three, and the pump: `eve`), so a resume lands on the same stop. */
-const _dayStop = () => _morningLeg() ? 'joint'
-  : _evePump && !_evePump.done && _gasCallPaid() ? 'pump'   // FEAT-403 (DEC-776): her gas call sends you there first, from the card that says so (FEAT-400), not its ring
-  : !dialogueSystem.has('tut-handover') ? 'mom'
-  : !dialogueSystem.has(DLG.larryPack) ? (!_packOnBoard() ? 'pack' : dialogueSystem.has('tut-abandon') || !_tutJobOk() ? 'larry' : 'offer')
-  : dialogueSystem.has('tut-katie') ? 'home'
-  : _snackShop() && !_snackBought() ? 'snack' : 'camp'
+/** FEAT-229 (DEC-304, DEC-835): the tutorial's stop — on the firing day 'pump' (fill it at the station by work, DEC-776), 'snack'
+ *  (buy the peanuts in its store), 'mom' (park at her door: her hand-over, DEC-305), 'pack' (load it by her steps), 'offer'
+ *  (FEAT-395, DEC-713: take her job to run it over; past once it was taken, DLG.tutJob), 'larry' (take it to his), 'camp' (make
+ *  camp in the camping area nearest the station and eat; Katie's talk ends it), 'home' (the flat, the tow, the shop, her bed);
+ *  then 'morning' (breakfast and the last paycheck at her table). Read off the seen keys, the truck and the ground (the save
+ *  carries all three, and the pump: `eve`), so a resume lands on the same stop. A save from before DEC-835: with 'tut-abandon'
+ *  heard the job was taken; past her door the peanuts are never asked for again (a camp without them goes straight to Katie's
+ *  talk); one on the way to the joint is sent back to her. */
+const _dayStop = () => _morningLeg() ? 'morning'
+  : _evePump && !_evePump.done ? 'pump'   // DEC-776: the first stop, DEC-835: from the start (the pump itself waits for her $3, _pumpsShut)
+  : !dialogueSystem.has('tut-handover') ? (_snackBought() ? 'mom' : 'snack')
+  : !dialogueSystem.has(DLG.larryPack) ? (!_packOnBoard() ? 'pack' : dialogueSystem.has(DLG.tutJob) || dialogueSystem.has('tut-abandon') || !_tutJobOk() ? 'larry' : 'offer')
+  : dialogueSystem.has('tut-katie') ? 'home' : 'camp'
 
 /** The tutorial's GPS: from the last stop to this one (_dayStop). Planned once per stop. */
 let _eveGuideTo = null   // the stop _eveningGuide was planned to
@@ -5417,10 +5645,8 @@ function _homeGuide () {
   const to = _eveTarget()
   if (_eveningGuide === undefined || _eveGuideTo !== to) {
     _eveGuideTo = to
-    const mom = _mom(), shop = _snackShop()
-    const fromMom = _evePump?.done ? _evePump.q : _joint()   // FEAT-403: from the early fill-up when there was one
-    const from = { joint: mom, mom: fromMom, pack: fromMom, offer: fromMom, larry: mom, snack: _larry(), pump: _joint(), camp: shop,
-      home: _campDoor() ?? shop ?? _larry() }[_dayStop()]
+    const mom = _mom(), joint = _joint(), fromMom = _evePump?.done ? _evePump.q : joint   // FEAT-403: from the fill-up when there was one
+    const from = { pump: joint, snack: joint, mom: fromMom, pack: fromMom, offer: fromMom, larry: mom, camp: _larry(), home: _campDoor() ?? _larry(), morning: joint }[_dayStop()]
     _eveningGuide = from && to ? missionSystem.planOffer(from, { rng: offerBoard.routeRng({ poiId: mom.id, slot: 'eve', k: 0 }),
       dest: { kind: 'poi', pois: [to], strict: true, anyLeg: true, nearest: true } }) : null
     if (_eveningGuide) gpsSystem?.markStart()   // DEC-297: every tutorial leg opens with the start board
@@ -5428,9 +5654,10 @@ function _homeGuide () {
   return _eveningGuide
 }
 /** FEAT-229: where the tutorial's line goes now — the stop's place (_dayStop). The camping area falls back to mom's when
- *  there is none (its stop then ends at once, _eveningBeats). */
-const _eveTarget = () => ({ joint: _joint(), mom: _mom(), pack: _mom(), offer: _mom(), larry: _larry(), snack: _snackShop(), pump: _evePump?.q,
-  camp: _campUi?.mode === 'camp' ? null : _campDoor() ?? _mom(), home: _mom() }[_dayStop()] ?? null)   // DEC-356: camped, no line
+ *  there is none (its stop then ends at once, _eveningBeats). The morning is at her table: a line only if the truck left it. */
+const _eveTarget = () => ({ mom: _mom(), pack: _mom(), offer: _mom(), larry: _larry(), snack: _gasShop(), pump: _evePump?.q,
+  camp: _campUi?.mode === 'camp' ? null : _campDoor() ?? _mom(), home: _mom(),
+  morning: campSystem.atMoms(vehicleState.position.x, vehicleState.position.z) ? null : _mom() }[_dayStop()] ?? null)   // DEC-356: camped, no line
 
 // ── FEAT-184 (DEC-238 → DEC-305, owner 2026-11-16): mom's errand on the firing day — Larry's old pack ──
 // Mom tosses his old pack out her front door; it lands by her steps (a world item, FEAT-143), and the pick-up lesson
@@ -5458,49 +5685,30 @@ function _openTutJob () {
   missionSystem.enterFromPoi(q, [o], (x) => x.route === undefined ? (x.route = _planOne(x, new Set())) : x.route)
 }
 
-// ── FEAT-229 (DEC-304, DEC-306): after Larry's, the snack — a bag of peanuts bought with mom's money at the gas station
-// nearest Larry's, the rest of her money in its tank, then eaten in a camp made in the camping area (a camp zone, camp.js)
-// nearest that station. Stateless across a resume like the errand: her hand-over, the bag on board, the camp's card
-// (tut-snackcamp), Katie's call (tut-katie).
+// ── FEAT-229 (DEC-304), DEC-835: the snack — a bag of peanuts bought with mom's money in the store of the station the tank
+// was filled at, eaten later in a camp made in the camping area (a camp zone, camp.js) nearest that station. Stateless across
+// a resume like the errand: the bag on board, her hand-over, Katie's talk (tut-katie).
 const TUT_SNACK = 'bagOfPeanuts'
 const _snackOnBoard = () => inventorySystem.list().some(r => r.id === TUT_SNACK)
 // FEAT-288 P3b: bought means checked out. The cart previews its lines on the truck and the inventory (discard restores
-// them), so a bag only added to the cart is already "on board": read as bought, it skipped Katie's check out card and
-// sent the day to the pump with the purchase still undoable. (_snackOnBoard alone stays right for "one bag will do".)
-const _snackBought = () => dialogueSystem.has('tut-snackcamp') || (_snackOnBoard() && !serviceCenter.cart.length)
-const _snackShop = () => {
-  const L = _larry(), d = q => Math.hypot(q.x - L.x, q.z - L.z)
-  return L ? poiSystem.list().filter(q => q.type === 'gasStation').sort((a, b) => d(a) - d(b))[0] ?? null : null
-}
-/** DEC-356 (owner, 2026-11-16: "we need to control the menu so the player doesn't spend all their money"): at a gas station
- *  while the snack or the pump is due, the shelf sells one bag of peanuts and nothing else, so mom's gas money is left for
- *  the tank. Null (for sale) everywhere else. */
-// FEAT-403 (DEC-801): the snack is now followed by the camp (no pump after it), so the one-bag rule holds through 'camp' too.
-const _snackLock = (e) => !_tutDrive() || _servicePoi?.type !== 'gasStation' || !['snack', 'pump', 'camp'].includes(_dayStop()) ? null
-  : _dayStop() === 'pump' ? 'the $3 is for gas'   // FEAT-403 (DEC-776): the early stop sells only the tank [DEFAULT] words
-  : e.id !== TUT_SNACK ? 'Katie asked for the peanuts' : _snackOnBoard() ? 'one bag will do' : null
-/** FEAT-288 P3b: within reach of the snack's station — Katie's waypoint card takes a drop there and nowhere else. */
-const TUT_SNACK_WAYPOINT_M = 150   // m — the station's own road point is well inside; a pad's row-centered drop lands on it
-const _nearSnack = (p) => { const q = _snackShop(); return !!q && Math.hypot(p.x - q.x, p.z - q.z) < TUT_SNACK_WAYPOINT_M }
-/** Katie's map beat's ring on the station's list row: its POI id into the card's {snack}. */
-const _fillSnack = (cards) => cards.map(c => c.hi ? { ...c, hi: c.hi.map(q => q.replace('{snack}', _snackShop()?.id ?? '')) } : c)
-/** FEAT-288 P3b: the tutorial gate's say on a waypoint — every input that drops one (N, the pad's Y, a click on the sheet)
- *  lands here: refused unless the step allows it, and under Katie's waypoint card anywhere but her station. */
-function _tutWaypointOk (p) {
-  return allows('map: drop / clear the waypoint') && (!p || dialogueSystem.current()?.until !== 'waypoint' || _nearSnack(p))
-}
-/** Mom's money at her door (DEC-305, DEC-777): the bag's shelf price today in whole dollars — the wallet is topped up to it
- *  from her hand-over until the bag is bought, so spending it on something else first cannot strand the errand. Her gas
- *  money (TUT_PARAMS.gasCash) comes with her gas call instead (_gasCallPaid). */
+// them), so a bag only added to the cart is already "on board": read as bought, it skipped the check out card and
+// sent the day on with the purchase still undoable. (_snackOnBoard alone stays right for "one bag will do".)
+const _snackBought = () => _snackOnBoard() && !serviceCenter.cart.length
+/** DEC-356 (owner, 2026-11-16: "we need to control the menu so the player doesn't spend all their money"): the firing day's
+ *  gas station shelf sells one bag of peanuts and nothing else. Null (for sale) everywhere else. [DEFAULT] words. */
+const _snackLock = (e) => !_firingDay() || _servicePoi?.type !== 'gasStation' ? null
+  : e.id !== TUT_SNACK ? "mom's money is for the peanuts" : _snackOnBoard() ? 'one bag will do' : null
+/** The peanuts' share of mom's money (DEC-305, DEC-835: it comes with her call, beside the $3 of gas): the bag's shelf price
+ *  today in whole dollars. The wallet is topped up to it until the bag is bought, so no other spend can strand the errand. */
 const _momCash = () => Math.ceil(shelfPrice({ id: TUT_SNACK }) * economySystem.tierNow())
-/** FEAT-403 (DEC-777: "your wallet can move while shes on the phone"): her gas money is in hand from the card of her gas
- *  call that names it (`pays: 'gas'`) until the fill-up is done — not before it (her ring, her first card). */
-const _gasCallPaid = () => dialogueSystem.has('tut-gas') && !(dialogueSystem.current()?.call === 'ring' || TUT['tut-gas'].slice(0, TUT['tut-gas'].findIndex(c => c.pays === 'gas')).includes(dialogueSystem.current()))
+/** FEAT-403 (DEC-777: "your wallet can move while shes on the phone"): her money is in hand from the card of her call that
+ *  names it (`pays: 'gas'`) — not before it. */
+const _gasCallPaid = () => dialogueSystem.has(DLG.momCall) && !MOM_CALL.slice(0, MOM_CALL.findIndex(c => c.pays === 'gas')).includes(dialogueSystem.current())
 /** The camping area's door: the road point the camp zone nearest the station was grown from (its middle, FEAT-299), as
  *  the waypoint's door is (`_setWaypoint`). Looked for until found, then kept for the region (onRegionLive clears it). */
 let _snackCampDoor = null
 function _campDoor () {
-  const shop = _snackShop()
+  const shop = _gasShop()
   if (_snackCampDoor || !shop || !roadSystem) return _snackCampDoor
   let best = null, bz = null, bd = Infinity
   for (const zn of campSystem.zones()) {
@@ -5522,7 +5730,7 @@ const _tutRanchPin = () => _tutDrive() && dialogueSystem.has(DLG.played) && _day
 const _tutMapLeg = () => {
   if (!_tutDrive() || !dialogueSystem.has(DLG.played) || (_dayStop() === 'camp' && !_tutRanchPin())) return null
   const leg = _tutLeg()
-  // fixed (FEAT-288 P3b): not the player's pin, so Y / a click on it drops one (the map lesson's waypoint on her station)
+  // fixed (FEAT-288 P3b): not the player's pin, so Y / a click on it drops one (the map lesson's waypoint)
   // instead of a clear that clears nothing
   return leg && { x: leg.door.x, z: leg.door.z, poly: _tutLine(leg.base)?.poly ?? null, fixed: true }
 }
@@ -5530,8 +5738,8 @@ const _tutMapLeg = () => {
 function _tossPack () {
   const q = _mom()
   if (!q || _packOnBoard() || _packOnGround()) return
-  const { x, z, yaw } = dropZoneWorld(q, PACK_TOSS)
-  const i = place(startingPack(), { x, y: terrainSystem.analyticHeight(x, z) + PACK_TOSS.y, z, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] })
+  const spot = packToss(q.park), { x, z, yaw } = dropZoneWorld(q, spot)
+  const i = place(startingPack(), { x, y: terrainSystem.analyticHeight(x, z) + spot.y, z, q: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] })
   _groundHandle(runWorldItems.items[i]).fresh = true
   _updateWorldItems()
 }
@@ -5546,21 +5754,28 @@ function _flatSpare () {
   if (i >= 0) { inventorySystem.amend(i, { flat: true }); _eveSpare = { granted: granted || !!_eveSpare?.granted } }
 }
 
+/** The tutorial's flat spare, still flat, back as it was (or taken back when it was granted): on a skip, and as a played one ends
+ *  (DEC-874: both runs open on the same truck). */
+function _undoSpare () {
+  const i = inventorySystem.list().findIndex(r => r.id === 'spareTire' && r.flat)
+  if (i >= 0) { if (_eveSpare?.granted) inventorySystem.take(i); else inventorySystem.amend(i, { flat: false }) }
+  _eveSpare = null
+}
+
 /** FEAT-184 (owner: "Skipping the tutorial should completely clear it"): a skip mid-evening puts back what the worst day
  *  did — the near-empty tank, the scripted flat, the flat spare (re-inflated, or taken back when it was granted). */
 function _undoWorstDay () {
   // BUG-183: the station's visit too, mid-fill — undone, not paid: the tank and wallet a skip before it would have.
-  // FEAT-403 (DEC-776): the fill-up is now the day's FIRST stop, so a skip often comes after it — the tank goes back to a
-  // clean skip's either way (the $3 of gas was the tutorial's, like her money below).
+  // FEAT-403 (DEC-776): the fill-up is now the day's FIRST stop, so a skip often comes after it — the tank is set
+  // either way to what a played run ends on (DEC-874): the near-empty one plus her $3 of gas, which the pump makes you spend.
   if (_evePump) {
     if (!_evePump.done && fuelStop.isOpen && fuelStop.poiId === _evePump.q.id) { fuelStop.reset(); setPumpFlow(false) }
-    vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * RANGER_PARAMS.fuelStartFrac
+    vehicleState.fuel.gal = RANGER_PARAMS.fuelTankGal * TUT_PARAMS.lowTankFrac + TUT_PARAMS.gasCash / _pumpPrice(_evePump.q)
   }
-  if (_eveFlat) damageModel.flat[0] = false
-  const i = inventorySystem.list().findIndex(r => r.id === 'spareTire' && r.flat)
-  if (i >= 0) { if (_eveSpare?.granted) inventorySystem.take(i); else inventorySystem.amend(i, { flat: false }) }
-  _evePump = null; _eveFlat = false; _eveTowed = false; _eveSpare = null
-  if (_dayStop() === 'snack') _setWaypoint(null)   // FEAT-288 P3b: the pin Katie's map beat had you drop on the station
+  if (_eveFlat) damageModel.flat.fill(false)
+  _undoSpare()
+  _evePump = null; _eveFlat = false; _eveTowed = false
+  if (_waypoint) _setWaypoint(null)   // the map lesson's practice pin
   if (missionSystem.mission?.noFail) missionSystem.exit()   // FEAT-395: her job in hand goes with the tutorial
   // DEC-150/306: mom's money goes too. DEC-802: a skip starts where her top-up brings a played run, the paycheck + TUT_TOPUP.
   economySystem.withholdPaycheck(TUT_TOPUP)
@@ -5571,7 +5786,7 @@ function _undoWorstDay () {
 }
 
 /** FEAT-184 stage 3: at a played opening's start, the near-empty tank and its fill-up — FEAT-403 (DEC-776): at the station
- *  nearest the joint, the first stop, once mom's gas call has played. */
+ *  nearest the joint, the first stop. */
 const _gasShop = () => {
   const j = _joint(), d = q => Math.hypot(q.x - j.x, q.z - j.z)
   return j ? poiSystem.list().filter(q => q.type === 'gasStation').sort((a, b) => d(a) - d(b))[0] ?? null : null
@@ -5669,8 +5884,8 @@ function _waypointTick () {
 
 /** The clockH of the evening's morning: the alarm (06:30, DEC-357) the day after the firing (day 0, DEC-159). */
 const _eveWakeH = () => OPENING_START.day * 24 + TUT_PARAMS.alarmH
-/** The alarm as the sleep timer writes a wake time ("06:30"). */
-const _alarmText = () => `${String(Math.floor(TUT_PARAMS.alarmH)).padStart(2, '0')}:${String(Math.round((TUT_PARAMS.alarmH % 1) * 60)).padStart(2, '0')}`
+/** The alarm as the sleep timer writes a wake time ("6:30 am"). */
+const _alarmText = () => clockText(TUT_PARAMS.alarmH)
 /** Hours of sleep from now to that 07:00 — the evening's night, the sleep timer's preset. */
 const _eveningSleepH = () => _eveWakeH() - daySystem.clockH()
 
@@ -5695,51 +5910,56 @@ function _resetToRoad () {
 }
 
 /** On the run-HUD poll, the tutorial's beats (DEC-304) — the firing day's stops in turn (_dayStop) and their lessons
- *  (_eveningLessons); the morning's: her reminder, and parked at the joint the last paycheck. */
+ *  (_eveningLessons); the morning's: breakfast at mom's, then the last paycheck. */
 function _eveningBeats () {
-  const q = _mom(), j = _joint()
+  const q = _mom()
   if (!_tutDrive()) { _showResetCountdown(0); return }
   const stop = _dayStop(), vp = vehicleState.position
   if (_morningLeg()) {
-    // DEC-326: after breakfast (which the sleep queued), Katie's reminder; parked at the joint, the paycheck.
-    _tut('tut-morning')
-    // DEC-357: woken at 06:30 on mom's alarm, the joint stamps 07:00 — the paycheck 24 h after the firing (DEC-153, DEC-299).
-    if (j && vehicleState.parked && _inPoiSpot(j)) { _stampClock('joint'); _tut(DLG.paycheck, PAYCHECK, null, true) }   // the end: _checkOpeningEnd
+    // DEC-835: at her table (a truck that left it is guided back, _eveTarget): four packed lunches in hand (DEC-426 Q4), eat one,
+    // then the last paycheck — the end (_checkOpeningEnd). DEC-357: woken at 06:30 on her alarm, and 06:30 it stays until the
+    // lunch is eaten (her card gone, not merely up); the meal stamps 07:00, 24 h after the firing (DEC-159, DEC-299).
+    if (vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) {
+      if (!dialogueSystem.has('tut-breakfast') && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')
+      _tut('tut-breakfast')
+      if (dialogueSystem.has('tut-breakfast') && dialogueSystem.current()?.until !== 'lunch') { _stampClock('morning'); _tut(DLG.paycheck, PAYCHECK, _renderCampUI, true) }
+    }
   } else if (q && dialogueSystem.has(DLG.played)) {
     _stampClock(stop)
-    // DEC-305: parked at her door, her hand-over — Larry's old pack tossed by her steps, the pick-up lesson — and her
-    // money (DEC-306); parked at Larry's with the pack, his gift.
-    // FEAT-403 (DEC-776): not while the early fill-up is still due — her gas call (below) sends you back to the pump first.
-    if (stop === 'mom' && !(_evePump && !_evePump.done) && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
+    // DEC-835: the tank paid for, mom (still on the line) sends you over to the store; its shop open, she walks you through the cart.
+    if (stop === 'snack') {
+      if (serviceScreen.isOpen) _tut('tut-shop')
+      else if (_evePump?.done) _tut('tut-store')
+    }
+    // DEC-777: her money lands in the wallet on the card of her call that names it, and stays topped up until each is bought.
+    { const owed = (stop === 'pump' ? TUT_PARAMS.gasCash : 0) + (['pump', 'snack'].includes(stop) ? _momCash() : 0)
+      if (_gasCallPaid() && !serviceCenter.cart.length && economySystem.money() < owed) economySystem.addSpot(owed - economySystem.money()) }
+    // DEC-305: parked at her door, her hand-over — Larry's old pack tossed by her steps, the pick-up lesson; parked at Larry's
+    // with the pack, his gift.
+    if (stop === 'mom' && vehicleState.parked && campSystem.atMoms(vp.x, vp.z)) _tut('tut-handover')
     if (stop === 'pack') { _tossPack(); if (_packOnGround()) _tut('tut-pickup') }
-    // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; its cards
-    // on accept, the details lesson once the run is under way.
+    // FEAT-395 (DEC-713): the pack loaded, her job — forced (a decline only re-opens it), no-fail, paid by rank; what else there
+    // is to say about it comes on the road (DRIVE_CALLS).
     if (stop === 'offer' && vehicleState.parked && missionSystem.state === 'idle' && !dialogueSystem.active && Math.hypot(vp.x - q.x, vp.z - q.z) < TUT_JOB_M) _openTutJob()   // not atMoms: the pack is loaded out in her yard, off her spot
     if (stop === 'offer' && missionSystem.state === 'offer' && missionSystem.offer?.fixed) _tut('tut-joboffer')
-    if (_tutJobOn()) _tut('tut-abandon')
-    if (_tutJobOn() && missionSystem.state === 'running') _tut('tut-details')
+    if (_tutJobOn()) dialogueSystem.restoreSeen([DLG.tutJob])
     const L = _larry()
     if (stop === 'larry' && L && vehicleState.parked && _inPoiSpot(L) && missionSystem.state === 'idle') _tut(DLG.larryPack, LARRY_PACK, null, true)   // FEAT-395: after the job's result card
-    if (stop === 'snack') _tut('tut-picnic', _fillSnack(TUT['tut-picnic']))   // DEC-345: his cards over, Katie calls — the picnic, and a snack on the way
-    // FEAT-288 P3b: parked at the store, its shop open, Katie (still on the line) walks you through the cart; the waypoint
-    // her map beat had you drop on it is spent here (it was the lesson's: no pin may outlive the tutorial).
-    if (stop === 'snack' && serviceScreen.isOpen && _servicePoi?.id === _snackShop()?.id && !dialogueSystem.has('tut-shop')) { _setWaypoint(null); _tut('tut-shop') }
-    if (dialogueSystem.has('tut-handover') && !_snackBought() && economySystem.money() < _momCash()) economySystem.addSpot(_momCash() - economySystem.money())
-    // FEAT-403 (DEC-776, DEC-777): mom's call over, she calls back about the gas — live, on the way — and her $3 lands in
-    // the wallet on the card that names it; it stays topped up until the fill-up, so no other spend can strand the pump.
-    if (stop === 'mom' && _evePump && !_evePump.done && dialogueSystem.has(DLG.momCall)) _tut('tut-gas')
-    if (stop === 'pump' && _gasCallPaid() && economySystem.money() < TUT_PARAMS.gasCash) economySystem.addSpot(TUT_PARAMS.gasCash - economySystem.money())
-    // DEC-346: the camping area, the old McGill ranch — mom's send-off, the line and the map's pin already on it
+    if (_waypoint && !map2d.isOpen()) _setWaypoint(null)   // FEAT-288 P3b: the map lesson's practice pin goes with the map: no pin may outlive the tutorial
+    // DEC-346: the camping area, the old McGill ranch — the line and the map's pin already on it
     // (_tutRanchPin); arrived (its zone, or the waypoint's radius at its door) Katie calls and walks you through the camp:
     // the hunt, the vibe bar once you look, the snack once camp is made. A camp made there with the peanuts eaten (before
     // or in it), Katie's talk in person (DEC-347), which stamps 17:00. No camping area on this world: it comes at once.
     if (stop === 'camp') {
-      dialogueSystem.restoreSeen(['tut-snackcamp'])   // FEAT-403: no card now (the tank was filled first); the key marks the bag bought for a resume
       const door = _campDoor()
       // DEC-356: camp made anywhere short of the ranch skips her arrival call (the pin and the line go with the camp); the
       // snack's card does not wait on it, so no order of arrival and camp can strand the day.
       if (door && _campUi?.mode !== 'camp' && _atRanch(door, vp)) _tut('tut-ranch')
       if (dialogueSystem.has('tut-ranch') && _campSeek && document.getElementById('camp-vibe')?.offsetParent) _tut('tut-vibe')   // DEC-359: her words about the bar wait until the bar is on screen (graded: slow enough, flat enough)
+      if (_campUi?.mode === 'camp') {   // FEAT-424 (DEC-855): camp made is the talk's own end: what is left of it goes
+        const i = _tutQueue.findIndex(t => t.key === 'tut-vibe'); if (i >= 0) _tutQueue.splice(i, 1)
+        if (dialogueSystem.key === 'tut-vibe') { dialogueSystem.abort(); _renderDialogue() }
+      }
       if (_campUi?.mode === 'camp' && _snackOnBoard()) _tut('tut-campmade')
       if (!door || (_campUi?.mode === 'camp' && !_snackOnBoard())) _tut('tut-katie', _fillCamp(TUT['tut-katie']))
     }
@@ -5756,6 +5976,10 @@ function _eveningBeats () {
   _showResetCountdown(left > 0 ? Math.ceil(left) : 0)   // FEAT-217: styled like the start-the-truck hint, same size and place
   if (off && left <= 0) { _eveOffAt = null; _resetToRoad() }
 }
+/** The flat corner into a card's {tire} (FL, FR, RL, RR: its rings and what it unlocks) and {corner} (its words). Read off the truck,
+ *  so a save made on a flat keeps its own corner. */
+const _fillTire = (cards) => { const c = Math.max(0, damageModel.flat.findIndex(Boolean))
+  return JSON.parse(JSON.stringify(cards).replaceAll('{tire}', _CORNER[c]).replaceAll('{corner}', _CORNER_WORD[c])) }
 function _showResetCountdown (n) {
   const el = document.getElementById('reset-countdown')
   if (!el) return
@@ -5765,17 +5989,24 @@ function _showResetCountdown (n) {
 function _eveningLessons (q, v, stop) {
   _firstDrive(v)
   // Stage 4: on the drive home from the camping area (DEC-304), FLAT.alongM along its line (FEAT-288 P4: before the
-  // tunnel), the front left goes flat — once. Then V shows it.
-  if (stop === 'home') {
-    _eveFlatR ??= flatRadius(_homeGuide()?.poly, q)
-    if (!_eveFlat && _eveFlatR != null && Math.hypot(q.x - v.x, q.z - v.z) < _eveFlatR) {
+  // tunnel), the most worn tire goes flat — once. Then V shows it. DEC-835: under half its life, as the condition screen says
+  // of a tire that pops (the jalopy rolls 40 to 60 %, so one truck in sixteen has none that worn: that one is worn down to it).
+  const line = stop === 'home' && !_eveFlat && !_campUi && !_atPoi() && _tutLine(_homeGuide())
+  if (line?.poly?.length) {
+    const leftM = routeLeftM(line, v.x, v.z), u = vehicleState.velocity
+    _eveFromM = Math.max(_eveFromM ?? 0, leftM)
+    if (flatDue({ fromM: _eveFromM, leftM, speed: vehicleState.parked ? 0 : Math.hypot(u.x, u.z), onRoad: _truckOnRibbon(), atCamp: campSystem.zoneAt(v.x, v.z) === _campDoor()?.zone })) {
       _eveFlat = true
-      if (!damageModel.flat[0]) { damageModel.flat[0] = true; damageModel.popped.push(0) }   // the bang (drained by the game layer)
+      if (!damageModel.flat.some(Boolean)) {
+        const cond = _CORNER.map(k => damageModel.get(`tire${k}`)), c = cond.indexOf(Math.min(...cond))
+        damageModel.set(`tire${_CORNER[c]}`, Math.min(cond[c], 0.45))
+        damageModel.flat[c] = true; damageModel.popped.push(c)   // the bang (drained by the game layer)
+      }
       _flatSpare()   // …and the spare is flat too
     }
   }
   if (_flatOwed()) _tut('tut-flat')   // outside the bang: a resume with the lesson cut short hears it again
-  if (damageScreen.isOpen && damageModel.flat.some(Boolean)) _tut('tut-damage')
+  if (damageScreen.isOpen && damageModel.flat.some(Boolean)) _tut('tut-damage', _fillTire(TUT['tut-damage']))
   // Stage 5: towed and the tire bought, it's night — the headlights.
   // FEAT-288 P4 (DEC-422): as the tire's check-out lands, not on the shift. The cart fits the tire at once and a highlighted
   // shelf row is fitted for a look, so the flat alone cannot tell; mom's tire (or patch) is spent only at the check-out.
@@ -5802,10 +6033,10 @@ function _stampRun (dt) {
   if (left > 0) daySystem.update(Math.min(left, TUT_PARAMS.skipHPerS * dt) * secPerGameH())
 }
 
-/** The evening is over (a sleep, or 07:00 awake): the morning leg, back to the joint for the paycheck (DEC-153). */
+/** The evening is over (a sleep, or 07:00 awake): the morning, breakfast and the paycheck at mom's (DEC-835). */
 function _endEvening () {
   if (!_firingDay() || !dialogueSystem.has(DLG.played)) return
-  dialogueSystem.restoreSeen([DLG.morning])   // the key IS the leg (resume-safe); mom's card says so on the poll
+  dialogueSystem.restoreSeen([DLG.morning])   // the key IS the leg (resume-safe); mom's cards say so on the poll
   _eveningGuide = undefined
   _renderMissionUI()   // the HUD line goes
 }
@@ -5881,9 +6112,9 @@ function _markPlayed () {
   saveSettings(_settings)
 }
 
-/** The hold (or the card's skip) landed: where a skipped tutorial ends — outside the burger joint at free will's 07:00 on
- *  day 0, or the clock it was skipped at if later (DEC-152, DEC-159), with the manager's last check (DEC-150), then Larry's
- *  call and the run intro — all on the HUD poll (_checkOpeningEnd, DEC-155), after the run's own world is loaded back
+/** The hold (or the card's skip) landed: where the played tutorial ends (DEC-299, DEC-874) — parked at mom's at free will's 07:00
+ *  on day 1 (DEC-159), her line and the last paycheck from her hand (SKIP_HOME), then Katie's and Larry's
+ *  calls and the run intro — all on the HUD poll (_checkOpeningEnd, DEC-155), after the run's own world is loaded back
  *  when the skip came on the tutorial seed (DEC-158). DLG.skipped is what ends both legs. */
 function _skipOpening () {
   document.getElementById('skip-hint')?.classList.remove('holding')
@@ -5899,7 +6130,7 @@ function _skipOpening () {
   dialogueSystem.restoreSeen([DLG.skipped])   // no first-use cards this run (_tut)
   _eveningGuide = undefined
   _syncTutCard()
-  if (!_returnSeed) _seatAt(_joint() ?? _mom())   // on the tutorial seed, the load back seats it (_returnToRunWorld)
+  if (!_returnSeed) _seatAt(_mom() ?? _joint())   // on the tutorial seed, the load back seats it (_returnToRunWorld)
   _renderDialogue()
   _renderMissionUI()   // the HUD line goes
 }
@@ -5910,8 +6141,8 @@ function _skipOpening () {
 function _resetRunLocals () {
   _closeMenus()   // BUG-183: every registered menu, through its own close
   fuelStop.reset(); _pumpReceiptT = 0; _showResetCountdown(0)
-  _waypoint = null
-  _evePump = null; _eveFlatR = null; _eveFlat = false; _eveTowed = false; _eveSpare = null; _eveOffAt = null
+  _waypoint = null; _campWas = null
+  _evePump = null; _eveFromM = null; _eveFlat = false; _eveTowed = false; _eveSpare = null; _eveOffAt = null
   _momOwes.part = _momOwes.labour = _momOwes.patch = true; _skipArmedUntil = 0; _stampTo = -Infinity
   exitFreecam()
 }
@@ -5990,7 +6221,7 @@ document.getElementById('tc-skip')?.addEventListener('click', () => {
 
 /** DEC-158: the tutorial (played or skipped) is over on the tutorial seed — load the run's own world, the run carried over
  *  as a resume is (_restoreRun) with nothing of the tutorial's world in it: no board, no job, no camps, no drops, and the
- *  truck seated outside that world's joint. */
+ *  truck seated at that world's mom's, played or skipped (DEC-874). */
 function _returnToRunWorld () {
   const seed = _returnSeed
   _returnSeed = null
@@ -6020,10 +6251,12 @@ function _updateFiringCam (dt) {
 // (_inTutorial) — DEC-442 (owner, 2026-11-19): no tip interrupts the actual game, every one is taught in the tutorial —
 // and `always` lifts that for the story's own beats (the paycheck, the boss's check, Larry's call); each key once per run.
 const _tutQueue = []
-function _tut (key, cards = TUT[key], done = null, always = false) {
+/** `here` (BUG-342): a line said in person holds only where it was cued: asked again when it would come up and while it is up;
+ *  false drops it unsaid or cuts it off. It is never carried to another place. A call has none. */
+function _tut (key, cards = TUT[key], done = null, always = false, here = null) {
   if (!always && !_inTutorial()) return
   if (dialogueSystem.has(key) || _tutQueue.some(t => t.key === key)) return
-  _tutQueue.push({ key, cards, done })
+  _tutQueue.push({ key, cards, done, here })
 }
 /** DEC-359: the action a card with `until` waits for. Each is true once the player has done what the card asked (or it
  *  can no longer matter). A card never clears on a click-through, and never freezes the game while it waits. */
@@ -6033,31 +6266,45 @@ const _UNTIL = {
   details: () => _jbDetails || !missionSystem.isOnJob(),   // FEAT-395: the job details reopened (or the job is over)
   damage: () => damageScreen.isOpen,
   spare: () => dialogueSystem.has('tut-spareflat') || _tutQueue.some(t => t.key === 'tut-spareflat'),   // the swap was tried (the spare is flat, DEC-151)
-  recovery: () => _recoveryOpen || dialogueSystem.has('tut-tow') || _tutQueue.some(t => t.key === 'tut-tow'),   // X queues the tow's card behind this one
+  recovery: () => _recoveryOpen,
   lights: () => getHeadlightMode() > 0,
   park: () => vehicleState.parked,
   campmenu: () => _campSeek || _campUi?.mode === 'camp',
   snack: () => !_snackOnBoard(),
   lunch: () => _lunches() < TUT_PARAMS.breakfastLunches,
   slept: () => dialogueSystem.has(DLG.morning),   // DEC-426 (Q1): the night on mom's alarm ends the firing day
-  // FEAT-288 P3b: Katie's map beat (tut-picnic) and shop beat (tut-shop)
+  // FEAT-288 P3b: Larry's map beat (LARRY_PACK) and mom's shop beat (tut-shop)
   map: () => map2d.isOpen(),
-  shoptab: () => map2d.tab === 'shopping',
-  waypoint: () => !!_waypoint && _nearSnack(_waypoint),
-  mapshut: () => !map2d.isOpen(),
+  shelf: () => _cardUp.shelf > 0 && performance.now() - _cardUp.shelf > 1500,   // FEAT-428: a shop's shelf looked at, not swept over
+  mapshut: () => !map2d.isOpen() && (_cardUp.pin || _cardRead()),
   cart: () => serviceCenter.cart.length > 0 || _snackBought(),   // her card unlocks the peanuts' add to cart alone
   bought: () => _snackBought(),
   shopshut: () => !serviceScreen.isOpen,
   // FEAT-305: mom's shop beat (tut-shopfix) — the fix on mom checked out (as tut-lights reads it: the truck's flat is no
   // proof, a queued job or an open shelf row's preview is on the truck before it is paid), or the shop left; then the Shop tab
-  patched: () => !(_momOwes.part && _momOwes.patch) || !serviceScreen.isOpen,
-  svcshop: () => serviceScreen.tab === 'shop' || !serviceScreen.isOpen,
+  patched: () => !(_momOwes.part && _momOwes.patch),
+  svcshop: () => serviceScreen.isOpen ? serviceScreen.tab === 'shop' : _cardRead(),   // left early: she finishes it outside
 }
+/** FEAT-424 (DEC-854): the card up, since when, whether the map's pin was dropped under it, and since when a shop's shelf is up on the map (0: none). */
+let _cardUp = { card: null, t: 0, pin: false, shelf: 0 }
+const _cardRead = () => (performance.now() - _cardUp.t) / 1000 >= liveS(_cardUp.card)
+/** A lesson whose screen was shut under it is never lost: Larry asks for the map back and goes on from the same card; mom's
+ *  patch lesson is put back unheard, and her shop's next opening plays it. */
+function _lessonShut (u) {
+  if ((u === 'shelf' || u === 'mapshut') && !map2d.isOpen()) { dialogueSystem.cutIn(MAP_AGAIN); _renderDialogue() }
+  else if (u === 'patched' && !serviceScreen.isOpen) { dialogueSystem.putBack(); _renderDialogue() }
+}
+let _callWaited = false   // FEAT-400: a call is off the screen under an offer or a result card
 /** On the HUD poll: clear the card on screen if it waits for an action and that action is done. */
 function _untilTick () {
-  const u = dialogueSystem.current()?.until
-  if (u && _UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() }
-  if (dialogueSystem.tickLive(_playedS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
+  const card = dialogueSystem.current(), u = card?.until
+  if (card !== _cardUp.card) _cardUp = { card, t: performance.now(), pin: false, shelf: 0 }
+  if (_waypoint && map2d.isOpen()) _cardUp.pin = true
+  _cardUp.shelf = map2d.shelfUp ? _cardUp.shelf || performance.now() : 0
+  if (u) { if (_UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() } else _lessonShut(u) }
+  paintAdvance()
+  if (dialogueSystem.tickLive(_cardS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
+  if (dialogueSystem.waiting !== _callWaited) { _callWaited = dialogueSystem.waiting; _renderDialogue() }
 }
 /** FEAT-403 (DEC-775): the tutorial's first drive. No card before it: the key's System prompt while the engine is off, the
  *  pedals' while it runs (each re-flashed here, so it stays up while true and fades once not); once the truck is
@@ -6070,28 +6317,70 @@ function _firstDrive (vp) {
   if (vehicleState.ignition?.state !== 'running') showIgnitionHint()
   else _flash(document.getElementById('drive-hint'), 1500)
 }
-/** DEC-821: the live call on a long drive (data/tutorial.js DRIVE_CALLS), once under way. Never behind another card: it waits
- *  for a clear line and callDue then says whether the road left still holds it. The seen key is the once, saved with the run. */
+/** DEC-821: what is said on a long drive (data/tutorial.js DRIVE_CALLS), each once its place along the leg is reached. Never behind
+ *  another card: it waits for a clear line and callDue then says whether the road left still holds it. The seen key is the once,
+ *  saved with the run. */
 function _driveCall (stop, v) {
-  const key = DRIVE_CALLS[stop]
-  if (!key || dialogueSystem.has(key) || dialogueSystem.active || _tutQueue.length || vehicleState.parked) return
-  if (stop === 'larry' && !_tutJobOn()) return   // mom's is about the job's clock
-  const from = stop === 'snack' ? _larry() : _mom(), line = _tutLine(_tutLeg()?.base)
-  if (!from || !line?.poly?.length) return
-  const cards = _fillCamp(TUT[key])
-  if (callDue(Math.hypot(v.x - from.x, v.z - from.z), routeLeftM(line, v.x, v.z), dialogueSystem.runS(cards))) _tut(key, cards)
+  const calls = DRIVE_CALLS[stop]
+  if (!calls || dialogueSystem.active || _tutQueue.length || vehicleState.parked) return
+  if (stop === 'larry' && !_tutJobOn()) return   // mom's are about the job
+  const base = _tutLeg()?.base, line = _tutLine(base)
+  if (!line?.poly?.length) return
+  const leftM = routeLeftM(line, v.x, v.z)
+  for (const [key, atM] of calls) {
+    const cards = _fillCamp(TUT[key])
+    if (!dialogueSystem.has(key) && callDue(base.distance - leftM, leftM, dialogueSystem.runS(cards), atM)) { _tut(key, cards); return }
+  }
 }
+/** FEAT-396 (DEC-826): the free-play beats, once the tutorial and its last call are over (never in the paper scenario). */
+const _beatsOn = () => storySystem.isActive() && !storySystem.isEntering() && !_paperScenario && dialogueSystem.has(DLG.runIntro)
+/** The next main beat, as _driveCall's: under way, no other card, no menu or result card up; never on a paper round. */
+function _beatTick () {
+  if (!_beatsOn() || dialogueSystem.active || _tutQueue.length || vehicleState.parked || _winOpen()
+    || paperRouteSystem.isActive() || !['idle', 'running'].includes(missionSystem.state)) return
+  const p = vehicleState.position, v = vehicleState.velocity, s = economySystem.snapshot(), m = _mom()
+  const c = poiSystem.list().find(q => q.type === 'expeditionCamp'), campM = c ? Math.hypot(c.x - p.x, c.z - p.z) : Infinity
+  const key = beatDue({ missions: s.missions, day: daySystem.day(), hour: daySystem.hour(), deedsMet: s.halfPoints >= 2 * ECONOMY_PARAMS.campDeeds,
+    half: s.halfPoints >= ECONOMY_PARAMS.campDeeds, oneShort: s.halfPoints >= 2 * (ECONOMY_PARAMS.campDeeds - 1),
+    bossTaken: !!(_boss?.taken || _boss?.done), bossLive: _bossLive(), campM, pricesUp: economySystem.tierNow() > dayTier(1),
+    closing: missionSystem.state === 'idle' && !!c && (v.x * (c.x - p.x) + v.z * (c.z - p.z)) / campM > 5 }, k => dialogueSystem.has(k))
+  if (!key) return
+  const by = (q, r) => () => !!q && Math.hypot(q.x - vehicleState.position.x, q.z - vehicleState.position.z) < r, momHere = by(m, EVENING_PARK_M), mom = key === 'beat-morning' && momHere()
+  _tut(key, _fillCamp(BEATS[mom ? 'beat-morning-mom' : key]), null, true, mom ? momHere : key === 'beat-camp' ? by(c, BEAT.campM) : null)   // BUG-342: mom and the foreman, in person
+}
+/** FEAT-400 (finding 8): a passenger talks on the way, in the cab: live cards, no ring, on the beats' own terms. */
+function _rideTick () {
+  const j = missionSystem?.mission
+  if (!_beatsOn() || missionSystem.state !== 'running' || !j?.passenger || !j.person || dialogueSystem.active || _tutQueue.length || vehicleState.parked || _winOpen()) return
+  const leftM = missionSystem.routeRemaining(), card = (text) => [{ speaker: personLabel(j.person), sex: j.person.sex, live: true, text }]
+  const l = rideLine(j.offerId, Math.max(0, j.distance - leftM), leftM, t => dialogueSystem.runS(card(t)), k => dialogueSystem.has(k))
+  if (l) _tut(l.key, card(l.text), null, true, () => missionSystem.mission === j && missionSystem.state === 'running')   // BUG-342: with them in the cab
+}
+/** DEC-715: a shop's beat, in the voice of the person who runs it. */
+function _shopBeat (key) {
+  const who = _beatsOn() && key && (_servicePoi.type === 'expeditionCamp' ? BEATS['beat-camp'][0].speaker : personLabel(offerBoard?.people(_servicePoi.id)[0]))
+  const at = _servicePoi
+  if (who) _tut(key, BEATS[key].map(c => ({ speaker: who, ...c })), null, true, () => serviceScreen.isOpen && _servicePoi === at)   // BUG-342: at this counter, now
+}
+let _cardHere = null   // BUG-342: the `here` of the sequence up, with its key
 function _pumpTut () {
+  if (_cardHere && dialogueSystem.key !== _cardHere.key) _cardHere = null
+  else if (_cardHere && !_cardHere.here()) { _cardHere = null; dialogueSystem.abort(); _renderDialogue() }
+  for (let i = _tutQueue.length; i--;) if (_tutQueue[i].here?.() === false) _tutQueue.splice(i, 1)
   if (!_tutQueue.length || dialogueSystem.active || _heldPause() || _pauseOpen || storySystem.isEntering()) return
-  const { key, cards, done } = _tutQueue.shift()
+  const i = _tutQueue.findIndex(q => !dialogueSystem.waits(q.cards[0]))
+  if (i < 0) return   // FEAT-400: a call does not ring over an offer or a result card
+  const { key, cards, done, here } = _tutQueue.splice(i, 1)[0]
+  _cardHere = here ? { key, here } : null
   _cardHold = true
   dialogueSystem.play(key, cards, done)
+  if (cards[0].pays === 'topup') economySystem.topUp(TUT_TOPUP)   // DEC-802: mom's spending money, as the card that names it comes up
   _renderDialogue()
 }
 
 /** The tutorial is over — its paycheck heard, or skipped — and no card is up: free will (FEAT-184). The clock to free
- *  will's 07:00 on day 0 at the earliest (DEC-159), the last paycheck in the wallet (DEC-150), the run's own world loaded
- *  back from the tutorial seed (DEC-158); then on a skip the manager's check (DEC-152), and Larry's call with RUN_INTRO
+ *  will's 07:00 on day 0 at the earliest (DEC-159), the run's own world loaded back from the
+ *  tutorial seed (DEC-158), on a skip mom's two cards (SKIP_HOME, DEC-874), the last paycheck in the wallet (DEC-150), and Larry's call with RUN_INTRO
  *  (DEC-155). Every step is idempotent or keyed, so a resume between any two of them picks up where it stood. */
 const _lunches = () => inventorySystem.list().filter(r => r.id === 'packedLunch').reduce((k, r) => k + r.n, 0)
 /** BUG-198 / DEC-381 (owner, 2026-11-17: "make sure we get the three free meals when starting a new game"): the run proper
@@ -6106,12 +6395,16 @@ function _checkOpeningEnd () {
   const skipped = dialogueSystem.has(DLG.skipped)
   if (!skipped && !dialogueSystem.has(DLG.paycheck)) return
   if (dialogueSystem.active || _tutQueue.length || missionSystem?.isActive() || dialogueSystem.has(DLG.runIntro)) return
-  if (daySystem.clockH() < FREE_WILL_H) daySystem.start(FREE_WILL.day, FREE_WILL.hour)   // a fresh start, fed and rested, as a skip's run
-  if (economySystem.payPaycheck()) _renderMissionUI()   // the tutorial's drive is over, so the HUD poll stops repainting its line: "collect your last paycheck" goes as the money lands
+  if (daySystem.clockH() <= FREE_WILL_H + 0.1) daySystem.start(FREE_WILL.day, FREE_WILL.hour)   // a fresh start, fed and rested: a skip's and (DEC-874) a played one's
+  if (_eveSpare) _undoSpare()
+  if (skipped && !dialogueSystem.has(DLG.paycheck)) {   // DEC-874: on the run's own world, at mom's; the money lands with her card, as a played run's does
+    if (_returnSeed) _returnToRunWorld(); else _tut(DLG.paycheck, SKIP_HOME, null, true)
+    return
+  }
+  if (economySystem.payPaycheck()) _renderMissionUI()   // the HUD repaints at once: the tutorial is over
   if (_returnSeed) { _returnToRunWorld(); return }
-  if (skipped && !dialogueSystem.has(DLG.bossCheck)) { _tut(DLG.bossCheck, BOSS_CHECK, null, true); return }
   _topUpLunches()
-  _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL, null, true)   // DEC-805: Larry's call, after Katie's on a skip
+  _tut(DLG.runIntro, skipped ? _runIntro() : LARRY_CALL.map(c => ({ ...c, live: true })), null, true)   // DEC-805: Larry's call, after Katie's on a skip; DEC-835: on the move after a played tutorial
   _markPlayed()   // FEAT-184: the tutorial is over
 }
 
@@ -6202,6 +6495,7 @@ gpsSystem = new GpsSystem(scene, {
   getCar: () => vehicleState.position,
   getSpeed: () => Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z),   // BUG-332
   getFwd: () => { _gpsFwd.set(0, 0, -1).applyQuaternion(vehicleState.quaternion); const m = Math.hypot(_gpsFwd.x, _gpsFwd.z) || 1; return { x: _gpsFwd.x / m, z: _gpsFwd.z / m } },   // FEAT-215
+  inArea: () => !!_site?.arrived && _site.mission === missionSystem.mission && missionSystem.isOnJob(),   // FEAT-400: among the targets, any pass is right
   // Read at BAKE time only (once per mission, plus while the bake is still partial): the design
   // profile the carve, the ribbon mesh and the physics all read. Without it the overlay bakes the
   // par oracle's elevation instead, which is a different pipeline stage and disagrees by up to
@@ -6246,27 +6540,12 @@ initLabUi({ getLabSystem: () => labSystem })   // QUAL-38 step 7: right after la
  * method reads the live board, clock and terms at call time.
  */
 const _boardView = {
-  /** FEAT-211: the place's name as the map's Missions list shows it. */
+  /** The place's name, the title of its card on the map. */
   name (poiId) { return _tutWork(poiId) ?? offerBoard.poiName(poiId) ?? offerBoard.placeLabel(poiId) },
-  /** FEAT-211: the run HUD's clock (_updateRunHud's notation), for the list's head — the window covers the HUD. */
+  /** FEAT-211: the run HUD's clock (_updateRunHud's notation), for the map's legend — the window covers the HUD. */
   clock () { return formatDue(Math.floor(daySystem.clockH() * 60) / 60) },
-  /** FEAT-211: POI `q`'s Shopping row (map2d's getBoard doc), or null when it sells nothing. A pump shows its price;
-   *  a shop its new-stock clock and, `open`, its shelf as the shop screen prices it before any fitting (the
-   *  basic price: the day tier on the shelf price). A gas station is both. */
-  shop (q, open) {
-    const sells = SHOP_TYPES.has(q.type), pump = !!q.pumpZones?.length
-    if (!sells && !pump) return null
-    const now = daySystem.clockH(), next = sells ? _shelfNext(q.id, now, q.type) : null, tier = economySystem.tierNow()
-    return {
-      price: pump ? `$${pricePerVolume(_pumpPrice(q))}` : null,
-      next: next ? `new stock in ${next}` : null,
-      opens: sells,
-      items: sells && open ? shelf(q.id, now, q.type).filter(Boolean).map(e => ({
-        name: shelfName(e), price: `$${formatMoney(Math.round(shelfPrice(e) * tier * 100) / 100)}`,
-        cond: e.cond, color: e.cond != null ? bandColor(e.cond) : null, desc: PARTS[e.id]?.desc ?? ITEMS[e.id]?.desc ?? '',
-        left: e.expiresAt === Infinity ? 'always in stock' : `gone in ${formatGameDuration(e.expiresAt - now)}` })) : null,
-    }
-  },
+  /** Does POI `q` sell anything: a shop's shelf, or a pump's gas? */
+  sells (q) { return SHOP_TYPES.has(q.type) || !!q.pumpZones?.length },
   status (poiId) {
     const now = daySystem.clockH()
     // FEAT-101: a budget giver with nothing on offer right now is still a giver — a gray diamond.
@@ -6289,24 +6568,24 @@ const _boardView = {
     const next = offerBoard.nextTurnoverH(poiId, now)
     const nextText = next != null ? formatGameDuration(next - now) : null
     const n = offers.length
-    const shelf = _shelfView(poiId, now)
-    const shelfNext = shelf ? _shelfNext(poiId, now) : null   // R-24
-    if (!n) return { count: 0, idx: 0, card: null, poly: null, nextText, shelf, shelfNext }
+    const q = poiSystem.list().find(p => p.id === poiId), sells = SHOP_TYPES.has(q?.type)
+    const more = { source: offerBoard.isGiver(poiId), nextText, sells, shelf: _shelfView(q, now), shelfNext: sells ? _shelfNext(poiId, now, q.type) : null }   // R-24
+    if (!n) return { count: 0, idx: 0, card: null, poly: null, ...more }
     const i = ((idx % n) + n) % n
     const o = offers[i]
     const papers = offerBoard.spec(o)?.family === 'papers'
     const route = papers ? _larryRoute(o) : _planOffer(o)
     const card = offerBoard.card(o, {
       nowH: now, payTier: economySystem.terms().payTier,
-      route: route ? { par: route.par, distance: route.distance, endPoiId: route.endPoiId ?? null, placeName: route.placeName, stopIds: route.stopIds } : null,
+      route,   // whole, as the giver's own card gets it: a fragile job's softened time is on it (DEC-883)
       customers: papers ? paperRouteSystem.sizes() : null,   // FEAT-141: the sizes on offer
-      verdict: _offerVerdict(o),
+      verdict: _offerVerdict(o), wanted: _wanted,
     })
     const poly = route?.poly ?? null
     return { count: n, idx: i, card, poly,
              // FEAT-102: a fetch's preview points at its PICKUP — its own end is back where you stand.
              start: route?.start ?? poly?.[0] ?? null, end: (route?.fetch ? route.legs[0].end : route?.end) ?? poly?.[poly.length - 1] ?? null,
-             nextText, shelf, shelfNext }
+             ...more }
   },
 }
 /** R-24: when the shop's next item lands, as a duration — or null when nothing is due for two days. */
@@ -6315,13 +6594,16 @@ function _shelfNext (poiId, now, type) {
   return h != null ? formatGameDuration(h - now) : null
 }
 
-/** FEAT-137: an auto shop's shelf as its map card lists it — you rang them, the way you know about
- *  the jobs. One line per slot: the item and how long it stays, or null for an empty random slot (FEAT-378: an
- *  upgrade not here now is no line). */
-function _shelfView (poiId, now) {
-  if (poiSystem.list().find(q => q.id === poiId)?.type !== 'autoShop') return null
-  return shelf(poiId, now).filter((e, i) => e || i < slotsOf('autoShop')).map(e => e && {
-    name: shelfName(e), used: e.cond !== null && e.cond < 1, left: e.expiresAt === Infinity ? 'always' : formatGameDuration(e.expiresAt - now) })
+/** FEAT-137: what POI `q` sells as its map card lists it — you rang them, the way you know about the jobs — or null. A pump's gas
+ *  first (a gas station is both), then the shelf as the shop screen prices it before any fitting (the day tier on the shelf price),
+ *  one line per thing on it: an empty slot is no line (DEC-165). */
+function _shelfView (q, now) {
+  if (!q || !_boardView.sells(q)) return null
+  const tier = economySystem.tierNow(), gas = q.pumpZones?.length ? [{ name: 'Gas', price: `$${pricePerVolume(_pumpPrice(q))}`, left: '' }] : []
+  if (!SHOP_TYPES.has(q.type)) return gas
+  return gas.concat(shelf(q.id, now, q.type).filter(Boolean).map(e => ({
+    name: shelfName(e), price: `$${formatMoney(Math.round(shelfPrice(e) * tier * 100) / 100)}`, cond: e.cond, color: e.cond != null ? bandColor(e.cond) : null,
+    left: e.expiresAt === Infinity ? 'always' : `${formatGameDuration(e.expiresAt - now)} left` })))
 }
 
 // FEAT-112: the truck as configured NOW — the fitted parts' load ratings folded over the stock ones.
@@ -6379,11 +6661,11 @@ function _syncHaulPick (pick) {
   const t = document.getElementById('mp-pick-text'), note = document.getElementById('mp-pick-note')
   // R-14: the slider states the PROFIT — what the drive banks after the stock is paid for — rather than
   // leaving "base $5.83 · costs $2.99" for the player to subtract ("profit", owner 2026-10-24; "nets"
-  // was ambiguous). The range, by speed.
+  // was ambiguous). The range alone (DEC-872).
   const net = (v) => `$${formatMoney(Math.max(0, v - pick.cost))}`
   if (t) t.innerHTML = pick.max < 1 ? '<span class="mp-bad">can&rsquo;t afford the stock</span>'
     : `<b>${pick.n}</b> bundles &middot; cost $${formatMoney(pick.cost)} &middot; profit <span class="mp-pay">${net(pick.base)}</span>`
-      + ` &ndash; <span class="mp-pay">${net(pick.maxPay)}</span> by speed`
+      + ` &ndash; <span class="mp-pay">${net(pick.maxPay)}</span>`
   // R-25 (bug, owner 2026-10-24): the warnings used to be appended to the same line, so dragging under
   // the item's count grew the text, widened the panel, moved the slider under the pointer, changed the
   // value, dropped the warning — a stutter loop. They live on their OWN fixed-height line now (CSS
@@ -6397,12 +6679,6 @@ function _syncHaulPick (pick) {
   ].filter(Boolean).join(' &middot; ')
 }
 /** FEAT-114: a bonus gate as the result card states it — the count on haul, never a letter. */
-/** R-09: what a FULL deed needed on this job, as the result card names a miss or a half. */
-function _missionDeedNeed (j) {
-  if (j.bundles) return `${rankTable('haul', j.terms?.region ?? 1, 'firewood').B}+ bundles`
-  if (_missionKind(j) === 'freight') return `a ${formatMass(rankTable('freight', j.terms?.region ?? 1).B)}+ load`
-  return 'B or better'
-}
 /** The job's kind for gateLine: 'haul' | 'freight', or null for a job ranked on time. */
 function _missionKind (j) {
   return j.bundles ? 'haul' : j.cargoKg && !j.fragile ? 'freight' : null   // FEAT-267: demolition is courier's (DEC-399); DEC-822: so is fragile
@@ -6501,8 +6777,8 @@ function _planOne (o, exclude) {
     // The contract's board-side terms ride on the mission: which offer it is (complete/cancel),
     // the bonus it carries, and its cash multiplier (a bonus offer pays BONUS_PAY_MULT of the line).
     m.offerId = o.id
+    const barePar = m.par
     m.line = s.line ?? null   // FEAT-103: a requisition line — settles as a line, never pays
-    m.bonus = s.bonus
     // FEAT-114: a haul's spec pays PER PIECE; the plan assumes the whole stock until the picker
     // sets the real count at accept (bundles + payMult are rewritten there).
     m.payMult = s.stock ? s.payMult * s.stock : s.payMult
@@ -6513,11 +6789,13 @@ function _planOne (o, exclude) {
     m.load = s.load
     m.cargoKg = s.load ? s.massKg : null
     m.fragile = s.fragile   // FEAT-97: tolerance + sound, or null
+    m.phrase = s.phrase     // FEAT-400: its name, for knockLine
     m.loose = s.loose ? { kind: s.loose, massKg: s.massKg } : null   // the bed's one loose body
     m.atPickup = s.atPickup   // a fetch's wait at the pickup (the tire change), or null
     // FEAT-65: a demolition job's site — its targets on the shoulder of the route's last km. Placed here,
     // with the plan, so the card can count them; seeded, so a resumed job re-places the same ones.
     m.targets = s.targets ? siteTargets(m, s.targets, `demo:${worldSeed}:${o.id}`, _demoWorld) : null
+    m.rankPar = m.targets?.length ? sitePar(m) : null   // DEC-827: the rank is timed over the targets alone
     m.noRing = !!m.targets   // FEAT-187: a demolition job has no destination circle — its clusters wear halos
     if (s.load) {
       m.par *= 1 + FREIGHT_PAR_SLACK_PER_KG * s.massKg
@@ -6531,11 +6809,18 @@ function _planOne (o, exclude) {
     if (s.tipMult !== 1) m.tipMult = (m.tipMult ?? 1) * s.tipMult
     m.thresholdScale = s.thresholdScale
     m.deeds = s.deeds
+    m.thingId = s.thingId
+    m.family = s.family; m.person = s.person; m.passenger = !!s.passenger; m.massKg = s.massKg   // FEAT-400: who speaks at the hand-over, and what the bed shows
     m.tutPay = s.pay ?? null   // FEAT-395: the tutorial's job pays its table by letter and cannot be failed
     m.noFail = !!s.pay
     // The pickup wait (the tire change) runs on the job's clock, so par carries it (owner,
     // 2026-10-22) — and pay rides par like any other par time.
-    if (s.atPickup) m.par += s.atPickup.min / 60 * secPerGameH()
+    const waitS = s.atPickup ? s.atPickup.min / 60 * secPerGameH() : 0
+    // DEC-883 [DEFAULT]: only a fragile job's TIME softens on old asphalt (`softPar`: its rank clock and deadline, stretched for the load
+    // as par is). `par` stays the plain one and prices the pay, the tip and the item.
+    m.softPar = s.fragile ? m.par * fragilePar(m.segments, worldSeed, s.fragile.shockFloorG) / barePar + waitS : null
+    m.par += waitS
+    m.bonus = s.bonus && { ...s.bonus, cost: itemPrice(s, m.par, economySystem.terms().payTier, economySystem.terms().region) }   // on the finished par: the card's own figure
   }
   return m
 }
@@ -6550,7 +6835,7 @@ function _poiInReach () {
   // BUG-291 (DEC-051): a job in hand answers only the expedition camp (its card is a bed, a shelf and a fire, not just a giver);
   // a card still up (generating / offer / done) answers nothing.
   if (missionSystem && missionSystem.state !== 'idle' && !_jobHeld()) return null
-  if (_tutDrive()) return null   // FEAT-170: the tutorial is for getting home, then for the paycheck — no job before free will
+  if (_tutDrive()) return null   // FEAT-170: no job before free will
   // FEAT-61: a route is a job in flight, same as any other — you cannot take work while doing work,
   // and Larry's own marker must not re-offer the route you are three houses into.
   if (paperRouteSystem.isActive() && !_jobHeld()) return null
@@ -6569,8 +6854,8 @@ const _jobHeld = () => ['countdown', 'loading', 'staging', 'running'].includes(m
 
 /** A giver's card opens on its live offers. */
 function _openOffers (poi, offers) {
-  hintFire('offers')   // FEAT-395
   missionSystem.enterFromPoi(poi, offers, _planOffer)
+  if (missionSystem.offers.length > 1) hintFire('offers')   // FEAT-395; nothing to flip between with one
 }
 
 /**
@@ -6607,7 +6892,7 @@ function _updateLinePrompt (poiEl, pulled) {
 /** FEAT-326 (DEC-120, DEC-507): the camp's line with a boss road, or null. PLACEHOLDER words (the owner's). */
 function _campLine () {
   const boss = _campOffer()
-  return boss === 'deeds' ? 'come back when you have made a name for yourself' : boss === 'offer' ? 'the crew needs a driver past the slides'
+  return boss === 'deeds' ? CAMP_GATE.replace('{deeds}', ECONOMY_PARAMS.campDeeds) : boss === 'offer' ? 'the crew needs a driver past the slides'
     : boss ? 'the road past the camp is open' : null
 }
 function _campGateText () {
@@ -6632,7 +6917,7 @@ let _prevParkedForPoi = true
 // lift with the prompt up and no screen. So the tow's answer is owed until the pump or the shop takes it, or the
 // brake comes off. It answers only those two: an ordinary pull anywhere else is untouched.
 let _towOwed = false
-let _shopAfterHand = false   // BUG-313 (DEC-051): a job stop's hand-over just took the brake pull; the place's own pump/shop opens right after it
+let _shopAfterHand = false   // BUG-313 (DEC-051): a job stop's hand-over just took the brake pull; the place's own pump/shop opens HAND_BEAT_S after it
 let _shopAfterCard = false   // BUG-195: parked through a result card, the shop owed once it is put away
 
 // FEAT-102: the fetch prompts. "park to acquire mission item" in reach of the pickup; after the
@@ -6642,6 +6927,7 @@ let _shopAfterCard = false   // BUG-195: parked through a result card, the shop 
 // then "next stop: …!".
 let _fetchHomeMsg = null, _fetchHomeUntil = 0
 const FETCH_HOME_MSG_S = 4
+const HAND_BEAT_S = 3   // of those, the seconds before the stop's pump / shop opens over it: time to read it, or to drive on and never open it [DEFAULT]
 function _updateFetchPrompt (poiEl, pulled) {
   const now = performance.now()
   const pickIds = missionSystem?.pickupPoiIds() ?? []
@@ -6655,7 +6941,8 @@ function _updateFetchPrompt (poiEl, pulled) {
     if (near && pulled && missionSystem.acquire(pq.id)) {
       _shopAfterHand = true
       if (at?.min) daySystem.advanceMinutes(at.min)   // the tire change — on the job's timer too; _planOffer put it in par
-      _fetchHomeMsg = `${at ? `${at.done} — ` : ''}${j.fetch ? 'get back to' : 'next stop:'} ${_legLabel(j, missionSystem.curLeg())}!`
+      const d = j.fetch ? null : _doorOf(j, pq.id, doorMood(j.family, gradeRun(missionSystem.rankElapsed(), clockPar(j), j.terms?.thresholds)))   // FEAT-400
+      _fetchHomeMsg = `${d ? `${d.who ? `${_esc(d.who)}: ` : ''}<i>&ldquo;${_esc(d.text)}&rdquo;</i><br>` : ''}${at ? `${at.done} — ` : j.fetch ? '' : 'handed over — '}${j.fetch ? 'get back to' : 'next stop:'} ${_esc(_legLabel(j, missionSystem.curLeg()))}!`
       _fetchHomeUntil = now + FETCH_HOME_MSG_S * 1000
     } else if (near) {
       if (poiEl) { poiEl.style.display = 'block'; _poiHtml(poiEl, parkPrompt(at?.park ?? (j.fetch ? 'park to acquire mission item' : 'park to hand it over'))) }
@@ -6663,13 +6950,28 @@ function _updateFetchPrompt (poiEl, pulled) {
     }
   }
   if (_fetchHomeMsg && now < _fetchHomeUntil && missionSystem?.state === 'running') {
-    if (poiEl) { poiEl.style.display = 'block'; _hudText(poiEl, _fetchHomeMsg) }
+    if (poiEl) { poiEl.style.display = 'block'; _hudHtml(poiEl, _fetchHomeMsg) }
     return 'msg'
   }
   _fetchHomeMsg = null
   // Away from the pickup the fetch has nothing to say, and the brake falls through to the pump,
   // the camp and mom's door: a job is player state, not world state (owner, 2026-10-19).
   return false
+}
+
+/** FEAT-400 (finding 8): what the person at the end of a job, or at a multi-drop's stop, says: { who, sex, text } or null (the
+ *  tutorial's job: Larry has his own cards). A fetch and a ride end with the giver; a demolition site has nobody by name. */
+/** The lines said at the doors this run, oldest first: kept in the dialogue system's heard set, so a new run starts clean and the save carries them. */
+const _doorSaid = () => dialogueSystem.seen().filter(k => k.startsWith('door:')).map(k => k.slice(5))
+function _doorOf (j, poiId, mood) {
+  if (j.tutPay) return null
+  const type = poiSystem.list().find(q => q.id === poiId)?.type ?? null
+  const d = doorLine({ id: j.offerId, leg: missionSystem.leg, type: j.passenger || j.fetch ? null : type, family: j.family, thingId: j.thingId, passenger: j.passenger && !j.line, fetch: !!j.fetch, mood }, _doorSaid())
+  if (!d) return null
+  dialogueSystem.hear('door:' + d.text)
+  if (d.who) return d
+  const p = j.targets ? null : j.fetch || j.passenger ? j.person : offerBoard?.people(poiId)[0]
+  return { ...d, who: p ? personLabel(p) : null, sex: p?.sex ?? null }
 }
 
 /** FEAT-89: where leg `i` of a job ends, as the prompt and the HUD say it — a fetch's home, or a stop. */
@@ -6711,6 +7013,7 @@ const _campGroup = new THREE.Group()
 _campGroup.name = 'camp'
 scene.add(_campGroup)
 const campfire = new CampfireFx(_campGroup)
+const LIGHTS = [...lamps, campfire.light, _poiLight], LIGHT_STATES = lightStates(LIGHTS)   // BUG-344: every light of the world that comes and goes
 const campGear = new CampGear(_campGroup)
 window.__campGear = campGear   // dev handle — test/cdp-smoke.mjs dresses a pad and repacks it
 window.__campSys = () => campSystem   // dev handle — test/cdp-smoke.mjs grades the tutorial's camping area for a site
@@ -6749,8 +7052,10 @@ function _enterCampScene (site) {
   const groundAt = (x, z) => { const gy = terrainSystem?.analyticHeight(x, z); return Number.isFinite(gy) ? gy : pad.y }
   const fire = slotXZ(pad, 'fire')
   campfire.show(fire.x, groundAt(fire.x, fire.z), fire.z)
-  campGear.show(pad, inventorySystem.packed(), groundAt)
-  setCameraFocus({ x: pad.x, y: groundAt(pad.x, pad.z) + 1, z: pad.z })
+  const guest = _firingDay() ? figureFor('Katie', null, 'sit') : null
+  campGear.show(pad, inventorySystem.packed(), groundAt, guest)   // DEC-836: the picnic is the firing day's one camp (DEC-308); she sits there till it is broken
+  if (guest) { const g = guestView(pad, groundAt); setCameraFocus(g.p, { theta: g.theta, phi: 0.45 }) }   // FEAT-400: Katie above her own cards
+  else setCameraFocus({ x: pad.x, y: groundAt(pad.x, pad.z) + 1, z: pad.z })
   document.body.classList.add('camp-on')   // FEAT-155: the key is off (FEAT-128), so the gauges go too
 }
 
@@ -6812,7 +7117,7 @@ function _campPromptState () {
   if (!_campSeek) return { collapsed: true }
   // FEAT-308 (DEC-451): at speed the card still says whether this is camping ground (the disc scan is
   // cheap); only the grading ray waits for the slow-down.
-  const zone = !!campSystem.zoneAt(vehicleState.position.x, vehicleState.position.z)
+  const zone = campSystem.campable(vehicleState.position.x, vehicleState.position.z)
   if (Math.hypot(vehicleState.velocity.x, vehicleState.velocity.z) * 3.6 > CAMP_PROMPT_KPH) return { fast: true, fastZone: zone }
   if (!zone) return { truck: true }
   const g = campSystem.evaluate(vehicleState.position.x, vehicleState.position.z)
@@ -6835,7 +7140,7 @@ let _pumpReceiptT = 0     // s left on the settled receipt's hold
 let _pumpBounceT = 0      // s left on the counters' settle-bounce
 
 /** FEAT-168: fuel rides the day tier like parts and the tow, to the cent. FEAT-209: each station sits within ±5 % of
- *  that day price. $/gal at pump POI `q` now: what its pump locks on open, and what the map's Shopping list shows. */
+ *  that day price. $/gal at pump POI `q` now: what its pump locks on open, and what its card on the map shows. */
 function _pumpPrice (q) {
   return Math.round(RANGER_PARAMS.fuelPricePerGal * economySystem.tierNow() * stationPriceFactor(worldSeed, q.id, econDay()) * 100) / 100
 }
@@ -6856,7 +7161,7 @@ function _pumpInReach () {
   return null
 }
 
-/** The tutorial's pump: the snack's station while its fill-up is due (DEC-306). */
+/** The tutorial's pump: the station by work while its fill-up is due (DEC-776). */
 const _tutPump = () => _firingDay() && !!_evePump && !_evePump.done && fuelStop.poiId === _evePump.q.id
 /** What the open pump may sell up to. DEC-719 (owner 2026-12-14: "you only buy $3 of fuel so every player can afford the
  *  same amt of gas"): at the tutorial's pump exactly mom's gas money (TUT_PARAMS.gasCash), whatever her job paid. */
@@ -6930,7 +7235,7 @@ pad.atRest = () => !!vehicleState.parked || Math.hypot(vehicleState.velocity.x, 
 /** One physics step of an open pump. Handbrake down (or leaving story mode) settles the sale. */
 function _stepFuelStop (dt) {
   if (!fuelStop.isOpen) return
-  if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; if (!dialogueSystem.active) _tut('tut-fillup') }   // FEAT-400: never queued behind her gas call, to land after the $3 is spent (the pump's own line says it meanwhile)
+  if (!vehicleState.parked && storySystem.isActive() && _momMakesYouFill()) { vehicleState.parked = true; if (!dialogueSystem.active) _tut('tut-fillup') }   // FEAT-400: never queued behind her call, to land after the $3 is spent (the pump's own line says it meanwhile)
   if (!vehicleState.parked || !storySystem.isActive()) { _settlePump(); return }
   fuelStop.step(dt, _fHeld, vehicleState.fuel, RANGER_PARAMS, _pumpWallet())   // DEC-719: the tutorial's pump stops at mom's $3
   switch (fuelStop.event) {
@@ -7193,18 +7498,20 @@ function _partActions (row) {
     return [{ label: 'Heave it left', run: heave(-1) }, { label: 'Heave it right', run: heave(1) }]
   }
   if (PARTS[row.id]?.roadside) {
-    return [{ label: `Replace it — ${formatGameDuration(SLOTS[PARTS[row.id].slot].hours)}`,
+    return [{ label: `Replace it — ${formatGameDuration(PARTS[row.id].roadside)}`,
       run: () => { const h = fitRoadside(partsSystem, inventorySystem, row.index); if (h >= 0) _afterRoadsideWork(h) } }]
   }
   if (!row.flat || PARTS[row.id]?.slot !== 'tire' || !inventorySystem.list().some(r => r.id === 'tirePlugKit')) return []
   return [{ label: 'Plug this tire', icon: 'tirePlugKit', run: () => _pickPlug({ index: row.index }) }]
 }
 
+// The price holds on to the words before it (no-break spaces): a second line starting "— $11.56" read as a negative.
+const _RC_PRICE = (o) => `\u00a0—\u00a0$${formatMoney(o.tow.price)}`, _RC_DIST = (o) => formatDistance(o.tow.km * 1000).replace(' ', '\u00a0')
 const _RC_LABEL = {
-  fuelDelivery: (o) => `fuel delivery, a full tank — $${formatMoney(o.tow.price)}`,
-  towFuel: (o) => `tow to gas station · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
-  towShop: (o) => `tow to service center · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
-  tireService: (o) => `call a tire service — $${formatMoney(o.tow.price)}`,
+  fuelDelivery: (o) => `fuel delivery, a full tank${_RC_PRICE(o)}`,
+  towFuel: (o) => `tow to gas station · ${_RC_DIST(o)}${_RC_PRICE(o)}`,
+  towShop: (o) => `tow to service center · ${_RC_DIST(o)}${_RC_PRICE(o)}`,
+  tireService: (o) => `call a tire service${_RC_PRICE(o)}`,
 }
 // FEAT-307 (DEC-450): a tow is asked for twice. The card's tow buttons only name the tow (`_rcAsk`); the card then shows its
 // price and time with "tow" and "back", and only "tow" calls it. Closing the card forgets the ask.
@@ -7302,7 +7609,7 @@ function _updateRecovery () {
   const row = document.getElementById('recovery-row')
   if (!row) return
   const show = storySystem.isActive() && !storySystem.isEntering() && !_runEnded && !fuelStop.isOpen && !serviceScreen.isOpen
-    && (!_atPoi() || recoveryCard(_recoveryState()).call)   // a POI's ground does the work, unless the truck is stuck on it
+    && (!_atPoi() || (_flatOwed() && !_eveTowed) || recoveryCard(_recoveryState()).call)   // a POI's ground does the work, unless the truck is stuck on it (FEAT-424: or the lesson's tow is still to call)
   row.style.display = show ? 'flex' : 'none'
   const live = show && !!vehicleState.parked && !damageScreen.blocked
   const icon = document.getElementById('recovery-icon')
@@ -7337,12 +7644,6 @@ function _updateRecovery () {
 function _toggleRecovery () {
   if (document.getElementById('recovery-row')?.style.display !== 'flex') return
   if (!vehicleState.parked || damageScreen.blocked) { hintPark(); return }
-  // FEAT-184 stage 4 / BUG-181: the tow's card is read BEFORE its menu opens, and the menu opens when it ends. Queued from
-  // the first X it sits behind any card still up (the spare's), so opening the menu at once let the tow be taken first.
-  if (!_recoveryOpen && _firingDay() && !dialogueSystem.has('tut-tow')) {
-    _tut('tut-tow', TUT['tut-tow'], () => { if (!_recoveryOpen) _toggleRecovery() })
-    if (_tutQueue.some(t => t.key === 'tut-tow')) return
-  }
   _recoveryOpen = !_recoveryOpen
   _updateRecovery()
 }
@@ -7418,7 +7719,8 @@ function _updateParkTriggers (zParked = false) {
   const fetchSays = _updateFetchPrompt(poiEl, pulled)
   const placeAnswers = fuelStop.isOpen || serviceScreen.isOpen || !!_pumpInReach() || !!_serviceInReach()
   _shopAfterHand &&= placeAnswers   // no pump or shop at this stop
-  if (fetchSays === 'pickup' || (fetchSays === 'msg' && !placeAnswers)) {
+  const handBeat = _shopAfterHand && performance.now() < _fetchHomeUntil - (FETCH_HOME_MSG_S - HAND_BEAT_S) * 1000   // the clock is running: the message first
+  if (fetchSays === 'pickup' || (fetchSays === 'msg' && (!placeAnswers || handBeat))) {
     damageScreen.blocked ||= poiEl?.style.display === 'block'   // at the pickup: the brake is the fetch's
     if (campRow) campRow.style.display = 'none'
     return
@@ -7432,13 +7734,12 @@ function _updateParkTriggers (zParked = false) {
   // FEAT-50: a pump zone. The brake there opens the pump and nothing else — an open pump owns the
   // brake until it is released (which pays), so no other parking action can answer it.
   // A truck stuck there on more than its tank skips the pump: the brake is what the tow's card waits for.
-  const island = fuelStop.isOpen ? null : _pumpInReach(), pump = island && !recoveryCard(_recoveryState()).call ? island : null
+  const island = fuelStop.isOpen ? null : _pumpInReach(), pump = island && !_flatOwed() && !recoveryCard(_recoveryState()).call ? island : null
   if (fuelStop.isOpen || pump) {
     damageScreen.blocked = true
     if (pump && (pulled || _towOwed || _shopAfterCard || _shopAfterHand)) {
       _towOwed = _shopAfterCard = _shopAfterHand = false
       fuelStop.open(pump.id, _pumpPrice(pump), inventorySystem.cans())   // the cans fill on the same counter
-      if (!dialogueSystem.active) _tut('tut-fuel')   // FEAT-147; FEAT-400: with her gas call still up it would wait and say "fill up here" after the $3 is spent
     }
     if (poiEl) {
       poiEl.style.display = fuelStop.isOpen ? 'none' : 'block'
@@ -7458,14 +7759,15 @@ function _updateParkTriggers (zParked = false) {
     // the shop left the truck parked in reach with the inventory and the B menu still locked ("park").
     damageScreen.blocked = serviceScreen.isOpen && serviceScreen.store
     if (shop && (pulled || _towOwed || _shopAfterCard || _shopAfterHand)) {
+      const towed = _towOwed
       _towOwed = _shopAfterCard = _shopAfterHand = false
       const store = _openShop(shop)
-      if (!store) _tut('tut-service')   // FEAT-147
-      if (!store && _firingDay() && damageModel.flat.some(Boolean)) _tut('tut-shopfix')   // FEAT-184 stage 4: towed here
+      if (towed && !store) _shopBeat('beat-tow')   // FEAT-396 (DEC-715)
+      if (!store && _firingDay() && damageModel.flat.some(Boolean)) _tut('tut-shopfix', _fillTire(TUT['tut-shopfix']))   // FEAT-184 stage 4: towed here
     }
     if (poiEl) {
       poiEl.style.display = serviceScreen.isOpen ? 'none' : 'block'
-      if (!serviceScreen.isOpen) _poiHtml(poiEl, parkPrompt(shop.type === 'autoShop' ? 'park for service' : 'park to shop'))   // FEAT-104 [DEFAULT words]
+      if (!serviceScreen.isOpen) _poiHtml(poiEl, parkPrompt(shop.type === 'autoShop' ? 'park for service' : 'park to shop'), _tutDrive() && !_flatOwed() && _dayStop() !== 'snack')   // FEAT-104 [DEFAULT words]
     }
     if (campRow) campRow.style.display = 'none'
     return
@@ -7479,7 +7781,7 @@ function _updateParkTriggers (zParked = false) {
     // nothing and the prompt says when the next offer turns up (the prompt shows it; see below).
     // FEAT-326 slice 6 (DEC-511): with a boss road the camp's brake opens its card — mom's face (her sleep path) with the
     // run to take, the shelf and the cook fire.
-    if (poi.type === 'expeditionCamp' && _campOffer()) { _campUi = { mode: 'moms', site: null, moms: true, exped: true }; _renderCampUI(); if (poiEl) poiEl.style.display = 'none'; return }
+    if (poi.type === 'expeditionCamp' && _campOffer()) { runEconomy.goals.crew = true; _campUi = { mode: 'moms', site: null, moms: true, exped: true }; _renderCampUI(); if (poiEl) poiEl.style.display = 'none'; return }
     const offers = _takeableOffers(poi.id, daySystem.clockH())
     if (!offers.length) return
     if (poi.type === 'larrysHouse') paperRouteSystem.open(poi, offers[0])
@@ -7507,8 +7809,8 @@ function _updateParkTriggers (zParked = false) {
     } else if (moms) {
       _campUi = { mode: 'moms', site: null, moms: true }
       _renderCampUI()
-      if (_firingDay()) { _tut('tut-home'); _tut('tut-hungry'); _tut('tut-moms', TUT['tut-moms'].map(c => ({ ...c, text: c.text.replaceAll('{alarm}', _alarmText()) }))) }   // DEC-325 home safe; DEC-315 hunger and energy; FEAT-170 stage 4
-    } else if (seeking && !camp.fast && !onRoad && !_firingDay()) {   // DEC-308: the truck is no bed on the firing day
+      if (_firingDay()) { _tut('tut-home'); _tut('tut-moms', TUT['tut-moms'].map(c => ({ ...c, text: c.text.replaceAll('{alarm}', _alarmText()) }))) }   // DEC-325 home safe; DEC-315 hunger and energy; FEAT-170 stage 4
+    } else if (seeking && !camp.fast && !onRoad && !_tutDrive()) {   // DEC-308: the truck is no bed on the firing day, nor on the morning after it
       _campUi = { mode: 'truck', site: null, moms: false, truck: true }
       _renderCampUI()
     }
@@ -7571,10 +7873,10 @@ function _updateParkTriggers (zParked = false) {
             :                      'not flat'
   _hudHtml(document.getElementById('camp-prompt-text'),
       camp.fast ? campFastLine(camp.fastZone)
-    : site      ? parkPrompt(parked ? 'park again to make camp' : 'park to make camp')
+    : site      ? _brakeFirst(parkPrompt('park to make camp'))
     : moms      ? why
     : onRoad    ? `${why}<br>park on the shoulder to sleep in the truck`
-    :             `${why}<br>${parkPrompt('park to sleep in the truck')}`)
+    :             _brakeFirst(`${why}<br>${parkPrompt('park to sleep in the truck')}`))
 }
 
 /** An unmade camp card is up — the cab's (its sleep timer too), or a site previewed but not dug. */
@@ -7594,7 +7896,7 @@ function _topWindowClose () {
   const back = _cardBackButton()
   if (back) return () => back.click()
   if (_recoveryOpen) return () => { _recoveryOpen = false; _updateRecovery() }
-  if (map2d.isOpen()) return () => map2d.hide()
+  if (map2d.isOpen()) return () => document.body.classList.contains('card-away') ? document.body.classList.remove('card-away') : map2d.hide()
   if (_jbDetails) return () => _toggleJobDetails(false)
   return null
 }
@@ -7683,9 +7985,10 @@ function _checkMidnight () {
 const EDGE_FADE_S = 0.5        // s to black before the return (the #camp-fade transition is 0.45 s)
 const BARRICADE_ON_M = 120     // m from a row's middle at which its models become bodies
 const BARRICADE_OFF_M = 200    // …and back (hysteresis; a knocked row stands up again out of sight)
+const BARRICADE_SAY_M = 40     // [DEFAULT] m from a row at which it says, once a run, that the road is closed
 const _barricadeGroup = new THREE.Group()
 scene.add(_barricadeGroup)
-let _barricadeRows = []        // [{ x, z, poses: [{ pos, up, q }], meshes, bodies | null }]
+let _barricadeRows = []        // [{ x, z, boss, poses: [{ pos, up, q }], meshes, bodies | null }]
 let _edgeBusy = false          // a return is in flight: the poll must not start a second
 
 /** Stand every row as models where poi.js sited it (dropping any bodies), or clear them all. */
@@ -7710,7 +8013,7 @@ function _placeBarricades () {
       return m
     })
     const mid = poses[(per - 1) >> 1].pos
-    _barricadeRows.push({ x: mid.x, z: mid.z, poses, meshes, bodies: null })
+    _barricadeRows.push({ x: mid.x, z: mid.z, boss: !!_boss?.gate?.includes(bars[i]), poses, meshes, bodies: null })
   }
 }
 
@@ -7721,6 +8024,12 @@ function _updateBarricades () {
   const p = vehicleState.position, still = { x: 0, y: 0, z: 0 }
   for (const row of _barricadeRows) {
     const d = Math.hypot(p.x - row.x, p.z - row.z)
+    // FEAT-400: said once a run for each kind (the region's edge, the boss road); the seen set is what the save carries. The run is won: nothing to say.
+    const said = row.boss ? 'closed-boss' : 'closed-edge'
+    if (d < BARRICADE_SAY_M && _beatsOn() && !_boss?.taken && !_endlessWon && !dialogueSystem.has(said)) {
+      dialogueSystem.restoreSeen([said])
+      _say(closedRoadLine(row.boss, economySystem.snapshot().halfPoints >= 2 * ECONOMY_PARAMS.campDeeds, ECONOMY_PARAMS.campDeeds))
+    }
     // BUG-172: and only once the deck and the ground under every pose are colliders — near the truck
     // is not enough (a resume, a reset or a slow machine reaches a row before its ground streams).
     if (!row.bodies && d < BARRICADE_ON_M && row.poses.every(({ pos }) => terrainPhysics.hasChunkAt(pos.x, pos.z) && roadPhysics.hasTileAt(pos.x, pos.z))) {
@@ -7747,19 +8056,28 @@ function _updateBarricades () {
 // model stands again at its solved pose (o.sat), so no knocked state outlives the area, and none is saved.
 // Demolition targets are not ornaments: their smashed latch is the job's (_site), and they never stand again mid-job.
 const ORNAMENT_ON_M = 60, ORNAMENT_OFF_M = 120
+const SITE_SIGHT_M = 250   // [DEFAULT] m from a demolition target a roadside piece may not stand
 const _ornQ = new THREE.Quaternion(), _ornP = new THREE.Vector3(), _ornUp = new THREE.Vector3()
 
 /** The 10 Hz poll, beside the barricades'. */
 function _updateOrnaments () {
   const p = vehicleState.position, still = { x: 0, y: 0, z: 0 }
   for (const o of _ornaments) {
+    // DEC-430: nothing orange stands within sight of a demolition line. Its job takes the roadside pieces near it away; they
+    // are back once their area has streamed out (below), never popping up in view.
+    if (o.sat.roadside && _site?.targets.some(t => Math.hypot(t.pos.x - o.sat.x, t.pos.z - o.sat.z) < SITE_SIGHT_M)) {
+      if (o.body != null) debrisSystem.remove([o.body])
+      o.body = null; o.mesh.visible = false; o.away = true
+      continue
+    }
     const half = debrisSystem.halfExtents(o.kind)
     if (!half) continue   // its collider is still loading
     if (o.body == null && terrainSystem && !terrainSystem.hasChunkAt(o.sat.x, o.sat.z)) {   // FEAT-317: its area streamed out
-      o.mesh.position.set(o.sat.x, o.sat.y, o.sat.z)
-      o.mesh.rotation.set(0, o.sat.yaw, 0)
+      _standSat(o.mesh, o.sat)
+      o.mesh.visible = true; o.away = false
       continue
     }
+    if (o.away) continue
     const d = Math.hypot(p.x - o.mesh.position.x, p.z - o.mesh.position.z)
     // The body sits at the model's bbox centre: half its height above a base-origin model, at the
     // origin of a centered one (the beach ball, lifted by its radius).
@@ -7805,8 +8123,10 @@ function _dropToGround (entry) {
 }
 
 function _groundHandle (it) {
-  const model = ITEMS[it.entry.id].thumb ?? it.entry.id, kind = `item:${model}`
-  void debrisSystem.load(kind, { model, massKg: ITEMS[it.entry.id].massKg, friction: 0.6, restitution: 0.2 })
+  // An item with no .glb of its own (a potato, bubble wrap) lies there as a lunch bag or a small crate, never the pink cube.
+  const id = it.entry.id, own = ITEMS[id].thumb ?? id
+  const model = PROP_MODELS[own] ? own : ITEMS[id].kind === 'food' ? 'packedLunch' : 'smallCrate', kind = `item:${id}`   // by item: two that share a model keep their own mass
+  void debrisSystem.load(kind, { model, massKg: ITEMS[id].massKg, friction: 0.6, restitution: 0.2 })
   const h = { kind, model, mesh: null, body: null, fresh: false }
   _groundItems.set(it, h)
   return h
@@ -8067,12 +8387,13 @@ function _checkEdge () {
   if (_edgeArmed) _edgeReturn()
 }
 
-/** Fade to black, seat the truck on the return spot (or `to`, { x, z, heading }: FEAT-326's camp) the way a tow does, reset the rows, fade back. */
-function _edgeReturn (to = null) {
+/** Fade to black, seat the truck on the return spot (or `to`, { x, z, heading }: FEAT-326's camp) the way a tow does, reset the rows, fade back and only
+ *  then say `line`, which the black would cover. */
+function _edgeReturn (to = null, line = null) {
   _edgeBusy = true
   const el = document.getElementById('camp-fade')
   el?.classList.add('on')
-  const done = () => { el?.classList.remove('on'); _edgeBusy = false }
+  const done = () => { el?.classList.remove('on'); _edgeBusy = false; if (line) _say(line) }
   setTimeout(() => {
     const p = vehicleState.position, back = to ?? poiSystem.returnPoint(p.x, p.z)
     if (!back || !storySystem.isActive() || _runEnded) { done(); return }
@@ -8105,10 +8426,18 @@ function _refreshGroundAround (pad) {
   }
 }
 
+/** Sleep and making camp need the truck at rest: the card opens on the brake latch, and a latched truck can still slide down a bank. While it moves the card says so. */
+function _stillMoving () {
+  const note = atRest(vehicleState.velocity) ? null : 'The truck is still moving.'   // [DEFAULT] words
+  _campUi = { ..._campUi, note }
+  if (note) _renderCampUI()
+  return !!note
+}
 /** Confirmed: 30 in-game minutes pass and a 6 m bench is dug at the graded spot. */
 function _makeCamp () {
   const site = _campUi?.site
   if (!site?.pad || _campBusy) return
+  if (_stillMoving()) return
   _campFade(() => {
     daySystem.advanceMinutes(30)   // the chore costs the day 30 minutes of energy, like any 30 min
     // FEAT-128: making camp turns the key off — no idle drone or fuel burn through camp, and break
@@ -8149,7 +8478,8 @@ const _campHome = (st) => st.moms ? 'moms' : st.truck ? 'truck' : 'camp'
 /** Sleep the chosen number of hours at this site's vibe (mom's house 0.5, the truck its own rate). */
 const CAMPFIRE_BURN_H = 2   // a camp fire burns two hours unattended (owner 2026-11-17)
 function _sleepAtCamp () {
-  if (!_campUi || _campBusy) return
+  if (!_campUi || _campBusy || _morningLeg()) return
+  if (_stillMoving()) return
   let hours = parseInt(document.getElementById('cp-hours')?.value ?? '8', 10) || 8
   // DEC-357 / DEC-426 (Q1): the tutorial's night wakes on mom's alarm — Sleep is grayed until the slider reads it
   // (_syncSleepRow) — and runs to the alarm exactly.
@@ -8162,10 +8492,6 @@ function _sleepAtCamp () {
   _campFade(() => {
     daySystem.sleep(hours, vibe, _campRest(_campUi))
     _endEvening()   // FEAT-170: any night ends the opening's evening
-    // Stage 4, the morning: breakfast if you slept at hers (the evening's end above has fed you), then her card.
-    if (evening && atMoms && _lunches() < TUT_PARAMS.breakfastLunches) inventorySystem.grant('packedLunch', TUT_PARAMS.breakfastLunches - _lunches(), null, 'tutorial')   // DEC-426 (Q4)
-    if (evening && atMoms) _tut('tut-breakfast')
-    if (evening && atMoms && economySystem.topUp(TUT_TOPUP) > 0) _tut('tut-topup')   // DEC-802: mom tops up to $10, the $10 paycheck to come
     // FEAT-33: you turned the key off to make camp, so you wake to a dead truck and start the
     // morning by starting it. This is the diegetic bookend the ignition exists for (SM-INV-6) —
     // and on a worn engine it is also the morning's first piece of news about what you're driving.
@@ -8251,7 +8577,7 @@ function _syncSleepRow () {
   const go = document.getElementById('cp-sleep-go')
   if (go) go.disabled = _firingDay() && h !== Math.round(_eveningSleepH())
   const t = document.getElementById('cp-hours-text')
-  if (t) t.textContent = `${h} h  ·  wake ${String(Math.floor(wh)).padStart(2, '0')}:${String(Math.floor((wh % 1) * 60)).padStart(2, '0')}`
+  if (t) t.textContent = `${h} h  ·  wake ${clockText(wh)}`
   // FEAT-405 (row 6): the job's deadline falls inside the night — the slider alone would let it expire silently.
   const warn = document.getElementById('cp-job-warn'), dueH = _liveDueH()
   if (warn) warn.style.display = dueH != null && daySystem.clockH() + h > dueH ? 'block' : 'none'
@@ -8295,10 +8621,11 @@ function _renderCampUI () {
   const isConfirm = st.mode === 'confirm'
   const isHome = st.mode === 'camp' || st.mode === 'moms' || st.mode === 'truck'
   const vibe = st.moms ? 0.5 : st.site ? _siteVibe(st.site) : 0
+  const share = st.site ? vibeParts(st.site, vibeAssist(st.site, inventorySystem.fills())) : null, vibePct = share ? Object.values(share).reduce((a, b) => a + b, 0) : 0
 
   set('cp-title', st.exped ? 'expedition camp' : st.moms ? "mom's house" : st.truck ? 'sleep in the truck' : 'camp')
   show('cp-make',   isConfirm)
-  const noBed = (_firingDay() && !st.moms) || (st.exped && _bossLive())   // DEC-308: on the tutorial's firing day only mom's offers sleep; FEAT-326: no bed mid-attempt (a night would sleep through nightfall)
+  const noBed = _morningLeg() || (_firingDay() && !st.moms) || (st.exped && _bossLive())   // DEC-308: on the tutorial's firing day only mom's offers sleep; FEAT-326: no bed mid-attempt (a night would sleep through nightfall); nor between the tutorial's night and her last paycheck, which re-renders this
   show('cp-truck',  isConfirm && !noBed)
   // The confirm face's truck fallback obeys the same shoulder rule as the brake does.
   const truckOnRoad = isConfirm && _truckOnRibbon()
@@ -8340,7 +8667,11 @@ function _renderCampUI () {
   set('cp-prep-go', PREP_TEXT.go)
   show('cp-vibe',        isConfirm)
   show('cp-vibe-legend', isConfirm)
-  if (isConfirm) _renderVibeBar(st.site, document.getElementById('cp-vibe'))
+  if (isConfirm) {
+    _renderVibeBar(st.site, document.getElementById('cp-vibe'))
+    // FEAT-400: each part's share of the score in the legend: "dead flat" at 43 % and "inclined" at 84 % read as a contradiction without it
+    document.querySelectorAll('#cp-vibe-legend b').forEach((b, i) => { const k = Object.keys(VIBE_W)[i]; b.textContent = `${share[k]}/${VIBE_W[k] * 100}` })
+  }
 
   // The confirm face LOOKS at the ground it is asking about: camera onto the graded site and the
   // siting ring left standing on it. Same seam _enterCampScene uses, so committing is a re-target
@@ -8356,6 +8687,8 @@ function _renderCampUI () {
 
   const body = document.getElementById('cp-body')
   if (body) {
+    // FEAT-400: what the vibe is worth in the morning, for a driver as tired as he is now; nothing to say when he is not tired
+    const fullH = st.site ? daySystem.hoursToFull(vibe, _campRest(st)) : 0, restLine = fullH > 0 ? `<br>This spot: fully rested in ${fullH} h` : ''
     if (isConfirm) {
       const sp = st.site.spread
       const ground = sp <= CAMP_FLAT_M ? 'dead flat' : sp <= CAMP_TILT_M ? 'inclined' : 'hilly'
@@ -8363,28 +8696,30 @@ function _renderCampUI () {
       // because a grayed "no view" would read as a promise the site broke rather than a fact.
       const vf = (st.site.viewScore ?? 0) / VIBE_W.view
       const vista = vf >= CAMP_VIEW_BIG ? 'big view' : vf >= CAMP_VIEW_OK ? 'open outlook' : ''
-      body.innerHTML = `<span class="cp-stat">Camp Vibe ${(vibe * 100) | 0}%</span>`
+      body.innerHTML = `<span class="cp-stat">Camp Vibe ${vibePct}%</span>`
         + ` &middot; <span class="cp-flat">${ground}</span>`
         + (vista ? ` &middot; <span class="cp-view">${vista}</span>` : '')
-        + ` &middot; <span class="cp-trees">${st.site.trees} trees</span>`
+        + ` &middot; <span class="cp-trees">${st.site.trees} tree${st.site.trees === 1 ? '' : 's'}</span>`
         // No water ⇒ the word is simply absent. A grayed "fishable" would read as a broken promise.
         + (st.site.waterFound ? ' &middot; <span class="cp-water">fishable</span>' : '')
+        + restLine
         + _campPerks(st.site).map(l => `<br><span class="cp-perk">${l}</span>`).join('')   // FEAT-312
     } else if (st.mode === 'prep') {
-      body.innerHTML = _prepHtml()
+      body.innerHTML = _prepHtml(true)
     } else if (isSleep) {
       body.innerHTML = '<span class="cp-dim">how long?</span>' + (st.truck ? `<br>${TRUCK_SLEEP_NOTE()}` : '')
     } else if (st.truck) {
       body.innerHTML = `should have got a double cab.<br>${TRUCK_SLEEP_NOTE()}`   // owner, 2026-10-20
     } else if (st.exped) {
       body.innerHTML = `${_campLine()}.<br><span class="cp-dim">a cot in the crew tent, an average night&rsquo;s sleep</span>`   // PLACEHOLDER words (the owner's)
+        + (['deeds', 'offer'].includes(_campOffer()) ? _prepHtml(false) : '')
     } else if (st.moms) {
       body.innerHTML = 'the porch light is on.<br><span class="cp-dim">a bed, and an average night&rsquo;s sleep</span>'
     } else {
       body.innerHTML = 'camp is made.<br>'
-        + `<span class="cp-dim">Camp Vibe ${(vibe * 100) | 0}%</span>`
-        + (st.note ? `<br><span class="cp-warn">${st.note}</span>` : '')   // BUG-209: why a cook was refused
+        + `<span class="cp-dim">Camp Vibe ${vibePct}%</span>` + restLine
     }
+    if (st.note) body.innerHTML += `<br><span class="cp-warn">${st.note}</span>`   // BUG-209: why a cook was refused; or a sleep, the truck still moving
   }
 
   // The meter, the wake readout and the preview are all one write — _syncSleepRow owns them, and it
@@ -8429,12 +8764,12 @@ document.getElementById('cp-break')?.addEventListener('click', _breakCamp)
 document.getElementById('cp-sleep')?.addEventListener('click', () => {
   if (!_campUi) return
   // DEC-357 / DEC-426: the tutorial's night is not preset: the player sets mom's alarm (Sleep is grayed until it reads it).
-  _campUi = { ..._campUi, mode: 'sleep' }
+  _campUi = { ..._campUi, mode: 'sleep', note: null }
   _renderCampUI()
 })
 document.getElementById('cp-sleep-back')?.addEventListener('click', () => {
   if (!_campUi) return
-  _campUi = { ..._campUi, mode: _campHome(_campUi) }
+  _campUi = { ..._campUi, mode: _campHome(_campUi), note: null }
   _renderCampUI()
 })
 // The confirm face's fallback (owner, 2026-10-19): a site was found but you'd rather not dig it.
@@ -8457,7 +8792,7 @@ document.getElementById('cp-prep-go')?.addEventListener('click', () => {
 })
 document.getElementById('cp-prep-back')?.addEventListener('click', () => {
   if (!_campUi) return
-  _campUi = { ..._campUi, mode: _campHome(_campUi) }
+  _campUi = { ..._campUi, mode: _campHome(_campUi), note: null }
   _renderCampUI()
 })
 document.getElementById('cp-shop')?.addEventListener('click', () => {
@@ -8518,7 +8853,7 @@ const _rankGap = (next) => next ? ` <span class="mp-dim">&middot; ${rankGapLine(
  *
  * `base`/`tip`/`spot` are dollars to the cent, all printed through formatMoney.
  */
-function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, intact = null, gate = null, deedNeed = null, offBooks = false, site = null }) {
+function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, award = null, haul = null, damage = null, care = null, gate = null, deedNeed = null, deedWhy = null, letter = null, offBooks = false, site = null }) {
   // N-04 / FEAT-131 (owner, 2026-10-24: "yes pls build it"): the rows LAND in the promise order — what
   // was delivered, the base, the tip, the deed — a beat apart (.mp-reveal, one delay per row). The
   // cash tip counts up and the deed tally ticks from the old total to the new (_revealResult).
@@ -8528,13 +8863,13 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
   // R-02/R-09/R-19: the deed answers the card's deed line as a NUMERAL, and the tally dangles the camp:
   // "+1 deed · 3 / 6"; a half says what the whole needed; a miss is red — it is a currency not earned.
   const halfNow = economySystem.snapshot().halfPoints
-  const goal = (h) => `${formatDeeds(h)} / ${ECONOMY_PARAMS.campDeeds}`
-  const tally = `<span class="mp-dim" data-tally="${goal(halfNow)}">· ${goal(halfNow - points * 2)}</span>`
+  const tally = `<span class="mp-dim" data-tally="${_deedCount(halfNow)}">· ${_deedCount(halfNow - points * 2)}</span>`
+  const why = deedWhy ?? (points < 1 ? deedNeed : null)   // DEC-848: a fragile load's condition moved it, else what a whole one needed
   const deed = points > 0
     ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${deedLabel(points)} deed</span>`
-        + (points < 1 && deedNeed ? ` <span class="mp-dim">(1 needed ${deedNeed})</span>` : '') + ` ${tally}`)
+        + (why ? ` <span class="mp-dim">(${why})</span>` : '') + ` ${tally}`)
     : offBooks ? beat(`<br><span class="mp-dim">off the books &middot; no deed on offer</span>`)   // BUG-332: deeds:'none' never offered one
-    : deedNeed ? beat(`<br><span class="mp-bad">no deed</span> <span class="mp-dim">(needed ${deedNeed})</span> ${tally}`) : ''
+    : deedNeed ? beat(`<br><span class="mp-bad">no deed</span> <span class="mp-dim">(${deedNeed})</span> ${tally}`) : ''
   // FEAT-88: the load's count, answered — and N-08: what became of the rest, so a short count has a cause.
   const spilled = haul ? haul.loaded - haul.aboard : 0
   return (haul ? beat(`<br><span class="mp-dim">Firewood delivered</span> <span class="mp-pay">${haul.aboard} / ${haul.loaded}</span>`
@@ -8543,19 +8878,19 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
     // FEAT-65: the site's count, answered.
     + (site ? beat(`<br><span class="mp-dim">Smashed</span> <span class="mp-pay">${site.smashed} / ${site.of}</span>`) : '')
     // R-20: the result says where each dollar came from — "Base pay", then "Speed tip", then what the damage took off a
-    // fragile job's whole pay (DEC-823; no line without a dock), then the optional item (FEAT-199).
+    // fragile job's whole pay (DEC-823; no line without a dock) or its care added, then the optional item (FEAT-199).
     + beat(`<br><span class="mp-dim">Base pay</span> <span class="mp-pay">$${formatMoney(base)}</span>`
         + (site ? ` <span class="mp-dim">paid per target</span>` : ''))   // DEC-403: already in the wallet, a share a hit
-    + row('Speed tip', formatMoney(tip), ` data-countup="${tip}"`)
+    + row(letter === 'D' ? 'Tip' : 'Speed tip', formatMoney(tip), ` data-countup="${tip}"`)
     + (damage ? beat(`<br><span class="mp-dim">${damage[0]} &middot;</span> <span class="mp-pay mp-bad">${damage[1]}</span>`) : '')
-    + (intact ? beat(`<br><span class="mp-dim">${intact}</span>`) : '')
+    + (care ? beat(`<br><span class="mp-dim">${care[0]}${care[1] ? ' &middot;' : ''}</span>${care[1] ? ` <span class="mp-pay">${care[1]}</span>` : ''}`) : '')
     + (spot != null ? row('Accuracy bonus', formatMoney(spot)) : '')
     + beat(_totalLine(total + (spot ?? 0)))
     // FEAT-199: the optional item — earned (the buttons below pick: the cash, or the cash less its cost
     // with it), or what it needed.
     + (bonus
       ? (award
-        ? beat(`<br><span class="mp-dim">Optional item</span> <span class="mp-pay">${bonus.name} &check;</span> <span class="mp-dim">(&minus;$${formatMoney(award.cost)})</span>`)
+        ? beat(`<br><span class="mp-dim">Optional item</span> <span class="mp-pay">${bonus.name} &check;</span> <span class="mp-dim">(&minus;$${formatMoney(award.cost)})${_wanted(award.rewardId) ? ` &middot; ${_wanted(award.rewardId)}` : ''}</span>`)
         : beat(`<br><span class="mp-dim" data-miss>${ITEM_LOST} &middot; ${bonus.name} &mdash; ${gate ?? gateText(bonus.gate)}</span>`))
       : '')
     + (haul?.bought > 0 ? beat(`<br><span class="mp-dim">Stock bought</span> <span class="mp-pay mp-bad">&minus;$${formatMoney(haul.bought)}</span>`) : '')
@@ -8563,9 +8898,11 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
 }
 // Story-mode DOM. Two surfaces: the offer/result panel (over the map) and the in-run HUD.
 // SM-INV-3 — par NEVER appears while driving; the result card is the only place it is shown.
-/** FEAT-406 (DEC-785): the objective is ONE line in the lighter .mh-obj type — "[distance] - [place]" while driving there; once
- *  there (no distance) the action alone ("take the pack"). */
-const _objectiveHtml = (dist, place) => `<span class="mh-obj">${dist == null ? _esc(place) : `${_esc(dist)} - ${_esc(place)}`}</span>`
+/** FEAT-406, FEAT-424 (DEC-852): the objective and a job's own row are ONE line in the lighter .mh-obj type: "[place], [distance]"
+ *  while driving there (the owner's form: "Larry's House, 0.5 miles"); once there (no distance) the action alone. */
+const _objectiveHtml = (dist, place) => `<span class="mh-obj">${_esc(place)}${dist == null ? '' : `, ${_esc(dist)}`}</span>`
+/** Where a running job leads now, by name: the stop in hand, or a fetch's giver on the way home (_legLabel). */
+const _jobPlace = (m, leg) => (m.legs ? _legLabel(m, leg) : offerBoard?.placeLabel(m.endPoiId)) ?? m.placeName ?? 'the drop-off'
 /** DEC-785: a demolition site's real target, read off its target kinds ("the drums", "the signs and barricades"). */
 const _siteNouns = (targets) => {
   const n = new Set(targets.map(t => /^(barrel|drumOpen)$/.test(t.kind) ? 'drums' : t.kind === 'smallCrate' ? 'crates' : t.kind === 'roadBarrier' ? 'barricades' : 'signs'))
@@ -8586,6 +8923,7 @@ function _renderMissionUI () {
 
   const btn = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none' }
   btn('mp-map', false)   // DEC-573: the offer shows it (below)
+  document.getElementById('mp-full').style.display = 'none'
   btn('mp-item', false)   // FEAT-199: only a result card with an earned item shows it (below)
   // FEAT-342: every card but the offer wears the default band, and the offer's body cache is dropped (see _hudHtml).
   if (m.state !== 'offer') { body._html = null; _hudHtml(panel.querySelector('.mp-title'), _STORY_BAND) }
@@ -8620,7 +8958,7 @@ function _renderMissionUI () {
       _syncHaulPick(pick)
       const card = m.offer && offerBoard
         ? offerBoard.card(m.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: j,
-                                     verdict: _offerVerdict(m.offer, pick ? _haulPick(m.offer).n : null) })
+                                     wanted: _wanted, verdict: _offerVerdict(m.offer, pick ? _haulPick(m.offer).n : null) })
         : null
       // FEAT-342: the Roamer job card (DEC-554). Written only when it changed: the 10 Hz poll re-runs this, and a rewrite drops hover.
       const notes = card ? (card.verdict ? `<div class="mp-verdict mp-${card.verdict.level}">${_esc(card.verdict.text)}</div>` : '')
@@ -8681,16 +9019,15 @@ function _renderMissionUI () {
       // FEAT-267: a demolition job's end is no goal — the HUD counts the site, the paper round's "N / M delivered".
       const site = m.mission?.targets ? _siteCount(m.mission) : null
       // BUG-205 follow-up (owner 11-18): the whole job's road distance left in parentheses, when it is not the same number
-      // ("1.2 km (7.4 km)", his form: no "to go", which keeps the big-UI line clear of the wallet card).
-      const toGo = () => { const a = km(m.routeRemaining()), t = km(m.routeTotalRemaining()); return a === t ? `${a} to go` : `${a} (${t})` }
+      // ("1.2 km (7.4 km)", his form). FEAT-424 (DEC-852): the row names the place, _objectiveHtml's form.
+      const toGo = () => { const a = km(m.routeRemaining()), t = km(m.routeTotalRemaining()); return _objectiveHtml(a === t ? a : `${a} (${t})`, _jobPlace(m.mission, m.curLeg())) }
       // FEAT-320 (owner 11-21): until the truck reaches the line (_updateSite's `arrived`), the road distance to its nearer
       // end, in his words — whichever way the truck comes in. Then the running total.
       const toLine = site && _site?.mission === m.mission ? _siteApproachM() : null
       // FEAT-406 (owner 2026-12-17): "drive to the old drums until you're near them, then the quantities" — two lines, like every objective.
       if (!beat && site) { _hudHtml(hudText, toLine != null ? _objectiveHtml(km(toLine), _siteNouns(_site.targets)) : `${site.smashed} / ${site.of} <span class="mh-task">smashed</span>`); break }
       _hudHtml(hudText, (beat ?? toGo())
-        + (!m.mission?.legs ? '' : m.mission.fetch ? (m.leg === 0 ? '   · to pickup' : `   · back to ${_fetchHomeLabel(m.mission)}`)
-          : ` · stop ${m.leg + 1} of ${m.mission.legs.length}: ${_legLabel(m.mission, m.curLeg())}`)   // FEAT-89; FEAT-291: the stop the GPS leads to
+        + (!m.mission?.legs || m.mission.fetch ? '' : ` · stop ${m.leg + 1} of ${m.mission.legs.length}`)   // FEAT-89
         + _dueSuffix())
       break
     }
@@ -8744,15 +9081,19 @@ function _renderMissionUI () {
       // NO letter on any result card (owner, 2026-10-22 §2b / 2026-10-23 for haul, freight, fragile; Q-3
       // 2026-10-24 for courier too): the letter decides the item and the deeds and lives only on the live
       // rank bar, so every type's card reads the time, then the money, then the deed.
-      body.innerHTML = (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
+      if (m.mission?.offerId && r.door === undefined) r.door = _doorOf(m.mission, m.mission.legs ? m.mission.legs[m.curLeg()].poiId : m.mission.endPoiId, doorMood(m.mission.family, r))   // FEAT-400: kept, so a repaint says the same
+      const axis = paid && !r.line ? rankAxisLine(_missionKind(m.mission), r.letter, rankBand(r.ratio, m.mission.terms?.thresholds ?? rankTable('time'))) : null   // FEAT-400
+      body.innerHTML = _doorRow(r.door) + (r.line ? '' : _rankChip(r.letter)) + `<span class="mp-big">${formatTime(r.elapsed)}</span>`   // DEC-768: the rank shows, as on the scroller
         + (r.line || _missionKind(m.mission) ? '' : _rankGap(r.next))
+        + (axis ? `<br><span class="mp-dim">${axis}</span>` : '')
         + (r.line ? _lineRows(r)
           : paid
           ? _payRows({ base: r.base, tip: r.tip, total: r.payout, points: r.points, bonus: m.mission?.bonus, award: r.award,
                        haul: r.loaded ? { aboard: r.aboard, loaded: r.loaded, bought: m.mission?.stockCost ?? 0 } : null,
-                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0), intact: intactLine(r.health), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
+                       damage: damageLine(r.dockPct ?? 0, r.dock ?? 0, m.mission?.worstKnock), care: careLine(r.health, r.care), gate: m.mission?.bonus ? _missionGateLine(m.mission) : null,
                        site: r.targets != null ? { smashed: r.smashed, of: r.targets } : null,
-                       deedNeed: _missionDeedNeed(m.mission), offBooks: m.mission?.deeds === 'none' })
+                       deedNeed: deedRule(m.mission?.fragile ? 'fragile' : _missionKind(m.mission), m.mission?.deeds, m.mission?.terms?.region),
+                       deedWhy: deedMoveLine(r.letter, r.health, r.deedMove), letter: r.letter, offBooks: m.mission?.deeds === 'none' })
           : (m.mission?.fromPoi ? '' : `<br><span class="mp-dim">test job &mdash; no pay</span>`))
       if (paid && !r.line) _revealResult(body, r.letter)   // N-04: the staged reveal — tip count-up, deed tally tick
       // The result card is two actions: retry · continue (R-31, owner 2026-10-24: no "back to free roam"
@@ -8788,22 +9129,22 @@ function _renderMissionUI () {
       show(panel, false); show(hud, (_tutDrive() && !!_eveTarget()) || _waypointOn() || !!_bossHudText)   // DEC-356: camped at the ranch, no line; FEAT-326: the boss road's line
       unmountExportRow('mission-panel')
       if (m.error) console.info('[mission]', m.error)
-      if (_tutDrive()) {   // FEAT-170: no job, only the way home (FEAT-184: the morning's, to the paycheck)
+      if (_tutDrive()) {   // FEAT-170: no job, only the way to the next stop
         const q = _eveTarget(), vp = vehicleState.position
         // FEAT-217 (DEC-270): the distance is along the line the GPS shows (its re-plan, when the truck strayed), as a job's
         // "to go" is; crow-flies only when there is no line. DEC-271: from the flat until the tire is fixed, the one order.
         const line = q && _tutLine(_homeGuide())
         // DEC-290 (owner, 2026-11-15): "…check your tire with (mapped control)": the damage screen's key, V or the pad's B.
-        if (_flatOwed()) hudText.innerHTML = `pull over and check your tire with ${keycap('V')}`
+        if (_flatOwed()) hudText.innerHTML = _eveTowed ? 'patch the tire' : dialogueSystem.has('tut-spareflat') ? `call a tow with ${keycap('X')}` : `pull over and check your tire with ${keycap('V')}`
         else if (q) {
           const leftM = line?.poly?.length ? routeLeftM(line, vp.x, vp.z) : Math.hypot(q.x - vp.x, q.z - vp.z), left = km(leftM)
           const place = q.label ?? _tutWork(q.id) ?? offerBoard.placeLabel(q.id)
           // FEAT-406 / DEC-785: "[distance] - [place]" while driving there; within ARRIVED_M of a stop that has an action, that
           // action alone is the line. Mom's, home and the ranch have no action. The task words are an agent's.
-          const task = { joint: 'collect your last paycheck', pack: 'pick up the pack', offer: 'park for the job', larry: 'take the pack',
+          const task = { pack: 'pick up the pack', offer: 'park for the job', larry: "Park at Larry's",   // FEAT-424: the owner's words
             snack: 'buy peanuts', pump: 'pump gas', camp: 'make camp' }[_dayStop()]
           _hudHtml(hudText, _tutRanchPin() ? _objectiveHtml(left, 'the old McGill ranch')   // DEC-345's guiding place
-            : task && leftM < 30 ? _objectiveHtml(null, task) : _objectiveHtml(left, place))
+            : task && (leftM < 30 || (_dayStop() === 'larry' && dialogueSystem.has(DLG.tutJob))) ? _objectiveHtml(null, task) : _objectiveHtml(left, place))
         }
         // DEC-321: no reset is taught; off the road, the tutorial's own countdown (#reset-countdown) puts the truck back.
       } else if (_bossHudText) {   // FEAT-326 (DEC-528): _paintBossReadout owns the line during an attempt
@@ -8876,7 +9217,7 @@ function _renderPaperUI () {
       // FEAT-67: Larry's portrait and his line head the panel, like every giver's. His line was
       // already written (the spare-papers aside), so it moves up into the dialogue slot.
       // FEAT-342 (DEC-554): the same job card as every offer — the board's sentence and rows, Larry's route as the lead fact.
-      const card = offerBoard && p.offer && offerBoard.card(p.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: r, customers: p.sizes() })
+      const card = offerBoard && p.offer && offerBoard.card(p.offer, { nowH: daySystem.clockH(), payTier: economySystem.terms().payTier, route: r, customers: p.sizes(), wanted: _wanted })
       if (card) {
         card.flavor = 'i gave you a couple extra, feel free to keep what you don\u2019t deliver'
         card.rows.unshift({ label: 'Route', value: `${r.customers.length} customers`, lead: true,
@@ -8913,6 +9254,8 @@ function _renderPaperUI () {
     case 'done': {
       if (_paperScenario) { show(panel, false); show(hud, false); _renderPaperScenarioCard(); break }   // FEAT-62: the scenario's card
       show(panel, true); show(hud, false); show(acts, true, 'flex')
+      // FEAT-400: the last throw's low view was held under the parked truck behind the card. The card gets the chase view.
+      if (_aimHoldTimer) { clearTimeout(_aimHoldTimer); _aimHoldTimer = 0; setAimMode(false); snapCamera() }
       panel.dataset.result = ''   // BUG-109: a result card — the pad drives through it (menu-nav.js)
       const r = p.result
       if (r.expired || r.outOfPapers) panel.dataset.trouble = ''   // FEAT-342 (DEC-560): the red band
@@ -8929,7 +9272,11 @@ function _renderPaperUI () {
         unmountExportRow('paper-panel')
         break
       }
-      body.innerHTML = `<span class="mp-big" style="color:${RANK_COLOR[r.letter] || 'var(--text-bright)'}">${r.letter}</span>`
+      if (r.door === undefined) {   // FEAT-400: the last house
+        r.door = doorLine({ id: `${worldSeed}:${p.offer?.id}`, family: 'papers', mood: doorMood('papers', r) }, _doorSaid())
+        dialogueSystem.hear('door:' + r.door.text)
+      }
+      body.innerHTML = _doorRow(r.door) + `<span class="mp-big" style="color:${RANK_COLOR[r.letter] || 'var(--text-bright)'}">${r.letter}</span>`
         + ` &nbsp;<span class="mp-dim">·</span>&nbsp; <span class="mp-big">${formatTime(r.elapsed)}</span>` + _rankGap(r.next)
         // The "+N% early" badge went with the expediency bonus it reported [2026-08-17]. Pace is
         // now paid through the shared margin line, so the letter and the time money already say it
@@ -8939,7 +9286,7 @@ function _renderPaperUI () {
         + `${Math.round(r.meanAccuracy * 100)}% <span class="mp-dim">accuracy</span>`
         // The same rows the POI result card shows (_payRows), plus the accuracy bonus — a third
         // payment, banked as the papers landed. Showing only the settlement would look like a pay cut.
-        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award })
+        + _payRows({ base: r.base, tip: r.tip, total: r.payout, spot: r.spot, points: r.points, bonus: r.award ? { name: r.award.name } : null, award: r.award, letter: r.letter, deedNeed: deedRule('time') })   // FEAT-400: short of a whole deed, what earns it
         + (r.advanced
           ? `<br><span style="color:var(--money)">Larry&rsquo;s giving you a bigger route &mdash; ${r.nextTier} houses next time</span>`
           : '')
@@ -8971,9 +9318,9 @@ function _renderPaperUI () {
   const acc = document.getElementById('pp-accept')
   const dec = document.getElementById('pp-decline')
   const earned = p.state === 'done' && p.result?.award && !p.result.award.stowed   // DEC-291: Larry's item, taken or not on this card
-  if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'start the route'
+  if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'Start the route'
   const pi = document.getElementById('pp-item')
-  if (pi) { pi.style.display = earned ? '' : 'none'; _syncItemChoice() }
+  if (pi) { pi.style.display = earned ? '' : 'none'; document.getElementById('pp-full').style.display = 'none'; _syncItemChoice() }
   const pm = document.getElementById('pp-map')
   if (pm) pm.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none'   // DEC-573
   if (dec) { _hudHtml(dec, _BACK_HTML); dec.style.display = p.state === 'offer' && !_paperScenario ? '' : 'none' }   // FEAT-62: the scenario IS the round
@@ -8987,14 +9334,13 @@ document.getElementById('pp-accept')?.addEventListener('click', () => {
     paperRouteSystem.decline()
     return
   }
-  const cardRect = document.getElementById('paper-panel').getBoundingClientRect()
   paperRouteSystem.accept()
   hintFire('paperThrow')   // FEAT-395
   gpsSystem?.markStart()   // DEC-287
-  _stampAccepted(cardRect)
+  _stampAccepted()
 })
 document.getElementById('pp-decline')?.addEventListener('click', () => paperRouteSystem.decline())
-document.getElementById('pp-map')?.addEventListener('click', () => _setMapOpen(true, paperRouteSystem.markers()))   // DEC-573: framed on the route, like the job's
+document.getElementById('pp-map')?.addEventListener('click', () => _goToMap(paperRouteSystem.markers()))
 document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEAT-141: drive another unlocked size
   const b = e.target.closest('button[data-size]')
   if (b) paperRouteSystem.setSize(Number(b.dataset.size))
@@ -9060,8 +9406,8 @@ function _syncBackLabel () { document.getElementById('hud-b-hint').dataset.name 
 /** OfferBoard.card() of the job in hand, or null: a Quick Job, a scenario and a tutorial errand have no board offer. */
 function _liveCard () {
   const m = missionSystem, p = paperRouteSystem, nowH = daySystem.clockH(), payTier = economySystem.terms().payTier
-  if (m?.isOnJob()) { const o = offerBoard?.taken(m.mission?.offerId); return o ? offerBoard.card(o, { nowH, payTier, route: m.mission }) : null }
-  if (p?.isCarrying() && p.offer) return offerBoard?.card(p.offer, { nowH, payTier, route: p.route, customers: p.route?.customers?.length })
+  if (m?.isOnJob()) { const o = offerBoard?.taken(m.mission?.offerId); return o ? offerBoard.card(o, { nowH, payTier, route: m.mission, wanted: _wanted }) : null }
+  if (p?.isCarrying() && p.offer) return offerBoard?.card(p.offer, { nowH, payTier, route: p.route, customers: p.route?.customers?.length, wanted: _wanted })
   return null
 }
 let _jbDetails = false, _jbJob = null, _jbCard = null, _jbAuto = false
@@ -9098,17 +9444,17 @@ function _updateJobBlock () {
   const band = document.getElementById('jb-band').children
   _hudText(band[0], _jbDetails ? `JOB · ${card.family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[card.family] ?? card.family.toUpperCase()}` : 'JOB')
   _hudText(band[1], card.sentence[0].t)
-  _hudText(document.getElementById('jb-due'), _jobDueText)
+  _hudText(document.getElementById('jb-due'), _jobDueText && `${_jobDueText} game time`)   // its row's neighbor, the rank clock, says "real time"
   const pay = card.rows.find(r => r.label === 'Pays' || r.label === 'Bundle')
-  _hudText(document.getElementById('jb-pays'), pay?.live ?? pay?.value ?? '')
+  _hudHtml(document.getElementById('jb-pays'), pay ? _esc(pay.live ?? pay.value) + _moves(pay) : '')
   if (!_jbDetails) return
-  // The sheet is the offer card's own table minus the board's clocks, with the live due time written into its row (a 1 Hz
+  // The sheet is the offer card's own table minus the board's clocks and the yard's stock (the Cargo row counts what was taken), with the live due time written into its row (a 1 Hz
   // rewrite of the whole sheet would drop the hover on its expand boxes).
   const sheet = document.getElementById('jb-sheet')
-  const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
-  _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, rows })
+  const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit|Stock)$/.test(r.label)), { label: 'Due in', value: '' }]
+  _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, portrait: null, rows })
     + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)} twice</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job, then A</span></div>`)
-  _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText)
+  _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText && `${_jobDueText} game time`)
 }
 document.getElementById('jb-main')?.addEventListener('click', () => _toggleJobDetails(true))
 document.getElementById('jb-sheet')?.addEventListener('click', (e) => { if (!e.target.closest('.jc-x')) _toggleJobDetails(false) })
@@ -9121,6 +9467,8 @@ document.getElementById('hud-icons')?.addEventListener('click', (e) => { if (e.t
 // Painted on the ~10 Hz HUD cadence; the snapshot key skips the DOM write when nothing changed
 // (the common case — money moves a few times a day, not a few times a second).
 let _runHudKey = ''
+/** Good deeds against the camp's gate, "4.5 / 6". The count stops at its goal. */
+const _deedCount = (half) => `${formatDeeds(Math.min(half, 2 * ECONOMY_PARAMS.campDeeds))} / ${ECONOMY_PARAMS.campDeeds}`
 function _setRunHudVisible (on) {
   const el = document.getElementById('run-hud')
   if (el) el.style.display = on ? 'block' : 'none'
@@ -9200,10 +9548,13 @@ function _renderRunHud () {
   _tutDetourTick()     // BUG-118: the tutorial's GPS follows the truck (and FEAT-211's waypoint line)
   _waypointTick()      // FEAT-211: arrival clears the waypoint
   const skip = document.getElementById('skip-hint')
-  if (skip) skip.style.display = _tutDrive() ? '' : 'none'
+  // DEC-835: not beside Larry's "open up your map: M" — two asks for one key — unless a held M is waiting for its second hold.
+  if (skip) skip.style.display = _tutDrive() && (performance.now() < _skipArmedUntil || !['map', 'shelf', 'mapshut'].includes(dialogueSystem.current()?.until)) ? '' : 'none'
   _syncSkipHint()      // FEAT-184: the confirmation reverts to the hold once it times out
   _checkOpeningEnd()   // FEAT-147: Larry's call once the tutorial is over
   if (!storySystem.isActive() || storySystem.isEntering()) return   // FEAT-184: …which may have left for the run's own world
+  _rideTick()          // FEAT-400
+  _beatTick()          // FEAT-396
   _pumpTut()           // …and any first-use card waiting its turn
   _checkMidnight()     // FEAT-148: the midnight overlay
   _updateJobBlock()    // FEAT-342: the Roamer job block's words
@@ -9215,22 +9566,23 @@ function _renderRunHud () {
   // time — "Day 3, 2:15 am" — so this is where the player looks to read a deadline (owner,
   // 2026-10-15). Whole minutes, which also keeps the snapshot key from re-writing the DOM at 10 Hz.
   const clock = formatDue(Math.floor(daySystem.clockH() * 60) / 60)
-  const goal = _goalLine(s.halfPoints), goals = _goalsHtml(goal)
+  const goal = _goalLine(s.halfPoints), offer = _campOffer(), goals = _goalsHtml(goal, offer)
+  if (_campWas === 'deeds' && offer === 'offer') _say(`${ECONOMY_PARAMS.campDeeds} good deeds: ${goal}`)   // FEAT-437 [DEFAULT]: once, as the call goes up
+  _campWas = offer
   const key = `${s.money}|${s.halfPoints}|${clock}|${reqText}|${goal}|${goals}`
   if (key === _runHudKey && el.style.display === 'block') return
   _runHudKey = key
-  const deeds = formatDeeds(s.halfPoints)
   el.innerHTML = `<span class="rh-money">$${formatMoney(s.money)}</span><br>`
     // R-02: the tally reads against the camp's gate, so the carrot is on the HUD from minute one.
-    + `<span class="rh-deeds">${goal ?? `${deeds} / ${ECONOMY_PARAMS.campDeeds} good deeds`}</span><br>`
+    + `<span class="rh-deeds">${goal && !_isCall(offer) ? goal : `${_deedCount(s.halfPoints)} good deeds`}</span><br>`
     + (reqText ? `<span class="rh-deeds">${reqText}</span><br>` : '')
     + `<span class="rh-clock">${clock}</span>` + goals
   el.style.display = 'block'
 }
 
 /**
- * FEAT-406 (owner 2026-12-17): the goal line atop the run readout, one per story beat, in his words: get N good deeds >
- * visit the expedition camp > join the expedition party (parked at the camp) > drive past the rock-slides. N is the deed gate
+ * FEAT-406 (owner 2026-12-17): the run readout's goal, one per story beat (the deeds on its top line, the rest in the list's place, _goalsHtml), in his words: get N good deeds >
+ * visit the expedition camp > join the expedition party (at the camp, or once it has been visited) > drive past the rock-slides. N is the deed gate
  * (ECONOMY_PARAMS.campDeeds), never a literal. Null once the party is reached: the plain tally stands. With no boss road yet, the deed beat still shows.
  */
 function _goalLine (halfPoints) {
@@ -9238,20 +9590,24 @@ function _goalLine (halfPoints) {
   if (o === 'done') return null
   if (o === 'taken') return 'drive past the rock-slides'
   if (!o && halfPoints >= 2 * n) return null
-  if (!o || o === 'deeds') return `get ${n} good deeds \u00b7 ${formatDeeds(halfPoints)} / ${n}`
+  if (!o || o === 'deeds') return `get ${n} good deeds \u00b7 ${_deedCount(halfPoints)}`
   const camp = poiSystem.list().find(q => q.type === 'expeditionCamp')
-  return camp && _inPoiSpot(camp) ? 'join the expedition party' : 'visit the expedition camp'
+  return runEconomy.goals?.crew || (camp && _inPoiSpot(camp)) ? 'join the expedition party' : 'visit the expedition camp'
 }
 /** FEAT-403 slice 12 (DEC-805, owner: "Buy something to eat" "Get better camping gear" "Get better tires" And "Upgrade the
- *  truck" under "get 6 good deeds", each ticked off when done, never a popup): four quiet lines while the deed beat is the goal
- *  and the tutorial is over (Larry's call names them), each open one with the cheapest price that ticks it. The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
+ *  truck" under "get 6 good deeds", each ticked off when done): four quiet lines once the tutorial is over (Larry's call names them), and never a
+ *  fifth (FEAT-437, owner 2026-12-24: "don't put anything else up there"). The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf).
+ *  From the sixth deed the goal itself stands here, on the job block's olive band, where the eye already goes; what is left of the four stays under it until the run is taken. */
 const GOALS = [['eat', 'buy something to eat'], ['camp', 'get better camping gear'], ['tires', 'get better tires'], ['truck', 'upgrade the truck']]
-function _goalsHtml (goal) {
-  const o = _campOffer()
-  if (!goal || (o && o !== 'deeds') || _tutDrive()) return ''
-  const from = (k) => formatMoney(Math.round(goalFrom(k, daySystem.clockH()) * economySystem.tierNow() * 100) / 100)
-  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}, from $${from(k)}</span>`).join('')}</span>`
+function _goalsHtml (goal, offer) {
+  if (!goal || _tutDrive()) return ''
+  const call = _isCall(offer), left = (k) => !runEconomy.goals?.[k]
+  const rows = GOALS.filter(([k]) => !call || (offer === 'offer' && left(k))).map(([k, t]) => left(k) ? `<span>· ${t}</span>` : `<s>✓ ${t}</s>`)
+  return `<span class="rh-goals">${call ? `<b class="rh-call">${goal}</b>` : ''}${rows.join('')}</span>`
 }
+/** Past the deed gate (_campOffer): the goal is somewhere to go, not a count. */
+function _isCall (offer) { return offer === 'offer' || offer === 'taken' }
+let _campWas = null   // the last _campOffer painted: 'deeds' > 'offer' is the sixth deed landing (a resume past it has no 'deeds' before it)
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode
 // (#story-seed-modal), and offering it again in the job panel meant a full world rebuild could fire
@@ -9283,7 +9639,7 @@ function _acceptOffer () {
   const pick = _haulPick(o)   // FEAT-114: the haul's picked count, or null
   if (pick && pick.max < 1) return   // can't afford a piece — the button is disabled too
   if (o && offerBoard && _offerVerdict(o, pick?.n ?? null)?.verdict === 'overload') return   // FEAT-112: the button is disabled too
-  if (o && offerBoard && !offerBoard.take(o.id, daySystem.clockH(), missionSystem.mission?.par)) { _refreshParkedOffers(); return }
+  if (o && offerBoard && !offerBoard.take(o.id, daySystem.clockH(), missionSystem.mission?.softPar ?? missionSystem.mission?.par)) { _refreshParkedOffers(); return }
   if (pick) {
     // The pick becomes the contract BEFORE accept() freezes it: the loader drops `bundles`, settle
     // pays payMult × aboard ÷ bundles, so the pay is per piece delivered (FEAT-138).
@@ -9295,9 +9651,8 @@ function _acceptOffer () {
   // FEAT-103: a requisition line taken AWAY from its source (at the camp) is untimed until you park there.
   if (missionSystem.mission?.line && missionSystem.startZoneExitDist() <= 0) missionSystem.mission.approach = true
   _jobsShop = null   // FEAT-197: taken — nothing to go back to
-  const cardRect = document.getElementById('mission-panel').getBoundingClientRect()
   missionSystem.accept()
-  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(cardRect); if (!missionSystem.mission.noFail) hintFire('due') }   // FEAT-395: the tutorial's job never expires   // FEAT-395 (the rank hint fires from run-hud when the tape first shows)   // DEC-287: the board outside the POI, pointing the way the GPS leaves
+  if (missionSystem.isOnJob()) { gpsSystem?.markStart(); _stampAccepted(); if (!missionSystem.mission.noFail) hintFire('due') }   // FEAT-395: the tutorial's job never expires   // FEAT-395 (the rank hint fires from run-hud when the tape first shows)   // DEC-287: the board outside the POI, pointing the way the GPS leaves
   // §5b: the stock is bought at accept and never refunded — an expired or abandoned haul keeps it.
   if (pick && missionSystem.isOnJob()) _pay(pick.cost)
   // FEAT-96: a freight job's load is handed over at accept, already strapped — no drop, no loading beat.
@@ -9309,8 +9664,8 @@ function _acceptOffer () {
   if (j?.targets && missionSystem.isOnJob()) _placeSite(j)   // FEAT-65: the site stands from accept
 }
 /**
- * FEAT-199: the result card's item button — the item and what it takes off the cash (its cost, capped at the pay), as the
- * offer writes it: "Duffel (−$10.00)" (DEC-254). Disabled while the truck has no room (it says so; the inventory's onChange re-syncs it once room is
+ * FEAT-199: the result card's item button — the item and the cash left with it, beside "take $10.79": "take Burger + $9.03"
+ * (FEAT-400: two things to have, not a price to pay). Disabled while the truck has no room (it says so; the inventory's onChange re-syncs it once room is
  * made). A full truck still takes the cash.
  */
 /** DEC-310: the cooking kit stands over the fire — camp is made and the equipped pack holds it (what campGear renders). */
@@ -9323,10 +9678,21 @@ function _syncItemChoice () {
     const aw = r?.award
     if (!b || !aw || aw.stowed) continue
     const room = inventorySystem.fits(aw.rewardId)
-    b.innerHTML = room ? `take ${aw.name} (\u2212$${formatMoney(aw.cost)})` : `no room for the ${aw.name} ${keycap('Tab', false)}`
+    b.innerHTML = room ? `take ${aw.name} + $${formatMoney(r.payout - aw.cost)}` : `no room for the ${aw.name} ${keycap('Tab', false)}`
     b.disabled = !room
+    // FEAT-400: what the bag is full of, and its cheapest part put down behind the truck in one press (the take button then opens)
+    const el = document.getElementById(id.replace('item', 'full')), off = room ? null : inventorySystem.dropFor(aw.rewardId)
+    el.style.display = room ? 'none' : 'block'
+    if (!room) el.innerHTML = `<span>Inventory full: ${heldNames(inventorySystem.list())}.</span>`
+      + (off ? `<button data-drop="${off.index}">drop the ${off.name}${off.cond == null ? '' : ` (${off.flat ? 'flat' : `${Math.round(off.cond * 100)}%`})`}</button>` : '')
   }
 }
+for (const id of ['mp-full', 'pp-full']) document.getElementById(id)?.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-drop]')
+  if (!b) return
+  if (!vehicleState.parked) { hintPark(); return }   // as the inventory's own drop
+  inventorySystem.drop(+b.dataset.drop)
+})
 /** DEC-291: the item option on a result card — charged at once and in full (the cost, capped at the pay), exactly as on any job. */
 function _takeItem (sys, done) {
   const aw = sys.state === 'done' ? sys.result?.award : null
@@ -9359,7 +9725,7 @@ function _refreshParkedOffers () {
 // leave the mode. (Leaving is the pause menu's job.) Walking away
 // from an offer is an ordinary thing to do; quitting the game mode is not. FEAT-197: from a shop's jobs, back to the shop.
 document.getElementById('mp-decline')?.addEventListener('click', _declineOffer)
-document.getElementById('mp-map')?.addEventListener('click', () => _setMapOpen(true, missionSystem?.markers()))   // DEC-573: the map, framed on this offer's route
+document.getElementById('mp-map')?.addEventListener('click', () => _goToMap(missionSystem?.markers()))
 document.getElementById('mp-regen')?.addEventListener('click', () => missionSystem.regenerate())
 document.getElementById('mp-retry')?.addEventListener('click', () => missionSystem.retry())
 // FEAT-30 calibration: dump the finished run's route shape + score to a file. A score alone can't
@@ -9466,7 +9832,8 @@ roadMeshSystem = new RoadMeshSystem(
   (x, z) => terrainSystem.rawHeightWorld(x, z),  // CR-04: carve-free — no crown/camber/pothole baked into design-grade window
   RANGER_PARAMS,
   worldSeed,  // D-03: roadQuality determinism requires the world seed
-  terrainSystem.boreFloorMaterial   // BUG-112: the bore floor wears the terrain's gravel
+  terrainSystem.boreFloorMaterial,   // BUG-112: the bore floor wears the terrain's gravel
+  terrainSystem.groundUniforms   // DEC-882: and so do the gravel roads
 )
 terrainSystem.farRoadMaterial = roadMeshSystem.material   // PERF-59: the road past the last tile
 roadMeshSystem.setPhysicsHook(roadPhysics)   // FEAT-48: asphalt is a collider, not just a decal
@@ -9608,7 +9975,7 @@ perfMark('init: systems created, before spawn reseat')  // D-arc
 // held by convention; Normal now differs (resHeight 1200, shadow 1536@±160), so the preset must
 // actually run. Idempotent for the fields that do match; systems exist at this point, so the
 // ring/radius calls are real (and no-ops at the default ring).
-applyQuality('Normal')
+applyQuality(_settings.quality)   // the saved tier (settings screen); an unknown name falls back to Normal
 // Seat the truck (top-level await — main.js is a module, so everything below, including the
 // render loop start, waits). resolveSpawn builds each band it needs on the network Worker before
 // touching it, so the cold load is an event-loop-friendly wait rather than a synchronous block.
@@ -9869,7 +10236,7 @@ function _syncPauseSave (live = storySystem.isActive() && !storySystem.isEnterin
   saveBtn.style.display = live ? '' : 'none'
   saveBtn.disabled = !!why
   const whyEl = document.getElementById('pm-save-why')
-  if (whyEl.textContent !== (why ?? '')) whyEl.textContent = why ?? ''
+  _hudHtml(whyEl, why === PARK_TO_SAVE ? `park ${keycap('Space', 'RB')} to save` : _esc(why ?? ''))   // DEC-873: RB is the handbrake on this menu, in every layout
   // FEAT-270 / DEC-411 (owner, 2026-11-17): a story run has no "main menu" button at all. The way out is save & exit,
   // which needs the truck parked; a moving truck leaves by "give up" (pm-towel, FEAT-146). Free roam keeps main menu.
   const menuBtn = document.getElementById('pm-menu')
@@ -10034,7 +10401,8 @@ async function _holdStoryRoads () {
   roadSystem.setRadius(REGION_WARM_RADIUS_M)
   if (netClient) await netClient.buildNow('play', c.x, c.z, REGION_WARM_RADIUS_M)
   else roadSystem.update(c)
-  if (!_bossRoads(c, REGION_RADIUS_M, null)?.boss) console.warn('[FEAT-381] no boss road for this seed')
+  const { mainNodes } = validateArea(roadSystem, c, discArea(REGION_RADIUS_M, REGION_MARGIN), RANGER_PARAMS)   // so it opens the exit story mode opens
+  if (!_bossRoads(c, REGION_RADIUS_M, null, mainNodes)?.boss) console.warn('[FEAT-381] no boss road for this seed')
 }
 
 /** Leave the scenario. Does not reseat — whatever comes next (menu, story, lab) seats the truck. */
@@ -10172,7 +10540,8 @@ const storySystem = new StorySystem({
   // FEAT-41: the entry load is now WATCHED, not waited out behind a black panel. This is the one
   // signal that covers every story entry (main menu, pause button, a rejected-seed retry), so the
   // stage is raised and dropped from here rather than at each call site.
-  isGroundReady: () => !terrainSystem || terrainSystem.isRingSettled(),
+  isGroundReady: () => (!terrainSystem || terrainSystem.isRingSettled()) && _shadersWarm(),
+  loadProgress: () => _loadProgress(),
   setLoading: (visible, text) => { if (visible) _enterStageLoad(text, true); else _exitStageLoad() },
   getVehiclePosition: () => ({ x: vehicleState.position.x, z: vehicleState.position.z }),
   isMissionActive: () => !!missionSystem?.isActive(),
@@ -10280,6 +10649,8 @@ const storySystem = new StorySystem({
     // a fresh run on a seed with no boss road is refused (story.js _goLive → onSeedRejected re-rolls, as for a condemned road);
     // a resume or the tutorial keeps today's answer, the mission marked done.
     if (!_buildBossWorld(center, radius) && !_pendingResume && !_paperScenario) { console.info('[FEAT-326] no boss road — the seed is refused'); return false }
+    // FEAT-423: gravel and dirt roads, once the places are down (their roads stay paved) and before anything is priced or signed.
+    { const m = markRoadSurfaces({ road: roadSystem, pois: poiSystem.list(), center, radius }); console.info(`[FEAT-423] ${m.marked.length} loose roads, ${(m.share * 100).toFixed(1)} % of the region`) }
     // FEAT-61: AFTER build() — mom is a newspaper customer, and she is a roster POI, so the roster
     // has to exist before customers() can be asked who receives a paper. FEAT-295: it adds the route houses' pads to
     // the roster's, so the re-bake below (storyPadReach) carves both.
@@ -10290,6 +10661,7 @@ const storySystem = new StorySystem({
       seed: worldSeed, pois: poiSystem.list(), nowH: daySystem.clockH(),
       region: economySystem.terms().region,   // FEAT-114: which rank row a bonus gate must be reachable on
     })
+    for (const q of poiSystem.list()) standPeople(q, whoAt(q, offerBoard.people(q.id)))   // DEC-836: the names are the board's, so after it
     _boardLog = logBoard(offerBoard, daySystem.clockH())   // FEAT-42: the board's history, for the run save
     rockslides.lines = storySlideLines(worldSeed, offerBoard.lines().map(l => l.id))   // DEC-425: which lines get a slide (from the seed)
     rockslides.fired = new Set()
@@ -10303,6 +10675,10 @@ const storySystem = new StorySystem({
     // FEAT-72 (DEC-501): AFTER the POIs and houses (a sign keeps out of their lots). Behind the loading screen: ~1.5–3 s a region.
     _roadSigns = placeRoadSigns(roadSystem, { height: _demoWorld.height, isWater: _demoWorld.isWater,
       region: { x: center.x, z: center.z, r: radius } }).signs
+    // DEC-837: then the knockable clusters, clear of all of it; they stream in, hide and stand again as the signs do.
+    _roadSigns.push(...placeRoadside(roadSystem, { seed: worldSeed, height: _demoWorld.height, isWater: _demoWorld.isWater,
+      region: { x: center.x, z: center.z, r: radius }, farms: poiSystem.list().filter(q => q.type === 'farm'),
+      avoid: [..._roadSigns, ...poiSystem.mailboxes(), ...poiSystem.barricades(), ...poiSystem.list().flatMap(q => q.satellites ?? [])] }))
     _rebuildPoiMarkers()
     _placeBarricades()   // FEAT-154: the road closures
     // Only the chunks a pad reaches: pads are the one carve input that changed here. Pads never bump
@@ -10410,7 +10786,8 @@ const storySystem = new StorySystem({
     roadSystem.update(roadStreamCenter())
   },
 })
-initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp })   // QUAL-38 step 5: after everything it receives exists
+initRunHud({ storySystem, daySystem, paperRouteSystem, getMission: () => missionSystem, getHaul: () => _haul, _haulAboard, _missionKind, _bossLive, _bossRows, _hudHtml, _kitAtCamp,
+  _cargoHealth: (j) => _freight?.mission === j && _freight.health ? _freight.health.health : 1 })   // 1: a load not aboard yet. QUAL-38 step 5: after everything it receives exists
 
 // ── Story-mode seed prompt (FEAT-43) ──────────────────────────────────────────────────────
 /**
@@ -10540,6 +10917,7 @@ function _exitStageLoad () {
   if (cap) cap.style.display = 'none'
   _hideMainMenu()
   menuStage.setActive(false)
+  _loadSweep = false
   _simHeld = false
   document.body.classList.remove('stage-on')
   map2d.preload()   // PERF-52: the map's first-open work, in the same task as the loading screen's last frame
@@ -10563,6 +10941,10 @@ async function _startFreeRoam (seedStr) {
   try {
     if (!_isWorldLoaded(seedStr)) await applyWorldSeed(seedStr)
     else await _reseatTruckAtSpawn()
+    for (let t = performance.now(), was = -1; !_shadersWarm() && performance.now() - t < SWEEP_IDLE_MS;) {   // BUG-344
+      const at = _loadProgress(); if (at !== was) { was = at; t = performance.now() }
+      await new Promise(requestAnimationFrame)
+    }
   } finally {
     _exitStageLoad()   // a failed reseat must not leave the loading stage up with the sim held
   }
@@ -10801,7 +11183,14 @@ let _runEnded = false         // the run is over: never write it again (_discard
 const _tutStep = () => !_tutDrive() || _runEnded || !storySystem.isActive() ? null
   : stepFor(dialogueSystem.current(), betweenFor({ stop: _dayStop(), flat: _flatOwed(), place: _flatOwed() && _atPoi(),
     camped: _campUi?.mode === 'camp', has: k => dialogueSystem.has(k) }))
-initTutGate(_tutStep)
+/** FEAT-424 (DEC-853): her first job cannot be dropped, and she says so each time it is tried; her lesson on dropping one gives way to it. */
+initTutGate(_tutStep, (act) => {
+  const no = TUT['tut-nodrop'], up = dialogueSystem.current()
+  if (act !== 'abandon job (parked; twice)' || !_tutJobOn() || up === no[0] || _tutQueue.some(t => t.cards === no)) return
+  if (up === TUT['tut-abandon'][0]) dialogueSystem.abort()
+  _tutQueue.unshift({ key: null, cards: no, done: null })
+  _renderDialogue()
+})
 
 /**
  * Why the run cannot be saved right now, or null. A board job and Larry's round ride the save
@@ -10823,8 +11212,9 @@ function _saveBlock () {
 }
 /** The pause menu's save & exit: everything _saveBlock blocks, plus the truck must be parked (owner,
  *  2026-10-30). The rolling autosave does NOT want this — it is the lid-close net and saves motion. */
+const PARK_TO_SAVE = 'park to save'
 function _saveExitBlock () {
-  return _saveBlock() ?? (vehicleState.parked ? null : 'park to save')
+  return _saveBlock() ?? (vehicleState.parked ? null : PARK_TO_SAVE)
 }
 
 /**
@@ -10934,7 +11324,8 @@ function _resumePaper (sp) {
 function _autosave () {
   if (_paperScenario) return false   // FEAT-62: the scenario's run is not the player's run — never written over it
   // A seat in flight: a tow has taken its money and its hours but not moved the truck yet, so the save from before it stands.
-  if (!storySystem.isActive() || storySystem.isEntering() || _restoring || _seatsPending > 0 || _runEnded || _saveBlock()) return false
+  // The same for a fade back (_edgeBusy): a failed boss attempt has not left the boss road yet.
+  if (!storySystem.isActive() || storySystem.isEntering() || _restoring || _seatsPending > 0 || _edgeBusy || _runEnded || _saveBlock()) return false
   return putRun(_runSnapshot())
 }
 setInterval(_autosave, AUTOSAVE_S * 1000)
@@ -11060,7 +11451,7 @@ function _runEndHtml (kind) {
     + row('difficulty', _runDifficulty())   // FEAT-296
     + row('jobs completed', `${e.missions}`, true)
     + row('mission ranks', [...'DCBAS'].map(l => `<span style="color:${RANK_COLOR[l]}">${l} ${e.ranks[l]}</span>`).join(' &middot; '))
-    + row('good deeds', `${formatDeeds(e.halfPoints)} of ${ECONOMY_PARAMS.campDeeds}`)
+    + row('good deeds', `${formatDeeds(e.halfPoints)}${e.halfPoints > 2 * ECONOMY_PARAMS.campDeeds ? '' : ` of ${ECONOMY_PARAMS.campDeeds}`}`)
     + (req.some(l => l.state !== 'closed') ? row('camp deliveries', `${req.filter(l => l.state === 'done').length} / ${req.length}`) : '')
     + (kind === 'win' ? _expeditionRows(row, req) : '')
     + row('earned', `$${formatMoney(e.money + e.spent - ECONOMY_PARAMS.startCash - (e.pocket ?? 0))}`, true)
@@ -11136,6 +11527,7 @@ document.getElementById('tc-back')?.addEventListener('click', () => {
 document.getElementById('tc-end')?.addEventListener('click', () => _endRun(recoveryCard(_recoveryState()).stuck ? 'broke' : 'towel'))
 window.__board = () => offerBoard   // dev handle — test/cdp-smoke.mjs delivers the requisition (FEAT-146)
 window.__worldCode = () => formatWorldCode(_seedString, activeWorld())   // dev handle — cdp-smoke names a failed step's world
+window.__people = () => _guestFigure ? [..._figures, _guestFigure] : _figures   // dev handle — test/feat427-look.mjs
 window.__poi = () => poiSystem      // dev handle — test/cdp-smoke.mjs drives at a barricade row (FEAT-154)
 window.__towSeat = towSeat         // dev handle — cdp-smoke parks in a POI's park box (FEAT-178: the shop's lift) as a tow would
 
@@ -11161,8 +11553,9 @@ function _runSnapshot () {
     dialogueSeen: dialogueSystem.seen(), campPads: campSystem.camps(), board: _boardLog,
     camp: campSystem.camps().includes(_campUi?.site?.pad) ? { site: _campUi.site, fireOut: !!_campUi.fireOut } : null,   // the made camp the truck is held at
     // the worst day's own flags (FEAT-184): what the seen keys and the truck cannot say
-    eve: { pump: _evePump && { done: _evePump.done }, flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes },
+    eve: { pump: _evePump && { done: _evePump.done }, fromM: _eveFromM, flat: _eveFlat, towed: _eveTowed, spare: _eveSpare, momOwes: _momOwes },
     job: _jobSnapshot(), paper: paperRouteSystem.snapshot(),   // FEAT-42 part 2: work in hand
+    boss: _bossLive() || _bossLost,   // FEAT-326: an attempt is live; nothing more of it is saved (_bossTick)
     playedS: _playedS,   // FEAT-146: the summary's playtime
     waypoint: _waypoint && { x: _waypoint.x, z: _waypoint.z },   // FEAT-211: the player's pin (re-snapped and re-planned on resume)
     paint: _runPaint,   // FEAT-241: the run's factory paint id (null in the tutorial: the return rolls it)
@@ -11198,7 +11591,7 @@ function _restoreRun (s) {
   if (s.eve) {
     const q = s.eve.pump && _gasShop()
     _evePump = q ? { q, done: s.eve.pump.done } : null
-    _eveFlat = s.eve.flat; _eveTowed = s.eve.towed; _eveSpare = s.eve.spare
+    _eveFromM = s.eve.fromM ?? null; _eveFlat = s.eve.flat; _eveTowed = s.eve.towed; _eveSpare = s.eve.spare
     Object.assign(_momOwes, s.eve.momOwes)
   }
   if (s.camp) for (const pad of s.campPads) {   // no camp up, no bench: a leftover one is free flat ground (_closeCampUi)
@@ -11211,11 +11604,12 @@ function _restoreRun (s) {
   }
   const job = s.job ? _resumeJob(s.job) : null   // the board replay left its offer taken; re-plan it
   if (s.paper) _resumePaper(s.paper)
-  if (!s.pose) { _seatAt(_joint()); _restoring = false; return }   // DEC-158: outside the run's own joint
+  _bossLost = !!s.boss
+  if (!s.pose) { _seatAt(_mom()); _restoring = false; return }   // DEC-158: where its tutorial ended (DEC-874: mom's, played or skipped)
   // The seat: the exact saved pose, put back the way a tow does it, so R still respawns where it did.
   // A seat is a fresh parked truck, so the motion goes back on top of it once it lands.
   const prev = _spawnOverride
-  _spawnOverride = { align: false, x: s.pose.p[0], y: s.pose.p[1], z: s.pose.p[2], quat: new THREE.Quaternion(...s.pose.q) }
+  _spawnOverride = { align: false, saved: true, x: s.pose.p[0], y: s.pose.p[1], z: s.pose.p[2], quat: new THREE.Quaternion(...s.pose.q) }
   storySystem.notifyTeleport()
   void _reseatTruckAtSpawn().then(() => {
     _spawnOverride = prev
@@ -11231,6 +11625,7 @@ function _restoreRun (s) {
     // After the motion: a load starts at rest relative to the bed. A throw loses the load, never the
     // autosave (_restoring would stay set and the run would never be written again).
     if (job) try { _reloadCargo(job, s.job) } catch (e) { console.warn('[save] cargo reload failed', e) }
+    if (_bossLost && !job?.load) void _loadFreight(BOSS_LOAD, FREIGHT[BOSS_LOAD].massKg)   // a failed attempt keeps the crew's load aboard
     if (s.waypoint) _setWaypoint(s.waypoint)   // FEAT-211: planned from the truck, so once it is seated
     if (_eveTowed && _flatOwed()) _towOwed = true   // towed, the tire not bought: the shop opens as it did off the tow (else only a fresh park would)
     if (s.camp) {   // still camped: its card, fire and gear, on the bench dug above (the seat closes every menu, so after it)
@@ -11325,6 +11720,8 @@ document.addEventListener('keydown', e => {
   // preventDefault so the tap can't ALSO activate whichever panel button last took focus.
   // BUG-265 (owner, 2026-11-24): NOT the result card — the dinner invitation's decline used to be this tap too, so RB
   // (park) on it closed the card and took the cash before the owner could weigh it. A result card closes only on its own button.
+  // DEC-873: on the pause menu Space is the handbrake alone: it neither presses the button that has focus nor answers a card behind the menu.
+  if (e.key === ' ' && _pauseOpen) { if (e.target?.tagName === 'BUTTON') e.preventDefault(); return }
   if (e.key === ' ' && missionSystem?.state === 'offer') { e.preventDefault(); missionSystem.exit() }
   // BUG-95 (owner, 2026-10-26): the same tap on a camp card is its BACK — Esc / pad B's button: no
   // thanks, release the brake, drive off. A MADE camp has no back: leaving it is "break camp", which
@@ -11529,11 +11926,8 @@ let _catchEarly = false   // BUG-294: the catch take already started ahead of th
 // callback) fires at the display's rate: 120 on a ProMotion screen. A capped frame that is not yet due
 // returns before doing anything, so the whole frame (physics, streaming, render) waits for the next due
 // one. Physics loses nothing: the accumulator adds up wall time, so the next drawn frame runs every
-// PHYSICS_DT step owed (two per frame at 30 fps). `_frameDue` advances by whole intervals, so a display
-// rate that is no multiple of the cap (144 Hz) still averages the cap; a stall over one interval
-// resyncs instead of bursting. A frame is drawn when it is nearer its due time than the next refresh
-// would be (half the last refresh gap early), which absorbs vsync timestamp jitter at any display rate.
-const _frameDue = createFrameCap()   // src/frame-cap.js
+// PHYSICS_DT step owed (two per frame at 30 fps). `_frameDue` (made beside the menu stage, which shares it) draws every Nth
+// refresh, so the gaps are even: src/frame-cap.js.
 
 // FEAT-365 (DEC-637): the show on the menu world — the stage's beats (src/stage.js dropBedRock, SHOW) played by the REAL truck
 // in the real physics world. On its first frame: the shot's lens and the place's sky clock; the camera fixed once from the seat
@@ -11562,7 +11956,7 @@ const _showContacts = (cx, cy, cz, r, footprint, axle) => {   // the world's whe
   return hits
 }
 function _menuSettle () {
-  if (_menuBuilt || !_menuWorld || !_menuOpen || !_worldInit || !_menuSceneBuilt()) return
+  if (_menuBuilt || !_menuWorld || !_menuOpen || !_worldInit || !_menuSceneBuilt() || !_menuWarm()) return
   const vs = vehicleState
   if (!_liftRock) {
     const fl = new THREE.Vector3(_mcLocal.target.x, 0, _mcLocal.target.z).applyQuaternion(vs.quaternion).add(vs.position)
@@ -11641,7 +12035,12 @@ function _shopLens () {
 
 function loop (t) {
   requestAnimationFrame(loop)
+  // FEAT-41: one rAF loop, not two. The stage has been animating on its own since just after the renderer was made; from
+  // here it is a passenger and this loop drives it. BEFORE the cap, which the two share: the stage's callback runs first in
+  // a frame, so while it lived every frame was already taken and this loop was never due (a new game hung on "building the region").
+  menuStage.stopStandalone()
   if (!_frameDue(t, _settings.frameCap)) return
+  if (_fpsTick) _countFrame(t)   // FEAT-432
   perfFrameBegin()   // PERF-26: closes out the previous frame's attribution, arms this one (no-op unless ?hitch)
   if (!_firstFrameMarked) {
     _firstFrameMarked = true
@@ -11649,9 +12048,6 @@ function loop (t) {
     // this loop start — the first frame would owe a clamped 0.25 s (15 catch-up steps under ?nomenu).
     currentTime = performance.now() / 1000
     perfMark('first animate frame')  // D-arc
-    // FEAT-41: one rAF loop, not two. The stage has been animating on its own since just after the
-    // renderer was made; from here it is a passenger and this loop drives it.
-    menuStage.stopStandalone()
     // PERF-30's boot-splash hide normally fires from the stage's first painted frame (so the splash
     // never lifts onto an empty canvas). This is the fallback for the one case that cannot: the
     // stage failed to build at all. Without it a stage-side error would leave the splash up forever
@@ -11694,6 +12090,7 @@ function loop (t) {
   } else if (storySystem.isActive() && !storySystem.isEntering() && !_pauseOpen && !_runEnded) {
     _playedS += frameTime   // FEAT-146: playtime — a live run, not paused (the clamp drops a hidden tab's gap)
   }
+  if (!(_simHeld || _genHold || _heldPause())) _cardS += frameTime
   // FEAT-403 (DEC-778): a tutorial stamp's run-up goes on real time, not the sim step — a stamp lands while a held card (Katie's
   // talk at camp) holds the sim, and the old jump landed then too. Only the pause stops it.
   if (!_pauseOpen && !_runEnded && storySystem.isActive() && !storySystem.isEntering()) _stampRun(frameTime)
@@ -11730,6 +12127,9 @@ function loop (t) {
 
     autoDrive.step(vehicleState, PHYSICS_DT)   // FEAT-293: the AI's controls for this step (off: returns at once)
     const resetRequested = updateVehicle(vehicleState, RANGER_PARAMS, PHYSICS_DT)
+    // A camp card stands on the latch that opened it: a Space that did not close the card (the sleep timer's "back", a made
+    // camp, "leave" locked under mom's alarm card) must not let it go. It did, and her breakfast, which waits for a parked truck, never came.
+    if (_campUi) vehicleState.parked = true
     // S-61: stepIgnition clears ignition.event at the top of EVERY step, so on a 2+ step frame a
     // catch on step 1 is gone by the time the frame reads it. Latch the edge here, per step.
     const ignEv = vehicleState.ignition?.event
@@ -11823,6 +12223,7 @@ function loop (t) {
     const _galBefore = vehicleState.fuel.gal   // FEAT-184: the evening burns none (put back after the damage step)
     _fragilePre()    // BUG-166: the fragile load's velocity before the step, for its felt g
     stepPhysics(vehicleState, RANGER_PARAMS, PHYSICS_DT, queryContacts, engineCtx)
+    stepCockpitHead(vehicleState, PHYSICS_DT)   // FEAT-425: the driver's head, reading the step only
     _paperStep()     // FEAT-277: thrown papers settle and score on the step that stopped them
     _haulStep()   // FEAT-88: the haul load drops on the fixed step, like everything that touches physics
     _fragileStep()   // FEAT-97: the fragile load's shocks, on the step that produced them
@@ -11973,8 +12374,12 @@ function loop (t) {
   const _nightF = Math.max(skySystem.nightFactor(), (1 - truckBore) / (1 - BORE_SHADE_DEEP))
   setNightFactor(_nightF); _lhNight = _nightF
   gpsSystem?.setNight(_nightF)   // FEAT-238
-  syncMeshesToState(vehicleState)
+  // BUG-102: the DRAWN truck's clock, the sim time its render pose belongs to. It keeps pace with wall time at a
+  // healthy rate; behind it in PERF-32 slow motion, still in a hold (and the hold's snap to the physics pose counts).
+  const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
+  syncMeshesToState(vehicleState, _take ? film.playT : _show ? _show.t : drawnT)   // BUG-356: a take and the menu show run their own clocks
   campfire.update(frameTime, skySystem.nightFactor())   // no-op unless a camp is up
+  _moveFigures(frameTime)   // FEAT-427
 
   // Wheel dust trails — advance + emit using the interpolated render pose (vehicleState is
   // still the render copy here; restored below). Ground sampler = _fxGroundY (mirrors queryContacts).
@@ -12354,6 +12759,7 @@ function loop (t) {
   // The Pacejka/travel/slip canvases already early-out when hidden (T-03-09 etc.); this just caps their
   // rate when visible — still called once per render pass OUTSIDE the fixed accumulator (constraint #10).
   const _hudNow = performance.now()
+  if (!vehicleState.parked) _prevParkedForPoi = false   // per frame: two quick taps (off, on) between polls are still a fresh park
   if (_hudNow - _lastHudWrite >= 100) {
     _lastHudWrite = _hudNow
 
@@ -12385,6 +12791,8 @@ function loop (t) {
     if (_loose && (!missionSystem?.isOnJob() || missionSystem.mission !== _loose.mission)) {
       debrisSystem.remove([_loose.body]); _loose = null
     }
+    // FEAT-400 (finding 2): a small job shows in the bed, a picture only.
+    setBedParcels(...(!_freight && missionSystem?.isOnJob() && missionSystem.state !== 'loading' ? smallLoad(missionSystem.mission, missionSystem.leg) : [null, 0]))
     // FEAT-67: a parked offer panel carries a live expiry, and the offer can expire under it.
     if (missionSystem?.state === 'offer' && missionSystem.offer && offerBoard) {
       if (!offerBoard.isLive(missionSystem.offer.id, daySystem.clockH())) _refreshParkedOffers()
@@ -12405,6 +12813,7 @@ function loop (t) {
     // FEAT-102: the motorist's car comes and goes with its work — before the rings read the flag.
     _updatePoiPresence()
     _updatePoiNightLights()
+    _updateFigures()
     // FEAT-46: the orange interaction ring ↔ green start-zone ring swap rides the same poll.
     _updateMissionRings()
 
@@ -12448,10 +12857,8 @@ function loop (t) {
   }
 
   _updateFiringCam(frameTime)   // FEAT-147: the firing's orbit of the burger joint
-  // BUG-102: the chase follows the DRAWN truck's clock — the sim time its render pose advanced. Equal to frameTime at
-  // a healthy rate; behind it in PERF-32 slow motion, nothing in a hold (and the hold's snap to the physics pose counts).
-  const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
-  updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)))
+  // BUG-102: the chase follows the drawn truck's clock (drawnT, above), not frameTime.
+  updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)), _renderAlpha)
   _cameraDrawnT = drawnT
   film.update(vehicleState, frameTime, drawnT)   // FEAT-399: no-op unless filming; takes the camera over from updateCamera. FEAT-391: records a take
   flushPadRumble(pad.active && getCameraMode() !== 'freecam')   // FEAT-247: one mixed vibration effect per frame
@@ -12529,12 +12936,13 @@ function loop (t) {
     const rt = document.getElementById('aim-reticle')
     if (rt && (_padReticle || !_fHeld)) rt.style.display = _padReticle ? 'block' : 'none'
   }
+  _placeReticle()
 
   // FEAT-16: redraw the 2D map overlay only while it's open (off the hot path otherwise).
   if (map2d.isOpen()) { _pumpLarryTour(2); map2d.render() }   // FEAT-67: Larry's hover tour, sliced
   // FEAT-67: `map-open` on <body> while the map is up, so page chrome that would sit on top of the
   // offer card (the Quick Job corner button) can step aside in CSS. Written only on change.
-  if (map2d.isOpen() !== _mapOpenClass) { _mapOpenClass = map2d.isOpen(); document.body.classList.toggle('map-open', _mapOpenClass) }
+  if (map2d.isOpen() !== _mapOpenClass) { _mapOpenClass = map2d.isOpen(); document.body.classList.toggle('map-open', _mapOpenClass); if (!_mapOpenClass) document.body.classList.remove('card-away') }
 
   // FEAT-49: gauge cluster — every frame (needles must be smooth, unlike the 10 Hz text HUD),
   // hidden while the map is open, live in chase/hood/freecam alike. update() early-outs when hidden.
@@ -12600,6 +13008,7 @@ function loop (t) {
     _shakePos.copy(camera.position); _shakeQuat.copy(camera.quaternion)
     camera.position.add(_shakeV.set(_sh.x, _sh.y, 0).applyQuaternion(camera.quaternion))
     camera.quaternion.multiply(_shakeQ2.setFromAxisAngle(_shakeAxisZ, _sh.roll))
+    switchLights(LIGHTS)
     renderer.render(scene, camera)
     camera.position.copy(_shakePos); camera.quaternion.copy(_shakeQuat)
     if (!mapOpen) liveExposure?.meter()
@@ -12609,7 +13018,7 @@ function loop (t) {
   // +N on the hitch record rather than as unexplained time outside every bucket.
   perfFrameEnd(renderer.info.programs?.length ?? -1)
   _menuSettle()   // PERF-58: after the render, so the menu world shows from the NEXT frame, whole
-  if (_worldInit && !menuStage.isActive()) _lampSweepStep()
+  if (_worldInit) _lampSweepStep()
 
   // FEAT-63: THE SPARE-TIME PUMP. Dead last in the frame, on purpose — by here everything that
   // owes the player a picture has been done, so what is left before the next vsync is genuinely
@@ -12634,30 +13043,124 @@ function loop (t) {
   if (missionSystem?.drops.it) missionSystem.drops.pump(tourBudget())
 }
 
-// PERF-21 for late arrivals: the boot prewarm compiled every light state's variant of every material
-// that EXISTED at boot. Streamed terrain, road tiles, props and the truck's .glb arrive later, and
-// each would otherwise compile one variant per lamp state the first time that state appears — the
-// "first headlights lag". So: if a render compiled anything new (the program count moved since our
-// own last compile), sweep every light state again, ONE per frame, each a 1-pixel draw (BUG-175).
-// A render that compiles something mid-sweep restarts it, so nothing that arrived during it is missed.
-// BUG-186: each state is COMPILED first (renderer.compile: issued, never waited on) and DRAWN only once its new
-// programs report ready (KHR_parallel_shader_compile, a poll that never blocks). Drawing a just-issued program
-// waits on the driver's compile on the main thread: one late material is ~14 variants, and where a compile is slow
-// (D3D's shader compiler on Windows) that wait landed in 14 consecutive frames — the owner's ~5 fps burst.
-// Ready is checked over EVERY program, not just this step's: a restart abandons a step's compile mid-flight, and the
-// restarted sweep's compile then finds those programs already issued (none new) while they may still be compiling.
-// isReady() latches true, so the loop is a cheap read after the first pass.
-let _lampSweepI = -1, _lampSweepProgs = -1, _lampSweepIssued = false
+// THE SHADER SWEEP (PERF-21, BUG-175, BUG-186, BUG-344): every material's program in every light state, built before a light or a
+// new object asks for it. Two passes over the LIGHT_STATES (light-set.js):
+//   1. ISSUE (renderer.compile: never waits on the driver), a few programs a frame. At most `flying` programs are out at the driver
+//      at once, and a frame spends at most `ms` looking materials up. Without that bound one frame issued a whole state (~50
+//      programs): on Direct3D the translation of each runs before the next frame can, and a button pressed then was lost.
+//   2. DRAW each state once into one pixel, when every program reports ready (KHR_parallel_shader_compile, a poll that never blocks):
+//      three reads a program's log and link status at its first draw, and both wait for a program that is not ready.
+// It runs on the menu (pass 1 only, one program at a time, a head start), in play when a render built something new, and whole
+// BEHIND every loading screen (_shadersWarm holds the hand-over), so nothing a drive meets is built in play.
+const SWEEP_LOAD = { flying: 16, ms: 16 }, SWEEP_PLAY = { flying: 1, ms: 2 }   // [DEFAULT]
+const SWEEP_IDLE_MS = 15000   // a load gives up on the sweep after this long with nothing new ready [DEFAULT]
+let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATES.length issue, the next as many draw; -1 = done
+/** Behind a loading screen: starts the sweep, then true once it is through. */
+function _shadersWarm () {
+  if (!_loadSweep) {
+    if (modelsPending()) return false   // the roadside models asked for while the world was placed
+    syncDashCluster(_clusterCanvas, true, gaugeCluster.paints)   // the cockpit's cluster exists before the first look at it; the next frame hides it
+    _loadSweep = true; _lampSweepI = _sweepAt = 0; _standIns(true)
+  }
+  return _lampSweepI < 0
+}
+/** The menu world shows once two light states are built for it, nothing lit and the truck's lamps on: the stage stays up till then, so its first frame waits for no shader. */
+function _menuWarm () {
+  if (!_menuSwept) { _menuSwept = true; _lampSweepI = _sweepAt = 0; return false }   // the scene stands: look it all up again
+  return (_lampSweepI < 0 || _lampSweepI >= 2) && renderer.info.programs.every(p => p.isReady())
+}
+/** Moves while a load gets anywhere, the ground and the models first, then the sweep: a slow machine is waited for, a stuck one is not (story.js _pumpHandoff, _startFreeRoam). */
+const _loadProgress = () => _loadSweep ? 1000 + renderer.info.programs.reduce((n, p) => n + p.isReady(), 0) + _lampSweepI : -(terrainSystem?.ringReady() ?? 0) - loadedModels().length
+/**
+ * One stand-in per material the drive can meet: every mesh in the scene, hidden or off screen, every model loaded and the
+ * water, each as three vertices scaled to nothing, casting and receiving as the real one does. Drawn by the load's sweep
+ * and gone when it is through, so the first road sign, mailbox or stream beside the road builds no shader.
+ */
+let _standInGroup = null
+const _standInWhite = new THREE.Color(1, 1, 1)
+// three shares one depth material between all casters and looks its program up again only when a caster differs in kind from the one before, so
+// which program a light state got hung on the draw order: a mailbox beside a tunnel exit was the first to ask for its own. Ask for every one.
+const _freshDepth = (r, o, c, sc, g, depthMaterial) => { depthMaterial.needsUpdate = true }
+function _standIns (on) {
+  _standInGroup?.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.() } })
+  if (_standInGroup) scene.remove(_standInGroup)
+  _standInGroup = null
+  if (!on) return
+  const seen = new Set(), geos = new Map(), group = new THREE.Group()
+  const add = (o, cast, receive) => {
+    const at = o.geometry.attributes, sig = Object.keys(at).map(k => k + at[k].itemSize).join(), inst = o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0   // what a program's key reads off a mesh
+    for (const mat of [].concat(o.material)) {
+      const key = [mat.uuid, sig, inst, cast, receive].join()
+      if (seen.has(key)) continue
+      seen.add(key)
+      if (!geos.has(sig)) { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * at[k].itemSize), at[k].itemSize)); geos.set(sig, g) }
+      const m = inst ? new THREE.InstancedMesh(geos.get(sig), mat, 1) : new THREE.Mesh(geos.get(sig), mat)
+      if (inst === 2) m.setColorAt(0, _standInWhite)
+      m.onBeforeShadow = _freshDepth
+      m.castShadow = cast; m.receiveShadow = receive; m.customDepthMaterial = o.customDepthMaterial; m.frustumCulled = false; m.scale.setScalar(0)
+      group.add(m)
+    }
+  }
+  scene.traverse(o => { if (o.isMesh && !o.isBatchedMesh && !o.isSkinnedMesh) add(o, o.castShadow, o.receiveShadow) })
+  for (const rec of loadedModels()) rec.template.traverse(o => {
+    if (!o.isMesh) return
+    if (/SignFace/.test(o.material.name)) _retroSignFace(o.material)   // FEAT-72: its own program, patched on the first sign's spawn until now
+    for (const receive of [false, true]) add(o, true, receive)
+  })
+  // made with their system, drawn only when the first stream, bore or driveway comes in (the bore floor's program is the driveway's too), or the truck moves within its chunk
+  for (const material of [waterRenderer?.material, waterRenderer?.bedMaterial, terrainSystem?.boreFloorMaterial, ...(terrainBake?.chunkMaterials() ?? [])]) if (material) add({ geometry: new THREE.PlaneGeometry(), material }, false, false)
+  scene.add(_standInGroup = group)
+}
+/** What pass 1 looks up: one object per program the scene can need, and one per depth program the shadow passes can. */
+let _sweepLit = [], _sweepDepth = [], _sweepAt = 0
+const _sweepRT = new THREE.WebGLRenderTarget(1, 1)   // a depth program is keyed as drawn into a target, not the canvas
+const _depthLook = new Map(), _depthSide = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide }   // as WebGLShadowMap
+function _sweepCollect () {
+  _sweepLit = []; _sweepDepth = []; _sweepAt = 0
+  const seen = new Set(), once = (list, key, o) => { if (!seen.has(key)) { seen.add(key); list.push(o) } }
+  scene.traverse(o => {
+    if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return
+    const at = o.geometry.attributes, sig = [Object.keys(at).map(k => k + at[k].itemSize), !!o.isInstancedMesh, !!o.instanceColor, !!o.isBatchedMesh, !!o.isSkinnedMesh].join()
+    for (const mat of [].concat(o.material)) {
+      once(_sweepLit, [mat.uuid, sig, o.receiveShadow].join(), Object.create(o, { material: { value: mat } }))
+      if (!o.castShadow) continue
+      const side = mat.shadowSide ?? _depthSide[mat.side], cut = mat.alphaTest > 0 || mat.alphaToCoverage, look = [side, cut, !!mat.map, !!mat.alphaMap].join()
+      let d = o.customDepthMaterial
+      if (d) d.side = side
+      else if (!(d = _depthLook.get(look))) _depthLook.set(look, d = new THREE.MeshDepthMaterial({ side, map: mat.map, alphaMap: mat.alphaMap, alphaTest: cut ? 0.5 : 0 }))
+      once(_sweepDepth, [d.uuid, sig].join(), Object.create(o, { material: { value: d } }))
+    }
+  })
+}
+/** Pass 1's frame: up to `most` new programs of light state i, or `ms` of lookups. True when the state is through. */
+function _sweepIssue (i, most, ms) {
+  if (!i && !_sweepAt) _sweepCollect()
+  const progs = renderer.info.programs, n0 = progs.length, at0 = _sweepAt, t0 = performance.now()   // the clock starts after the collect, and a frame always gets one object further: a slow machine must not stand still here
+  // an unlit material keeps the program it was last given, whatever the lights do: hand back the one it draws with, or its next draw waits for the new one
+  const one = (f, o) => { const p = renderer.properties.get(o.material), was = p.currentProgram, uniforms = p.uniformsList; f(o); if (was && !p.needsLights) { p.currentProgram = was; p.uniformsList = uniforms } }
+  const some = (list, from) => ({ traverseVisible () {}, traverse (f) { while (_sweepAt < from + list.length && progs.length - n0 < most && (_sweepAt === at0 || performance.now() - t0 < ms)) one(f, list[_sweepAt++ - from]) } })
+  buildLightState(LIGHTS, LIGHT_STATES[i], renderer, scene, camera, some(_sweepLit, 0))
+  if (_sweepAt >= _sweepLit.length) {
+    const was = renderer.getRenderTarget(), fog = scene.fog
+    renderer.setRenderTarget(_sweepRT); scene.fog = null   // as a shadow pass draws
+    buildLightState(LIGHTS, LIGHT_STATES[i], renderer, scene, camera, some(_sweepDepth, _sweepLit.length))
+    renderer.setRenderTarget(was); scene.fog = fog
+  }
+  if (_sweepAt < _sweepLit.length + _sweepDepth.length) return false
+  _sweepAt = 0
+  return true
+}
 function _lampSweepStep () {
   const progs = renderer.info.programs
-  if (progs.length !== _lampSweepProgs) { _lampSweepI = 0; _lampSweepIssued = false }
-  if (_lampSweepI < 0) return
-  const pts = [campfire.light, _poiLight]
-  if (!_lampSweepIssued) { compileLightState(_lampSweepI, renderer, scene, camera, pts, false); _lampSweepIssued = true }
-  if (progs.every(p => p.isReady())) {
-    compileLightState(_lampSweepI, renderer, scene, camera, pts)
-    _lampSweepIssued = false
-    _lampSweepI = _lampSweepI + 1 < LIGHT_STATE_COUNT ? _lampSweepI + 1 : -1
+  if (progs.length !== _lampSweepProgs) _lampSweepI = _sweepAt = 0
+  if (_lampSweepI < 0 || (!_loadSweep && menuStage.isActive() && !_menuOpen)) return   // not under a loading screen that is still building the world
+  const flying = progs.reduce((n, p) => n + !p.isReady(), 0), { flying: most, ms } = _loadSweep ? SWEEP_LOAD : SWEEP_PLAY
+  if (_lampSweepI < LIGHT_STATES.length) {
+    if (flying < most && _sweepIssue(_lampSweepI, most - flying, ms)) _lampSweepI++
+  } else if (!flying && (_loadSweep || !menuStage.isActive())) {
+    if (_standInGroup) renderer.shadowMap.needsUpdate = _farShadowPending = true   // both shadow passes draw in every state too (their depth programs)
+    buildLightState(LIGHTS, LIGHT_STATES[_lampSweepI - LIGHT_STATES.length], renderer, scene, camera)
+    if (++_lampSweepI === 2 * LIGHT_STATES.length) { _lampSweepI = -1; _standIns(false); scene.remove(_bootWarm) }
   }
   _lampSweepProgs = progs.length
 }
@@ -12668,23 +13171,9 @@ perfMark('init: synchronous bootstrap done, requesting first frame')  // D-arc
 if (_noMenu) map2d.preload()   // PERF-52: ?nomenu boots straight into the world; a menu boot preloads at its own load's end (_exitStageLoad)
 window.__rsReady = true
 requestAnimationFrame(loop)
-// PERF-21: precompile the light-count shader variants (lamps off/brake/night/reverse) off the
-// critical path so the first brake or headlight toggle doesn't compile shaders mid-drive.
-//
-// _worldReady resolves AFTER this settles, not before. A menu pick made during init now runs the
-// moment it can, and a reseed racing an in-flight compileAsync disposes materials out from under
-// three's checkMaterialsReady poll ("Cannot read properties of undefined (reading 'isReady')").
-// It is also the honest meaning of ready: shaders warmed, so the first frame of driving is clean.
-// .finally, not .then — a failed prewarm is a best-effort miss, never a reason to strand the menu.
-// The campfire's point-light variant rides the same chain (see campfire.js header) — compiled with the
-// lamps in their final all-off prewarm state, which is how the truck sits at camp.
-prewarmLightPrograms(renderer, scene, camera, [campfire.light, _poiLight])
-  .then(() => campfire.prewarm(renderer, scene, camera))
-  .finally(() => {
-    scene.remove(_bootWarm)   // PERF-50: its materials stay alive, so their programs do too
-    _worldInit = true
-    _resolveWorldReady()   // release any menu pick the player made while this was still building
-  })
+// The menu's picks open here: the shader sweep (_lampSweepStep) has a head start while the menu is up and is finished behind the load.
+_worldInit = true
+_resolveWorldReady()   // release any menu pick the player made while this was still building
 
 // ── Resize handler ───────────────────────────────────────────────────────────
 window.addEventListener('resize', () => {

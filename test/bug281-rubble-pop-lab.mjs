@@ -162,10 +162,11 @@ if (SEEDS) {
       ok(r.finite && !r.pops.length && r.maxRoad < PINCH, `heap ${s} at ${v} m/s: no pop, soft-path rim load ${(r.maxRoad / 1000).toFixed(0)} kN < ${(PINCH / 1000).toFixed(0)} kN pinch`)
     }
   }
-  // The other side: ramming the same kind of heap at 10 m/s still pinch-flats a tire (seed 11: an honest 16 mph face hit).
-  const ram = await run(11, { v: 10 })
-  console.log('    ' + line(11, ram))
-  ok(ram.pops.length > 0, 'heap 11 rammed at 10 m/s still pops a tire — the strike path is live, not switched off')
+  // The other side: ramming the same kind of heap at 10 m/s still pops a tire. Heap 3, not 11, since the pinch moved 24 → 36
+  // (DEC-847, draft): heap 11 puts 96 kN on the rim, under the new 120.
+  const ram = await run(3, { v: 10 })
+  console.log('    ' + line(3, ram))
+  ok(ram.pops.length > 0, 'heap 3 rammed at 10 m/s still pops a tire — the strike path is live, not switched off')
   console.log(fail ? '\nFAIL — BUG-281: a crawl into rubble pops a tire again' : '\nPASS — crawling into boss rubble pops nothing; ramming it still can')
   process.exit(fail)
 }
