@@ -272,6 +272,21 @@ The owner played the tutorial and story by hand from the PC (the play copy: a pr
 - Checks on `4219f55cc`: full suite 245 of 245; smoke PASS (51 steps, zero console errors) and pad ALL OK on BOTH the Mac
   and the PC (the PC's pad: 70 FAILED on a095732c3, 14 on c2dc61c5a, 0 here: one run). The play copy on port 3951 serves it.
   The PC runs `--lows` 6 to 9 on it until 16:38.
+- State at 18:00 on 12-24 (written before a possible power loss; the Mac was on battery at 23 %). Loop tip `c15f212cf` =
+  `bcd5bc618` (4219f55cc + lane SH's auto shop fixes BUG-345/346/347; full suite 245 of 245, smoke and pad green on Mac AND
+  PC, X4000 warning gone: "console warnings: 0") + lane MP's rank bar flat fills (PERF-61; two gates only). The play copy
+  on port 3951 still serves 4219f55cc: the owner has not said "swap"; a built copy of the tip is rebuilt with
+  `npx vite build --outDir dist.new` and moved in.
+  UNMERGED, all committed: (1) lane JN `worktree-agent-ac2da24ac53642e48` @ 4dbf283df, junction and bend steps (BUG-350):
+  code complete, HOLD THE MERGE until the 20-gate command at the end of BUG-350's Log is green; it moved 56 and 16
+  shoulder points (worst 0.33 m) under another road's corrected bank, which the brief forbade: look before merging.
+  (2) lane LS `worktree-agent-a8ad6b3c7378960a9` @ 2965ce9af, the light-state EXPERIMENT (never merge): arm E = two light
+  states (none by day; all eight with a shader skip of off lights when any is lit): 150 programs against 1,238, shader
+  part of load 4.7 to 1.4 s (28.8 to 7.7 s at 6x CPU), 0 GPU cost by day, about +1 % at night on the Mac. NEXT: the PC's
+  four `test/light-arms.mjs` commands (does Direct3D keep the skip; cold against warm cache), then a lane builds arm E
+  as the shipped design and DEC-895 (draft) is rewritten. (3) `n2-door-line` (DEC-865), the owner's call.
+  The PC ("Win Test") holds the owner's word to run until he needs it: run 7 on bcd5bc618, then the light-arms commands,
+  then pad + smoke + `--lows` on c15f212cf (is the 167 to 186 ms frame near game clock 10.37 gone).
 - Known and open: the Direct3D X4000 warning unconfirmed; the map with the offer list open costs 122 to 189 ms frames
   on the PC (physics 53 to 60 ms + postStream 61 to 67 ms, parked); a hard launch
   on gravel yaws the starting truck 11 to 15 degrees in 5 s in lane, and spins it on the rolled edge (DEC-901's table);
