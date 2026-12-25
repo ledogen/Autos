@@ -42,7 +42,6 @@
 //                                                              runs whole; on the Mac add --fake-audio), nothing filmed (--film brings the pictures back); lows/ in the package. --cap=0 (the frame rate setting: 0 = display rate, what the
 //                                                              owner plays at), then --roam=<a quarter of --minutes> minutes of FREE ROAM on a random seed in the same window, side by side (0 = none);
 //                                                              --windowed: a maximised window, not fullscreen, and --audio: sound on (how a person plays; owner 12-24: his own Chrome felt choppy where the fullscreen muted run did not)
-//                                                              --f11: in free roam the page asks for fullscreen itself, so it is its own fullscreen element (PERF-63's A/B: run with and without)
 //                                                              --roam-only: the free roam alone (--seed= pins its world, printed and kept in lows.json); --trace: Chrome's own trace of the seconds
 //                                                              before each free-roam frame over 100 ms, the first 3 (lows/stall-<n>.json.gz, PERF-62): --lows --roam-only --roam=10 --trace
 //                                                              --minutes=3 is a pre-flight; the last line is LOWS OK or LOWS STOPPED and why. --headless = no window (a check of the mode, or a machine somebody is using)
@@ -1751,13 +1750,6 @@ async function freeRoam (client, js, port) {
   await up('free roam', 'getComputedStyle(document.getElementById("main-menu")).display === "none" && !document.body.classList.contains("stage-on")', 120000)
   await js(`(() => { const a = window.__autoDrive, tp = window.__teleport; window.__teleport = (...r) => { window.__ptSeatAt = Date.now(); return tp(...r) }; window.__ptSeatAt = Date.now()
     a.resetWhenStuck = true; a.pace = 0.75; const h = a._h.teleport; a._h.teleport = (...r) => { window.__ptSeatAt = Date.now(); return h(...r) }; a.setOn(true); window.__lows.roam = true })()`)
-  if (has('f11')) {   // PERF-63: the page takes the fullscreen itself (the window's own --start-fullscreen is the browser's). Asked for directly, as a user gesture:
-    // an F11 key sent over CDP never reached the game's handler in a real Windows window (PC runs 13 and 14), so this proves the mechanism, not the key.
-    await client.cmd('Page.bringToFront')   // PC run 21: 'refused: TypeError: not granted' with focus false (the window was never the foreground one)
-    const fs = await client.cmd('Runtime.evaluate', { expression: 'document.documentElement.requestFullscreen().then(() => "taken", e => "refused: " + e)', userGesture: true, awaitPromise: true, returnByValue: true })
-    console.log(`   --f11: ${fs?.result?.result?.value ?? fs?.result?.value ?? JSON.stringify(fs)} · fullscreenElement ${await js('document.fullscreenElement ? document.fullscreenElement.tagName : "none"')} · focus ${await js('document.hasFocus()')} · visibility ${await js('document.visibilityState')}`)
-    await up('the page as the fullscreen element', 'document.fullscreenElement === document.documentElement', 10000)
-  }
   console.log(`   free roam: seed ${seed}, ${ROAM} min`); if (lowsNow) lowsNow.meta.roamSeed = seed
   // --trace: the seat's own cold build is over before the ring starts
   let ring = null, saved = 0, seenAt = null
