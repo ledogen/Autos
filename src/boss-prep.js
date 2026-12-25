@@ -35,13 +35,12 @@ export const PREP_TEXT = {
   head: 'the crew\'s list for the run past the slides',   // over the rows, on the camp card (every visit) and the preparation card
   advice: 'only their advice: the run can be taken without any of it.',   // the owner's spec: "The player may go regardless."
   deeds: 'good deeds still needed before they take you: {n}',
-  hud: 'the crew\'s list:',   // over the part rows in the run HUD's corner box, after the first visit
   tag: 'on the crew\'s list',   // a shop row or a job's item that closes, or counts toward, an unmet part row
   window: 'to take the run, come back between midnight and {start}',   // DEC-529: "It should say come back between midnight and 6:30" (the start hour, DEC-527)
-  suspension: { rec: 'heavy-duty or off-road springs and shocks', met: 'fitted', not: '{n} of 4 are not', short: 'stronger springs and shocks, {n} / 4' },
-  power: { rec: 'at least the V6\'s power, {hp} hp, from any engine', met: '{have} hp', not: '{have} hp', short: '{hp} hp, any engine (now {have})' },
-  lift: { rec: 'a lift kit: the rubble is rough', met: 'fitted', not: 'not fitted', short: 'a lift kit' },
-  tires: { rec: 'all-terrain tires, all four', met: 'fitted', not: '{n} of 4 are not', short: 'all-terrain tires, {n} / 4' },
+  suspension: { rec: 'heavy-duty or off-road springs and shocks', met: 'fitted', not: '{n} of 4 are not' },
+  power: { rec: 'at least the V6\'s power, {hp} hp, from any engine', met: '{have} hp', not: '{have} hp' },
+  lift: { rec: 'a lift kit: the rubble is rough', met: 'fitted', not: 'not fitted' },
+  tires: { rec: 'all-terrain tires, all four', met: 'fitted', not: '{n} of 4 are not' },
   tireCond: { rec: 'tires in good shape', met: 'good', not: 'the worst is at {pct}%' },
   engine: { rec: 'an engine in good shape', met: 'good', not: 'at {pct}%' },
   body: { rec: 'a body in good shape', met: 'good', not: 'at {pct}%' },
@@ -59,17 +58,17 @@ const tough = (id) => PARTS[id]?.family === 'hd' || PARTS[id]?.family === 'offro
 const SUSPENSION = ['springsFront', 'springsRear', 'dampersFront', 'dampersRear'], TIRES = ['tireFL', 'tireFR', 'tireRL', 'tireRR']
 /**
  * The four rows a part can close, from the fitted ids alone (socket → part id; unset = stock). `have` / `need` is the row's own
- * count (sockets, or hp), so the card, the run HUD's list and the "on the crew's list" tag all read this one rule.
- * @returns {{ id, met: boolean, have: number, need: number, text, note, short }[]}
+ * count (sockets, or hp), so the card and the "on the crew's list" tag both read this one rule.
+ * @returns {{ id, met: boolean, have: number, need: number, text, note }[]}
  */
 export function partRows (fitted, T = PREP_TEXT) {
   const part = (socket) => fitted[socket] ?? stockPart(socket)
-  const row = (id, have, need, v, vShort) => ({ id, met: have >= need, have, need, text: fill(T[id].rec, v),
-    note: fill(have >= need ? T[id].met : T[id].not, v), short: fill(T[id].short, vShort) })
-  const count = (id, sockets, ok) => { const n = sockets.filter(k => ok(part(k))).length; return row(id, n, sockets.length, { n: sockets.length - n }, { n }) }
+  const row = (id, have, need, v) => ({ id, met: have >= need, have, need, text: fill(T[id].rec, v),
+    note: fill(have >= need ? T[id].met : T[id].not, v) })
+  const count = (id, sockets, ok) => { const n = sockets.filter(k => ok(part(k))).length; return row(id, n, sockets.length, { n: sockets.length - n }) }
   // DEC-529: the truck's own figure, so an upgraded I4 that reaches the V6's passes (half a hp of rounding).
   const hp = peakHp(engineFor({ ...fitted, engine: part('engine') })), v = { hp: Math.round(V6_HP), have: Math.round(hp) }
-  return [count('suspension', SUSPENSION, tough), count('lift', ['lift'], id => id === 'liftKit'), row('power', hp, V6_HP - 0.5, v, v),
+  return [count('suspension', SUSPENSION, tough), count('lift', ['lift'], id => id === 'liftKit'), row('power', hp, V6_HP - 0.5, v),
     count('tires', TIRES, id => PARTS[id]?.family === 'offroad')]
 }
 
