@@ -99,7 +99,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 /* FEAT-430 (DEC-700): the chooser is the one thing to answer, so it sits in the middle of the screen; the shelf behind it keeps DEC-444's place.
    The box shrinks to the card: tut-gate.js placeCard reads its rect to keep a lesson card off it. */
 #svc-screen:has(> .choose) { left: 0; margin: auto; width: max-content; height: max-content; }
-#svc-screen .sv-big { display: block; width: 100%; margin: 6px 0; padding: 14px 0; font-size: 16px; }
+#svc-screen .sv-btn.sv-big { display: block; width: 100%; margin: 6px 0; padding: 14px 0; font-size: 16px; }   /* .sv-btn too: alone it lost to the plain button rule below (12 px, thin) */
 #svc-screen .sv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; text-transform: capitalize; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
 #svc-screen .sv-wallet { font-size: 14px; color: var(--money); text-align: right; }
