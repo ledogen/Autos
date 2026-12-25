@@ -130,5 +130,15 @@ check(copies === 2, 'a changed play network was not copied again')
 s._road = { ...s._road }; pump()
 check(copies === 3, 'a rebuilt map kept no copy of play\'s network')
 
+// FEAT-428: the arrows step from place to place: nearest the truck first, then the nearest in that quarter of the map, else stay.
+{ const at = (id, x, z, more) => ({ id, x, z, ...more })
+  const g = Object.assign(Object.create(Map2D.prototype), { _stepId: null, _getCar: () => ({ x: 0, z: 0 }), _getNextStop: () => null, _deferBgRedraw () {}, _restreamIfDrifted () {},
+    _getPois: () => [at('mute', 1, 1), at('hid', 2, 0, { hidden: true }), at('a', 50, 0), at('b', 300, 40), at('c', 200, 190), at('d', 60, 400), at('e', -900, 0)],
+    _getBoard: () => ({ sells: q => q.id === 'b', status: id => ({ source: id !== 'mute' && id !== 'b' }) }) })
+  const walk = (...steps) => { g._stepId = null; return steps.map(([x, z]) => (g._step(x, z), g._stepId)).join() }
+  const U = [0, -1], D = [0, 1], L = [-1, 0], R = [1, 0]
+  check(walk(U, R, D, L, L) === 'a,b,c,e,e', `the walk went ${walk(U, R, D, L, L)}`)
+  check(walk(D) === 'a' && g._panX === 50 && g._panZ === 0 && g._tracking === false, 'the first press is not the place nearest the truck, centered') }
+
 if (failures) { console.error(`map-bg-slice: ${failures} failure(s)`); process.exit(1) }
 console.log('map-bg-slice: PASS')

@@ -149,6 +149,12 @@ function roamerInk() {
     const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim()
     return { paper: v('--r-paper'), ink: v('--r-ink'), olive: v('--r-olive'), white: v('--r-white'), gap: parseFloat(v('--r-dr-gap')) || 1.5 }
 }
+/** A `var(--token)` color (damage-screen.js bandColor) as a canvas can fill with it; read once each. */
+const tokenInks = new Map()
+function tokenInk(c) {
+    if (!tokenInks.has(c)) tokenInks.set(c, getComputedStyle(document.body).getPropertyValue(c.slice(4, -1)).trim())
+    return tokenInks.get(c)
+}
 // Lettering is deliberately LIGHTER than the rules it sits between. On a sheet this dense the
 // type is reference, not content: full-strength black pulled the eye to the margin and away from
 // the terrain. Two strengths only — marginalia (which you read once) and place labels (which you
@@ -437,7 +443,7 @@ export class Map2D {
      *          sells(poi) → true for a place with a shelf or a pump (FEAT-428: it has a card, work or no work)
      *          view(poiId, idx) → { count, idx, source, card, poly, start, end, nextText, sells, shelfNext, shelf } | null
      *            shelf: null, or one row per thing for sale (null = an empty slot):
-     *            { name, price, cond:?number, color:?string, left }; a pump's gas is a row of it
+     *            { name, price, cond:?number, color:?string (a `var(--token)`), left }; a pump's gas is a row of it
      *          name(poiId) → string; clock() → string (the legend's band)
      *        `card` is OfferBoard.card()'s view-model; `nextText` is the time to the next turnover,
      *        already formatted ("18 min") — main.js owns the one duration format.
@@ -1058,7 +1064,7 @@ export class Map2D {
         if (best.id !== this._hoverPoi) { this._hoverPoi = best.id; this._hoverIdx = 0 }
         const v = best.id === 'next' ? { count: 0, name: next.name } : board.view(best.id, this._hoverIdx)
         if (v) this._hoverIdx = v.idx ?? 0
-        this._hoverView = v ? { ...v, x: best.x, z: best.z, name: v.name ?? board.name?.(best.id) ?? null } : null   // FEAT-328: the card's title
+        this._hoverView = v ? { ...v, x: best.x, z: best.z, name: v.name ?? board.name?.(best.id) ?? POI_ICONS[best.type]?.label ?? null } : null   // FEAT-328: the card's title
     }
 
     // ── RoadSystem (the map's own read-only instance) ────────────────────────────────────────
@@ -3025,7 +3031,7 @@ export class Map2D {
                 ctx.fillText(e ? this._clip(ctx, e.name, (e.cond == null ? priceR - 42 * k : barL) - 5 * k - inL) : 'empty', inL, ly)
                 if (!e) return
                 if (e.cond != null) {
-                    ctx.fillStyle = e.color; ctx.fillRect(barL, ly + 3 * k, bar * e.cond, 6 * k)
+                    ctx.fillStyle = tokenInk(e.color); ctx.fillRect(barL, ly + 3 * k, bar * e.cond, 6 * k)
                     ctx.strokeStyle = CARD_INK; ctx.lineWidth = Math.max(1, 0.7 * k); ctx.strokeRect(barL, ly + 3 * k, bar, 6 * k)
                 }
                 ctx.textAlign = 'right'; ctx.font = fN; ctx.fillStyle = '#1a1a1a'

@@ -140,7 +140,7 @@ await js(`(() => { const m = __map2d(), c = __car(); window.__mapStub = [m._getP
   const sells = q => q.id === 'near' || q.id === 'far'
   m._getBoard = () => ({ status: (id) => ({ source: id === 'south', families: id === 'south' ? ['delivery'] : [] }), sells, name: (id) => id, clock: () => 'Day 1, 9 am',
     view: (id) => ({ count: id === 'south' ? 2 : 0, idx: 0, source: id === 'south', card: null, poly: null, nextText: null, sells: id === 'far', shelfNext: id === 'far' ? '2h 00m' : null,
-      shelf: id === 'near' ? [{ name: 'Gas', price: '$3.00/gal', left: '' }] : id === 'far' ? [{ name: 'Old tire', price: '$20.00', cond: 0.5, color: '#888888', left: '5h 00m left' }, null] : null }) })
+      shelf: id === 'near' ? [{ name: 'Gas', price: '$3.00/gal', left: '' }] : id === 'far' ? [{ name: 'Old tire', price: '$20.00', cond: 0.5, color: 'var(--ds-worn)', left: '5h 00m left' }, null] : null }) })
 })()`)
 await sleep(300)
 const btnS = async (b) => { await js(`__fp.b[${b}] = 1`); await sleep(150); await js(`__fp.b[${b}] = 0`); await sleep(350) }
