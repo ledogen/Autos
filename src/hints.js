@@ -68,6 +68,7 @@ function _next () {
   if (!h) { _busy = false; return }
   _busy = true
   _el.innerHTML = _html(h)
+  _el.dataset.on = h.on ?? ''
   _cur = h
   placeHint()
   _el.classList.add('on')

@@ -5,6 +5,7 @@
 //             The pad line shows while the pad drives, the kb line otherwise; a row with only a kb line shows it to both.
 //   text      a hint with no button: one plain line for both devices (System voice: the game talks, never a character)
 //   noLoad    true: means nothing away from its own moment, so the loading screen never shows it
+//   on        'map' / 'road': its button means this only with the map open / shut, so the toast hides the rest of the time (index.html)
 //   anchor    optional element selector: "this meter" hints show beside that element instead of the bottom-left toast
 // FEAT-403 (DEC-803, DEC-782: "dont double explain things"): no row repeats what the tutorial teaches, for any player —
 //   the vibe bar, the rank, the map, the pedals, hold B and the card advance are the tutorial's alone.
@@ -19,9 +20,9 @@ export const HINTS = [
   { id: 'quick', kb: '{1} {2} {3} {4} to use the item in a quick slot, even while driving' },
   // Save & exit is in the pause menu any time; it needs the truck parked (and no unpaid cart or pump fuel). Shown at the first pause.
   { id: 'saveExit', text: 'Park the truck, then pick save & exit. The main menu continues the run.' },
-  { id: 'mapPan', kb: '{mouse} to pan, recenter with {C}', pad: '{LS} to pan, click to recenter' },
-  { id: 'mapStep', kb: '{↑} {↓} {←} {→} to step from place to place: work, shelves and prices', pad: '{D-pad} to step from place to place: work, shelves and prices' },   // [DEFAULT]
-  { id: 'camera', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
+  { id: 'mapPan', on: 'map', kb: '{mouse} to pan the map, {C} to recenter', pad: '{LS} to pan the map, click to recenter' },
+  { id: 'mapStep', on: 'map', kb: '{↑} {↓} {←} {→} to step from place to place: work, shelves and prices', pad: '{D-pad} to step from place to place: work, shelves and prices' },   // [DEFAULT]
+  { id: 'camera', on: 'road', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
   { id: 'due', text: 'Due in is the deadline, in game time. Past it the job expires.', anchor: '#jb-due' },
   { id: 'paperThrow', kb: 'Hold {F} to aim, release to throw', pad: '{RS} to aim, tap {@throw} to throw', noLoad: true },
 ]

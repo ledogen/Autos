@@ -205,7 +205,7 @@ ok(/function _planEvePump \(\) \{\n  const q = _gasShop\(\)/.test(mainSrc) && /f
   PAD_PARAMS.padLayout = was
   ok(JSON.stringify(got) === '{"Professor":"A,B,B","Ventura Highway":"B,RB,B","do not be late":"B,B,B"}', `the button a card names (automatic, manual, over an open screen): ${JSON.stringify(got)}`)
   const g = readFileSync(new URL('../src/gamepad.js', import.meta.url), 'utf8')
-  ok(src.includes("press ${keycap(!card.live ? 'any key' : pad.cardUnder() ? 'Esc' : 'Enter', pad.cardKey())}to ${card.live ? 'skip' : 'continue'}") && /NAMES\[i\] === pad\.cardKey\(\) && i !== menuBtn\)\) && pad\.cardTurn\(\)/.test(g) && /pad\.cardKey = \(\) => cardButton\(damageModel\.manualBox/.test(mainSrc), 'the card prints it, by device, and the pad reads the same one') }
+  ok(src.includes("press ${keycap(!card.live ? 'any key' : pad.cardUnder() ? 'Esc' : 'Enter', pad.cardKey())} to ${card.live ? 'skip' : 'continue'}") && /NAMES\[i\] === pad\.cardKey\(\) && i !== menuBtn\)\) && pad\.cardTurn\(\)/.test(g) && /pad\.cardKey = \(\) => cardButton\(damageModel\.manualBox/.test(mainSrc), 'the card prints it, by device, and the pad reads the same one') }
 // FEAT-424: the first word on rank says what a rank is before it names the letter.
 { const t = DLG.TUT['tut-callrank'].map(c => c.text).join(' '), r = t.indexOf('rank'), S = t.search(/\bS\b/); ok(r > 0 && r < S && t.includes('whole tip'), 'tut-callrank: a rank, then the S') }
 // FEAT-424 (DEC-849): at the fill-up only the pumps are lit; the store's stall lights with the store itself, one rule for both.

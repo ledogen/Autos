@@ -46,7 +46,7 @@ export function keycap (label, pad = padCap(String(label).toLowerCase())) {
 /** A card's back button (owner, 2026-10-21): clickable, and it shows the key that does the same — Esc
  *  on the keyboard, B on the pad. Replaces the corner ×, which reads as mouse-only. The card's click
  *  handler answers its data-act="close". */
-export const BACK_BUTTON = `<div class="card-foot"><button class="card-back" data-act="close">${keycap('Esc')}back</button></div>`
+export const BACK_BUTTON = `<div class="card-foot"><button class="card-back" data-act="close">${keycap('Esc')}Back</button></div>`
 
 /** "Park first": pulse the park zone's PARK stencil (index.html .pz-badge.hint) — what V and Tab do
  *  while driving. Restarts a pulse already in flight: drop the class, force a reflow, re-add. */

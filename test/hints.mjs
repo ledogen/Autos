@@ -2,7 +2,7 @@
 // a dismissed-unused hint returns once RETURN_RUNS runs later and then never, off means off, a taught hint starts seen.
 const mem = {}
 globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v) } }
-const el = { cls: new Set(), innerHTML: '', style: {}, offsetWidth: 200, getBoundingClientRect: () => ({ width: 200, height: 40 }), classList: { add (c) { el.cls.add(c) }, remove (c) { el.cls.delete(c) } } }
+const el = { cls: new Set(), dataset: {}, innerHTML: '', style: {}, offsetWidth: 200, getBoundingClientRect: () => ({ width: 200, height: 40 }), classList: { add (c) { el.cls.add(c) }, remove (c) { el.cls.delete(c) } } }
 const timers = []; globalThis.setTimeout = (f) => timers.push(f)   // the show / gap timers never fire: the first hint stays "up", the rest wait their turn
 const { initHints, hintsNewRun, hintFire, hintUse, hintsSeen, hintLoadingHtml } = await import('../src/hints.js')
 globalThis.document = { getElementById: () => null, querySelector: () => ({ getBoundingClientRect: () => ({ left: 100, right: 300, top: 60, bottom: 80, width: 200 }) }) }
@@ -12,7 +12,7 @@ const check = (ok, msg) => { if (!ok) { fails++; console.error('FAIL', msg) } }
 for (let i = 0; i < 4; i++) check(hintLoadingHtml(false).includes('to change the camera view'), "a new player's first loading screen, whose stages each ask, is not the camera line")
 let on = true
 initHints(el, () => on)
-{ const a = { cls: new Set(), innerHTML: '', offsetWidth: 200, offsetHeight: 40, getBoundingClientRect: () => ({ width: 200, height: 40 }), style: {}, classList: { add () {}, remove () {} } }
+{ const a = { cls: new Set(), dataset: {}, innerHTML: '', offsetWidth: 200, offsetHeight: 40, getBoundingClientRect: () => ({ width: 200, height: 40 }), style: {}, classList: { add () {}, remove () {} } }
   initHints(a, () => true); hintFire('due')
   check(a.style.left === '100px' && a.style.top === '12px' && a.innerHTML.includes('Due in is the deadline'), `the anchored hint sat at ${a.style.left},${a.style.top}`)
   while (timers.length) timers.shift()()   // drain: the anchored hint's show + gap timers
@@ -21,6 +21,9 @@ initHints(el, () => on)
 { const main = (await import('node:fs')).readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
   check(main.includes("if (!store && !_tutDrive() && inventorySystem.list().some(r => r.flat)) hintFire('spareFlat')") && main.includes("l.m === 'patchOwned')) hintUse('spareFlat')"),
     'FEAT-400: a flat spare at the auto shop in free play brings its hint, and patching it retires it') }
+{ const css = (await import('node:fs')).readFileSync(new URL('../index.html', import.meta.url), 'utf8'), { HINTS } = await import('../data/hints.js')
+  check(HINTS.filter(h => /\{C\}/.test(h.kb)).every(h => h.on) && css.includes('body.map-open #hint-toast[data-on=road], body:not(.map-open) #hint-toast[data-on=map] { visibility: hidden; }'),
+    'C has two jobs: a hint that names it says where it holds and hides elsewhere') }
 hintFire('offers'); check(el.cls.has('on') && el.innerHTML.includes('to flip between the offers') && el.innerHTML.includes('h-pad'), 'the first hint did not show')
 hintFire('camp'); check(!el.innerHTML.includes('cook'), 'a second hint stacked on the first')
 check(hintsSeen().length === 3, `(due, offers, camp) the queued hint counts as seen: ${hintsSeen().length}`)

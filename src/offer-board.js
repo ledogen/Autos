@@ -259,19 +259,22 @@ export function formatGameDuration (h) {
     return `${Math.floor(hrs / 24)}d ${hrs % 24}h`
 }
 
+/** A load's weight as a card says it, or null for one that rounds to nothing (a set of keys): "0 lb" is no fact. */
+const loadText = (kg) => { const t = formatMass(kg); return /^0 /.test(t) ? null : t }
+
 /**
- * FEAT-113: an absolute game clock (DaySystem.clockH) as the deadline line reads it — "Day 3, 2 am".
+ * FEAT-113: an absolute game clock (DaySystem.clockH) as the deadline line reads it — "Day 3, 2:00 am".
  * A fixed time, never a countdown (SM-INV-3).
  */
 export function formatDue (h) {
-    const t = Math.round(h * 60)   // whole minutes FIRST, so 47.9999 h reads Day 3, 12 am
+    const t = Math.round(h * 60)   // whole minutes FIRST, so 47.9999 h reads Day 3, 12:00 am
     const day = Math.floor(t / 1440) + 1
     // BUG-136: a FLOORED modulo. The opening's evening is day 0, before the clock's zero (18:00 is −6 h), and `%`
     // keeps the sign: 22:00 on day 0 read "Day 0, -2 am".
     const mins = ((t % 1440) + 1440) % 1440
     const hr = Math.floor(mins / 60), m = mins % 60
     const h12 = hr % 12 || 12
-    return `Day ${day}, ${h12}${m ? ':' + String(m).padStart(2, '0') : ''} ${hr < 12 ? 'am' : 'pm'}`
+    return `Day ${day}, ${h12}:${String(m).padStart(2, '0')} ${hr < 12 ? 'am' : 'pm'}`
 }
 
 /**
@@ -1125,28 +1128,30 @@ export class OfferBoard {
         const tipMult = (sp.load && !sp.fragile ? FREIGHT_TIP_MULT : 1) * (sp.tipMult ?? 1)   // FEAT-142 Big tipper
         const range = sp.pay ? { base: sp.pay.D, min: sp.pay.D, max: sp.pay.S } : par > 0 ? payRange(par, payTier, sp.payMult, tipMult, lines) : null   // FEAT-395: the tutorial's fixed pay
         const money = (v) => `$${formatMoney(v)}`
+        const span = (a, b) => `${money(a)} – ${money(b)}`   // DEC-872: every card writes the range this one way
         // R-20 (owner, 2026-10-24): the range and what moves it, on its line (DEC-872) — `moves`; `effects` go under a row, one line
         // each. A haul reads as a trade: "Bundle costs $0.25 · sells for $0.50 – $1.00".
         const payRow = !range ? null
-            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${money(range.base)} – ${money(range.max)}`,
-                live: `${money(range.base)} – ${money(range.max)} a bundle` }   // the job block's one line (main.js _updateJobBlock)
-            : sp.targets ? { label: 'Pays', value: `${money(range.base)} – ${money(range.max)}`, effects: [PAY_SITE] }
-            : { label: 'Pays', value: `${money(range.min)} – ${money(range.max)}`, ...(lines && { moves: [PAY_DOWN] }) }
+            : sp.stock ? { label: 'Bundle', value: `costs ${money(stockPrice(par, payTier, sp.payMult))} · sells for ${span(range.base, range.max)}`,
+                live: `${span(range.base, range.max)} a bundle` }   // the job block's one line (main.js _updateJobBlock)
+            : sp.targets ? { label: 'Pays', value: span(range.base, range.max), effects: [PAY_SITE] }
+            : { label: 'Pays', value: span(range.min, range.max), ...(lines && { moves: [PAY_DOWN] }) }
         // FEAT-359 (owner, 2026-12-03): the map card's body is four lines in one order — distance (set larger),
         // the facts (haul: bundles, cost, profit; the rest: what is carried and what it pays), the clocks, the deed.
         // `dist` / `facts` / `times` / `deed` are those lines; a haul's money is per bundle (the load is picked at the yard).
         const dist = route?.distance > 0 ? formatDistance(route.distance) : null
         const facts = []
         const minus = payRow?.moves ? ` ${payRow.moves.join(' ')}` : ''
-        const payRng = range && `${money(range.min)}-${money(range.max)}${minus}`   // DEC-872: on its own line, a line holds ~46 characters
+        const payRng = range && span(range.min, range.max) + minus   // DEC-872: on its own line, a line holds ~46 characters
         if (sp.stock) {
             const cost = stockPrice(par, payTier, sp.payMult)
             facts.push(`${sp.stock} bundles · cost: ${money(cost)}`)
-            if (range) facts.push(`profit: ${money(range.base - cost)}-${money(range.max - cost)}`)
+            if (range) facts.push(`profit: ${span(range.base - cost, range.max - cost)}`)
         } else {
             // FEAT-65: a demolition job carries nothing; the count rides the sentence (FEAT-256) and this line.
-            facts.push([sp.fragile?.tierName,
-                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : formatMass(sp.massKg)].filter(Boolean).join(' · '))
+            const load = [sp.fragile?.tierName,
+                sp.targets ? `${route?.targets?.length ?? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`)} targets` : loadText(sp.massKg)].filter(Boolean).join(' · ')
+            if (load) facts.push(load)
             if (payRng) facts.push(`pays: ${payRng}`)
             else if (sp.family === 'papers') facts.push('planning the route…')
             if (sp.targets && range) facts.push(PAY_SITE.slice(2))
@@ -1154,11 +1159,11 @@ export class OfferBoard {
         // The clocks ride their OWN line (BUG-162: a haul shows both). A never-expiring offer (Larry's) shows no
         // board timer (owner, 2026-10-07). R-10: the board clock is how long the offer stays POSTED; the other is the
         // delivery window once taken. FEAT-272 (DEC-412): the yard's line is shelf stock, always there; its clock is the restock.
-        // FEAT-359: the owner's words, "new stock" / "mission timer" (was "time limit", FEAT-113: from accept; none on a line).
+        // The offer card's own words (DEC-554, DEC-412), so one job reads the same on both cards. No time limit on a requisition line.
         const times = []
         const expiresInH = offer.expiresH - nowH
-        if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock' : 'available for'}: ${formatGameDuration(expiresInH)}`)
-        if (!sp.line && par > 0) times.push(`mission timer: ${formatGameDuration(this.deadlineH(offer, timePar))}`)
+        if (isFinite(expiresInH)) times.push(`${sp.stock ? 'new stock in' : 'available for'}: ${formatGameDuration(expiresInH)}`)
+        if (!sp.line && par > 0) times.push(`time limit: ${formatGameDuration(this.deadlineH(offer, timePar))}`)
         // FEAT-342 (DEC-554): the Roamer card's table, additive to the fields below (the map's hover card still reads those).
         // `lead` marks the type's own fact, set larger; `detail` is what its expand box shows. A fact the type lacks is no row.
         // DEC-822: only haul and freight state a deed line; a job ranked by letter has its rule on the bar and wears a chip for an exception.
@@ -1182,7 +1187,7 @@ export class OfferBoard {
         // nothing to open or press: taking it or the full pay is chosen on the result card.
         const bonusText = sp.bonus && `${bonusGate[0].toUpperCase()}${bonusGate.slice(1)}: ${sp.bonus.name}, −${itemOff}`
         const rows = [lead, payRow, route?.distance > 0 && { label: 'Distance', value: formatDistance(route.distance) },
-            !lead && sp.family !== 'papers' && { label: 'Load', value: formatMass(sp.massKg) },
+            !lead && sp.family !== 'papers' && loadText(sp.massKg) && { label: 'Load', value: loadText(sp.massKg) },
             isFinite(expiresInH) && { label: sp.stock ? 'New stock in' : 'Available for', value: formatGameDuration(expiresInH) },
             !sp.line && par > 0 && { label: 'Time limit', value: formatGameDuration(this.deadlineH(offer, timePar)) },
             deedText && { label: 'Deed', value: deedText }, bonusText && { label: 'Optional item', value: bonusText, ...(bonusTag && { effects: [bonusTag] }) }].filter(Boolean)
@@ -1257,7 +1262,7 @@ export class OfferBoard {
         const terms = []
         if (route?.distance > 0) terms.push(formatDistance(route.distance))
         if (sp.fragile) terms.push(sp.fragile.tierName)
-        if (!sp.targets) terms.push(sp.stock ? `${sp.stock} bundles` : formatMass(sp.massKg))
+        if (!sp.targets && (sp.stock || loadText(sp.massKg))) terms.push(sp.stock ? `${sp.stock} bundles` : loadText(sp.massKg))
         if (sp.stock) {
             // The source's own haul offer is the stock on hand (owner, 2026-10-30): a player who wants the
             // line in one trip waits for it. offer.poiId is the source at the camp too (_at).
@@ -1275,7 +1280,7 @@ export class OfferBoard {
             sentence: [{ t: 'The expedition camp', b: true }, { t: ' needs ' }, { t: sp.phrase.replace('{n}', sp.targets ? rolledCount(sp.targets, `demo:${this._seed}:${offer.id}`) : ''), b: true },
                        ...(sp.targets ? [{ t: ' along the road by ' }, { t: route?.placeName ?? sp.placeName, b: true }]
                            : [{ t: ` from ` }, { t: this.placeLabel(offer.poiId) ?? 'its source', b: true }]), { t: '.' }],
-            dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['mission timer: none'], bonus: null,
+            dist, facts: [terms.slice(dist ? 1 : 0).join(' · '), 'unpaid'], times: ['time limit: none'], bonus: null,
             // FEAT-157: the line's own axis — bundles, "upon delivery", or the letter.
             deed,
             verdict: verdictLine(verdict),

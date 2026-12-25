@@ -777,13 +777,13 @@
       background: rgba(255, 255, 255, 0.08); line-height: 1; vertical-align: middle;
     }
     body.pad-on .keycap:has(> .kc-round) { border: none; background: none; padding: 0; min-width: 0; }
-    /* A card's back button (park-badge.js BACK_BUTTON): the key that does the same, then "back".
+    /* A card's back button (park-badge.js BACK_BUTTON): the key that does the same, then "Back".
        Story-family button. */
     .card-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
     .card-back {
       display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 6px; cursor: pointer;
       background: transparent; border: 1px solid var(--line-control); color: var(--text-body);
-      font: 12px var(--font); letter-spacing: 1px; text-transform: uppercase;
+      font: 12px var(--font); letter-spacing: 1px;
       transition: background 0.1s, border-color 0.1s;
     }
     .card-back:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--line-hover); }
@@ -1220,6 +1220,7 @@
     #hint-toast { bottom: 14px; left: 14px; transform: none; white-space: normal; max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 560px)); z-index: 101;  /* bottom-left corner, left of the gauge cluster (515 css px wide at the right edge): the owner's bottom-middle / middle-left stay free for FEAT-396's story beats (DEC-695) */  /* over the pause card and every window: a hint is about the window it came from, never hidden by it (unlike the toasts above) */ font: 700 14px/18px var(--font); border-left: 6px solid var(--r-olive); }
     html[data-ui-scale=big] #hint-toast { max-width: max(240px, calc(100vw / var(--ui-zoom, 1) - 440px)); }   /* the cluster is zoomed 1/1.4 from 130 % */
     #hint-toast.on { opacity: 1; }
+    body.map-open #hint-toast[data-on=road], body:not(.map-open) #hint-toast[data-on=map] { visibility: hidden; }   /* C re-centers the open map and changes the camera on the road: never the other's hint */
     .h-pad { display: none; } body.pad-on .h-pad { display: inline; } body.pad-on .h-kb { display: none; }   /* DEC-704: a hint's keyboard line and its pad line; the device that last drove shows its own */
     #hint-toast .keycap { color: var(--r-ink); border-color: var(--r-ink); background: none; }
     /* BUG-297 (DEC-607): a toast never draws while a window is open (main.js _pumpToasts); hidden, not faded, so a translucent backdrop shows nothing through. */
@@ -1600,6 +1601,7 @@
     :is(#inv-screen, #dmg-screen) { padding-right: var(--win-pad, 0px); box-sizing: border-box; }
     /* FEAT-356: the map (z 90) covers most of the block and would leave a cut strip of it; the block hides while the map is open, the side menu stays on top for Back. */
     body.map-open :is(#run-hud, #energy-meter) { visibility: hidden; }
+    body.map-open.card-away :is(#mission-panel, #paper-panel) { display: none !important; }   /* DEC-573: "Go to map" (main.js _goToMap) */
     body.map-open #hud-dock { z-index: 96; }
     /* BUG-309: the camp card (z 95) sat over the open map (z 90); the map shows alone and the card comes back on close. !important beats _renderCampUI's inline display. */
     body.map-open #camp-panel { display: none !important; }
@@ -1980,7 +1982,7 @@
       <span id="mp-pager"></span>   <!-- FEAT-342: "job 1 of 3", between the two; empty with one offer -->
       <button id="mp-next" title="next offer"><span class="kc-kb">E</span><span class="kc-pad">RB</span> &rsaquo;</button>
       <button id="mp-decline" title="the same brake tap that releases the truck">decline <span class="keycap"><span class="kc-kb">Space</span><span class="kc-pad kc-round">B</span></span></button>
-      <button id="mp-map" title="open the map on this job's route" style="display:none">go to map</button>   <!-- DEC-573; main.js _renderMissionUI shows it on an offer -->
+      <button id="mp-map" title="put the card away and show this job's route" style="display:none">Go to map</button>   <!-- DEC-573; main.js _renderMissionUI shows it on an offer -->
       <button id="mp-retry" title="testing only — real story mode has no do-overs">retry</button>
       <button id="mp-regen" title="testing only — real story mode has no do-overs">regenerate</button>
       <!-- FEAT-199: a result card's earned item — the cash less its cost, with the item (main.js _syncItemChoice). -->
@@ -2193,9 +2195,9 @@
     <div class="mp-full" id="pp-full" style="display:none"></div>
     <div id="pp-actions">
       <button id="pp-item" style="display:none">take the item</button>   <!-- DEC-291: Larry's item, main.js _syncItemChoice -->
-      <button id="pp-accept" data-primary>start the route</button>
+      <button id="pp-accept" data-primary>Start the route</button>
       <button id="pp-decline">not today</button>
-      <button id="pp-map" title="open the map on this route" style="display:none">go to map</button>
+      <button id="pp-map" title="put the card away and show this route" style="display:none">Go to map</button>
     </div>
   </div>
   <div id="paper-hud"><span class="hud-text"></span></div>

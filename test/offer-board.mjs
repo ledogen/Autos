@@ -349,7 +349,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
         /needs \d+ /.test(card?.sentence.map(x => x.t).join('')) && !/\{n\}/.test(card?.sentence.map(x => x.t).join(''))
             && !card.facts.some(t => /smash/.test(t)) && card.deed === null   // DEC-822: the bar draws the rule
             && /^\$[\d.]+ – \$[\d.]+$/.test(card.rows.find(r => r.label === 'Pays')?.value) && card.rows.find(r => r.label === 'Pays').effects.join() === PAY_SITE   // DEC-403
-            && /^\d+ targets$/.test(card.facts[0]) && /^pays: \$[\d.]+-\$[\d.]+$/.test(card.facts[1]) && card.facts[2] === PAY_SITE.slice(2)   // FEAT-359
+            && /^\d+ targets$/.test(card.facts[0]) && /^pays: \$[\d.]+ – \$[\d.]+$/.test(card.facts[1]) && card.facts[2] === PAY_SITE.slice(2)   // FEAT-359
             && gateLine('B', 'demolition', 1) === 'if B or better' && DEADLINE_SLACK.demolition === 1.25,
         JSON.stringify(card && { facts: card.facts, deed: card.deed, rows: card.rows }))
 }
@@ -439,7 +439,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
     check('a plain offer quotes the whole line and nothing right of it (R-03, DEC-872 as amended)',
         cp.rows.find(r => r.label === 'Pays')?.value === `$${formatMoney(pr.base)} – $${formatMoney(pr.max)}`
         && !cp.rows.find(r => r.label === 'Pays').moves
-        && cp.facts[1] === `pays: $${formatMoney(pr.base)}-$${formatMoney(pr.max)}`, JSON.stringify([cp.rows, cp.facts]))   // FEAT-359: the map card's line
+        && cp.facts[1] === `pays: $${formatMoney(pr.base)} – $${formatMoney(pr.max)}`, JSON.stringify([cp.rows, cp.facts]))   // FEAT-359: the map card's line
     check('DEC-822: a courier card has no deed line, sentence or chip', cp.deed === null && cp.deedChip === null && !JSON.stringify(cp).includes('or better'), cp.deed)
     // FEAT-342 (DEC-554): the Roamer card's table — additive rows, the same words as the old fields.
     const rl = Object.fromEntries(cp.rows.map(r => [r.label, r.value]))
@@ -458,7 +458,7 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             if (sp.family !== 'fragile') continue
             frag++
             const p = payRange(360, 1, sp.payMult, sp.tipMult ?? 1, dockLines(sp.fragile.tier, 2.4)), pays = c.rows.find(x => x.label === 'Pays')
-            if (pays.value !== `$${formatMoney(p.min)} – $${formatMoney(p.max)}` || pays.moves.join() !== PAY_DOWN || c.facts[1] !== `pays: $${formatMoney(p.min)}-$${formatMoney(p.max)} − damage` || c.facts[1].length > 46 || !(p.min < p.base) || /docks the base/.test(text)) bad ||= `pay: ${text}`
+            if (pays.value !== `$${formatMoney(p.min)} – $${formatMoney(p.max)}` || pays.moves.join() !== PAY_DOWN || c.facts[1] !== `pays: $${formatMoney(p.min)} – $${formatMoney(p.max)} − damage` || c.facts[1].length > 46 || !(p.min < p.base) || /docks the base/.test(text)) bad ||= `pay: ${text}`
             if (c.bonus && /intact/.test(c.bonus)) bad ||= c.bonus
             if ((c.rows[0].effects?.join() === DEED_CARE) !== (sp.deeds !== 'none')) bad ||= `care line: ${JSON.stringify(c.rows[0])}`   // DEC-848
             eg ||= `${pays.value} | ${pays.moves.join(' ')}`
@@ -491,10 +491,23 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
         formatMass(100) === '220 lb' && formatSpeed(20) === '45 mph' && formatVolume(2) === '2.0 gal'
         && (setUnits('metric'), formatMass(100) === '100 kg' && formatSpeed(20) === '72 km/h' && formatVolume(1) === '3.8 L' && formatDistance(2400) === '2.4 km' && formatDistance(50) === '50 m')
         && (setUnits('imperial'), formatDistance(2400) === '1.5 mi'))
-    check('the card states distance, then weight and pay, then "available for:" and "mission timer:" on their own row (R-10; FEAT-359)',
+    check('the card states distance, then weight and pay, then "available for:" and "time limit:" on their own row (R-10; FEAT-359)',
         cp.dist === '1.5 mi' && /^[\d.]+ lb$/.test(cp.facts[0]) && /^pays: /.test(cp.facts[1]) && cp.times.length === 2
         && cp.times[0] === `available for: ${formatGameDuration(plain.o.expiresH - plain.t)}`
-        && cp.times[1] === `mission timer: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [cp.dist, ...cp.facts, ...cp.times].join(' | '))
+        && cp.times[1] === `time limit: ${formatGameDuration(b.deadlineH(plain.o, route.par))}`, [cp.dist, ...cp.facts, ...cp.times].join(' | '))
+    // The look review of 2026-12-25: one job, one wording. Both cards print the same range and limit, a softened time included, and no "0 lb".
+    { let bad = '', soft = 0
+      for (let t = T0; t < T0 + 24 * 10; t += 6) for (const id of b.sources()) for (const o of b.offers(id, t)) {
+        const sp = b.spec(o); if (sp.line || sp.family === 'papers') continue
+        const c = b.card(o, { nowH: t, route: { par: 360, softPar: sp.fragile ? 450 : null, distance: 2400, endPoiId: null } }), row = (l) => c.rows.find(r => r.label === l)?.value
+        const limit = `time limit: ${row('Time limit')}`, range = /\$[\d.]+ – \$[\d.]+/.exec(c.facts.join('|'))?.[0]
+        if (!c.times.includes(limit) || limit !== `time limit: ${formatGameDuration(b.deadlineH(o, sp.fragile ? 450 : 360))}`) bad ||= `limit: ${c.times} / ${limit}`
+        if (!range || (!sp.stock && !row('Pays').startsWith(range))) bad ||= `range: ${c.facts}`
+        if (/"0 lb|\b0 lb|""/.test(JSON.stringify([c.rows, c.facts]))) bad ||= `weight: ${JSON.stringify([c.rows, c.facts])}`
+        if (sp.fragile) soft++
+      }
+      const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
+      check('the map card and the giver\'s card state one time limit and one pay range; a weightless load states no weight', soft > 0 && !bad && /customers: papers \?/.test(main) && /\n      route,   \/\/ whole/.test(main), bad || `${soft} fragile`) }
     check('a roadside drop names its rolled place', cp.sentence.some(r => r.t === b.spec(plain.o).placeName))
     const dest = POIS.find(q => q.type === 'gasStation').id
     const cd = b.card(plain.o, { nowH: plain.t, route: { ...route, endPoiId: dest } })
@@ -723,11 +736,11 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
             const pr = payRange(300, 1, want, sp.tipMult ?? 1)
             // R-20: a haul reads as a trade — what a bundle costs, what it sells for.
             const cost = stockPrice(300, 1, want)
-            const wantFacts = `${sp.stock} bundles · cost: $${formatMoney(cost)}|profit: $${formatMoney(pr.base - cost)}-$${formatMoney(pr.max - cost)}`   // FEAT-359; FEAT-199: a bonus haul quotes the range too
+            const wantFacts = `${sp.stock} bundles · cost: $${formatMoney(cost)}|profit: $${formatMoney(pr.base - cost)} – $${formatMoney(pr.max - cost)}`   // FEAT-359; FEAT-199: a bonus haul quotes the range too
             if (Math.abs(sp.payMult - want) > 1e-12
                 || card.facts.join('|') !== wantFacts
                 || card.dist !== '1.9 mi'
-                || card.times.join('|') !== `new stock: ${formatGameDuration(o.expiresH - t)}|mission timer: ${formatGameDuration(b.deadlineH(o, 300))}`) badPay++   // BUG-162; FEAT-272: the yard's stock clock reads "new stock" (FEAT-359)
+                || card.times.join('|') !== `new stock in: ${formatGameDuration(o.expiresH - t)}|time limit: ${formatGameDuration(b.deadlineH(o, 300))}`) badPay++   // BUG-162; FEAT-272: the yard's stock clock reads "new stock" (FEAT-359)
             // §6: a gate the stock can't meet never rolls; the card prints the count behind it.
             if (sp.bonus) {
                 gated++
@@ -947,9 +960,9 @@ const ofType = (t) => POIS.filter(q => q.type === t).map(q => q.id)
 
 // ── BUG-136: the clock reads on day 0 too — the opening's evening, before the clock's zero ──────────────────────
 {
-    const want = { [-6]: 'Day 0, 6 pm', [-2]: 'Day 0, 10 pm', [-0.5]: 'Day 0, 11:30 pm', [-0.01]: 'Day 0, 11:59 pm',
-        [-24]: 'Day 0, 12 am', [-25]: 'Day -1, 11 pm', 0: 'Day 1, 12 am', 1: 'Day 1, 1 am', 7: 'Day 1, 7 am',
-        23.5: 'Day 1, 11:30 pm', 47.9999: 'Day 3, 12 am' }
+    const want = { [-6]: 'Day 0, 6:00 pm', [-2]: 'Day 0, 10:00 pm', [-0.5]: 'Day 0, 11:30 pm', [-0.01]: 'Day 0, 11:59 pm',
+        [-24]: 'Day 0, 12:00 am', [-25]: 'Day -1, 11:00 pm', 0: 'Day 1, 12:00 am', 1: 'Day 1, 1:00 am', 7: 'Day 1, 7:00 am',
+        23.5: 'Day 1, 11:30 pm', 47.9999: 'Day 3, 12:00 am' }
     const bad = Object.entries(want).filter(([h, w]) => formatDue(+h) !== w).map(([h, w]) => `${h} → "${formatDue(+h)}" (want "${w}")`)
     check('BUG-136: the clock reads either side of midnight, day 0 included (no negative hours)', bad.length === 0, bad.join('; '))
 }
