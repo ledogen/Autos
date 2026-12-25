@@ -2625,7 +2625,7 @@ const map2d = new Map2D({
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
   // Parked at a giver = "I want one of the jobs HERE": the map shows no other POI's card meanwhile.
-  hoverLocked: () => missionSystem?.state === 'offer' ? missionSystem.offers.length || 1 : 0,
+  hoverLocked: () => missionSystem?.state === 'offer' ? missionSystem.offers.length || 1 : +(paperRouteSystem?.state === 'offer'),
   // (FEAT-60 dropped getMomsHouse: mom's house is a POI now, so it arrives through getPois with
   // its own glyph — the map no longer needs a second, separate channel for the same place.)
   onTeleport: ({ x, z, heading }) => {

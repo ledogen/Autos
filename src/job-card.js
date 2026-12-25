@@ -30,7 +30,7 @@ export const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><
 /** An item with more to say: a dotted underline, a small + box, its detail opening on hover or a controller's rest (menu-nav.js). */
 export const _expand = (html, detail, glyph = '+') => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">${glyph}</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
 /** A row's value breaks between its facts, never inside one: a pay range and "1/2 at 14+" stay whole. */
-const _whole = (t) => t.replace(/ – |1\/2 at /g, m => m.replaceAll(' ', '\u00a0'))
+const _whole = (t) => t.replace(/ – |1\/2 at /g, m => m.replaceAll(' ', '\u00a0')).replace(/[–−]/g, '$&\u2060')   // a line may still break after a dash: the word joiner holds it
 /** DEC-872: what moves a pay row, right of its range: "− damage" on a fragile job. */
 export const _moves = (r) => (r.moves ?? []).map(t => ` <i class="jc-mv${t[0] === '−' ? ' jc-fx-bad' : ''}">${_esc(t)}</i>`).join('')
 /** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */

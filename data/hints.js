@@ -20,7 +20,7 @@ export const HINTS = [
   { id: 'quick', kb: '{1} {2} {3} {4} to use the item in a quick slot, even while driving' },
   // Save & exit is in the pause menu any time; it needs the truck parked (and no unpaid cart or pump fuel). Shown at the first pause.
   { id: 'saveExit', text: 'Park the truck, then pick save & exit. The main menu continues the run.' },
-  { id: 'mapPan', on: 'map', kb: '{mouse} to pan the map, {C} to recenter it', pad: '{LS} to pan the map, click to recenter it' },
+  { id: 'mapPan', on: 'map', kb: '{mouse} to pan the map, {C} to recenter', pad: '{LS} to pan the map, click to recenter' },
   { id: 'mapStep', on: 'map', kb: '{↑} {↓} {←} {→} to step from place to place: work, shelves and prices', pad: '{D-pad} to step from place to place: work, shelves and prices' },   // [DEFAULT]
   { id: 'camera', on: 'road', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
   { id: 'due', text: 'Due in is the deadline, in game time. Past it the job expires.', anchor: '#jb-due' },
