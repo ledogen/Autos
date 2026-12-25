@@ -2316,6 +2316,20 @@ const STEPS = [
       `the thrown paper never came to rest: ${await js('window.__paper.system.run.inFlight')} still in flight after 10 s`)
     check(await js('document.getElementById("throw-readout").style.display') === 'block', 'a paper came to rest and no throw read-out showed')
     console.log(`  papers: a pad RB tap threw a paper on the live round (stock ${stock0} → ${stock0 - 1}); it came to rest and scored`)
+    // BUG-354: the same throw from the cockpit view (C twice): the reticle comes up, a paper leaves, and the view is still the cockpit.
+    await tap('c'); await tap('c')
+    await js('__fp.b[7] = 0.7')
+    check(await untilSim(() => js('window.__vs.velocity.length() > 3'), 8), 'the truck did not get rolling again for the cockpit throw')
+    await js('__fp.axes[2] = 0.7'); await frames(4, 150)
+    check(await js('document.getElementById("aim-reticle").style.display') === 'block', 'the cockpit view showed no aim reticle with the right stick over')
+    await js('__fp.b[5] = 1; requestAnimationFrame(() => { __fp.b[5] = 0 })')
+    check(await until(async () => await js('window.__paper.system.stock()') === stock0 - 2, 2000),
+      `an RB tap in the cockpit view threw no paper: stock ${await js('window.__paper.system.stock()')} (want ${stock0 - 2})`)
+    await js('__fp.b[7] = 0; __fp.axes[2] = 0'); await frames(2, 60)
+    check(await untilSim(() => js('window.__paper.system.run.inFlight === 0'), 10), 'the paper thrown from the cockpit never came to rest')
+    check(await js('document.getElementById("cluster").style.visibility') === 'hidden', 'the throw left the cockpit view')
+    await tap('c')   // back to the chase
+    console.log('  papers: and one from the cockpit view')
     // Put the round down: parked, two clicks of the abandon button, then continue off the card.
     await park()
     // The abandon button reads "parked" off the ~10 Hz HUD poll; a click right after the latch can

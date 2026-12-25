@@ -222,8 +222,8 @@ document.addEventListener('mousemove', e => {
 
   // Hood / cockpit drag-look — accumulate a yaw/pitch offset around the body forward. Drag right → look
   // right, drag down → look down (signs chosen so the view follows the cursor). Clamped; eased
-  // back to forward on release in updateCamera.
-  if (isDragging && _bodyView()) {
+  // back to forward on release in updateCamera. BUG-354: aiming a throw (hold F) turns it too, as it does the chase orbit.
+  if ((isDragging || aimMode) && _bodyView()) {
     const dx = isPointerLocked ? e.movementX : e.clientX - dragLastX
     const dy = isPointerLocked ? e.movementY : e.clientY - dragLastY
     hoodLookYaw   = Math.max(-HOOD_LOOK_YAW_CLAMP,   Math.min(HOOD_LOOK_YAW_CLAMP,   hoodLookYaw   - dx * DRAG_SENSITIVITY))
@@ -469,7 +469,7 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt, alpha = 1
 
     // Drag-look re-center: when not actively dragging, ease the look offset back to forward so
     // releasing the mouse snaps the view back over the hood (chase-cam-style snap-back behind).
-    if (!isDragging && !padLook && !parked) {   // FEAT-420: parked, the hood look holds too
+    if (!isDragging && !aimMode && !padLook && !parked) {   // FEAT-420: parked, the hood look holds too; BUG-354: and through a throw
       const decay = Math.exp(-HOOD_RECENTER_STIFFNESS * dt)
       hoodLookYaw   *= decay
       hoodLookPitch *= decay
@@ -490,11 +490,12 @@ export function updateCamera (camera, vehicleState, dt, followDt = dt, alpha = 1
 }
 
 /**
- * FEAT-61 — hold-to-aim. Turns the chase orbit live without a mouse button, and seeds the drag
+ * FEAT-61 — hold-to-aim. Turns the live view's look on without a mouse button (the chase orbit; BUG-354: the hood's and
+ * the cockpit's look as well, so a throw keeps the view the player chose), and seeds the drag
  * origin from the cursor's CURRENT position so the first mousemove is a delta of zero rather than
  * however far the pointer drifted since the last real drag.
  *
- * Only meaningful in chase mode; hood and freecam have their own look and are left alone. Idempotent
+ * Freecam has its own look and is left alone. Idempotent
  * — main.js calls it on every keydown, and keydown repeats.
  */
 export function setAimMode (on, cursorX = dragLastX, cursorY = dragLastY) {

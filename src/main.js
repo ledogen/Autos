@@ -4991,6 +4991,24 @@ function _showThrowReadout (html) {
 }
 
 /**
+ * Where a throw leaves the truck, world space: `up` m over the truck's origin and `out` m along the aim — above the cab, because
+ * from the origin a flat throw clips the truck's own roof on the first step and lands on the bonnet. BUG-354: from the
+ * cockpit it leaves by the side window the aim is on, at the driver's eye height, where his sight line through the reticle
+ * crosses the window (or at the window's nearer end), so it goes where he aims.
+ */
+const WINDOW_OUT = 1.3                      // m from the centerline, clear of the truck: its half width (CHASSIS_PROFILE slabHalfW 0.85) + a paper's half length (0.42)
+const WINDOW_Z0 = -0.6, WINDOW_Z1 = 0.4     // m, body space: the door window's front and back ends
+function _launchPoint (out, up) {
+  const p = vehicleState.position, q = vehicleState.quaternion
+  if (getCameraMode() !== 'cockpit') return { x: p.x + _aimDir.x * out, y: p.y + up, z: p.z + _aimDir.z * out }
+  const inv = q.clone().invert(), aim = _aimDir.clone().applyQuaternion(inv)
+  const at = camera.position.clone().sub(p).applyQuaternion(inv), x = aim.x < 0 ? -WINDOW_OUT : WINDOW_OUT   // `at`: the eye, body space
+  at.z = Math.min(WINDOW_Z1, Math.max(WINDOW_Z0, at.z + (x - at.x) * aim.z / (aim.x || 1e-9)))
+  at.x = x
+  return at.applyQuaternion(q).add(p)
+}
+
+/**
  * Throw a roll from the truck along the camera's aim. FEAT-277: it is an engine body now (throw.js PaperThrows),
  * so it hits walls, porches and props, slides, and scores where it comes to REST (_paperStep).
  *
@@ -5008,8 +5026,7 @@ function _throwRoll () {
 
   // FEAT-326 PROTOTYPE: while a boss slide stands, the throw is a charge (no paper spent, nothing scored).
   if (bossSlide.active) {
-    const pd = vehicleState.position
-    if (bossSlide.throwCharge({ x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }, launchVelocity(_aimDir, vehicleState.velocity)))
+    if (bossSlide.throwCharge(_launchPoint(1.6, 1.6), launchVelocity(_aimDir, vehicleState.velocity)))
       runLog.on && runLog.event('bossCharge', { left: bossSlide.charges })   // FEAT-242
     return null   // refused while the delay runs or when none are left; the Charges row (_bossRows) says which
   }
@@ -5017,18 +5034,11 @@ function _throwRoll () {
   // FEAT-36/FEAT-48: debug projectile selector. Barrels and rocks are DYNAMIC ENGINE BODIES too, with
   // no scoring: the engine flies them, bounces them and lets you drive over them (the whole point).
   if ((RANGER_PARAMS.throwProjectile ?? 'paper') !== 'paper') {
-    const pd = vehicleState.position
-    const pd0 = { x: pd.x + _aimDir.x * 1.6, y: pd.y + 1.6, z: pd.z + _aimDir.z * 1.6 }
-    const vd0 = launchVelocity(_aimDir, vehicleState.velocity)
-    debrisSystem.spawn(RANGER_PARAMS.throwProjectile, pd0, vd0)
+    debrisSystem.spawn(RANGER_PARAMS.throwProjectile, _launchPoint(1.6, 1.6), launchVelocity(_aimDir, vehicleState.velocity))
     return
   }
 
-  // Launch from above the cab rather than the body origin: from the origin a flat throw clips the
-  // truck's own roof on the first step and lands on the bonnet.
-  const p = vehicleState.position
-  const p0 = { x: p.x + _aimDir.x * 1.2, y: p.y + 1.5, z: p.z + _aimDir.z * 1.2 }
-  return paperThrows.throw(p0, launchVelocity(_aimDir, vehicleState.velocity))
+  return paperThrows.throw(_launchPoint(1.2, 1.5), launchVelocity(_aimDir, vehicleState.velocity))
 }
 
 /**
@@ -5124,7 +5134,7 @@ const PAD_THROW_NEAR_M    = 30      // m to a customer still owed a paper
 // FEAT-326 PROTOTYPE (DEC-496, "rb should throw the charges"): while a boss slide stands an RB tap throws a charge at any
 // speed and with no stick aim needed (the reticle stays up); a hold past throwTapMs is still RB's drive role.
 pad.canThrow = () => {
-  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() !== 'chase' || _menuUp()) return false
+  if (!_worldInit || _simHeld || map2d.isOpen() || getCameraMode() === 'freecam' || _menuUp()) return false
   if (bossSlide.active) return true
   if (!paperRouteSystem.isRunning()) return false
   const v = vehicleState.velocity, p = vehicleState.position
@@ -5153,7 +5163,7 @@ document.addEventListener('keydown', e => {
   // Not while the world is still building (storySystem is declared after the cold-spawn await, so
   // _canThrow would throw on it) and not behind the menu/loading stage.
   if (!_worldInit || _simHeld) return
-  if (getCameraMode() !== 'chase') return      // hood and freecam own their own look
+  if (getCameraMode() === 'freecam') return    // the dev camera owns its own look; every driving view throws (BUG-354)
   if (!_canThrow()) return                     // no reticle either: nothing to aim with
   clearTimeout(_aimHoldTimer)                  // re-aiming during the post-throw hold keeps the view
   setAimMode(true, _lastCursorX, _lastCursorY)
