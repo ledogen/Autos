@@ -80,7 +80,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
   display: flex; flex-direction: column; }
 /* FEAT-288 P3b: max-height in %, not vh — under Big's zoom (FEAT-248) a vh is zoomed with the card, so 100vh ran 1.5 screens
    tall and the wallet, the cart's check out and back fell off a short screen; % of the full-height screen box stays one. */
-/* FEAT-212: the card's body scrolls; the cart's subtotal and the back button stay on its foot, below it */
+/* FEAT-212: the list scrolls; the head and tabs stay above it (BUG-355), the cart's subtotal and the back button on the card's foot, below it */
 /* BUG-170: the rows bleed 6 px each side (margin 0 -6px) so their hover bar reaches past the text; the scrolling body
    carries that 6 px as padding (and gives it back as margin), else the row's right edge overhung it and scrolled sideways. */
 /* BUG (owner 2026-12-01, DEC-573): a scroller clips what is outside its box, and the cursor ring (2 px line + 2 px offset, index.html .nav-focus)
@@ -609,11 +609,13 @@ export class ServiceScreen {
     const tab = (id, label) => `<button class="sv-tab${this.tab === id ? ' on' : ''}" data-act="tab" data-tab="${id}">${label}</button>`
     const [lines, foot] = this._cart(), top = this.card.querySelector('.sv-body')?.scrollTop ?? 0, cartTop = this.card.querySelector('.sv-cartlines')?.scrollTop ?? 0
     this.card.innerHTML = `<div class="sv-cols"><div class="sv-main">`
-      + `<div class="sv-body"><div class="sv-head"><span class="sv-title">${this.name}${this.store ? '' : ' · service'}</span>`
+      // BUG-355 (DEC-165): the head and the tabs sit above the scroller, never in it: the wallet is always in view, and the list's
+      // first row is its scroller's first button again, so the pad's walk up ends at the list's very top (menu-nav.js scrollToItem).
+      + `<div class="sv-head"><span class="sv-title">${this.name}${this.store ? '' : ' · service'}</span>`
       + `<span class="sv-wallet">${this._head}</span>`
       + `</div>`
       + `<div class="sv-tabs">${this.store ? tab('shop', 'Shop') : tab('maint', 'Maintenance') + tab('shop', 'Shop')}</div>`
-      + (this.tab === 'maint' ? this._maintenance() : this._shop())
+      + `<div class="sv-body">` + (this.tab === 'maint' ? this._maintenance() : this._shop())
       + `</div>`
       + BACK_BUTTON   // the card's way out (owner, 2026-10-21: replaces the corner ×)
       + `</div><div class="sv-side"><div class="sv-cartlines">${lines}</div>${foot}</div></div>`

@@ -21,6 +21,7 @@
 //     hours, its shelf take, mom's tire and a free repair on the line. checkout() pays the lot once and runs the clock
 //     once; discard() puts back the snapshot taken before the first line; remove() is that snapshot plus the other lines
 //     replayed, and a line whose part is no longer where it was (bought by the removed line) comes out with it.
+//     A swap that undoes or overrides an earlier line's on the same socket takes that line out (FEAT-438, _net).
 //   • Prices ride the day tier like the tow (economy.tierNow); FEAT-69 re-cuts them.
 //   • Tires and wheels (owner, 2026-10-23): a loose tire, a loose wheel, or a mounted tire (the spare's
 //     item: tire + wheel, each with its own wear). Corner work is priced as BEAD jobs and HUB swaps
@@ -78,6 +79,8 @@ export function nextPart (fitted, owned, nowH, condOf = () => 0) {
         && socketsFor(e.id).some(s => worth(e.id) > worth(fitted[s]) && (!SLOTS[s].tracks.length || (e.cond ?? 1) >= condOf(s)))).sort((a, b) => shelfPrice(a) - shelfPrice(b))
     return up.find(e => e.id === SWAP) ?? up[0] ?? null
 }
+/** The sockets cart line `l` changed the part on. */
+const touched = (l) => l.fits ?? (l.m === 'swapCorners' ? l.args.flatMap(w => [TIRE_IDS[w], WHEEL_IDS[w]]) : [])
 /** An inventory row as what it is, not where it is. */
 const rowKey = (r) => { if (!r) return null; const { index, key, ...rest } = r; return JSON.stringify(rest) }
 
@@ -194,6 +197,37 @@ export class ServiceCenter {
      *  price and hours wait for checkout. Neither money nor room refuses a line (checkout does). False, nothing queued, when the job
      *  itself refuses. */
     queue (m, args, label) {
+        const ok = this._run(m, args, label)
+        if (ok) this._net()
+        return ok
+    }
+
+    /** FEAT-438 (DEC-996, owner: "intelligently remove the first swap if the player clicks to swap it back instead of stacking them"):
+     *  the newest line and the last one before it on the same socket become no line at all (swapped back) or the newest alone in the
+     *  older one's place (A to B to C), whenever the truck and the inventory end up exactly the same that way: only labour that did
+     *  nothing goes. Neither does: both lines are real work and stay. A part bought and fitted stays bought, to carry. */
+    _net () {
+        const cart = this.cart, last = cart.at(-1), on = touched(last)
+        const i = cart.findLastIndex(l => l !== last && touched(l).some(k => on.includes(k)))
+        if (i < 0) return
+        const old = cart[i], snap = this._snap, stacked = this._capture(), want = this._state()
+        const before = cart.slice(0, i), rest = cart.slice(i + 1, -1)
+        if (old.m === 'buyAndFit') before.push({ ...old, m: 'buyToInventory', args: [old.args[0]], label: old.label.replace(/ · fit .*/, '') })
+        for (const lines of [[...before, ...rest], [...before, last, ...rest]]) if (!this._replay(snap, lines) && this._state() === want) return
+        this._restore(stacked)
+        this.cart = cart; this._snap = snap
+        this._fillRoom()
+        this.onChange()
+    }
+
+    /** The truck and the inventory as one string: a row wherever it sits, an unworn part or an untouched spare spelled out. */
+    _state () {
+        const { parts, toe, camber } = this._capture()
+        const rows = this.inventory.list().map(r => rowKey({ wheelCond: 1, ...PARTS[r.id]?.mounted, ...JSON.parse(rowKey(r)), cond: r.cond ?? 1, wheelCond: r.wheelCond ?? 1 }))   // the first three keys lead, given or not: one order
+        return JSON.stringify([parts, toe, camber, rows.sort()])
+    }
+
+    _run (m, args, label) {
         this.unpreview()
         this._snap ??= this._capture()
         const r = READS[m] ?? {}, named = r.shelf ? this.stock()[args[r.shelf[0]]]?.id : r.inv ? this.inventory.list()[args[r.inv[0]]]?.id : null
@@ -288,12 +322,17 @@ export class ServiceCenter {
     remove (j) {
         const snap = this._snap, rest = this.cart.filter((_, k) => k !== j)
         if (!snap || rest.length === this.cart.length) return 0
+        return this._replay(snap, rest)
+    }
+
+    /** The cart anew: snapshot `snap`, then `lines` in order. Returns how many no longer apply (_resolve). */
+    _replay (snap, lines) {
         this._restore(snap)
         this.cart = []; this._snap = snap
         let dropped = 0
-        for (const l of rest) {
+        for (const l of lines) {
             const args = this._resolve(l)
-            if (!args || !this.queue(l.m, args, l.label)) dropped++
+            if (!args || !this._run(l.m, args, l.label)) dropped++
         }
         if (!this.cart.length) this._snap = null
         this._fillRoom()
