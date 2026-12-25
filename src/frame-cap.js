@@ -3,20 +3,23 @@
 // callback) fires at the display's rate. `cap` is frames per second, 0 = no cap (every refresh draws).
 // EVEN GAPS, NOT THE AVERAGE: every Nth refresh draws, N = round(display rate / cap), so 60 on a 165 Hz screen is a steady 55
 // (every 3rd), never a 2-3-3 beat that averages 60. An exact tie takes the larger N (90 Hz at 60: 45), so it stays under the cap.
-// "Every Nth" is counted in TIME since the last drawn frame, not in callbacks: a refresh the browser dropped still counts, and a
-// stall needs no resync (the next callback draws, the spacing goes on from there). A frame may come 0.6 of a refresh early,
-// which absorbs vsync timestamp jitter.
+// "Every Nth" is counted in TIME, not in callbacks. A frame may come 0.6 of a refresh early, which absorbs vsync timestamp jitter.
+// A frame drawn on time sets the next one N refreshes after ITSELF, so the estimate's error never adds up.
+// NO STEADY BEAT (fewer than 3 gaps in 4 are one refresh: a machine that cannot keep up, or a full screen timed by a second
+// display, measured on a PC as 59.94 callbacks a second on 165 Hz): there is nothing even to pick, so the cap is the plain rate,
+// kept on average. A callback that came late keeps its place in the schedule; a stall starts again from its frame (over one step late on a steady beat, over three without one).
 // THE DISPLAY RATE has no browser API, so it is read from the callback gaps. Late and dropped frames only make gaps longer, so
 // over the last 120 gaps (50 ms and over ignored) the 10th percentile finds "one refresh", and the mean of the gaps within 1.35
 // of it takes out the jitter. First reading after 16 gaps (until then every callback draws), renewed every 16. On a move to a
 // faster screen it follows in 12 to 28 callbacks; to a slower one in about 110, and meanwhile the frames are already evenly spaced.
-// Chrome's own 60 Hz hold (PERF-63) sends callbacks 2 and 3 refreshes apart: that reads as 82 Hz on 165, so "60" draws them all.
+// Chrome's own hold (PERF-63) sends every second refresh on a fast display: that reads as 82 Hz on 165, so "60" draws them all.
 const WINDOW = 120, RENEW = 16
 export function createFrameCap () {
   const gaps = new Float64Array(WINDOW), sorted = new Float64Array(WINDOW)
-  let count = 0, last = 0, drawn = -Infinity
+  let count = 0, last = 0, due = -Infinity   // due: when the next frame is wanted
   let refresh = 0     // ms, one display refresh; 0 = not known yet
   let steadyHz = 0    // the last rate read off an EVEN stream, for the settings row; 0 = none yet
+  let steady = false  // the callbacks now come on one beat (3 in 4 gaps are one refresh)
 
   function measure () {
     const n = Math.min(count, WINDOW)
@@ -25,7 +28,8 @@ export function createFrameCap () {
     let sum = 0, k = 0
     while (k < n && sorted[k] <= top) sum += sorted[k++]
     refresh = sum / k
-    if (k >= n * 0.75) steadyHz = Math.round(1000 / refresh)
+    steady = k >= n * 0.75
+    if (steady) steadyHz = Math.round(1000 / refresh)
   }
   // + 0.02: an exact tie must not flip with the reading's last decimal.
   const every = (cap, ms) => cap > 0 ? Math.max(1, Math.round(1000 / ms / cap + 0.02)) : 1
@@ -36,8 +40,11 @@ export function createFrameCap () {
     const gap = t - last
     last = t
     if (gap > 1 && gap < 50) { gaps[count++ % WINDOW] = gap; if (count % RENEW === 0) measure() }
-    if (cap > 0 && refresh && t - drawn < (every(cap, refresh) - 0.6) * refresh) return false
-    drawn = t
+    if (cap > 0 && refresh) {
+      const step = steady ? every(cap, refresh) * refresh : 1000 / cap, late = t - due
+      if (late < -0.6 * refresh) return false
+      due = late < 0.6 * refresh || late > (steady ? 1 : 3) * step ? t + step : due + step
+    }
     return true
   }
   /** The frames per second `cap` really gives on this display; 0 = not known (no even stream of callbacks seen yet). */

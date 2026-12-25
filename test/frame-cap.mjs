@@ -34,7 +34,7 @@ for (const [hz, row] of EVERY) {
 for (const [cap, n165, n60] of [[60, 3, 1], [30, 6, 2]]) {
   const f = createFrameCap()
   run(f, 165, cap, 0, 1650)
-  const slow = run(f, 60, cap, 0, 600, 11100), fast = run(f, 165, cap, 0, 1650, 21200).filter(i => i > 40)
+  const slow = run(f, 60, cap, 0, 600, 11100), fast = run(f, 165, cap, 0, 1650, 21200).filter(i => i > 130)   // the old screen's gaps leave the window within 120 callbacks; until then the plain rate, on average
   say(even(slow, n60) && even(fast, n165) && f.rate(cap) === 165 / n165,
     `165 to 60 to 165 Hz at cap ${cap}: every ${steps(slow)}, then every ${steps(fast)} (want ${n60}, ${n165})`)
 }
@@ -49,8 +49,25 @@ for (const [cap, n165, n60] of [[60, 3, 1], [30, 6, 2]]) {
 {
   const f = createFrameCap()
   let t = 1000, drawn = 0
-  for (let i = 0; i < 600; i++) { t += i % 2 ? 18.2 : 12.1; if (f(t + jitter(i), 60)) drawn++ }
-  say(drawn === 600 && f.rate(60) === 0, `callbacks 12.1 / 18.2 ms apart at cap 60: ${drawn} of 600 drawn, row ${f.rate(60) || 'plain names'}`)
+  for (let i = 0; i < 600; i++) { t += 2000 / 165; if (f(t + jitter(i), 60)) drawn++ }   // Chrome's own hold: every second refresh of 165 Hz
+  say(drawn === 600 && f.rate(60) === 82, `callbacks every second refresh of 165 Hz at cap 60: ${drawn} of 600 drawn, row ${f.rate(60)}`)
+}
+{
+  // A stream with no steady beat: the gap shares measured on the owner's PC in full screen (165 Hz display, callbacks off a 59.94 Hz
+  // clock: 1 refresh 14 %, 2: 28 %, 3: 37 %, 4: 12 %, 5: 9 %). with no beat to pick from, "60" gives 60 on average and "30" gives 30.
+  const share = [0, 14, 42, 79, 91, 100]
+  for (const [cap, lo, hi] of [[60, 56, 61], [30, 28.5, 31]]) {
+    const f = createFrameCap()
+    let t = 1000, drawn = 0, t0 = 0
+    for (let i = 0; i < 3000; i++) {
+      const r = (Math.sin(i * 78.233) * 43758.5453 % 1 + 1) % 1 * 100
+      t += share.findIndex(x => r < x) * 1000 / 165
+      if (i === 600) { t0 = t; drawn = 0 }
+      if (f(t + jitter(i), cap)) drawn++
+    }
+    const fps = drawn * 1000 / (t - t0)
+    say(fps > lo && fps < hi, `callbacks with no steady beat (59.9 a second on 165 Hz) at cap ${cap}: ${fps.toFixed(1)} fps drawn`)
+  }
 }
 // FEAT-432: the fps counter — 100 fps, with one 80 ms frame that must show for two readings and then clear.
 const tick = createFpsMeter(), shown = []
