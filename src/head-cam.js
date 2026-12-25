@@ -25,6 +25,9 @@ export const HEAD_PARAMS = {
   hz: 2.8,          // Hz — the head on the neck, sideways and fore-aft; the lean per held g is g / (2π·hz)²
   creep: 0.025,     // m per g — how much further it drifts through a long corner
   lagMs: 90,        // ms — the view's pitch and roll behind the cab's
+  backYaw: 150,     // deg — reversing (FEAT-436): how far round over the right shoulder the head turns
+  backLean: 0.16,   // m — and how far the shoulders lean to the middle of the cab for it
+  turnHz: 1,        // Hz — the turn's spring, critically damped: 95 % round in 0.75 s
 }
 const G = 9.81
 const SEAT_HZ_RATIO = 1.6                // vertical: × hz = 4.5 Hz, the seat's own bounce
@@ -92,4 +95,20 @@ export function headPose (h, alpha, pos, rot) {
     pos[i] = h.was[i] + (h.now[i] - h.was[i]) * alpha
     rot[i] = h.rotWas[i] + (h.rot[i] - h.rotWas[i]) * alpha
   }
+}
+
+/**
+ * FEAT-436: the head turning back to the way it rests: one exact step of the same critically damped spring, slower. `x` = the
+ * angle still to go (rad), `s[k]` its rate. Returns the new angle; both end at exactly 0.
+ */
+export function stepTurn (s, k, x, dt, p = HEAD_PARAMS) {
+  const om = 2 * Math.PI * p.turnHz, e = Math.exp(-om * dt), c = s[k] + om * x, y = (x + c * dt) * e
+  s[k] = (s[k] - om * c * dt) * e
+  if (Math.abs(y) < 1e-3 && Math.abs(s[k]) < 1e-2) return s[k] = 0
+  return y
+}
+/** How far (m, right) the shoulders have leaned in for a look over the right shoulder: none to 90° round, all of it at backYaw. */
+export function shoulderLean (yaw, p = HEAD_PARAMS) {
+  const f = Math.max(0, Math.min(1, (-yaw - Math.PI / 2) / (p.backYaw * Math.PI / 180 - Math.PI / 2)))
+  return p.backLean * f * f * (3 - 2 * f)
 }
