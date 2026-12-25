@@ -950,11 +950,15 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // 2–2.6 cm (main.js tiers) and the light has no bias, which the ground never needed. A truck-only normal offset,
   // ~2 texels, so the ground and the truck's shadow on it are untouched. FEAT-223 pictures: 0 still streaked the bed.
   const TRUCK_SHADOW_NORMAL_BIAS = 0.05   // m
-  // The cabin's own offset, 0 in the cockpit view: 5 cm up from the dash is outside the raked windshield, so the sun leaked in
-  // as a sawtooth band along the glass's foot (and over the visors).
-  const bodyBiasU = { value: TRUCK_SHADOW_NORMAL_BIAS }, cabinBiasU = { value: TRUCK_SHADOW_NORMAL_BIAS }
+  // BUG-353: no sun inside the cab in the cockpit view. The panes cast into the map like the roof does, so the cab is all shade
+  // there too, but at half a meter one texel is 40 pixels: wherever the offset or the filter reached past a pane, the sun leaked
+  // in as a sawtooth down the A-pillar and along the dash. So inside the four panes' planes (world space, n·p + d < 0) the shader
+  // drops the sun outright and never asks the map. n = 0, d = 1: nothing is inside, the other views.
+  const CAB_SHADE_OUT = 0.015   // m past the glass: the pillars' trim stands 12 mm proud of the windshield
+  const cabU = { uRsCab: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) } }
+  const cabPanes = [], _cabPlane = new THREE.Plane()   // the panes' planes in the .glb scene's frame, facing out
   const NB_HOOK = 'directionalLightShadows[ i ].shadowNormalBias'
-  const BAKED_FN = `
+  const SHADE_FN = `
 uniform sampler2D uRsAtlas; uniform float uRsAtlasN, uRsTilePx, uRsShadeK, uRsGroundY; uniform vec2 uRsShear; varying vec3 vRsWorld;
 float rsBakedShade () {
   if (!receiveShadow || uRsShadeK <= 0.0) return 1.0;
@@ -964,6 +968,12 @@ float rsBakedShade () {
   vec2 off[5]; off[0] = vec2(0.0); off[1] = vec2(stp, 0.0); off[2] = vec2(-stp, 0.0); off[3] = vec2(0.0, stp); off[4] = vec2(0.0, -stp);
   for (int i = 0; i < 5; i++) a += texture2D(uRsAtlas, (tile + clamp(inT + off[i], htx, 1.0 - htx)) / uRsAtlasN).r;
   return 1.0 - min(1.0, 0.2 * a * uRsShadeK);
+}
+uniform vec4 uRsCab[4];
+float rsOutsideCab () {
+  vec4 p = vec4(vRsWorld, 1.0);
+  float s = max(max(dot(uRsCab[0], p), dot(uRsCab[1], p)), max(dot(uRsCab[2], p), dot(uRsCab[3], p)));
+  return clamp(s / max(fwidth(s), 1e-5) + 0.5, 0.0, 1.0);
 }`
   function shadeInBore (root) {
     root.traverse((o) => {
@@ -976,20 +986,19 @@ float rsBakedShade () {
         m.onBeforeCompile = (sh, r) => {
           prev.call(m, sh, r)
           sh.uniforms.uBoreShade = boreShadeU
-          sh.uniforms.uTruckBias = cabinMats.some((c) => c[0] === m) ? cabinBiasU : bodyBiasU
           sh.fragmentShader = 'uniform float uBoreShade;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= uBoreShade;')
           // FEAT-223: the baked tree shade, on the far cascade only (index 1 = sunFar, as terrain.js).
           const LFB = THREE.ShaderChunk.lights_fragment_begin
           if (!LFB.includes(LFB_HOOK)) { console.warn('[vehicle-model] lights_fragment_begin shape changed — no baked tree shade on the truck'); return }
-          Object.assign(sh.uniforms, bakedU)
-          sh.vertexShader = 'uniform float uTruckBias;\nvarying vec3 vRsWorld;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
+          Object.assign(sh.uniforms, bakedU, cabU)
+          sh.vertexShader = 'varying vec3 vRsWorld;\n' + sh.vertexShader.replace('#include <worldpos_vertex>',
             '#include <worldpos_vertex>\n\tvRsWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;')
             .replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.replace(NB_HOOK,
-              '( ' + NB_HOOK + ' + uTruckBias )'))
+              `( ${NB_HOOK} + ${TRUCK_SHADOW_NORMAL_BIAS} )`))
           sh.fragmentShader = sh.fragmentShader
-            .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + BAKED_FN)
-            .replace('#include <lights_fragment_begin>', 'float rsBaked = rsBakedShade();\n' + LFB.replace(LFB_HOOK,
-              LFB_HOOK + '\n\t\t#if UNROLLED_LOOP_INDEX == 1\n\t\tdirectLight.color *= rsBaked;\n\t\t#endif'))
+            .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + SHADE_FN)
+            .replace('#include <lights_fragment_begin>', 'float rsBaked = rsBakedShade(), rsCabSun = rsOutsideCab();\n' + LFB.replace(LFB_HOOK,
+              LFB_HOOK + '\n\t\t#if NUM_DIR_LIGHT_SHADOWS > 0\n\t\tdirectLight.color *= rsCabSun;\n\t\t#endif\n\t\t#if UNROLLED_LOOP_INDEX == 1\n\t\tdirectLight.color *= rsBaked;\n\t\t#endif'))
           sh.fragmentShader = gateSunInBore(sh.fragmentShader, 'uBoreShade')   // BUG-259: no sun on the truck deep in a bore
         }
         m.customProgramCacheKey = () => key0 + '|bore'
@@ -1033,6 +1042,7 @@ float rsBakedShade () {
     )
 
     const lensMeshes = []
+    let cabGlass = null
     let antennaMat = null
     root.traverse((o) => {
       if (!o.isMesh) return
@@ -1044,6 +1054,7 @@ float rsBakedShade () {
         if (spec.tail && m.name.includes(spec.tail) && !modelTailMats.includes(m)) modelTailMats.push(m)
         if (spec.reverse && m.name.includes(spec.reverse.material)) lensMeshes.push(o)
         if (spec.cabin?.[m.name] && !cabinMats.some((c) => c[0] === m)) cabinMats.push([m, m.color.clone(), new THREE.Color(...spec.cabin[m.name])])
+        if (spec.glass?.[m.name] != null) cabGlass ??= o
         if (spec.glass?.[m.name] != null && !glassMats.some((c) => c[0] === m)) glassMats.push([m, m.opacity, spec.glass[m.name]])
         if (spec.antenna && !antennaMat && m.name.includes(spec.antenna.material)) antennaMat = m
       }
@@ -1088,6 +1099,17 @@ float rsBakedShade () {
     steeringWheel = root.getObjectByName('SteeringWheel') ?? null
     if (steeringWheel && spec.steeringRatio) _swRest.copy(steeringWheel.quaternion)
     else steeringWheel = null
+    if (cabGlass) {   // BUG-353: two triangles a pane, whose planes face out of the cab
+      const p = cabGlass.geometry.toNonIndexed().attributes.position, at = (i) => new THREE.Vector3().fromBufferAttribute(p, i)
+      const inside = new THREE.Box3().setFromBufferAttribute(p).getCenter(new THREE.Vector3())
+      for (let i = 0; i < p.count; i += 6) {
+        const pl = new THREE.Plane().setFromCoplanarPoints(at(i), at(i + 1), at(i + 2))
+        if (pl.distanceToPoint(inside) > 0) pl.negate()
+        pl.constant -= CAB_SHADE_OUT
+        cabPanes.push(pl)
+      }
+      if (cabPanes.length !== 4) { console.warn('[vehicle-model] the cab glass is not four flat panes: no cab shade in the cockpit view'); cabPanes.length = 0 }
+    }
     modBody = root   // FEAT-204: AFTER the strip above, which would hide a small root child
     setMods(modWant)
     setBedLook(...bedWant)   // FEAT-231
@@ -1220,7 +1242,6 @@ float rsBakedShade () {
       const mat = new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.95 })
       mat.onBeforeCompile = (sh) => { sh.fragmentShader = dashGlowShader(sh.fragmentShader) }
       mat.customProgramCacheKey = () => 'dash-cluster'
-      cabinMats.push([mat, mat.color, mat.color])   // no color of its own: takes the cabin's shadow offset
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w / aspect), mat)
       mesh.position.set((c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, c.z)   // PlaneGeometry faces +z: toward the driver
       modBody.add(mesh)
@@ -1230,7 +1251,8 @@ float rsBakedShade () {
     dash.mesh.visible = on
     for (const [m, dark, lit] of cabinMats) m.color.copy(on ? lit : dark)   // `cabin` (data/vehicle-models.js)
     for (const [m, tinted, clear] of glassMats) m.opacity = on ? clear : tinted   // `glass`: the driver does not look through the tint
-    cabinBiasU.value = on ? 0 : TRUCK_SHADOW_NORMAL_BIAS
+    if (on) modBody.updateWorldMatrix(true, false)
+    cabPanes.forEach((pl, i) => { if (on) { _cabPlane.copy(pl).applyMatrix4(modBody.matrixWorld); cabU.uRsCab.value[i].set(..._cabPlane.normal, _cabPlane.constant) } else cabU.uRsCab.value[i].set(0, 0, 0, 1) })
     if (on && paints !== dash.paints) { dash.paints = paints; dash.map.needsUpdate = true }
   }
 
