@@ -66,8 +66,10 @@ export const VEHICLE_MODELS = {
     // ranger.py build_interior's instrument binnacle: its driver-facing side, x -0.566..-0.144, Z 0.965..1.152, at
     // Y_DASH - 0.086 = 0.341 (bottom) leaning to 0.361 (top). The modelled "cluster face" box (Y 0.383) sits INSIDE that
     // solid and never shows, so the live cluster goes on the binnacle's face instead: 6 mm proud of its bottom edge
-    // (z -0.335, toward the driver), 1 cm in from each edge.
-    cluster: { x0: -0.552, x1: -0.158, y0: 0.975, y1: 1.142, z: -0.335 },
+    // (z -0.335, toward the driver). FEAT-434: up 16 mm from 0.975..1.142, where the steering wheel's hub (its top edge cuts the
+    // face at y 1.030 from the cockpit eye) hid the row of warning lamps under the tach; their bottom is now at 1.035. The
+    // face's top still reads against the binnacle: seen from the eye it lands at 1.148 on its 1.152 edge.
+    cluster: { x0: -0.552, x1: -0.158, y0: 0.991, y1: 1.158, z: -0.335 },
     // SteeringWheel turn per front-wheel steer angle. [DEFAULT] ~17:1, a typical early-2000s power rack (data/ranger.js
     // has no ratio; physics never needs one): maxSteerAngle 0.52 rad at the wheels = 8.8 rad = 1.4 turns at the rim.
     steeringRatio: 17,

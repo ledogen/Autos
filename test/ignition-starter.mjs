@@ -262,7 +262,7 @@ console.log('\n── 9. cluster lamps by key position (FEAT-364) + the gear (DE
 // thresholds: the markings, needles, gear and lit lamps glow, the plastic and the unlit lenses do not.
 console.log('\n── 10. the dash cluster at night (DEC-864) ─')
 {
-  const { GaugeCluster, DASH_GLOW, DASH_METAL, dashGlowShader } = await import('../src/cluster.js')
+  const { GaugeCluster, DASH_GLOW, DASH_METAL, DASH_LAMPS, dashGlowShader } = await import('../src/cluster.js')
   const used = new Set()
   const ctx = new Proxy(function () {}, { apply: () => ctx, get: (t, k) => (k === 'measureText' ? () => ({ width: 8 }) : ctx),
     set: (t, k, v) => { if ((k === 'fillStyle' || k === 'strokeStyle') && typeof v === 'string' && v[0] === '#') used.add(v); return true } })
@@ -285,6 +285,18 @@ console.log('\n── 10. the dash cluster at night (DEC-864) ─')
   const fs = dashGlowShader(ShaderLib.standard.fragmentShader)
   check(fs.includes('float dashK') && fs.indexOf('mix(gl_FragColor.rgb, dashLit') > fs.indexOf('<tonemapping_fragment>'), 'the shader hooks are in place')
   check(DASH_METAL.u > 0.5 && DASH_METAL.u < 1 && DASH_METAL.v > 0 && DASH_METAL.v < 0.5, 'the key metal cut-out sits bottom right')
+  // FEAT-434: the markings glow by the headlight switch's uniform, a lit lamp without it; and the row of lamps clears the steering
+  // wheel's hub from the driver's eye. Heights and depths in the model's frame: the eye is camera.js COCKPIT_EYE_LOCAL, the hub
+  // ranger.py SW_AT, tilted 66 degrees, its pad's top edge 44 mm up it and 14 mm in front to 30 mm behind.
+  check(fs.startsWith('uniform float uDashBulbs;') && fs.includes('? 1.0 : uDashBulbs)'), 'the markings follow the headlights, a lit lamp does not')
+  const { VEHICLE_MODELS } = await import('../data/vehicle-models.js')
+  const c = VEHICLE_MODELS.ranger.cluster, tilt = 66 * Math.PI / 180, eye = { y: 1.40, z: 0.32 }
+  const over = Math.max(...[0.014, -0.030].map((d) => {
+    const y = 1.018 + 0.044 * Math.sin(tilt) + d * Math.cos(tilt), z = -(0.261 + 0.044 * Math.cos(tilt) - d * Math.sin(tilt))
+    return eye.y + (y - eye.y) * (c.z - eye.z) / (z - eye.z)
+  }))
+  const foot = c.y0 + (c.y1 - c.y0) * (DASH_LAMPS[0].v - DASH_LAMPS[0].dv)
+  check(foot > over, `the warning lamps stand clear of the steering wheel's hub (${((foot - over) * 1000).toFixed(1)} mm)`)
 }
 
 console.log(`\n${'═'.repeat(64)}`)
