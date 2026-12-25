@@ -64,4 +64,4 @@ dirt; the wider map read took the dusk flicker (13.4 -> 1.1 % where the outlines
 
 ## Log
 - 2026-12-24: built (lane GS). `road-surface` and `privacy-scrub` green; the other gates the diff selects were not run (DEC-930).
-  Not measured before/after: the junction pads' own gravel/asphalt outline (still a hard edge; 0.8 to 2.9 % of its pixels flicker).
+  Not measured before/after: the junction pads' own gravel/asphalt outline (still a hard edge; 0.9 to 2.9 % of its pixels flicker on seed 2718281).
