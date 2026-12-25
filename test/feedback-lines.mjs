@@ -52,6 +52,11 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
   check('FEAT-437: six deeds, all done: the call alone (crew visited or not)', run(four, 'offer') === '|GO|' && run({ ...four, crew: true }, 'offer') === '|GO|')
   check('FEAT-437: six deeds, one left: the call, then that row', run({ ...four, camp: false }, 'offer') === '|GO|· get better camping gear|')
   check('FEAT-437: the run taken: the goal alone', run({}, 'taken') === '|GO|')
+  // …said once as the sixth deed lands, and never because another run was left at 'deeds': the reset at a run's exit and entry forgets it
+  const poll = main.match(/^  if \(_campWas === 'deeds'.*\n.*/m)[0], reset = main.match(/^function _resetRunLocals \(\) \{[\s\S]*?^\}/m)[0].match(/_campWas = null/)?.[0] ?? ''
+  const said = (...offers) => new Function('offers', 'ECONOMY_PARAMS', 'goal', `let _campWas = null, n = 0; const _say = () => { n++ }\nfor (const offer of offers) { if (offer === 'LEFT') { ${reset}; continue }\n${poll} }\nreturn n`)(offers, { campDeeds: 6 }, 'GO')
+  check('FEAT-437: the sixth deed is said once', said('deeds', 'offer', 'offer') === 1)
+  check('FEAT-437: a run left at fewer deeds, then one continued past six: nothing said', said('deeds', 'LEFT', 'offer') === 0)
   check('FEAT-437: nothing in the tutorial, nor once the party is reached', run({}, 'deeds', 'GO', true) === '' && run({}, 'done', null) === '')
 }
 check('FEAT-400: a closed road says so in the camp\'s words, and the boss road\'s row says who opens it',
