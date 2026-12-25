@@ -1820,7 +1820,7 @@ async function world (seed, seconds) {
     let why = 'time'; const nap0 = napped.n
     try {
       const cdp = await freePort()
-      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed') || (LOWS && !has('headless')), windowSize: WINDOW, audio: has('audio'), extraArgs: [...(LOWS ? (has('windowed') ? [...LOWS_FLAGS.filter(f => f !== '--start-fullscreen'), '--start-maximized'] : LOWS_FLAGS) : []), `--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
+      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed') || (LOWS && !has('headless')), windowSize: WINDOW, audio: has('audio'), extraArgs: [...(LOWS ? (has('windowed') ? [...LOWS_FLAGS.filter(f => f !== '--start-fullscreen'), '--start-maximized'] : LOWS_FLAGS) : []), `--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : []), ...process.argv.filter(x => /^--(enable|disable)-features=/.test(x))] }))   // --enable-features= / --disable-features= pass through to Chrome (the last of each kind wins there: repeat CalculateNativeWinOcclusion in your own --disable-features)
       chromeCleanup = cleanup
       client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
       const ctl = pageCtl(client); js = ctl.js
