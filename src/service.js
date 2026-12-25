@@ -127,6 +127,7 @@ export class ServiceCenter {
         this.cart = []       // the queued lines, oldest first
         this._snap = null    // the state before the first line (_capture), or null with the cart empty
         this._line = null    // the line being run
+        this.noRoom = []     // DEC-970: the inventory rows the cart leaves over the slot limit; checkout waits for none
         const lines = () => this._line ? [...this.cart, this._line] : this.cart
         const d = this._deps = deps
         this.spend = ($) => this._line ? (this._line.price += $, true) : d.spend($)
@@ -147,7 +148,17 @@ export class ServiceCenter {
     /** Everything a job can change that is not the wallet, the clock or the shelf: the truck and the inventory. */
     _capture () {
         const d = this.damage
-        return { parts: this.parts.snapshot(), toe: d.toeOffsetDeg.slice(), camber: d.camberOffsetDeg.slice(), inv: this.inventory.snapshot() }
+        return { parts: this.parts.snapshot(), toe: d.toeOffsetDeg.slice(), camber: d.camberOffsetDeg.slice(), inv: this.inventory.snapshot(), over: this._over() }
+    }
+
+    /** Slots in use past the limit (a rotted stack can split one slot over on its own, inventory.js tick). */
+    _over () { return Math.max(0, this.inventory.slotsUsed() - this.inventory.slotCap()) }
+
+    /** DEC-970: what the cart as it stands leaves without a slot: the newest rows past the limit, beyond any that were over it
+     *  before the cart. Kept, not computed on read: a roof rack fitted for a look (preview) would lend its slots. */
+    _fillRoom () {
+        const n = this.cart.length ? this._over() - this._snap.over : 0
+        this.noRoom = n > 0 ? this.inventory.list().slice(-n) : []
     }
 
     _restore (s) {
@@ -180,7 +191,7 @@ export class ServiceCenter {
     }
 
     /** Run job `m` (a method below, with `args`) onto the cart under `label`: the truck and the inventory change now, its
-     *  price and hours wait for checkout. Money never refuses a line (checkout does). False, nothing queued, when the job
+     *  price and hours wait for checkout. Neither money nor room refuses a line (checkout does). False, nothing queued, when the job
      *  itself refuses. */
     queue (m, args, label) {
         this.unpreview()
@@ -193,13 +204,15 @@ export class ServiceCenter {
         this._line = line
         let ok = false
         runLog.hold = line.events   // BUG-288: the job's fit/grant events log at checkout, and not at all if the line is removed
-        try { ok = this[m](...args) } finally { this._line = null; runLog.hold = null }
+        this.inventory.overfill = true   // DEC-970: what it buys or takes off is in the inventory at once, fit or not
+        try { ok = this[m](...args) } finally { this._line = null; runLog.hold = null; this.inventory.overfill = false }
         // FEAT-400: a better kind of part in worse condition than the one it took off is no upgrade: no tick, no word from the
         // shopkeeper (shopBeat reads `goal`), and the cart says so. A tire's tick is by kind alone (DEC-830).
         line.worse = socks.some((k, i) => this.condNow(k) < was[i] - EPS)
         if (line.worse && line.goal === 'truck') line.goal = null
         if (ok) this.cart.push(line)
         else if (!this.cart.length) this._snap = null
+        this._fillRoom()
         this.onChange()
         return ok
     }
@@ -211,15 +224,10 @@ export class ServiceCenter {
         return this.inventory.list().filter(r => tire(r) && !r.flat && (r.cond ?? 1) > (cond ?? 1) + 0.005).sort((a, b) => (b.cond ?? 1) - (a.cond ?? 1))[0] ?? null
     }
 
-    /** FEAT-400: where the part line `l` took off is now: its inventory row, 'full' while it waits for room (the swap prompt at
-     *  checkout), or null (nothing came off, or it is sold already). */
+    /** FEAT-400: where the part line `l` took off is now: its inventory row, or null (nothing came off, or it is sold already). */
     offRow (l) {
-        const o = l.off, same = (r) => r.id === o.id && (r.cond ?? 1) === o.cond && !!r.flat === !!o.flat
-        if (!o) return null
-        const row = this.inventory.list().findLast(same)
-        if (row) return row
-        for (let p = this.inventory.pending(); p; p = p.next) if (same({ id: p.id, ...p.extra })) return 'full'
-        return null
+        const o = l.off
+        return o ? this.inventory.list().findLast(r => r.id === o.id && (r.cond ?? 1) === o.cond && !!r.flat === !!o.flat) ?? null : null
     }
 
     /** What is on `socket`, 0..1: its condition, and 0 for a flat tire (any tire that holds air is better). A shelf item fitted
@@ -243,9 +251,10 @@ export class ServiceCenter {
      *  a look. The run must not be saved like that (main.js _saveBlock). */
     pending () { return this.cart.length > 0 || !!this._preview }
 
-    /** Pay for the cart once and run the clock once. False, nothing changed, when it is empty or the wallet falls short. */
+    /** Pay for the cart once and run the clock once. False, nothing changed, when it is empty, the wallet falls short, or what
+     *  it leaves the player holding does not fit (DEC-970). */
     checkout () {
-        if (!this.cart.length || this.short() > 0) return false
+        if (!this.cart.length || this.short() > 0 || this.noRoom.length) return false
         const d = this._deps, t = this.total()
         this.unpreview()
         for (const l of this.cart) {
@@ -270,7 +279,7 @@ export class ServiceCenter {
     /** Empty the cart: the truck and the inventory exactly as they were before its first line. */
     discard () {
         if (this._snap) this._restore(this._snap)
-        this.cart = []; this._snap = null
+        this.cart = []; this._snap = null; this.noRoom = []
         this.onChange()
     }
 
@@ -287,6 +296,7 @@ export class ServiceCenter {
             if (!args || !this.queue(l.m, args, l.label)) dropped++
         }
         if (!this.cart.length) this._snap = null
+        this._fillRoom()
         this.onChange()
         return dropped
     }
@@ -522,7 +532,7 @@ export class ServiceCenter {
         return true
     }
 
-    /** Buy shelf slot `i` to carry. Full inventory → the swap prompt. */
+    /** Buy shelf slot `i` to carry. */
     buyToInventory (i) {
         const e = this.stock()[i]
         if (ITEMS[e?.id]?.eatIn) return false   // a dine-in meal is eaten at the counter (buyAndEat)
@@ -674,7 +684,7 @@ export class ServiceCenter {
     }
 
     /** Fit `id` into `socket`: the part that comes off goes into the inventory with its wear and its
-     *  puncture (a full inventory → its swap prompt). Nothing is ever thrown away silently. */
+     *  puncture. Nothing is ever thrown away silently. */
     _swap (id, cond, socket, q) {
         const off = this.parts.fit(id, cond, socket)
         runLog.on && runLog.event('fit', { act: 'service', id, socket, cond, off: off.id, offCond: off.cond })   // FEAT-324: the part taken off, as it was
