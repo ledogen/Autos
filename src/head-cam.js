@@ -25,8 +25,8 @@ export const HEAD_PARAMS = {
   hz: 2.8,          // Hz — the head on the neck, sideways and fore-aft; the lean per held g is g / (2π·hz)²
   creep: 0.025,     // m per g — how much further it drifts through a long corner
   lagMs: 90,        // ms — the view's pitch and roll behind the cab's
-  backYaw: 150,     // deg — reversing (FEAT-436): how far round over the right shoulder the head turns
-  backLean: 0.16,   // m — and how far the shoulders lean to the middle of the cab for it
+  backYaw: 158,     // deg — reversing (FEAT-436): how far round over the right shoulder the head turns
+  backLean: 0.2,    // m — and how far the shoulders lean to the middle of the cab for it
   turnHz: 1,        // Hz — the turn's spring, critically damped: 95 % round in 0.75 s
 }
 const G = 9.81
