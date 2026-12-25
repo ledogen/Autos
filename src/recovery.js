@@ -37,7 +37,7 @@
 // and the card lists what fits the moment. Pure: main.js supplies the state and owns the DOM.
 
 
-import { PARTS, SLOTS, REPAIR_CAP, HUB, BEAD, PATCH, stockPart } from '../data/parts.js'
+import { PARTS, REPAIR_CAP, HUB, BEAD, PATCH, stockPart } from '../data/parts.js'
 import { ITEMS } from '../data/items.js'
 import { TIRE_IDS, WHEEL_IDS } from './damage.js'
 import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
@@ -183,9 +183,9 @@ export function swapCorners (parts, damage, a, b) {
 export const swapCornerHours = (inventory) => 2 * spareFitHours(inventory)
 
 /**
- * Fit a part the player can swap by hand (`roadside: true` in data/parts.js — the spare air filter,
+ * Fit a part the player can swap by hand (`roadside: <hours by hand>` in data/parts.js — the spare air filter,
  * items.md, ratified): the part at inventory entry `index` goes on its socket with its wear, and the one
- * that comes off takes the room it left, with its own. Returns the labor hours (the socket's), or -1
+ * that comes off takes the room it left, with its own. Returns the hours it takes by hand, or -1
  * with nothing changed.
  */
 export function fitRoadside (parts, inventory, index) {
@@ -196,7 +196,7 @@ export function fitRoadside (parts, inventory, index) {
   inventory.take(index)
   runLog.on && runLog.event('fit', { act: 'roadside', slot: p.slot, id: r.id, cond: r.cond ?? null, off: off.id, offCond: off.cond })
   if (off.id && PARTS[off.id].massKg > 0) inventory.grant(off.id, 1, { cond: off.cond }, 'roadside')
-  return SLOTS[p.slot].hours
+  return p.roadside
 }
 
 /** How a plugged tire can be aired up now: the pump always, the compressor if one is aboard. */

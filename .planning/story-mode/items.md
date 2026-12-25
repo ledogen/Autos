@@ -935,7 +935,7 @@ every other part. ~~Open (owner's call): whether a 31" tire needs the lift to cl
 
 **Wheels and tires are separate parts** (owner, 2026-10-21, ruled through the parts session). Both are
 sold at the auto shop and both are mission rewards. The **steel wheel** is the stock wheel: its own
-socket on each corner (30 min to fit), $8, 9 kg; a bent rim is that part's damage. **Tire masses are
+socket on each corner (15 min to fit at the shop, DEC-950), $8, 9 kg; a bent rim is that part's damage. **Tire masses are
 tire only:** old 12 kg, standard 12, sport 11.5, off-road 14.4 (standard × 1.2, owner), LT 15. The
 spare stays the mounted pair (§1). ~~The wheel and tire reward gates and pools are placeholders (B–A, the
 auto shop) until set on the item setup page.~~ **Set 2026-10-22 (the item setup page):**
@@ -968,8 +968,8 @@ Can't drive on it without a rim"* of 2026-10-21; the shop-only mounting rule sta
 | Steel wheel | *"Standard. Heavy. Bends before it breaks."* |
 
 **Shop tire work** (owner, 2026-10-23; built on feature/parts): a **bead job** (mount or unmount a tire)
-is **$2 and 15 min**; a **hub swap** (a wheel off or on a corner) is **$1 and 10 min**. A mounted tire
-onto a corner is 2 hub swaps. A loose tire or wheel onto a corner is 2 hub swaps and 2 bead jobs.
+is **5 min**; a **hub swap** (a wheel off or on a corner) is **2.5 min** (DEC-950; were 15 and 10). Each is $0.50 (DEC-657).
+A mounted tire onto a corner is 2 hub swaps (5 min). A loose tire or wheel onto a corner is 2 hub swaps and 2 bead jobs (15 min).
 Splitting a mounted tire into a wheel and a tire, or combining them, is 1 bead job.
 
 ## 4. Cargo
@@ -1144,7 +1144,7 @@ slot, charges or a cooldown). *Function* is what it acts on. Empty cells are whe
 - **Jerry can** (new): a refillable 5 gal can, a top-tier reward. **Emergency gas** is the mid-tier one (B–A):
   parked only, 10 min, single use, $5–10, gas station and stranded motorist (B–A), never found (§1).
 - **Snacks**: peanuts 3 h × 3, spicy chips 3 h × 3, candy bar 3 h × 4, gummy worms 2 h × 5 (§1d).
-- **Spare air filter**: 15 min to fit; each spare carries its own condition — new from the shop ($3.50 since DEC-482; $10 then $7 before),
+- **Spare air filter**: 15 min to fit by hand, 5 min at the shop (DEC-950); each spare carries its own condition — new from the shop ($3.50 since DEC-482; $10 then $7 before),
   never great from the roadside (§1).
 - **Field repairs**: zip ties 10% × 5 (the radiator was removed 2026-11-13, stop-leak only); duct tape 20% × 3; stop-leak one use,
   never past 50% (§7).
@@ -1193,7 +1193,7 @@ slot, charges or a cooldown). *Function* is what it acts on. Empty cells are whe
 - **Prices (the shop session's stand-ins, now set):** stock engine (used) **$60**; engine rebuild at
   My Vehicle 0 → 80% **$64** — *"it should be more expensive to repair an engine than to swap in a used
   one"*; stock radiator **$22**; radiator weld 0 → 80% **$22**; headlight **$6**; tire plug kit on the
-  shelf **$5** (DEC-134; was $7); the shop patching a flat **$5**, 30 min; compressor **$20**.
+  shelf **$5** (DEC-134; was $7); the shop patching a flat **$5**, 15 min (DEC-950; was 30); compressor **$20**.
 - **Welded differential replaces the locker** and a **sport suspension tier** is added (§3b).
 - **Dinner meal** as a reward is a dinner invitation (§1d).
 - **The quick-jack does not shorten a plug repair** — *"you don't need to jack to plug"* — only the spare
