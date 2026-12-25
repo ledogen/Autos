@@ -36,7 +36,7 @@ const measure = function (variants) {
   const A = pass('gl_FragColor = vec4(!road ? 0.0 : pad ? 1.0 : (vKind + 1.0) / 5.0, abs(vMark.x) / 6.0, vDist / 255.0, 1.0);')
   const B = pass(`gl_FragColor = vec4(road && !pad && vKind > 0.0 && (${readKind.replace('z', 'vMark.z')}) != vKind ? 1.0 : 0.0, 0.0, 0.0, 1.0);`)
   scene.overrideMaterial = null; scene.background = bg   // `was` stays hidden: a barrier in front of the road is not the road's flicker
-  if (!A.some((v, i) => i % 4 < 3 && v)) return { lit: false, png: [], jitter: { all: {} }, motion: {} }
+  if (!A.some((v, i) => i % 4 < 3 && v)) { was.forEach(o => { o.visible = true }); return { lit: false, png: [], jitter: { all: {} }, motion: {} } }
   const NAMES = [], cls = new Int16Array(W * H).fill(-1), name = s => { const i = NAMES.indexOf(s); return i < 0 ? NAMES.push(s) - 1 : i }
   let wrong = 0, loose = 0
   for (let i = 0; i < W * H; i++) {
@@ -130,7 +130,7 @@ try {
         await js(`window.__view(${e.join()}, ${Math.atan2(e[0] - q[0], e[2] - q[2])}, ${Math.atan2(q[1] - e[1], Math.hypot(q[0] - e[0], q[2] - e[2]))})`)
         await sleep(3500)
         let m   // now and then a view comes back all black (cause not found, the camera is right): asked again
-        for (let i = 0; i < 4 && !(m?.lit); i++) { if (m) await sleep(2000); m = await js(`window.__measure(${JSON.stringify(vn === 'cockpit' && when === 'day' ? VARIANTS : ['all'])})`) }
+        for (let i = 0; i < 4 && !(m?.lit); i++) { if (m) await sleep(2000); m = await js(`window.__measure(${JSON.stringify(vn === 'cockpit' ? VARIANTS : ['all'])})`) }
         for (const k of m.png) {
           let b = ''
           for (let part; (part = await js(`window.__png.${k}.slice(${b.length}, ${b.length + 1e6})`));) b += part

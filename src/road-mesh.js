@@ -191,7 +191,7 @@ float rsKind(float z) { return floor(z * 0.5 + 0.25); }
 // The road at this fragment. mark = aMark: (uLat, arcS, 2·kind + q, feather) on a ribbon (loose: how far its verge is cut, for q); on a pad w = -1 and x, y are how far
 // it is gravel and dirt (1 at a loose road's mouth, 0 one mesh step in), cut by a noise into a ragged edge.
 vec3 rsRoad(vec4 mark, vec2 p, float aaL, float aaS, float px) {
-    rsDx = dFdx(p); rsDy = dFdy(p);
+    rsDx = 2.0 * dFdx(p); rsDy = 2.0 * dFdy(p);   // BUG-351: the rock maps are read two pixels wide: at one, chips a pixel across crawl under a low sun
     // One return, and the pad folded into the ribbon's arguments: Direct3D's compiler warned X4000 (a result it could not see set on every path)
     // on each of this shader's programs when the pad returned early.
     bool pad = mark.w < -0.5;
