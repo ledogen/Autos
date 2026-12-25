@@ -556,6 +556,12 @@ const STEPS = [
     check(await until(async () => /^\d+ fps  \d+ ms$/.test(await fps()), 4000), `the fps counter did not come on (shows "${await fps()}")`)
     await fpsRow()
     check(await fps() === '', 'the fps counter did not turn off')
+    // PERF-63: the frame rate row reads the rate each cap gives on this display; five steps, back to 60 after.
+    const rates = await js(`Array.from({ length: 5 }, () => { const b = document.querySelector("#mm-settings-panel [data-key=frameCap]")
+      const s = b.querySelector(".sel-val").textContent.replace(/[◂▸]/g, ""); b.querySelector(".sel-next").click(); return s }).join(" · ")`)
+    await js('window.__settings.frameCap = 60')
+    check(/^((\d+ fps|display rate)( · |$)){5}$/.test(rates), `the frame rate row reads "${rates}"`)
+    console.log(`   frame rate row: ${rates}`)
     // The chart is a sub-page (owner, 2026-10-20): hidden on settings, opened by "bindings", Esc steps back.
     // offsetParent, not display: the chart's own display never changes, its page's does.
     const seen = (id) => js(`document.getElementById("${id}").offsetParent !== null`)
