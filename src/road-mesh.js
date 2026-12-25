@@ -154,18 +154,21 @@ vec3 rsGravel(vec2 p, float rut) {
     }
     return c;
 }
-// cut 0..1: the verge beside it is fill dirt or a cut's broken rock.
-vec3 rsLooseRoad(float kind, float u, float s, float track, float cut, vec2 p, float px) {
+// step(x, lim) over one pixel's width (aa = how much x - lim changes across a pixel): a bare step's edge crawls as the camera moves (BUG-351).
+float rsStep(float x, float lim, float aa) { return clamp((lim - x) / aa + 0.5, 0.0, 1.0); }
+// cut 0..1: the verge beside it is fill dirt or a cut's broken rock. aaL, aaS, px: a pixel's size across the road, along it, on the ground.
+vec3 rsLooseRoad(float kind, float u, float s, float track, float cut, vec2 p, float aaL, float aaS, float px) {
     rsLoose = 1.0;
     bool dirt = kind > 1.5;
     float wob = (tdVNoise(vec2(s * 0.09, 17.0)) - 0.5) * 0.8, au = abs(abs(u + wob) - 2.2);   // each lane's two wheel paths: 0.8 m either side of its middle
-    float rut = step(abs(au - 0.8) + 0.45 * (tdVNoise(vec2(s * 0.6, u * 1.5)) - 0.5) + 0.5 * (1.0 - track), 0.36);
+    float rut = rsStep(abs(au - 0.8) + 0.45 * (tdVNoise(vec2(s * 0.6, u * 1.5)) - 0.5) + 0.5 * (1.0 - track), 0.36, aaL + 0.4 * aaS);
     vec3 c, verge;
+    float far = smoothstep(0.1, 0.4, px);   // the noises finer than 0.5 m run out into their mean before they are two pixels wide
     if (dirt) {
-        c = uShoulder * mix(0.8, 0.55, rut) * (1.0 - 0.08 * step(0.55, tdVNoise(p * 0.35)));   // the wheel paths damp and packed
+        c = uShoulder * mix(0.8, 0.55, rut) * (1.0 - 0.08 * rsStep(0.55, tdVNoise(p * 0.35), 0.5 * px));   // the wheel paths damp and packed
         // grass down the middle, in broken tufts that thin out toward each stretch's ends
         float g = track * smoothstep(0.45, 0.7, tdVNoise(vec2(s * 0.03, 3.0)));
-        c = mix(c, vec3(0.2, 0.205, 0.115), step(abs(u + wob) + 0.9 * tdVNoise(p * 2.3), 0.95 * g));
+        c = mix(c, vec3(0.2, 0.205, 0.115), rsStep(abs(u + wob) + 0.9 * mix(tdVNoise(p * 2.3), 0.5, far), 0.95 * g, aaL + 2.0 * px));
         // two sizes on two turned grids, so no row shows; the wheels have swept most of them off their paths
         float some = 0.12 * (1.0 - 0.7 * rut);
         c *= 1.0 + rsStone(mat2(0.83, 0.56, -0.56, 0.83) * p, 0.13, some, px) + rsStone(mat2(0.36, -0.93, 0.93, 0.36) * p, 0.24, 0.5 * some, px);
@@ -176,24 +179,27 @@ vec3 rsLooseRoad(float kind, float u, float s, float track, float cut, vec2 p, f
     }
     // the edge runs out into the shoulder: ragged by the meter, crumbled by the hand
     if (track > 0.0) {
-        float e = step(uRoadHalf - abs(u), 0.8 * tdVNoise(vec2(s * 0.8, sign(u) * 3.0 + 80.0)) + 0.6 * tdVNoise(p * 2.7) - 0.3);
+        float e = rsStep(uRoadHalf - abs(u), 0.8 * tdVNoise(vec2(s * 0.8, sign(u) * 3.0 + 80.0)) + 0.6 * mix(tdVNoise(p * 2.7), 0.5, far) - 0.3, aaL + aaS + 1.6 * px * (1.0 - far));
         c = mix(c, verge, e);
         rsNrm *= 1.0 - e * (1.0 - cut);
     }
     return c;
 }
+// The surface kind in aMark.z = 2·kind + (0..1). BUG-351: on a fill the 0..1 is exactly 0, and the GPU hands a pixel 2.0 back as 1.9999999 now and
+// then, so a bare floor drew dark asphalt dots on gravel that came and went with the camera. A quarter of slack each way.
+float rsKind(float z) { return floor(z * 0.5 + 0.25); }
 // The road at this fragment. mark = aMark: (uLat, arcS, 2·kind + q, feather) on a ribbon (loose: how far its verge is cut, for q); on a pad w = -1 and x, y are how far
 // it is gravel and dirt (1 at a loose road's mouth, 0 one mesh step in), cut by a noise into a ragged edge.
 vec3 rsRoad(vec4 mark, vec2 p, float aaL, float aaS, float px) {
-    rsDx = dFdx(p); rsDy = dFdy(p);
+    rsDx = 2.0 * dFdx(p); rsDy = 2.0 * dFdy(p);   // BUG-351: the rock maps are read two pixels wide: at one, chips a pixel across crawl under a low sun
     // One return, and the pad folded into the ribbon's arguments: Direct3D's compiler warned X4000 (a result it could not see set on every path)
     // on each of this shader's programs when the pad returned early.
     bool pad = mark.w < -0.5;
-    float kind = floor(mark.z * 0.5);
+    float kind = rsKind(mark.z);
     if (pad) { float n = 0.25 + 0.5 * tdVNoise(p * 1.4); kind = mark.x > n ? 1.0 : (mark.y > n ? 2.0 : 0.0); }
-    vec4 m = pad ? vec4(0.0) : vec4(mark.x, mark.y, mark.w, mark.z - 2.0 * kind);
+    vec4 m = pad ? vec4(0.0) : vec4(mark.x, mark.y, mark.w, max(0.0, mark.z - 2.0 * kind));
     vec3 c;
-    if (kind > 0.0) c = rsLooseRoad(kind, m.x, m.y, m.z, m.w, p, px);
+    if (kind > 0.0) c = rsLooseRoad(kind, m.x, m.y, m.z, m.w, p, aaL, aaS, px);
     else c = rsAsphalt(mark.z, m.x, m.y, m.z, aaL, aaS);
     return c;
 }
@@ -368,7 +374,7 @@ export class RoadMeshSystem {
                 // the paint take the same factor, or they glow down a dark tube. ON_DECK: the colour IS the asphalt's, not a skirt's.
                 float boreSh = clamp(vColor.g / 0.15, 0.0, 1.0);
                 if (ON_DECK) diffuseColor.rgb = boreSh * rsRoad(vMark, vWorldPos.xz, max(fwidth(vMark.x), 1e-4), max(fwidth(vMark.y), 1e-4), max(length(fwidth(vWorldPos.xz)), 1e-4));
-                else if (vMark.z >= 1.5) diffuseColor.rgb = mix(uShoulder, uGravel, mod(vMark.z, 2.0));   // DEC-882: a loose road's skirt is its verge, not asphalt fading into it
+                else if (vMark.z >= 1.5) diffuseColor.rgb = mix(uShoulder, uGravel, clamp(vMark.z - 2.0 * rsKind(vMark.z), 0.0, 1.0));   // DEC-882: a loose road's skirt is its verge, not asphalt fading into it
                 if (vMark.w > 0.003 && vMark.z < 1.5) {
                     // vMark.w is a 0..1 FEATHER, not a binary gate (QUAL-11): 1 on open road,
                     // ramping to 0 over MARK_JUNCTION_FEATHER m into a junction mouth (and 0 on

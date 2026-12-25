@@ -8,7 +8,8 @@
 //   • ONE GRANT PATH. Rewards (FEAT-67), shop purchases (FEAT-104) and finds all call grant().
 //   • FULL → SWAP PROMPT. A grant that doesn't fit waits as `pending` until the player drops
 //     something and takes it, or leaves it. A second grant arriving while one waits queues behind it
-//     (`pending.next`): it may be paid for, so it is never thrown away.
+//     (`pending.next`): it may be paid for, so it is never thrown away. Never at a shop's counter (DEC-970): a cart line's
+//     items go over the limit (`overfill`) and checkout waits until they fit.
 //   • QUICK SLOTS 1–4 are SHORTCUTS to owned items, not extra storage. An item whose effect is
 //     built auto-binds to the first free one; it unbinds when the last unit is gone.
 //   • BACKPACKS (items.md §2c; owner 2026-10-16). A pack takes ONE truck slot and holds its own
@@ -87,6 +88,7 @@ export class InventorySystem {
         this._locked = deps.locked ?? (() => false)
         this._effects = deps.effects ?? {}
         this._notes = deps.notes ?? {}
+        this.overfill = false   // DEC-970: true while a shop cart runs a job (ServiceCenter.queue): a grant goes in past the limit
     }
 
     /** Begin a story run with the starting kit. Called from onRegionLive beside economySystem.start(). */
@@ -208,8 +210,9 @@ export class InventorySystem {
      */
     grant (id, n = 1, extra = null, src = 'unspecified') {
         if (!ITEMS[id]) return null
-        runLog.on && runLog.event('item', { act: 'grant', id, n, src, fits: this.fits(id, n) })
-        if (!this.fits(id, n)) {
+        const fits = this.overfill || this.fits(id, n)
+        runLog.on && runLog.event('item', { act: 'grant', id, n, src, fits })
+        if (!fits) {
             const p = { id, n, extra, src }
             let last = runInventory.pending
             while (last?.next) last = last.next

@@ -14,6 +14,8 @@ slots are left out of the Shop list. Calls 1, 2 and 4 of the same card stand as 
 tire-only / wheel-only corner swaps stay hidden until they exist; the transmission keeps its Repair; a cart over budget
 blocks checkout, never adding.
 
+**Amended 2026-12-24.** Checkout is blocked the same way when what the cart leaves the player holding has no slot: the owner, "it should only let you check out if there's enough room for items otherwise it should say no room in inventory or something like that" (DEC-970, his words in full there).
+
 **Why.** The owner's answer on the FEAT-212 look card, 2026-11-14 (calls 1, 2, 4 drew no objection).
 
 **Replaces.** My Items' old panel layout (a selected row with a boxed panel of actions); the "An empty shelf." rows.

@@ -50,12 +50,12 @@ const DIAGNOSTIC_ASSETS = [
 ]
 
 function copyRuntimeAssets () {
-  let root = process.cwd()
+  let root = process.cwd(), out = 'dist'
   return {
     name: 'autos-copy-runtime-assets',
-    configResolved (cfg) { root = cfg.root },
+    configResolved (cfg) { root = cfg.root; out = cfg.build.outDir },   // the outDir asked for: `--outDir x` used to get the code in x and these files in dist
     closeBundle () {
-      const outDir = resolve(root, 'dist')
+      const outDir = resolve(root, out)
       const glbs = readdirSync(resolve(root, 'assets/models'))
         .filter((f) => f.endsWith('.glb'))
         .map((f) => `assets/models/${f}`)

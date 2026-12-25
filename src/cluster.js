@@ -79,6 +79,7 @@ const LAMP_DY = 47, LAMP_PITCH = 24   // the row's drop below the tach hub, and 
 // move NUM_IN inward off the ticks; the fuel and temp symbols drop ICON_DY (13 → 16) clear of the needles' heels.
 const MPH_PX = 9 * 1.2
 const REDLINE_R = 4.5
+const LENS_DX = 15, LENS_DY = 9   // the low-fuel and overheat lenses, from their gauge's hub: fuel's to the left, temp's to the right
 const LAMP_K = { brake: 1.10, flat: 0.88, engine: 1.42, head: 1.28 }
 const NUM_IN = 1.5
 const ICON_DY = 16
@@ -197,14 +198,24 @@ export const DASH_GLOW = [0.1, 0.35]
 // plastic is lifted, as the cabin's colors are (data/vehicle-models.js `cabin`); capped so the key's metal is not lifted past itself.
 const DASH_LIFT = 3.5
 export const DASH_METAL = { u: KEY.cx / W, v: 1 - KEY.cy / H, r: (KEY_FASCIA_R + 1) / H, aspect: W / H }
-/** A lit material's fragment shader, its `map` this cluster: the plastic keeps the scene's light and the tone curve; what glows is drawn as painted. */
+// FEAT-434 (DEC-864): the bulbs behind the markings are on the headlight switch; a lit warning lamp burns whatever the switch does.
+// So the lamps are told from the markings by place: the row under the tach, and the dot under each small gauge ([x, y, half w, half h]).
+export const DASH_LAMPS = [
+  [TACH.cx, TACH.cy + LAMP_DY, 1.5 * LAMP_PITCH + 13, 12],
+  [FUEL.cx - LENS_DX, FUEL.cy + LENS_DY, 6, 6],
+  [TEMP.cx + LENS_DX, TEMP.cy + LENS_DY, 6, 6],
+].map(([x, y, w, h]) => ({ u: x / W, v: 1 - y / H, du: w / W, dv: h / H }))
+/** A lit material's fragment shader, its `map` this cluster: the plastic keeps the scene's light and the tone curve; what glows is
+ *  drawn as painted: a lit lamp always, the markings while the uniform `uDashBulbs` is 1 (at 0 the scene lights them too). */
 export function dashGlowShader (fs) {
   const M = DASH_METAL, f = (x) => x.toFixed(5)
-  return fs.replace('#include <map_fragment>', `#include <map_fragment>
+  const inLamp = (l) => `all(lessThan(abs(vMapUv - vec2(${f(l.u)}, ${f(l.v)})), vec2(${f(l.du)}, ${f(l.dv)})))`
+  return 'uniform float uDashBulbs;\n' + fs.replace('#include <map_fragment>', `#include <map_fragment>
 	vec3 dashLit = sampledDiffuseColor.rgb;
 	diffuseColor.rgb = max(dashLit, min(dashLit * ${f(DASH_LIFT)}, vec3(0.4)));
 	float dashK = smoothstep(${f(DASH_GLOW[0])}, ${f(DASH_GLOW[1])}, max(dashLit.r, max(dashLit.g, dashLit.b)))
-		* step(${f(M.r)}, length((vMapUv - vec2(${f(M.u)}, ${f(M.v)})) * vec2(${f(M.aspect)}, 1.0)));`)
+		* step(${f(M.r)}, length((vMapUv - vec2(${f(M.u)}, ${f(M.v)})) * vec2(${f(M.aspect)}, 1.0)))
+		* (${DASH_LAMPS.map(inLamp).join(' || ')} ? 1.0 : uDashBulbs);`)
     .replace('#include <tonemapping_fragment>', '#include <tonemapping_fragment>\n\tgl_FragColor.rgb = mix(gl_FragColor.rgb, dashLit, dashK);')
 }
 
@@ -722,7 +733,7 @@ export class GaugeCluster {
     ctx.restore()
   }
   _drawLowFuelLamp (ctx) {
-    const x = FUEL.cx - 15, y = FUEL.cy + 9, r = 3.2
+    const x = FUEL.cx - LENS_DX, y = FUEL.cy + LENS_DY, r = 3.2
     ctx.save()
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
@@ -850,7 +861,7 @@ export class GaugeCluster {
   // damage and power loss start (DAMAGE_PARAMS.tempHotC).
   _overheatLit () { return this._overheat }
   _drawOverheatLamp (ctx) {
-    const x = TEMP.cx + 15, y = TEMP.cy + 9, r = 3.2
+    const x = TEMP.cx + LENS_DX, y = TEMP.cy + LENS_DY, r = 3.2
     const lit = this._overheatLit()
     ctx.save()
     ctx.beginPath()

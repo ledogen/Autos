@@ -292,9 +292,12 @@ the norm.
   (`DEC-NNN`). Frontmatter `id`, `status` (`draft` = not yet the owner's: its sources conflict, or its wording is an agent's and awaits approval ·
   `standing` · `superseded`), `decided`, `area`, `governs` (ticket ids, file paths, subsystem words), `supersedes`;
   body **Ruling** · **Why** · **Replaces** · **Source**. The Ruling is the owner's words, or an agent's wording the
-  owner approved. **A standing record is frozen**: only its `status:` line ever changes. A change of mind is a NEW
-  record with `supersedes:`, and the old one flips to `superseded` (`node tools/dashboard/decisions.check.mjs`
-  holds both rules). A record beats DESIGN.md, a ticket and memory when they disagree.
+  owner approved. **A record is amended in place** (DEC-102, owner 2026-12-24): when the owner rules again on a subject
+  that already has a record, rewrite that record's Ruling to say what holds now and add a dated "Amended" line with his
+  words; a NEW record is for a new subject only. Records on one subject may be combined into one that lists the ids it
+  took in under `absorbs:` (their files are deleted; `grep DEC-NNN` still finds the one that holds it). `supersedes:`
+  remains only on older records. `node tools/dashboard/decisions.check.mjs` checks the form.
+  A record beats DESIGN.md, a ticket and memory when they disagree.
   **Before planning any ticket, read the records that govern what you will touch** —
   `grep -l -e <ticket id> -e <file> -e <subsystem word> .planning/decisions/*.md` — and list every conflict with
   the request BEFORE starting work; a conflict is the owner's call, never yours. A new owner ruling (in chat, on an

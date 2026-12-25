@@ -7,7 +7,7 @@
 // 3b. P3a's lessons (FEAT-288 P3a; FEAT-403 DEC-781: the spare from the condition screen): the flat → diagnostics → spare → tow path, break camp under Katie's talk,
 //     eating only the lesson's item, the sleep card's slider, and between cards (BETWEEN) the inventory / damage screen
 //     locked while the shop, the camp card, the job card and the tow stay free.
-// 3c. P3b's lessons (FEAT-288 P3b, DEC-835): Larry's map beat (the map, Shopping, a waypoint for practice, the map shut) and the shop beat (the peanuts only, check out only, leave only); every until is a main.js _UNTIL action.
+// 3c. P3b's lessons (FEAT-288 P3b, DEC-835): Larry's map beat (the map, a shop's shelf, a waypoint for practice, the map shut) and the shop beat (the peanuts only, check out only, leave only); every until is a main.js _UNTIL action.
 // 4. Release (BUG-183) and the quest mark (P5): no step → everything allowed, and main.js hands the gate null outside the tutorial and after a
 //    run's end (the browser half — nothing marked after a skip — is test/cdp-smoke.mjs's opening step).
 // 5. P8's speaker slide (src/dialogue.js cardSlide, DEC-426 Q2): over every played script as framed, the same speaker cycles
@@ -120,24 +120,23 @@ ok(!BETWEEN.allow.some(q => !isSelector(q)), 'BETWEEN unlocks no locked action')
 
 // ── 3c. P3b's lessons: Larry's map beat (LARRY_PACK, DEC-835) and mom's shop beat (tut-shop) ──
 const mapBeat = DLG.LARRY_PACK.filter(c => c.until)
-ok(mapBeat.map(c => c.until).join() === 'map,shoptab,mapshut', `the map beat waits for: the map, Shopping, the map shut (${mapBeat.map(c => c.until)})`)
-ok(DLG.LARRY_PACK.length === 5 && DLG.LARRY_PACK.every(c => !c.phone && c.speaker === 'Uncle Larry') && !Object.values(DLG.TUT).flat().some(c => ['map', 'shoptab', 'mapshut'].includes(c.until)),
+ok(mapBeat.map(c => c.until).join() === 'map,shelf,mapshut', `the map beat waits for: the map, a shop's shelf, the map shut (${mapBeat.map(c => c.until)})`)
+ok(DLG.LARRY_PACK.length === 5 && DLG.LARRY_PACK.every(c => !c.phone && c.speaker === 'Uncle Larry') && !Object.values(DLG.TUT).flat().some(c => ['map', 'shelf', 'mapshut'].includes(c.until)),
   'DEC-835: Larry teaches the map himself, five cards in all, and nobody teaches it again')
 ok(mapBeat.every(c => allows('map', c) && allows('back (menus, cards, map)', c)), 'the map beat never locks the map or back')
 ok(mapBeat.every(c => allows('map: drop / clear the waypoint', c) === (c.until === 'mapshut')), 'the waypoint: refused on every map card but the waypoint card')
-ok(mapBeat.at(-1)?.hi.some(q => q.includes('.ml-shop')), 'the waypoint card rings a shop row')
-ok(/old McGill ranch.*first on the list/i.test(mapBeat.at(-1).text) && mapBeat.at(-1).hi.includes('#map-list .ml-shop:first-child') && /old McGill ranch/.test(DLG.TUT['tut-picnic'].map(c => c.text).join()),
-  'FEAT-400: the waypoint card names the first row, the ranch, where the next call sends you')
+ok(/old McGill ranch.*the pin/i.test(mapBeat.at(-1).text) && /getNextStop: \(\) => \{ const d = _tutRanchPin\(\)/.test(mainSrc) && /old McGill ranch/.test(DLG.TUT['tut-picnic'].map(c => c.text).join()),
+  'FEAT-400: the waypoint card names the ranch, a place of its own on the map, where the next call sends you')
 // FEAT-424 (DEC-854): a lesson's screen shut under it loses nothing. Larry's map: the lesson stays on its card and asks for the
 // map back; mom's patch: put back unheard, so her shop's next opening says it again.
 { const d = new DialogueSystem(DLG.PHONE); d.play(DLG.DLG.larryPack, DLG.LARRY_PACK)
-  while (d.current().until !== 'shoptab') d.advance()
+  while (d.current().until !== 'shelf') d.advance()
   const left = d.current(); d.cutIn(DLG.MAP_AGAIN)
   ok(d.current() === DLG.MAP_AGAIN && DLG.MAP_AGAIN.until === 'map' && (d.advance(), d.current() === left) && (d.advance(), d.current().until === 'mapshut'), 'the map shut early: Larry asks for it back, then goes on from the same card')
   const p = new DialogueSystem(DLG.PHONE); p.play('tut-shopfix', DLG.TUT['tut-shopfix']); p.putBack()
   ok(!p.active && !p.has('tut-shopfix') && p.play('tut-shopfix', DLG.TUT['tut-shopfix']), 'the shop left before the patch: her lesson is not heard, and plays again')
   const U = mainSrc.slice(mainSrc.indexOf('const _UNTIL = {'), mainSrc.indexOf('let _callWaited'))
-  ok(/shoptab: \(\) => map2d\.isOpen\(\) && map2d\.tab === 'shopping'/.test(U) && /mapshut: \(\) => !map2d\.isOpen\(\) && \(_cardUp\.pin \|\| _cardRead\(\)\)/.test(U) && /patched: \(\) => !\(_momOwes\.part && _momOwes\.patch\),/.test(U) && !/\|\| !(serviceScreen\.isOpen|map2d\.isOpen\(\)),/.test(U),
+  ok(/shelf: \(\) => _cardUp\.shelf > 0 && performance\.now\(\) - _cardUp\.shelf > 1500/.test(U) && /mapshut: \(\) => !map2d\.isOpen\(\) && \(_cardUp\.pin \|\| _cardRead\(\)\)/.test(U) && /patched: \(\) => !\(_momOwes\.part && _momOwes\.patch\),/.test(U) && !/\|\| !(serviceScreen\.isOpen|map2d\.isOpen\(\)),/.test(U),
     'main.js: no lesson is done because its screen was closed') }
 // FEAT-424 (DEC-853): her first job is not for dropping, and she says so; the gate tells main.js which locked action was tried.
 ok(DLG.TUT['tut-nodrop'][0].text === 'No, not this one, honey.' && DLG.TUT['tut-nodrop'][0].speaker === 'Mom' && !allows('abandon job (parked; twice)', stepFor(DLG.TUT['tut-abandon'][0])) && /if \(act !== 'abandon job \(parked; twice\)' \|\| !_tutJobOn\(\)/.test(mainSrc),
