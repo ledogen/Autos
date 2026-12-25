@@ -53,8 +53,9 @@ const _ZERO_JC = { frac: 0, widen: 0 }
 // and this is carve-time only (zero routing effect), so it has no business forcing that.
 // (Same rationale as KINK_MAX in road-mesh.js.)
 const BLEND_REACH_MULT = 10.0
-const JN_ARC_FADE = 20.0   // m
-const JN_SHARE_M = 10.0     // m: how much nearer one end of a short road must be to own the blend alone
+// BUG-343: the last meters of that reach, over which the blend eases out (_junctionCarve).
+const JN_ARC_FADE = 20.0
+const JN_SHARE_M = 10.0   // m: how much nearer one end of a short road must be to own the blend alone
 // Ruled inter-leg blend (_carveDirtY): BARYCENTRIC weights w_i = taper_i · ∏_{j≠i} soft(gap_j), where
 // gap = distance to the leg's nearest centerline point − halfWidth. This is the LINEAR ruled
 // interpolation between the legs (constant-slope banked gore, no local steepening — an exp/inverse-distance
@@ -93,7 +94,7 @@ function _ruleClamp(g, a) {
     return (1 - a) * soft + a * (one + RULE_FLOOR * soft)
 }
 const RULE_TAPER = 4.0
-const RULE_EASE  = 10.0
+const RULE_EASE = 10.0   // m of a leg's gap over which the whole blend comes in (BUG-343: over RULE_TAPER, 4, two legs 12 m apart in height made a 6 m/m face)
 // BUG-156: two limbs of one leg within this much of each other's distance (m) both count whole (_limbWeight).
 const RULE_LIMB_TIE = 0.5
 const RULE_LEG_REACH = 14.0
@@ -105,7 +106,7 @@ const RULE_NODE_WINDOW = 40.0
 // projected grades (a leg looping back, or an unrelated road crossing at a very different height within the
 // window). Generous vs the router's real grade cap so it never rejects a genuine leg.
 const MAX_LEG_SLOPE = 0.30
-const RULE_OVER = 1.5   // m
+const RULE_OVER = 1.5   // m past that line over which a leg fades out
 // Radial fade (m from node center) of the junction blend: full inside JN_FADE_IN, gone by JN_FADE_OUT. The
 // plaza/gore is a local feature; past FADE_OUT the legs have diverged into separate roads and must NOT be
 // blended (that raised gore steps where two unrelated roads cross far from the node). FADE_IN covers the
@@ -12602,7 +12603,7 @@ export class RoadSystem {
         const u = _rivalSmooth((latDist - this._params.roadHalfWidth - this._params.roadShoulderWidth) / 0.5)
         if (u > 0 && nr.rivals.length) {
             let m = d
-            for (const rv of nr.rivals) if (rv.m > 0) m = Math.min(m, d + ((this._ribbonEdgeDist(rv.runKey, rv.arcS, Math.abs(rv.lat))) - d) * rv.m)
+            for (const rv of nr.rivals) if (rv.m > 0) m = Math.min(m, d + (this._ribbonEdgeDist(rv.runKey, rv.arcS, Math.abs(rv.lat)) - d) * rv.m)
             d += (m - d) * u
         }
         return d
@@ -13055,7 +13056,7 @@ export class RoadSystem {
     // The outline the face spans: the carve before the fill at BEND_FILL_N stations round circle q, built on the first sample
     // inside it: [x, z from the center, blendW, blendW · gradeY] each. A station that lands on a road is walked in to its
     // shoulder's edge, the line the face has to meet: read out on the deck, the face came to the low arm's shoulder 1.5 m
-    // too high and fell the rest at 47° (seed 11 (238, -283)). Null (no fill) where a bore is in it: the hill over a tube is no bank.
+    // too high and fell the rest at 47° (seed 11 (238, -283)). Null (no fill) where a bore's tube is in it: the hill over it is no bank.
     _bendRing(q) {
         const ring = new Float64Array(4 * BEND_FILL_N), patch = this._patch, shoulder = this._params.roadHalfWidth + this._params.roadShoulderWidth
         this._patch = undefined   // the circle is every caller's: it must not read one wheel's context
@@ -13067,9 +13068,10 @@ export class RoadSystem {
                 let cs = null, lat = co ? co.lat : Infinity
                 if (nr) {
                     const dx = x - nr.point.x, dz = z - nr.point.z, arc = nr.arcS + dx * nr.tangent.x + dz * nr.tangent.z, v = dx * nr.tangent.z - dz * nr.tangent.x
-                    if (this.boreSpanAt(nr.runKey, arc)) { q.ring = null; break }
+                    const bore = this.boreSpanAt(nr.runKey, arc)
+                    if (bore && Math.abs(v) < this._params.tunnelBoreRadius + BORE_MOUND_M) { q.ring = null; break }   // the face would cut the tube's cover: none here
                     lat = Math.min(lat, nr.endRadial !== undefined ? Math.hypot(dx, dz) : Math.abs(v))
-                    cs = this._carveCrossSectionBlended(nr, v, arc, raw, undefined, x, z)
+                    if (!bore) cs = this._carveCrossSectionBlended(nr, v, arc, raw, undefined, x, z)   // beside a bore, clear of the tube: the hill as it lies
                 }
                 const over = shoulder - lat
                 if (over > 0.01 && n < 6 && d > 0.2 * q.r) { d = Math.max(0.2 * q.r, d - over); continue }
