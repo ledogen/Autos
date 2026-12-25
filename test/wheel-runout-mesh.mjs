@@ -25,7 +25,14 @@
  * The last check pins the SHAPE: the carcass must have exactly RUNOUT_HARMONIC high spots per
  * revolution, at the stated peak-to-peak. Everything above would pass just as happily on the wrong
  * harmonic, since it only ever compares the mesh to the physics — and those two share n.
+ *
+ * BUG-357: the built tire must also be CLOSED. Every edge of its carcass is shared by two triangles, except the
+ * outboard bead, which must sit on the rim's barrel. Checked on the real meshes, for every size and bend a tire can take.
  */
+import * as THREE from 'three'
+import { createVehicleModel } from '../src/vehicle-model.js'
+import { VEHICLES } from '../data/vehicles.js'
+import { PARTS } from '../data/parts.js'
 import { carcassRadialOffset, effectiveWheelRadius, RUNOUT_HARMONIC } from '../src/suspension.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 
@@ -89,8 +96,39 @@ for (let corner = 0; corner < 4; corner++) {
   }
 }
 
+// BUG-357: the closed carcass (docblock).
+THREE.DefaultLoadingManager.setURLModifier(() => 'data:,')   // headless: the wheels are procedural and built at once; the body never loads
+const TOL = 1e-6                                            // 1 µm: float32 noise, not geometry
+const RADII = [null, ...new Set(Object.values(PARTS).map((p) => p.radius).filter(Boolean))]   // null = the stock size
+let built = 0
+for (const [name, car] of Object.entries(VEHICLES)) for (const radius of RADII) for (const runout of [0, 0.05]) {
+  const { wheelMeshes } = createVehicleModel(new THREE.Scene(), { ...car, _wheelRadius: Array(4).fill(radius), wheelRunout: runout }, undefined, { keyBindings: false })
+  wheelMeshes.forEach((wheel, corner) => {
+    const [tire, rim] = wheel.children[0].children.map((m) => m.geometry.attributes.position.array)
+    const key = (v) => [0, 1, 2].map((k) => Math.round(tire[3 * v + k] / 1e-5)).join()
+    const inboard = -car.wheelWidth / 2, edges = new Map()
+    for (let t = 0; t < tire.length / 3; t += 3) {
+      const [x, y, z] = [0, 1, 2].map((k) => new THREE.Vector3().fromArray(tire, 3 * (t + k)))
+      const nx = y.clone().sub(x).cross(z.clone().sub(x)).x
+      if (nx > 0 && [x, y, z].every((p) => Math.abs(p.x - inboard) < TOL)) continue   // the disc seen through the rim's holes: a liner, not carcass
+      if (new Set([t, t + 1, t + 2].map(key)).size < 3) continue   // the lathe's zero-area triangles on the axle
+      for (const [a, b] of [[t, t + 1], [t + 1, t + 2], [t + 2, t]]) {
+        const ka = key(a), kb = key(b), rev = `${kb}|${ka}`
+        if (edges.has(rev)) edges.delete(rev); else edges.set(`${ka}|${kb}`, a)
+      }
+    }
+    built++
+    for (const v of edges.values()) {   // an open edge: how far is the nearest rim vertex?
+      let d = Infinity
+      for (let r = 0; r < rim.length; r += 3) d = Math.min(d, Math.hypot(rim[r] - tire[3 * v], rim[r + 1] - tire[3 * v + 1], rim[r + 2] - tire[3 * v + 2]))
+      if (d > TOL && fails++ < 5) console.log(`FAIL ${name} radius=${radius ?? 'stock'} runout=${runout} corner=${corner}: open tire edge at x=${tire[3 * v].toFixed(4)}, ${(d * 1000).toFixed(2)} mm off the rim`)
+    }
+  })
+}
+
 console.log(fails === 0
   ? `PASS wheel-runout-mesh: harmonic ${RUNOUT_HARMONIC} (${RUNOUT_HARMONIC === 1 ? 'eccentric' : 'oval'}); ` +
-    'tire mesh and contact radius agree in phase (4 runouts x 4 corners x 16 phases)'
+    'tire mesh and contact radius agree in phase (4 runouts x 4 corners x 16 phases); ' +
+    `${built} built tires closed`
   : `FAIL wheel-runout-mesh: ${fails} mismatches`)
 process.exit(fails === 0 ? 0 : 1)
