@@ -218,7 +218,7 @@ check('FEAT-116: the heavy-duty pad reads $20 on a reward card (the middle of $1
 check('FEAT-121: the tent is $15', ITEM_PRICE.tent === 15)
 
 // BUG-302: the shop's tools (stepShopAmbience) play at the auto shop only; every other POI type, storefronts and
-// homesteads (farm / residence) included, stays silent. Old interval 1.5 + U(0,3.5) = mean 3.25 s; new = x1.5 = 4.875 s.
+// homesteads (farm / residence) included, stays silent. DEC-951: 10 to 15 s between tools.
 {
   const { shopAmbienceAt, SHOP_WAIT_S } = await import('../src/sample-audio.js')
   const { POI_ROSTER, CAMP_SLOT } = await import('../src/poi.js')
@@ -226,8 +226,7 @@ check('FEAT-121: the tent is $15', ITEM_PRICE.tent === 15)
   const plays = types.filter(shopAmbienceAt)
   check(`BUG-302: only autoShop plays the shop tools (of ${types.length} POI types: ${plays.join(',')})`,
     plays.length === 1 && plays[0] === 'autoShop' && ['farm', 'residence', 'generalStore'].every(t => types.includes(t) && !shopAmbienceAt(t)))
-  const mean = SHOP_WAIT_S[0] + SHOP_WAIT_S[1] / 2
-  check(`BUG-302: mean tool interval ${mean} s = old 3.25 s x 1.5`, Math.abs(mean - 3.25 * 1.5) < 1e-9)
+  check('DEC-951: 10 to 15 s between tools', SHOP_WAIT_S[0] === 10 && SHOP_WAIT_S[0] + SHOP_WAIT_S[1] === 15)
 }
 
 // 9. FEAT-378 / DEC-665 (generalises FEAT-371's check): 100 seeds x 10 days, every shop of the region (2 auto shops, one of

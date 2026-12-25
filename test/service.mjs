@@ -153,8 +153,11 @@ check('FEAT-285: spring and damper repair rate $4; labour and part both ride the
     && near(svc.repairQuote('springFront', 1, 0.5).price, (SU.price + 4 * 0.5) * t))) && (tier = 1))
 check('an exchange off the tires pays the minimum charge too, × tier', svc.fitLabour('springsHD', 'springsFront').price === SU.price
   && (tier = 2, svc.fitLabour('springsHD', 'springsFront').price === 2 * SU.price) && (tier = 1))
-check('the air filter fits for a sixth of the minimum charge, in 15 min (owner, 2026-11-06; halved by DEC-482)',
-  svc.fitLabour('airFilterStock', 'airFilter').price === Math.round(SU.price / 6 * 100) / 100 && svc.fitLabour('airFilterStock', 'airFilter').hours === 0.25)
+check('the air filter fits for a sixth of the minimum charge, in 5 min (owner, 2026-11-06; halved by DEC-482; DEC-950)',
+  svc.fitLabour('airFilterStock', 'airFilter').price === Math.round(SU.price / 6 * 100) / 100 && svc.fitLabour('airFilterStock', 'airFilter').hours === 1 / 12)
+check('DEC-950: a loose tire onto a corner is 15 min, a mounted one 5, the oil and a patch 15',
+  near(svc.fitLabour('tireStandard', 'tireFL').hours * 60, 15) && near(svc.fitLabour('spareTire', 'tireFL').hours * 60, 5)
+  && svc.oilQuote().hours * 60 === 15 && svc.patchQuote().hours * 60 === 15)
 // BUG-213 / DEC-475: labor rides the difficulty's cost row exactly as the part does, "off" included (day 12 = day 1).
 {
   const labour = () => [svc.fitLabour('springsHD', 'springsFront').price, svc.fitLabour('airFilterStock', 'airFilter').price,

@@ -1253,7 +1253,7 @@ tracks obey SM-INV-5 (time + intensity, never distance).
 - **Wear = f(rpm, load, time)** — gentle cruising costs far less than aggressive driving; both integrate
   over time (SM-INV-5). rpm-hours + load are the signals.
 - **Air filter condition** — **RESTORED (owner, 2026-10-31: the docs follow the shipped game)**. It is a
-  live track and part slot (`data/parts.js` airFilter / `airFilterStock`, 0.25 h service, a B–A reward at
+  live track and part slot (`data/parts.js` airFilter / `airFilterStock`, 5 min at the shop and 15 min by hand (DEC-950), a B–A reward at
   the auto shop and gas station). *(Was marked OPEN, NOT IN THE RATIFIED TRACK LIST on 2026-08-23 — the
   26-track list predates the slot.)*
   > Provenance: `design-amendments-2026-08-23-sm3.md` §6. As written it is its own track and the one

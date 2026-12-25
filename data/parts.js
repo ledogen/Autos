@@ -7,7 +7,7 @@
 //
 //   SLOTS       the sockets on the truck: each covers at most ONE damage track (owner, 2026-10-20 —
 //               a part is what the durability system tracks: one tire, or one axle's pair of springs,
-//               shocks, brakes or roll bar), with its swap labor in game hours (`hours`, [DEFAULT]).
+//               shocks, brakes or roll bar), with its swap labor in game hours (`hours`, a real shop's, DEC-950; a corner's is HUB + BEAD).
 //               `takes` names the part slot it accepts when that isn't its own key: the four tire
 //               corners all take a 'tire', so one race tire on one corner is the player's call. The
 //               wheel is its own part under the tire (owner, 2026-10-21: the damage model already
@@ -52,14 +52,14 @@
 // (FEAT-333, DEC-521: src/parts.js cornerMassInertia); the size is live too (FEAT-330).
 
 export const SLOTS = {
-    tireFL:       { name: 'Front-left tire',   takes: 'tire', hours: 0.25, tracks: ['tireFL'] },
-    tireFR:       { name: 'Front-right tire',  takes: 'tire', hours: 0.25, tracks: ['tireFR'] },
-    tireRL:       { name: 'Rear-left tire',    takes: 'tire', hours: 0.25, tracks: ['tireRL'] },
-    tireRR:       { name: 'Rear-right tire',   takes: 'tire', hours: 0.25, tracks: ['tireRR'] },
-    wheelFL:      { name: 'Front-left wheel',  takes: 'wheel', hours: 0.5, tracks: ['wheelFL'] },
-    wheelFR:      { name: 'Front-right wheel', takes: 'wheel', hours: 0.5, tracks: ['wheelFR'] },
-    wheelRL:      { name: 'Rear-left wheel',   takes: 'wheel', hours: 0.5, tracks: ['wheelRL'] },
-    wheelRR:      { name: 'Rear-right wheel',  takes: 'wheel', hours: 0.5, tracks: ['wheelRR'] },
+    tireFL:       { name: 'Front-left tire',   takes: 'tire', tracks: ['tireFL'] },
+    tireFR:       { name: 'Front-right tire',  takes: 'tire', tracks: ['tireFR'] },
+    tireRL:       { name: 'Rear-left tire',    takes: 'tire', tracks: ['tireRL'] },
+    tireRR:       { name: 'Rear-right tire',   takes: 'tire', tracks: ['tireRR'] },
+    wheelFL:      { name: 'Front-left wheel',  takes: 'wheel', tracks: ['wheelFL'] },
+    wheelFR:      { name: 'Front-right wheel', takes: 'wheel', tracks: ['wheelFR'] },
+    wheelRL:      { name: 'Rear-left wheel',   takes: 'wheel', tracks: ['wheelRL'] },
+    wheelRR:      { name: 'Rear-right wheel',  takes: 'wheel', tracks: ['wheelRR'] },
     // FEAT-176: either axle takes the one 'springs' part (and the one 'dampers' part), as every corner takes a tire.
     springsFront: { name: 'Front springs',     takes: 'springs', hours: 1.5,  tracks: ['springFront'] },
     springsRear:  { name: 'Rear springs',      takes: 'springs', hours: 1.5,  tracks: ['springRear'] },
@@ -79,9 +79,9 @@ export const SLOTS = {
     radiator:     { name: 'Radiator',          hours: 1.5,  tracks: ['radiator'] },
     // `fitX`: the shop's fitting charge as a fraction of REPAIR_SETUP's minimum (src/service.js fitLabour; default 1).
     // The filter's is a third (owner, 2026-11-06 playtest: "the installation cost should be cut by a factor of three"), then a sixth (DEC-482: halved).
-    airFilter:    { name: 'Air filter',        hours: 0.25, tracks: ['airFilter'], fitX: 1 / 6 },
-    headlightL:   { name: 'Left headlight',    takes: 'headlight', hours: 0.5, tracks: ['headlightL'] },
-    headlightR:   { name: 'Right headlight',   takes: 'headlight', hours: 0.5, tracks: ['headlightR'] },
+    airFilter:    { name: 'Air filter',        hours: 1 / 12, tracks: ['airFilter'], fitX: 1 / 6 },
+    headlightL:   { name: 'Left headlight',    takes: 'headlight', hours: 0.25, tracks: ['headlightL'] },
+    headlightR:   { name: 'Right headlight',   takes: 'headlight', hours: 0.25, tracks: ['headlightR'] },
     // FEAT-204 bolt-ons (DEC-028: parts on the truck configuration, lost on death). `bolton`: the service screen's
     // Bolt-ons node lists them. No wear track of their own; the bull bar `guards` the front panel's (its part's
     // `armor` is that track's durability multiplier). There is no bed toolbox before the alpha (owner, 2026-11-17,
@@ -350,10 +350,10 @@ export const PARTS = {
                      desc: 'A tired four-cylinder. It runs.' },
     radiatorStock: { name: 'Stock radiator',       slot: 'radiator', family: 'oem', rarity: 'common', price: 22, massKg: 7, stock: true,
                      patch: {}, desc: 'Keeps the engine cool on long climbs and under heavy loads.' },
-    // items.md's ratified "Spare air filter" is this part: 15 min to fit at the roadside (`roadside`: src/recovery.js
-    // fitRoadside) or at the shop, carries its own condition. $10 → $7 (owner, 2026-11-06 playtest: "reduced by 30%"); $7 → $3.50 (DEC-482: "air filter cost should be halved").
+    // items.md's ratified "Spare air filter" is this part: `roadside` hours to fit by hand (15 min; src/recovery.js
+    // fitRoadside), 5 min at the shop (DEC-950), carries its own condition. $10 → $7 (owner, 2026-11-06 playtest: "reduced by 30%"); $7 → $3.50 (DEC-482: "air filter cost should be halved").
     airFilterStock:{ name: 'Air filter',           slot: 'airFilter', family: 'oem', rarity: 'common', price: 1.875, massKg: 0.5, stock: true,
-                     roadside: true, patch: {}, desc: 'Protects the engine. You can swap it in by hand, no shop needed.' },
+                     roadside: 0.25, patch: {}, desc: 'Protects the engine. You can swap it in by hand, no shop needed.' },
     headlightStock:{ name: 'Headlight',            slot: 'headlight', family: 'oem', rarity: 'common', price: 6, massKg: 1.5, stock: true,
                      patch: {}, desc: 'A sealed beam lamp, either side.' },
 
@@ -484,7 +484,7 @@ export const REPAIRS = {
     // the price of a new radiator. These are 0→100% rates, so × 0.8 is the cap's price.
     engine:       { price: 80,   hours: 4 },     // rebuilt
     radiator:     { price: 27.5, hours: 2 },     // welded
-    alignment:    { price: 15,   hours: 0.5 },   // ONE job, all four corners, flat (owner, 2026-11-05); hours per corner's gap
+    alignment:    { price: 15,   hours: 1 / 8 }, // ONE job, all four corners, flat (owner, 2026-11-05); hours per corner's gap: 30 min to an hour in all (DEC-950; was 0.5, up to 2.5 h)
     transmission: { price: 30,   hours: 3 },     // rebuilt
     // FEAT-166: new clutch packs for the clutch-type LSD — straight back to 100% (src/service.js
     // repairTargets), a cash drain by design (owner, 2026-11-04). [DEFAULT] $30 / 3 h from empty.
@@ -501,21 +501,22 @@ export const REPAIR_SETUP = { price: 2, hours: 0.5 }
 export const SEIZED_REPAIR_X = 3
 export const REPAIR_CAP = 0.8    // ratified by the owner 2026-10-24 (was [DEFAULT])
 export const REPAIR_STEP = 0.05
-/** The shop can still patch a flat: fixes the hole, not the wear — about a plug kit's price, and its
- *  half hour (owner, 2026-10-22). */
-export const PATCH = { price: 5, hours: 0.5 }
+/** The shop can still patch a flat: fixes the hole, not the wear — about a plug kit's price
+ *  (owner, 2026-10-22), 15 min (DEC-950; was 30). */
+export const PATCH = { price: 5, hours: 0.25 }
 /** FEAT-202 (owner, 2026-11-13): the oil change — every auto shop, always; a flat job straight back to
- *  new oil, never a part on the shelf. owner $6 (FEAT-69, 2026-11-17) / 30 min. */
-export const OIL_CHANGE = { price: 3, hours: 0.5 }   // FEAT-373 (DEC-664, owner 2026-12-09: 25 % cheaper; the air filter's price is x 0.75 too, 2.5 to 1.875): was 4; arc trial (owner, 2026-11-24) had cut 6 to 4
+ *  new oil, never a part on the shelf. owner $6 (FEAT-69, 2026-11-17) / 15 min (DEC-950; was 30). */
+export const OIL_CHANGE = { price: 3, hours: 0.25 }   // FEAT-373 (DEC-664, owner 2026-12-09: 25 % cheaper; the air filter's price is x 0.75 too, 2.5 to 1.875): was 4; arc trial (owner, 2026-11-24) had cut 6 to 4
 
 /** Tire work at the shop is two jobs, and every corner action is a count of them (owner, 2026-10-23):
  *  a BEAD job mounts or unmounts a tire on a wheel; a HUB swap takes a mounted tire off a corner or
  *  puts one on. A loose tire or wheel onto a corner is 2 hub + 2 bead (the old pair off and on, the
  *  old part off its partner, the new one on); a mounted tire is 2 hub; split or combine is 1 bead.
  *  The roadside has no bead tools: only the spare's hub swap (src/recovery.js). [DEFAULT] numbers,
- *  owner-approved. */
-export const BEAD = { price: 0.5, hours: 0.25 }   // FEAT-373 (DEC-657, owner 2026-12-09: a tire install is $2 in service fees all told): was 1, so a loose tire onto a corner is 2 HUB + 2 BEAD = $2 (was $3); arc trial (owner, 2026-11-24: "a tire change is like $3 in labor") had cut 2 to 1
-export const HUB = { price: 0.5, hours: 1 / 6 }   // arc trial (owner, 2026-11-24: "swapping corners is like $1"): was 1
+ *  owner-approved. Times (DEC-950, owner 2026-12-24: "fitting a tire should be 15 minutes instead of 50"): a bead
+ *  job 5 min (was 15), a hub swap 2.5 min (was 10), so a loose tire is 15 min and a mounted one 5. */
+export const BEAD = { price: 0.5, hours: 1 / 12 }   // FEAT-373 (DEC-657, owner 2026-12-09: a tire install is $2 in service fees all told): was 1, so a loose tire onto a corner is 2 HUB + 2 BEAD = $2 (was $3); arc trial (owner, 2026-11-24: "a tire change is like $3 in labor") had cut 2 to 1
+export const HUB = { price: 0.5, hours: 1 / 24 }   // arc trial (owner, 2026-11-24: "swapping corners is like $1"): was 1
 
 /** A part sold back to the shop fetches half its price × its condition (owner, 2026-10-20). */
 export const SELL_FRACTION = 0.5

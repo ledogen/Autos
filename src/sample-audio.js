@@ -140,18 +140,18 @@ export const playPianoHit = ({ hard, level }) =>
 export const playHandbrake = (down) => playSample(down ? 'handbrake/pull' : 'handbrake/release', { gain: LEVEL })
 
 /**
- * Service shop ambience: while `on`, a tool every 2.25–7.5 s (mean 4.875 s; BUG-302, owner 2026-12-03: a third
- * fewer than the old 1.5–5 s, mean 3.25 s). The TOOL is picked first, never the same twice running, then one of
+ * Service shop ambience: while `on`, a tool every 10–15 s (DEC-951, owner 2026-12-24: "like 10 to 15 seconds between
+ * sounds"; replaces BUG-302's 2.25–7.5 s). The TOOL is picked first, never the same twice running, then one of
  * its takes. Per frame; `dt` in seconds.
  */
-export const SHOP_WAIT_S = [2.25, 5.25]   // [min, spread] of the wait between tools
+export const SHOP_WAIT_S = [10, 5]   // [min, spread] of the wait between tools
 /** BUG-302: only the auto shop's lift has tools going; every storefront (general store, farm stall, ...) opens the same screen. */
 export const shopAmbienceAt = (poiType) => poiType === 'autoShop'
 let shopWait = 0
 let shopTool = -1
 export function stepShopAmbience (on, dt) {
-  if (!on) { shopWait = 0; return }
-  if ((shopWait -= dt) > 0) return
+  shopWait -= dt   // runs on while the screen is closed: reopening it is no shortcut to the next tool
+  if (!on || shopWait > 0) return
   let i
   do i = Math.floor(Math.random() * SHOP_TOOLS.length); while (i === shopTool)
   shopTool = i
