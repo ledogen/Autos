@@ -35,6 +35,9 @@ const ex = _expiredCard(8, { smashed: 2, of: 5 }, 3)
 check(ex.includes('Expired') && ex.includes('no tip') && ex.includes('2 / 5') && ex.includes('$3.00') && _expiredCard(8).includes('no pay'), 'expired card: tip dropped with a site, pay dropped without')
 check(_expiredCard(8, null, 0, 1).includes('1 h to unstrap') && !_expiredCard(8).includes('unstrap'), 'BUG-335: the expired card names the clean-up hour the clock spent')
 
+{ const html = _jobCardHtml({ sentence: [], rows: [{ label: 'Bundle', value: 'costs $0.17 · sells for $0.34 – $0.69' }, { label: 'Deed', value: '1 if 18+ bundles delivered · 1/2 at 14+' }] })
+  check(html.includes('$0.34\u00a0–\u00a0$0.69') && html.includes('1/2\u00a0at\u00a014+'), 'a row breaks between its facts, never inside a range') }
+
 const lr = _lineRows({ line: { delivered: true, done: 2, of: 4, supply: 'a crate' }, loaded: 6, aboard: 5, targets: 4, smashed: 3 })
 check(inOrder(lr, ['Firewood delivered', '5 / 6', 'Smashed', '3 / 4', 'Requisition 2 / 4', 'a crate']), 'line rows: load, smashed, requisition, supply in order')
 check(_lineRows({ line: { delivered: false, need: 4 } }).includes('not counted'), 'line rows: an undelivered line says not counted')

@@ -29,6 +29,8 @@ export function _familyDiamond (family, badge) {
 export const _jobBand = (family, badge) => `<span class="jc-t">JOB OFFER</span><span class="jc-type">${_familyDiamond(family, badge)}${family === 'papers' ? 'PAPER ROUTE' : FAMILY_LABEL[family] ?? family.toUpperCase()}</span>`
 /** An item with more to say: a dotted underline, a small + box, its detail opening on hover or a controller's rest (menu-nav.js). */
 export const _expand = (html, detail, glyph = '+') => detail ? `<span class="jc-x" data-expand>${html}<i class="jc-plus" aria-hidden="true">${glyph}</i><span class="jc-detail">${_esc(detail)}</span></span>` : html
+/** A row's value breaks between its facts, never inside one: a pay range and "1/2 at 14+" stay whole. */
+const _whole = (t) => t.replace(/ – |1\/2 at /g, m => m.replaceAll(' ', '\u00a0'))
 /** DEC-872: what moves a pay row, right of its range: "− damage" on a fragile job. */
 export const _moves = (r) => (r.moves ?? []).map(t => ` <i class="jc-mv${t[0] === '−' ? ' jc-fx-bad' : ''}">${_esc(t)}</i>`).join('')
 /** FEAT-342 (DEC-554): the job card's body from OfferBoard.card() — giver sentence, the table, the modifier(s), then the card's own notes. */
@@ -39,7 +41,7 @@ export function _jobCardHtml (card, notes = '') {
     + (card.flavor != null ? `<div class="jc-flavor">&ldquo;${_esc(card.flavor)}&rdquo;</div>` : '')
     + `<div class="jc-sentence">${card.sentence.map(r => r.b ? `<b>${_esc(r.t)}</b>` : _esc(r.t)).join('')}</div>`
     + `<div class="jc-table">${card.rows.map(r => `<div class="jc-row${r.lead ? ' jc-lead' : ''}"><span class="jc-l">${_esc(r.label)}</span>`
-      + `<span class="jc-v">${_expand(_esc(r.value), r.detail)}${_moves(r)}${(r.effects ?? []).map(t => `<i class="jc-fx${t[0] === '−' ? ' jc-fx-bad' : ''}">${_esc(t)}</i>`).join('')}</span></div>`).join('')}</div>`
+      + `<span class="jc-v">${_expand(_esc(_whole(r.value)), r.detail)}${_moves(r)}${(r.effects ?? []).map(t => `<i class="jc-fx${t[0] === '−' ? ' jc-fx-bad' : ''}">${_esc(t)}</i>`).join('')}</span></div>`).join('')}</div>`
     + notes
     + (mods.length ? `<div class="jc-mod"><span class="jc-l">Modifier</span> ${mods.join(' ')}</div>` : '')
 }
