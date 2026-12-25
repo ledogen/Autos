@@ -3,7 +3,7 @@
 // Shimmer is the picture changing while the view hardly does, so each view is rendered 16 times in one task (the world stands still) with
 // the camera shifted by a fraction of a pixel; a pixel's standard deviation over the 16 is its flicker, in 8-bit steps, with no motion
 // to account for. A second pass flies 12 steps of 2 cm and takes the frame-to-frame second difference. An ID pass names what each pixel
-// shows (surface, pad, edge band, distance) and counts the pixels where floor(aMark.z / 2) is another surface kind than the mesh carries.
+// shows (surface, pad, edge band, distance) and counts the pixels where this checkout's shader reads another surface kind than the mesh carries.
 // 2560x1440 at scale 1, chase and cockpit height. --off: also with each part of the look switched off. Two checkouts pair up by seed.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { launchChrome, connect, until, sleep, freePort } from './lib/cdp.mjs'
@@ -20,8 +20,10 @@ const measure = function (variants) {
   const r = window.__renderer(), cam = window.__cam(), gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight
   const scene = window.__terrain()._scene, roads = [], others = []
   scene.traverseVisible(o => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) (o.geometry?.attributes.aMark ? roads : others).push(o) })
-  const px = new Uint8Array(W * H * 4), grab = () => { r.render(scene, cam); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px }
+  const px = new Uint8Array(W * H * 4), grab = () => { r.setRenderTarget(null); r.render(scene, cam); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px }
   const uni = r.properties.get(roads[0].material).uniforms
+  // how this checkout's road shader reads the kind out of aMark.z (BUG-351: a bare floor before)
+  const readKind = gl.getShaderSource(r.properties.get(roads[0].material).currentProgram.fragmentShader).match(/float rsKind\(float z\) \{ return (.*?); \}/)?.[1] ?? 'floor(z * 0.5)'
   const SM = window.__SM, id = (frag) => new SM({
     vertexShader: `attribute vec4 aMark; varying vec4 vMark; flat varying float vKind; varying float vDist;
       void main() { vMark = aMark; vKind = floor((aMark.z + 0.25) * 0.5); vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`,
@@ -32,8 +34,9 @@ const measure = function (variants) {
   const bg = scene.background; scene.background = null
   const pass = (frag) => { scene.overrideMaterial = id(frag); const a = grab().slice(); scene.overrideMaterial.dispose(); return a }
   const A = pass('gl_FragColor = vec4(!road ? 0.0 : pad ? 1.0 : (vKind + 1.0) / 5.0, abs(vMark.x) / 6.0, vDist / 255.0, 1.0);')
-  const B = pass('gl_FragColor = vec4(road && !pad && vKind > 0.0 && floor(vMark.z * 0.5) != vKind ? 1.0 : 0.0, 0.0, 0.0, 1.0);')
-  scene.overrideMaterial = null; scene.background = bg; was.forEach(o => { o.visible = true })
+  const B = pass(`gl_FragColor = vec4(road && !pad && vKind > 0.0 && (${readKind.replace('z', 'vMark.z')}) != vKind ? 1.0 : 0.0, 0.0, 0.0, 1.0);`)
+  scene.overrideMaterial = null; scene.background = bg   // `was` stays hidden: a barrier in front of the road is not the road's flicker
+  if (!A.some((v, i) => i % 4 < 3 && v)) return { lit: false, png: [], jitter: { all: {} }, motion: {} }
   const NAMES = [], cls = new Int16Array(W * H).fill(-1), name = s => { const i = NAMES.indexOf(s); return i < 0 ? NAMES.push(s) - 1 : i }
   let wrong = 0, loose = 0
   for (let i = 0; i < W * H; i++) {
@@ -56,7 +59,7 @@ const measure = function (variants) {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = 4 * (j * W + i); im.data.set(f((H - 1 - j) * W + i), o); im.data[o + 3] = 255 }
     x.putImageData(im, 0, 0); return c.toDataURL('image/png').slice(22)
   }
-  const out = { W, H, loose, wrong, jitter: {}, png: {} }
+  const out = { lit: true, W, H, loose, wrong, jitter: {}, png: {} }
   for (const v of variants) {
     const old = uni[v]?.value; if (v !== 'all') uni[v].value = 0
     const s = new Float32Array(W * H), s2 = new Float32Array(W * H)
@@ -68,7 +71,7 @@ const measure = function (variants) {
     const sd = s.map((a, i) => Math.sqrt(Math.max(0, s2[i] / 16 - (a / 16) ** 2)))
     out.jitter[v] = table(sd)
     if (v === 'all') {
-      grab()
+      was.forEach(o => { o.visible = true }); grab(); was.forEach(o => { o.visible = false })
       out.png.shot = png(i => [px[4 * i], px[4 * i + 1], px[4 * i + 2]])
       out.png.flicker = png(i => { const l = lum(i) * 0.35; return cls[i] < 0 ? [l, l, l] : [Math.min(255, l + sd[i] * 12), l, l] })
     } else uni[v].value = old
@@ -80,7 +83,7 @@ const measure = function (variants) {
     h.push(f); if (h.length > 3) h.shift()
     if (h.length === 3) for (let i = 0; i < W * H; i++) acc[i] += Math.abs(h[0][i] - 2 * h[1][i] + h[2][i]) / 10
   }
-  cam.position.copy(p0)
+  cam.position.copy(p0); was.forEach(o => { o.visible = true })
   out.motion = table(acc)
   window.__png = out.png; out.png = Object.keys(out.png)   // read one at a time: together they overran the socket
   return out
@@ -126,14 +129,15 @@ try {
         const e = [c[0], c[1] + up, c[2]], q = p.ahead, id = `${SEED}-${n}-${when}-${vn}`
         await js(`window.__view(${e.join()}, ${Math.atan2(e[0] - q[0], e[2] - q[2])}, ${Math.atan2(q[1] - e[1], Math.hypot(q[0] - e[0], q[2] - e[2]))})`)
         await sleep(3500)
-        const m = await js(`window.__measure(${JSON.stringify(vn === 'cockpit' && when === 'day' ? VARIANTS : ['all'])})`)
+        let m   // now and then a view comes back all black (cause not found, the camera is right): asked again
+        for (let i = 0; i < 4 && !(m?.lit); i++) { if (m) await sleep(2000); m = await js(`window.__measure(${JSON.stringify(vn === 'cockpit' && when === 'day' ? VARIANTS : ['all'])})`) }
         for (const k of m.png) {
           let b = ''
           for (let part; (part = await js(`window.__png.${k}.slice(${b.length}, ${b.length + 1e6})`));) b += part
           writeFileSync(`${OUT}/${id}-${k}-${TAG}.png`, Buffer.from(b, 'base64'))
         }
         delete m.png; report.views[id] = m
-        console.log(`${id}: loose px ${m.loose}, wrong kind ${m.wrong}`)
+        console.log(`${id}: loose px ${m.loose}, wrong kind ${m.wrong}${m.lit ? '' : ' BLACK'}`)
         for (const c of Object.keys(m.jitter.all)) console.log(`   ${c.padEnd(22)} ${Object.entries(m.jitter).map(([v, t]) => `${v} ${t[c]?.[1]} (${t[c]?.[2]}%)`).join(' | ')} | moving ${m.motion[c]?.[1]} (${m.motion[c]?.[2]}%)`)
       }
     }
