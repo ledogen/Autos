@@ -106,6 +106,7 @@ const RULE_NODE_WINDOW = 40.0
 // projected grades (a leg looping back, or an unrelated road crossing at a very different height within the
 // window). Generous vs the router's real grade cap so it never rejects a genuine leg.
 const MAX_LEG_SLOPE = 0.30
+const OWN_BRANCH_M = 8.0   // m of arc from a pass within which a branch is its own: whole in the nearer half
 const RULE_OVER = 1.5   // m past that line over which a leg fades out
 // Radial fade (m from node center) of the junction blend: full inside JN_FADE_IN, gone by JN_FADE_OUT. The
 // plaza/gore is a local feature; past FADE_OUT the legs have diverged into separate roads and must NOT be
@@ -10233,9 +10234,11 @@ export class RoadSystem {
                 // The branch nearest the RESOLVED arc of the query's own run rides the already-computed
                 // gradeY (the resolved cross-section's grade — keeps the pinned/hinted surface exact);
                 // every other branch samples the profile at its own foot.
-                let ownIdx = -1
+                // BUG-343: by how near that branch's arc is: a pass out past the leg's window has no branch of its own here, and
+                // lent its grade to another's, which the guard below then dropped (3.8 m at 1768572700 (-2714.2, 924.0)).
+                // Only off its own deck and shoulder, over 4 m: neither moves for it.
+                let ownIdx = -1, bestDa = Infinity
                 if (leg.runKey === runKey) {
-                    let bestDa = Infinity
                     for (let bi = 0; bi < prs.length; bi++) {
                         const da = Math.abs(prs[bi].arcS - arcSEff)
                         if (da < bestDa) { bestDa = da; ownIdx = bi }
@@ -10245,7 +10248,8 @@ export class RoadSystem {
                     const pr = prs[bi]
                     const gap = Math.sqrt(pr.d2) - halfWidth
                     if (gap >= RULE_LEG_REACH) continue                  // out of range: not a co-leg here
-                    const legGrade = bi === ownIdx ? ownY : this.runProfile(pr.arcS, leg.runKey, _CD_RP).gradeY
+                    const own = bi === ownIdx ? Math.max(1 - _rivalSmooth(su * 1.5 / 4), _rivalSmooth((OWN_BRANCH_M - bestDa) / (OWN_BRANCH_M / 2))) : 0
+                    const legGrade = own === 1 ? ownY : own * ownY + (1 - own) * this.runProfile(pr.arcS, leg.runKey, _CD_RP).gradeY
                     // Plausibility guard: every leg leaves the node welded at nodeY with a bounded road
                     // grade, so at arc distance `along` its grade must lie within nodeY ± MAX_LEG_SLOPE·
                     // along. A projected grade outside that is a WRONG-BRANCH artifact (an unrelated road
