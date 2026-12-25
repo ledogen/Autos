@@ -11691,11 +11691,12 @@ document.addEventListener('keydown', e => {
 // 165 Hz draws 82.5). It lifts that while the page holds a pointer lock (a mouse look), or while the page's own FULLSCREEN ELEMENT
 // has a canvas in it. The browser's own F11 has no fullscreen element, and a gamepad is not input to that rule, so a pad player
 // stays at half rate. So F11 in the game makes <html> the fullscreen element (it looks the same); a window already in the
-// browser's F11 does it on the first real click or key (the API wants one; a pad press is not one). F11 out stays the browser's.
+// browser's F11 does it on the first click, key or pad press (the API wants a fresh one, "user activation": Chrome counts a pad
+// button, and src/gamepad.js turns it into a keydown). F11 out stays the browser's.
 // navigator.keyboard is Chromium only: Safari and Firefox keep their own F11. Its lock keeps a tap of Esc the pause key, which
 // fullscreen would otherwise spend on leaving; HOLDING Esc leaves.
 function _pageFullscreen (e) {
-  if (!e.isTrusted || !navigator.keyboard?.lock || document.fullscreenElement) return
+  if (!navigator.keyboard?.lock || document.fullscreenElement || !navigator.userActivation.isActive) return
   if (e.key === 'F11') e.preventDefault()
   else if (e.key === 'Escape' || !matchMedia('(display-mode: fullscreen)').matches) return
   document.documentElement.requestFullscreen().then(() => navigator.keyboard.lock(['Escape'])).catch(() => {})   // refused: the window stays as it is
