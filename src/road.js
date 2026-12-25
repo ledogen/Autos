@@ -93,6 +93,7 @@ function _ruleClamp(g, a) {
     return (1 - a) * soft + a * (one + RULE_FLOOR * soft)
 }
 const RULE_TAPER = 4.0
+const RULE_EASE  = 10.0
 // BUG-156: two limbs of one leg within this much of each other's distance (m) both count whole (_limbWeight).
 const RULE_LIMB_TIE = 0.5
 const RULE_LEG_REACH = 14.0
@@ -10218,7 +10219,7 @@ export class RoadSystem {
             // leg's grade, smoothly (the ribbon never moves). Pure function of position, and now C1 as well as
             // C0 (RULE_SOFT) ⇒ continuous across every Voronoi switch with no crease at the asphalt edges.
             const nodeLegs = nj.node.legs, cutDefault = this.junctionCutbackDist()
-            let nB = 0   // the in-range branches, in _rbGap / _rbGrade / _rbTaper (module scratch: no arrays per sample)
+            let tMax = 0, nB = 0   // the in-range branches, in _rbGap / _rbGrade / _rbTaper (module scratch: no arrays per sample)
             for (let li = 0; li < nodeLegs.length; li++) {
                 const leg = nodeLegs[li], ne = this._network.get(leg.runKey)
                 if (!ne) continue
@@ -10269,11 +10270,11 @@ export class RoadSystem {
                     // BUG-156: × the limb's own weight (_limbWeight), so a limb born at a fold starts at 0.
                     const tu = Math.min(1, Math.max(0, (RULE_LEG_REACH - gap) / RULE_TAPER))
                     _rbLeg[nB] = li; _rbTaper[nB++] = tu * tu * (3 - 2 * tu) * pr.wt
+                    tMax = Math.max(tMax, _rivalSmooth((RULE_LEG_REACH - gap) / RULE_EASE) * pr.wt)
                 }
             }
-            let wSum = 0, gSum = 0, wMax = 0, tMax = 0, wLeg = 0
+            let wSum = 0, gSum = 0, wMax = 0, wLeg = 0
             for (let i = 0; i < nB; i++) {
-                if (_rbTaper[i] > tMax) tMax = _rbTaper[i]
                 let w = _rbTaper[i]
                 for (let j = 0; j < nB; j++) if (j !== i) w *= _rbGap[j]   // taper_i · ∏_{j≠i} gap_j
                 wSum += w
