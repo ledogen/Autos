@@ -910,7 +910,7 @@ export class ServiceScreen {
         // A mounted tire shows its two parts, each with its own wear (owner, 2026-10-23).
         ...(m ? [pairRows(r)] : []),
         this._act('Sell it to the shop', { price: -s.ownedValue(r), hours: 0 }, btn('sellOwned', 'sell', true, `data-index="${r.index}"`)),
-        ...(m ? [this._act('Split into tire and wheel', bq, btn('split', 'split', s.inventory.fits(r.wheel ?? m.wheel), `data-index="${r.index}"`, ' ok'))] : []),
+        ...(m ? [this._act('Split into tire and wheel', bq, btn('split', 'split', true, `data-index="${r.index}"`, ' ok'))] : []),
         ...(partners.length ? [node('combine', 'Combine', partners.map(p => `<div class="sv-row">${chip(p.id)}<span class="sv-name">${p.name}</span>`
           + (p.flat ? '<span class="sv-flat">flat</span>' : '') + bar(p.cond ?? 1, p.flat) + `<span class="sv-cost">${cost(bq.price, bq.hours)}</span>`
           + btn('combine', 'combine', true, `data-index="${r.index}" data-with="${p.index}"`, ' ok') + `</div>`))] : []),

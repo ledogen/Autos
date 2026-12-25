@@ -650,10 +650,10 @@ export class ServiceCenter {
     beadQuote () { return this._jobs(0, 1) }
 
     /** Split the mounted tire at inventory entry `index` into its tire and its wheel, each with its
-     *  wear (the tire keeps its puncture). Needs a free slot: one entry becomes two. */
+     *  wear (the tire keeps its puncture). One entry becomes two: checkout waits for the slot (DEC-970). */
     split (index) {
         const r = this.inventory.list()[index], m = PARTS[r?.id]?.mounted
-        if (!m || !this.inventory.fits(r.wheel ?? m.wheel)) return false
+        if (!m) return false
         const q = this.beadQuote()
         if (!this.spend(q.price)) return false
         this.inventory.take(index)

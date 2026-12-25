@@ -25,7 +25,7 @@
 //      only whole, to the cap, at SEIZED_REPAIR_X × the full-wear price.
 //   9. Tire work is bead jobs and hub swaps (owner, 2026-10-23): a loose tire onto a corner is 2 hub +
 //      2 bead, charged with the shelf price; split and combine are one bead job each, every part keeping
-//      its wear and the tire its puncture; split needs a free slot; only a loose tire meets a loose wheel.
+//      its wear and the tire its puncture; a split past the slot limit waits at checkout; only a loose tire meets a loose wheel.
 //  11. FEAT-202: the oil change — a flat price × tier, straight back to new oil, its hours on the clock; no
 //      job on new oil or past the wallet. A run save written before the oil track loads with new oil.
 //  10. FEAT-196: a corner swap trades two corners' mounted pairs (each part's wear, the puncture with its tire) for
@@ -289,10 +289,15 @@ check('combine: one mounted tire, both wears kept', svc.combine(wi, ti) && inven
   && sp()?.tire === 'tireSport' && sp().cond === 0.6 && sp().flat && sp().wheel === 'wheelSteel' && sp().wheelCond === 0.4
   && near(wallet, 100 - 2 * BEAD.price), JSON.stringify(inventory.list()))
 check('a mounted tire combines with nothing', svc.combineOptions(sp().index).length === 0)
-const full = new InventorySystem({ slotCap: () => inventory.slotsUsed() })   // the pack + the spare: no room
+const cap = inventory.slotsUsed(), full = new InventorySystem({ slotCap: () => cap })   // the pack + the spare: no room
 const tight = new ServiceCenter({ ...svc, inventory: full, off: null })
 const si = full.list().findIndex(r => r.id === 'spareTire')
-check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].id === 'spareTire', JSON.stringify(full.list().map(r => r.id)))
+const splitBtn = (() => { const v = Object.setPrototypeOf({ service: tight, path: ['i' + si], target: {} }, ServiceScreen.prototype); return v._myItems().match(/<button[^>]*data-act="split"[^>]*>/)?.[0] })()
+check('FEAT-431: full, a split goes in the cart and both halves are there', !!splitBtn && !/ disabled/.test(splitBtn) && tight.queue('split', [si], 'Split')
+  && ['tireSport', 'wheelSteel'].every(id => full.list().some(r => r.id === id)) && full.pending() === null, `${splitBtn} ${JSON.stringify(full.list().map(r => r.id))}`)
+check('FEAT-431: …checkout names the half with no slot and refuses', tight.noRoom.map(r => r.id).join() === 'wheelSteel' && !tight.checkout() && tight.cart.length === 1)
+tight.discard()
+check('FEAT-431: …discarded, the mounted tire is whole again', full.list().filter(r => r.id === 'spareTire').length === 1 && !full.list().some(r => r.id === 'wheelSteel'))
 
 // ── 10. FEAT-196: corner swap at the shop, and a mounted pair's wheel on the bench ───────────────
 {
