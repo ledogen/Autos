@@ -145,6 +145,6 @@ export function _renderDialogue () {
 let _more = ''
 export function paintAdvance () {
   const p = dialogueSystem.progress(), card = dialogueSystem.current()
-  const html = !p || !card ? '' : `<span>${p.n} / ${p.of}</span>${card.until ? '' : `<span class="dlg-next">press ${keycap(!card.live ? 'any key' : pad.cardUnder() ? 'Esc' : 'Enter', pad.cardKey())}to ${card.live ? 'skip' : 'continue'}</span>`}`
+  const html = !p || !card ? '' : `<span>${p.n} / ${p.of}</span>${card.until ? '' : `<span class="dlg-next">press ${keycap(!card.live ? 'any key' : pad.cardUnder() ? 'Esc' : 'Enter', pad.cardKey())} to ${card.live ? 'skip' : 'continue'}</span>`}`
   if (html !== _more) { _more = html; const mo = document.getElementById('dlg-more'); if (mo) mo.innerHTML = html }
 }

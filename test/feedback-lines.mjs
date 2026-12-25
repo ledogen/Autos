@@ -37,7 +37,13 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
 {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), main = read('src/main.js'), hud = read('src/run-hud.js'), css = read('index.html')
   check('FEAT-400: the rank clock says it is real time (Due in, above it, is game time)', hud.includes("padStart(2, '0')} real time` }]")
+    && hud.includes("earns === 'pay' && b.letter === 'S' ? 'top'") && !/ tip - |'full'/.test(hud)   // DEC-872: the range holds the tip, so no clock names one
     && (main.match(/_jobDueText && `\$\{_jobDueText\} game time`/g) ?? []).length === 2)
+  check('one clock: the sleep card and mom\'s alarm read as the HUD does, a count stops at its goal, a price keeps its label',
+    main.includes('wake ${clockText(wh)}`') && main.includes('_alarmText = () => clockText(') && main.includes('formatDeeds(Math.min(half, 2 * ECONOMY_PARAMS.campDeeds))')
+    && main.split('_RC_PRICE(o)}`').length === 5 && !/· \$\{format[^`]*— \$/.test(main.slice(main.indexOf('const _RC_LABEL'), main.indexOf('let _rcAsk'))))
+  check('the job in hand lists no yard stock', main.includes('/^(Available for|New stock in|Time limit|Stock)$/'))
+  check('the offer flip is named only where there are two', main.includes("if (missionSystem.offers.length > 1) hintFire('offers')") && read('src/map2d.js').includes('this._hoverLocked() > 1 ?'))
   check('FEAT-400: the fragile line says what falls, not "dock"', main.includes("d.pct ? 'next cut' : 'pay drops'} below ") && !main.includes('next dock'))
   check('FEAT-400: a D has no "speed" tip', main.includes("row(letter === 'D' ? 'Tip' : 'Speed tip'") && main.includes('letter: r.letter, offBooks'))
   check('FEAT-400: one tree is not "1 trees"', main.includes("tree${st.site.trees === 1 ? '' : 's'}</span>"))

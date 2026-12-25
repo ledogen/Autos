@@ -112,7 +112,7 @@ import { prepLines, onCrewList, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   /
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
 import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
-import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
+import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
 import { PARTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
 import { TIER, VENDOR } from '../data/shop-stock.js'   // FEAT-378: the shelves' tier sliders (Economy folder)
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
@@ -138,7 +138,7 @@ import { launchVelocity, PaperThrows, THROW_PARAMS } from './throw.js'   // FEAT
 // FEAT-61: the paper route — Larry's route, its one par, and the flat-rate settlement.
 import { PaperRouteSystem, runPaper, resetPaperRun, stockForTier,
          planRoundJob, customersForTier, PAPER_PARAMS, roadOrigin, TourGuide, StrayGuide, routeEndDoor, accuracyTier } from './paper-route.js'
-import { damageLine, knockLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
+import { damageLine, knockLine, careLine, deedMoveLine, rankGapLine, rankAxisLine, ITEM_LOST, towLine, morningLine, skipLine, clockText, rotLines, closedRoadLine, heldNames } from './feedback-lines.js'   // FEAT-410, BUG-334 (DEC-765, DEC-767)
 import { AlertCycle, pollWords, wearLevel, tireWornLevel, engineLevel } from './alerts.js'   // DEC-287: the HUD alerts area cycles its open alerts
 import { GpsSystem, addGpsGui } from './gps.js' // FEAT-39: GPS assist (in-world route arrows)
 import { WIND, patchCurtain } from './wind-trail.js' // FEAT-414/415: the wind look's switch + clock, and the zone curtains' wind patch
@@ -2106,7 +2106,7 @@ document.getElementById('su-seed')?.addEventListener('keydown', (e) => {
  *  table, the side menu's "hold B" line (index.html #hud-b-hint) and the pedals prompt's handbrake. Run at boot and when the layout changes. */
 function _syncPadLayout () {
   const t = document.getElementById('cs-bindings')
-  const keyName = (k) => k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k
+  const keyName = (k) => k === ' ' ? 'Space' : k === 'Escape' ? 'Esc' : k.length === 1 ? k.toUpperCase() : k
   if (t) t.innerHTML = `<tr><td></td><td>keyboard</td><td>pad (${PAD_PARAMS.padLayout})</td></tr>`
     + BINDINGS.map(b => `<tr><td>${b.action}</td><td>${keyName(b.key)}</td><td>${padOf(b)}</td></tr>`).join('')
   const m = padRoleName('menu'), hint = document.querySelector('#hud-b-hint .kc-pad')   // FEAT-342: the glyph sits inside the Close menu row's button
@@ -2625,7 +2625,7 @@ const map2d = new Map2D({
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
   // Parked at a giver = "I want one of the jobs HERE": the map shows no other POI's card meanwhile.
-  hoverLocked: () => missionSystem?.state === 'offer',
+  hoverLocked: () => missionSystem?.state === 'offer' ? missionSystem.offers.length || 1 : 0,
   // (FEAT-60 dropped getMomsHouse: mom's house is a POI now, so it arrives through getPois with
   // its own glyph — the map no longer needs a second, separate channel for the same place.)
   onTeleport: ({ x, z, heading }) => {
@@ -5307,6 +5307,10 @@ function _setMapOpen (open, mk) {
   }
 }
 
+/** DEC-573: an offer card's "go to map". The map is open behind the card already, so the card is what goes: put away (index.html
+ *  .card-away) until Esc / B (_topWindowClose) or the map closing brings it back, the sheet framed on the whole route. */
+function _goToMap (mk) { _setMapOpen(true, mk); document.body.classList.add('card-away') }
+
 // Which system owns the result card currently on screen — set by whichever card last rendered in
 // its 'done' state. The felt/export buttons are shared DOM, so without this they would always ask
 // the POI mission system and a finished paper round would silently export the previous job.
@@ -5848,8 +5852,8 @@ function _waypointTick () {
 
 /** The clockH of the evening's morning: the alarm (06:30, DEC-357) the day after the firing (day 0, DEC-159). */
 const _eveWakeH = () => OPENING_START.day * 24 + TUT_PARAMS.alarmH
-/** The alarm as the sleep timer writes a wake time ("06:30"). */
-const _alarmText = () => `${String(Math.floor(TUT_PARAMS.alarmH)).padStart(2, '0')}:${String(Math.round((TUT_PARAMS.alarmH % 1) * 60)).padStart(2, '0')}`
+/** The alarm as the sleep timer writes a wake time ("6:30 am"). */
+const _alarmText = () => clockText(TUT_PARAMS.alarmH)
 /** Hours of sleep from now to that 07:00 — the evening's night, the sleep timer's preset. */
 const _eveningSleepH = () => _eveWakeH() - daySystem.clockH()
 
@@ -6541,7 +6545,7 @@ const _boardView = {
     const route = papers ? _larryRoute(o) : _planOffer(o)
     const card = offerBoard.card(o, {
       nowH: now, payTier: economySystem.terms().payTier,
-      route: route ? { par: route.par, distance: route.distance, endPoiId: route.endPoiId ?? null, placeName: route.placeName, stopIds: route.stopIds } : null,
+      route,   // whole, as the giver's own card gets it: a fragile job's softened time is on it (DEC-883)
       customers: papers ? paperRouteSystem.sizes() : null,   // FEAT-141: the sizes on offer
       verdict: _offerVerdict(o), wanted: _wanted,
     })
@@ -6560,14 +6564,14 @@ function _shelfNext (poiId, now, type) {
 
 /** FEAT-137: what POI `q` sells as its map card lists it — you rang them, the way you know about the jobs — or null. A pump's gas
  *  first (a gas station is both), then the shelf as the shop screen prices it before any fitting (the day tier on the shelf price),
- *  one line per slot: null for an empty random one (FEAT-378: an upgrade not here now is no line). */
+ *  one line per thing on it: an empty slot is no line (DEC-165). */
 function _shelfView (q, now) {
   if (!q || !_boardView.sells(q)) return null
   const tier = economySystem.tierNow(), gas = q.pumpZones?.length ? [{ name: 'Gas', price: `$${pricePerVolume(_pumpPrice(q))}`, left: '' }] : []
   if (!SHOP_TYPES.has(q.type)) return gas
-  return gas.concat(shelf(q.id, now, q.type).filter((e, i) => e || i < slotsOf(q.type)).map(e => e && {
+  return gas.concat(shelf(q.id, now, q.type).filter(Boolean).map(e => ({
     name: shelfName(e), price: `$${formatMoney(Math.round(shelfPrice(e) * tier * 100) / 100)}`, cond: e.cond, color: e.cond != null ? bandColor(e.cond) : null,
-    left: e.expiresAt === Infinity ? 'always' : `${formatGameDuration(e.expiresAt - now)} left` }))
+    left: e.expiresAt === Infinity ? 'always' : `${formatGameDuration(e.expiresAt - now)} left` })))
 }
 
 // FEAT-112: the truck as configured NOW — the fitted parts' load ratings folded over the stock ones.
@@ -6818,8 +6822,8 @@ const _jobHeld = () => ['countdown', 'loading', 'staging', 'running'].includes(m
 
 /** A giver's card opens on its live offers. */
 function _openOffers (poi, offers) {
-  hintFire('offers')   // FEAT-395
   missionSystem.enterFromPoi(poi, offers, _planOffer)
+  if (missionSystem.offers.length > 1) hintFire('offers')   // FEAT-395; nothing to flip between with one
 }
 
 /**
@@ -7469,11 +7473,13 @@ function _partActions (row) {
   return [{ label: 'Plug this tire', icon: 'tirePlugKit', run: () => _pickPlug({ index: row.index }) }]
 }
 
+// The price holds on to the words before it (no-break spaces): a second line starting "— $11.56" read as a negative.
+const _RC_PRICE = (o) => `\u00a0—\u00a0$${formatMoney(o.tow.price)}`, _RC_DIST = (o) => formatDistance(o.tow.km * 1000).replace(' ', '\u00a0')
 const _RC_LABEL = {
-  fuelDelivery: (o) => `fuel delivery, a full tank — $${formatMoney(o.tow.price)}`,
-  towFuel: (o) => `tow to gas station · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
-  towShop: (o) => `tow to service center · ${formatDistance(o.tow.km * 1000)} — $${formatMoney(o.tow.price)}`,
-  tireService: (o) => `call a tire service — $${formatMoney(o.tow.price)}`,
+  fuelDelivery: (o) => `fuel delivery, a full tank${_RC_PRICE(o)}`,
+  towFuel: (o) => `tow to gas station · ${_RC_DIST(o)}${_RC_PRICE(o)}`,
+  towShop: (o) => `tow to service center · ${_RC_DIST(o)}${_RC_PRICE(o)}`,
+  tireService: (o) => `call a tire service${_RC_PRICE(o)}`,
 }
 // FEAT-307 (DEC-450): a tow is asked for twice. The card's tow buttons only name the tow (`_rcAsk`); the card then shows its
 // price and time with "tow" and "back", and only "tow" calls it. Closing the card forgets the ask.
@@ -7858,7 +7864,7 @@ function _topWindowClose () {
   const back = _cardBackButton()
   if (back) return () => back.click()
   if (_recoveryOpen) return () => { _recoveryOpen = false; _updateRecovery() }
-  if (map2d.isOpen()) return () => map2d.hide()
+  if (map2d.isOpen()) return () => document.body.classList.contains('card-away') ? document.body.classList.remove('card-away') : map2d.hide()
   if (_jbDetails) return () => _toggleJobDetails(false)
   return null
 }
@@ -8539,7 +8545,7 @@ function _syncSleepRow () {
   const go = document.getElementById('cp-sleep-go')
   if (go) go.disabled = _firingDay() && h !== Math.round(_eveningSleepH())
   const t = document.getElementById('cp-hours-text')
-  if (t) t.textContent = `${h} h  ·  wake ${String(Math.floor(wh)).padStart(2, '0')}:${String(Math.floor((wh % 1) * 60)).padStart(2, '0')}`
+  if (t) t.textContent = `${h} h  ·  wake ${clockText(wh)}`
   // FEAT-405 (row 6): the job's deadline falls inside the night — the slider alone would let it expire silently.
   const warn = document.getElementById('cp-job-warn'), dueH = _liveDueH()
   if (warn) warn.style.display = dueH != null && daySystem.clockH() + h > dueH ? 'block' : 'none'
@@ -8825,8 +8831,7 @@ function _payRows ({ base, tip, total, spot = null, points = 0, bonus = null, aw
   // R-02/R-09/R-19: the deed answers the card's deed line as a NUMERAL, and the tally dangles the camp:
   // "+1 deed · 3 / 6"; a half says what the whole needed; a miss is red — it is a currency not earned.
   const halfNow = economySystem.snapshot().halfPoints
-  const goal = (h) => `${formatDeeds(h)} / ${ECONOMY_PARAMS.campDeeds}`
-  const tally = `<span class="mp-dim" data-tally="${goal(halfNow)}">· ${goal(halfNow - points * 2)}</span>`
+  const tally = `<span class="mp-dim" data-tally="${_deedCount(halfNow)}">· ${_deedCount(halfNow - points * 2)}</span>`
   const why = deedWhy ?? (points < 1 ? deedNeed : null)   // DEC-848: a fragile load's condition moved it, else what a whole one needed
   const deed = points > 0
     ? beat(`<br><span class="mp-deed"${points >= 1 ? ' data-full' : ''}>+${deedLabel(points)} deed</span>`
@@ -9281,7 +9286,7 @@ function _renderPaperUI () {
   const acc = document.getElementById('pp-accept')
   const dec = document.getElementById('pp-decline')
   const earned = p.state === 'done' && p.result?.award && !p.result.award.stowed   // DEC-291: Larry's item, taken or not on this card
-  if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'start the route'
+  if (acc) acc.textContent = earned ? `take $${formatMoney(p.result.payout)}` : p.state === 'done' ? 'continue' : 'Start the route'
   const pi = document.getElementById('pp-item')
   if (pi) { pi.style.display = earned ? '' : 'none'; document.getElementById('pp-full').style.display = 'none'; _syncItemChoice() }
   const pm = document.getElementById('pp-map')
@@ -9303,7 +9308,7 @@ document.getElementById('pp-accept')?.addEventListener('click', () => {
   _stampAccepted()
 })
 document.getElementById('pp-decline')?.addEventListener('click', () => paperRouteSystem.decline())
-document.getElementById('pp-map')?.addEventListener('click', () => _setMapOpen(true, paperRouteSystem.markers()))   // DEC-573: framed on the route, like the job's
+document.getElementById('pp-map')?.addEventListener('click', () => _goToMap(paperRouteSystem.markers()))
 document.getElementById('pp-sizes')?.addEventListener('click', (e) => {   // FEAT-141: drive another unlocked size
   const b = e.target.closest('button[data-size]')
   if (b) paperRouteSystem.setSize(Number(b.dataset.size))
@@ -9411,10 +9416,10 @@ function _updateJobBlock () {
   const pay = card.rows.find(r => r.label === 'Pays' || r.label === 'Bundle')
   _hudHtml(document.getElementById('jb-pays'), pay ? _esc(pay.live ?? pay.value) + _moves(pay) : '')
   if (!_jbDetails) return
-  // The sheet is the offer card's own table minus the board's clocks, with the live due time written into its row (a 1 Hz
+  // The sheet is the offer card's own table minus the board's clocks and the yard's stock (the Cargo row counts what was taken), with the live due time written into its row (a 1 Hz
   // rewrite of the whole sheet would drop the hover on its expand boxes).
   const sheet = document.getElementById('jb-sheet')
-  const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit)$/.test(r.label)), { label: 'Due in', value: '' }]
+  const rows = [...card.rows.filter(r => !/^(Available for|New stock in|Time limit|Stock)$/.test(r.label)), { label: 'Due in', value: '' }]
   _hudHtml(sheet, _jobCardHtml({ ...card, flavor: null, portrait: null, rows })
     + `<div class="jb-abandon">To abandon: park, then <span class="kc-kb">press ${keycap('J', false)} twice</span><span class="kc-pad">hold ${padRoleName('menu')} and pick Abandon job, then A</span></div>`)
   _hudText([...sheet.querySelectorAll('.jc-row')].find(r => r.firstChild.textContent === 'Due in').lastChild, _jobDueText && `${_jobDueText} game time`)
@@ -9430,6 +9435,8 @@ document.getElementById('hud-icons')?.addEventListener('click', (e) => { if (e.t
 // Painted on the ~10 Hz HUD cadence; the snapshot key skips the DOM write when nothing changed
 // (the common case — money moves a few times a day, not a few times a second).
 let _runHudKey = ''
+/** Good deeds against the camp's gate, "4.5 / 6". The count stops at its goal. */
+const _deedCount = (half) => `${formatDeeds(Math.min(half, 2 * ECONOMY_PARAMS.campDeeds))} / ${ECONOMY_PARAMS.campDeeds}`
 function _setRunHudVisible (on) {
   const el = document.getElementById('run-hud')
   if (el) el.style.display = on ? 'block' : 'none'
@@ -9533,10 +9540,9 @@ function _renderRunHud () {
   const key = `${s.money}|${s.halfPoints}|${clock}|${reqText}|${goal}|${goals}`
   if (key === _runHudKey && el.style.display === 'block') return
   _runHudKey = key
-  const deeds = formatDeeds(s.halfPoints)
   el.innerHTML = `<span class="rh-money">$${formatMoney(s.money)}</span><br>`
     // R-02: the tally reads against the camp's gate, so the carrot is on the HUD from minute one.
-    + `<span class="rh-deeds">${goal && !_isCall(offer) ? goal : `${deeds} / ${ECONOMY_PARAMS.campDeeds} good deeds`}</span><br>`
+    + `<span class="rh-deeds">${goal && !_isCall(offer) ? goal : `${_deedCount(s.halfPoints)} good deeds`}</span><br>`
     + (reqText ? `<span class="rh-deeds">${reqText}</span><br>` : '')
     + `<span class="rh-clock">${clock}</span>` + goals
   el.style.display = 'block'
@@ -9552,7 +9558,7 @@ function _goalLine (halfPoints) {
   if (o === 'done') return null
   if (o === 'taken') return 'drive past the rock-slides'
   if (!o && halfPoints >= 2 * n) return null
-  if (!o || o === 'deeds') return `get ${n} good deeds \u00b7 ${formatDeeds(halfPoints)} / ${n}`
+  if (!o || o === 'deeds') return `get ${n} good deeds \u00b7 ${_deedCount(halfPoints)}`
   const camp = poiSystem.list().find(q => q.type === 'expeditionCamp')
   return runEconomy.goals?.crew || (camp && _inPoiSpot(camp)) ? 'join the expedition party' : 'visit the expedition camp'
 }
@@ -9687,7 +9693,7 @@ function _refreshParkedOffers () {
 // leave the mode. (Leaving is the pause menu's job.) Walking away
 // from an offer is an ordinary thing to do; quitting the game mode is not. FEAT-197: from a shop's jobs, back to the shop.
 document.getElementById('mp-decline')?.addEventListener('click', _declineOffer)
-document.getElementById('mp-map')?.addEventListener('click', () => _setMapOpen(true, missionSystem?.markers()))   // DEC-573: the map, framed on this offer's route
+document.getElementById('mp-map')?.addEventListener('click', () => _goToMap(missionSystem?.markers()))
 document.getElementById('mp-regen')?.addEventListener('click', () => missionSystem.regenerate())
 document.getElementById('mp-retry')?.addEventListener('click', () => missionSystem.retry())
 // FEAT-30 calibration: dump the finished run's route shape + score to a file. A score alone can't
@@ -11413,7 +11419,7 @@ function _runEndHtml (kind) {
     + row('difficulty', _runDifficulty())   // FEAT-296
     + row('jobs completed', `${e.missions}`, true)
     + row('mission ranks', [...'DCBAS'].map(l => `<span style="color:${RANK_COLOR[l]}">${l} ${e.ranks[l]}</span>`).join(' &middot; '))
-    + row('good deeds', `${formatDeeds(e.halfPoints)} of ${ECONOMY_PARAMS.campDeeds}`)
+    + row('good deeds', `${formatDeeds(e.halfPoints)}${e.halfPoints > 2 * ECONOMY_PARAMS.campDeeds ? '' : ` of ${ECONOMY_PARAMS.campDeeds}`}`)
     + (req.some(l => l.state !== 'closed') ? row('camp deliveries', `${req.filter(l => l.state === 'done').length} / ${req.length}`) : '')
     + (kind === 'win' ? _expeditionRows(row, req) : '')
     + row('earned', `$${formatMoney(e.money + e.spent - ECONOMY_PARAMS.startCash - (e.pocket ?? 0))}`, true)
@@ -12901,7 +12907,7 @@ function loop (t) {
   if (map2d.isOpen()) { _pumpLarryTour(2); map2d.render() }   // FEAT-67: Larry's hover tour, sliced
   // FEAT-67: `map-open` on <body> while the map is up, so page chrome that would sit on top of the
   // offer card (the Quick Job corner button) can step aside in CSS. Written only on change.
-  if (map2d.isOpen() !== _mapOpenClass) { _mapOpenClass = map2d.isOpen(); document.body.classList.toggle('map-open', _mapOpenClass) }
+  if (map2d.isOpen() !== _mapOpenClass) { _mapOpenClass = map2d.isOpen(); document.body.classList.toggle('map-open', _mapOpenClass); if (!_mapOpenClass) document.body.classList.remove('card-away') }
 
   // FEAT-49: gauge cluster — every frame (needles must be smooth, unlike the 10 Hz text HUD),
   // hidden while the map is open, live in chase/hood/freecam alike. update() early-outs when hidden.

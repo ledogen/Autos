@@ -3125,7 +3125,7 @@ const STEPS = [
     check(Math.abs(a.h + 17) < 0.1, `the firing is not at 07:00 on day 0 (clockH ${a.h})`)
     // BUG-136: the days before the clock's zero; the HUD read day 0 as "Day 0, -6 am".
     const hudClock = () => js('document.querySelector("#run-hud .rh-clock")?.textContent')
-    check(await until(async () => await hudClock() === 'Day 0, 7 am', 3000), `the HUD clock at the firing reads "${await hudClock()}", want "Day 0, 7 am" (BUG-136)`)
+    check(await until(async () => await hudClock() === 'Day 0, 7:00 am', 3000), `the HUD clock at the firing reads "${await hudClock()}", want "Day 0, 7:00 am" (BUG-136)`)
     // FEAT-288 P8 / FEAT-305: the manager's card (DEC-800: the firing's only one) turns on a press and leaves by the right.
     // (The press-mid-slide check rode Katie's card → the manager; with one card there is no change of speaker here.)
     for (let i = 0; i < 6 && await speaker(); i++) { await tap('Enter'); await sleep(200) }
@@ -3747,7 +3747,7 @@ const STEPS = [
     lessons += await readCards()
     check(lessons >= 2, `no welcome and no parked clock at hers (${lessons} read)`)
     check(await until(async () => await clock() >= -2.51, 15000), `her door that night did not stamp 21:30 (clockH ${await clock()})`)   // DEC-778: it runs up
-    check(saidAny(/^Mom: .*Set your alarm clock for 06:30/), `mom's sleep card does not say to set the alarm clock (DEC-357): ${JSON.stringify(said.slice(-3))}`)
+    check(saidAny(/^Mom: .*Set your alarm clock for 6:30 am/), `mom's sleep card does not say to set the alarm clock (DEC-357): ${JSON.stringify(said.slice(-3))}`)
     // FEAT-288 P3a (DEC-422/426 Q4): no packed lunch before breakfast; under her sleep card (it waits for the night) "leave" is
     // locked and sleep is ringed.
     check(await js('window.__inv.list().filter(e => e.id === "packedLunch").length') === 0, `FEAT-288: packed lunches in the bag before breakfast: ${await js('JSON.stringify(window.__inv.list().map(e => e.id))')}`)
