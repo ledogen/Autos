@@ -136,3 +136,14 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   the 165 Hz display = 60 clock; a maximised window, or a covered one = 165. The owner watched the topmost run: "it looks choppy".
   That is the state in which Windows hands the screen to the window directly and G-SYNC (full screen only) can engage. Focus was not
   read; run J separates focus from topmost. The PC is paused while the owner tests by hand (bundle e0dd8305c6 held, unfetched).
+- 2026-12-25 09:45, the owner's hand test on his own Chrome (build 06228a42f, Chrome relaunched with
+  `--enable-features=ThrottleMainFrameTo60Hz`, G-SYNC on for full screen, fps counter on): **in a window 82 fps and smooth; F11
+  (the game's page fullscreen) "stays smooth for approximately four seconds and then it drops to 60 FPS and looks choppy"; F11 back
+  to the window "immediately locks it to 82 and it's smooth again".** What this changes:
+  - The forced cap on 165 Hz is an EVEN 82.5 (every second refresh), as lane RR first read it. The "uneven 60" I put in its place
+    came from PC run A, which was full screen and so carried the second clock too. Withdrawn.
+  - The 60 clock is a property of the full-screen window on this PC, in the owner's Chrome with focus as well as in the bot's.
+    Focus is cleared as the cause.
+  - The page-fullscreen fix made his picture worse, not better. It does not land on main as it stands.
+  - Unproven lead for the four seconds: Chrome's "hold Esc to exit full screen" notice shows for about that long; while it is up
+    the window is composed by Windows, and when it fades Windows can hand the screen to the window directly and G-SYNC can engage.
