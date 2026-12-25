@@ -953,7 +953,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // BUG-353: no sun inside the cab in the cockpit view. The panes cast into the map like the roof does, so the cab is all shade
   // there too, but at half a meter one texel is 40 pixels: wherever the offset or the filter reached past a pane, the sun leaked
   // in as a sawtooth down the A-pillar and along the dash. So inside the four panes' planes (world space, n·p + d < 0) the shader
-  // drops the sun outright and never asks the map. n = 0, d = 1: nothing is inside, the other views.
+  // drops the sun outright, whatever the map says. n = 0, d = 1: nothing is inside, the other views.
   const CAB_SHADE_OUT = 0.015   // m past the glass: the pillars' trim stands 12 mm proud of the windshield
   const cabU = { uRsCab: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 1)) } }
   const cabPanes = [], _cabPlane = new THREE.Plane()   // the panes' planes in the .glb scene's frame, facing out
