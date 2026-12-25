@@ -12330,7 +12330,10 @@ function loop (t) {
   const _nightF = Math.max(skySystem.nightFactor(), (1 - truckBore) / (1 - BORE_SHADE_DEEP))
   setNightFactor(_nightF); _lhNight = _nightF
   gpsSystem?.setNight(_nightF)   // FEAT-238
-  syncMeshesToState(vehicleState)
+  // BUG-102: the DRAWN truck's clock, the sim time its render pose belongs to. It keeps pace with wall time at a
+  // healthy rate; behind it in PERF-32 slow motion, still in a hold (and the hold's snap to the physics pose counts).
+  const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
+  syncMeshesToState(vehicleState, _take ? film.playT : _show ? _show.t : drawnT)   // BUG-356: a take and the menu show run their own clocks
   campfire.update(frameTime, skySystem.nightFactor())   // no-op unless a camp is up
   _moveFigures(frameTime)   // FEAT-427
 
@@ -12810,9 +12813,7 @@ function loop (t) {
   }
 
   _updateFiringCam(frameTime)   // FEAT-147: the firing's orbit of the burger joint
-  // BUG-102: the chase follows the DRAWN truck's clock — the sim time its render pose advanced. Equal to frameTime at
-  // a healthy rate; behind it in PERF-32 slow motion, nothing in a hold (and the hold's snap to the physics pose counts).
-  const drawnT = _prevRenderT + _renderAlpha * (simTime - _prevRenderT)
+  // BUG-102: the chase follows the drawn truck's clock (drawnT, above), not frameTime.
   updateCamera(camera, vehicleState, frameTime, Math.max(0, Math.min(MAX_FRAME_TIME, drawnT - _cameraDrawnT)), _renderAlpha)
   _cameraDrawnT = drawnT
   film.update(vehicleState, frameTime, drawnT)   // FEAT-399: no-op unless filming; takes the camera over from updateCamera. FEAT-391: records a take

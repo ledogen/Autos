@@ -531,7 +531,7 @@ export class MenuStage {
       this._maybeDropRock()
     })
 
-    this._model.syncMeshesToState(this._vs)
+    this._model.syncMeshesToState(this._vs, this._simT)
     this._debris.update()
     this._updateCamera(dt)
   }

@@ -104,7 +104,7 @@ export const GATES = [
     extraDeps: ['assets/models'],
     desc: 'Recolour pools bind to the GLB by material-name substring; fails if a re-export breaks a match' },
   { file: 'antenna-teleport.mjs', subsystem: 'infra', cost: 'fast', extraDeps: [],
-    desc: 'BUG-190: the whip antenna snaps to rest when its mount jumps more than a few mast lengths' },
+    desc: 'BUG-190: the whip antenna snaps to rest on a teleport; BUG-356: it holds still at a steady speed at any frame rate; FEAT-439: it lays back with speed' },
   { file: 'headlamp-near-field.mjs', subsystem: 'infra', cost: 'fast', extraDeps: [],
     desc: 'BUG-210: no hard bright edge on the ground by the bumper from the headlamps' },
   { file: 'vehicle-lamps.mjs', subsystem: 'infra', cost: 'fast', extraDeps: ['assets/models/ranger.glb'],
