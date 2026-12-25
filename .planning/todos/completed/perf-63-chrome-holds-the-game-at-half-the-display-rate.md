@@ -1,7 +1,7 @@
 ---
 id: PERF-63
 type: perf
-status: open
+status: closed
 severity: critical
 opened: 2026-12-25
 source: owner, 2026-12-24 — "mega choppy" on the Windows PC (165 Hz, F11, gamepad)
@@ -12,11 +12,14 @@ lane: RR
 # PERF-63: Chrome holds the game at half the display's rate until the mouse is dragged
 
 ## Next steps
-The PC runs the A/B below: it is the isolated proof. The owner plays the new build with a NORMAL Chrome start (no switch), F11 or Settings > display > full screen, on the pad.
+None. Closed 2026-12-25 with no change to the game: the fix was built, failed the owner's hand test and was reverted (3f9ca26b0).
+For the Steam wrapper later: launch its engine with `--disable-features=ThrottleMainFrameTo60Hz`. The bot measures with `--windowed`.
 
 ## Summary
-Chrome has a rule that sends the page only every second refresh on fast displays. It is lifted while a page holds the mouse pointer (the game's look-drag does) or while the page's own fullscreen element contains a canvas. The browser's F11 is not that kind of fullscreen, and the gamepad does not count. The game now takes F11 itself, which is.
-The unattended runs at exactly 59.94 are a **different** thing: Windows' vblank pacing, below. No page can fix that one.
+Two separate things were found on the owner's PC (165 Hz main display, a 60 Hz portrait display, and the main display mirrored to a 60 Hz TV).
+1. **Chrome's cap, when it is on, is an even 82.5 on 165 Hz** (every second refresh). The owner saw it as "82 FPS and it's smooth". It is not the chop. The page's own fullscreen did not lift it (the counter stayed at 82).
+2. **Full screen drops to 59.94 a second after about four seconds**, uneven and choppy, in the owner's everyday Chrome and in the bot's, with G-SYNC on or off, with the browser's own F11 and with the page's. A window runs clean at 165. 59.94 is a TV's exact rate; the mirrored TV is the suspected clock, unproven (the owner could not switch it off in Windows' projection menu and called it his setup: "I think we can track this up to me having a weird setup").
+No page can change either. Everything in Description and Tracker below is the record of the retired approach; the Log holds the corrections in order.
 
 ## Description
 "Main frame" = the browser's once-per-refresh call into the page's thread; `requestAnimationFrame` (rAF) rides on it. Read at tag 160.0.8195.45 (Windows stable) and main.
@@ -152,3 +155,6 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   Chrome, no switch: window 165 and smooth, fullscreen 60 and choppy. The handler and the settings row are reverted (3f9ca26b0).
   Open: is the browser's own F11 the same, and is the 60 Hz second display the clock (3596 frames/min is 59.94 Hz)? Asked of the
   owner: F11 on the reverted build, then again with the second display off (Win+P, "PC screen only").
+- 2026-12-25 10:20, owner: on the reverted build the browser's own F11 "still drops after 4 seconds". The main display is "display
+  2/3": "It's also mirrored to my TV, which is 60 Hertz as well. So I think we can track this up to me having a weird setup."
+  Closed: no game change. Resolution in Summary.
