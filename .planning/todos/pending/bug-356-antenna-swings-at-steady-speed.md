@@ -39,6 +39,11 @@ Measured headless: the real physics at a steady 100 km/h on a gentle road, the t
 | up to 1 ms, 165 fps | 40.2 cm | 1.3 cm |
 | one 100 ms frame every 5 s | 76.9 cm | 1.3 cm |
 
+How big the disagreement really is: recorded in the running game (headless Chrome, 66 s of the Driving AI on the test
+seed, 60 fps) it is 0.1 ms at the median, 0.6 ms at the 99th percentile, with one jump of 33 ms. Those recorded clocks,
+played over the steady 100 km/h drive, give the old antenna a typical swing of 1.8 cm with bursts to 18.7 cm. That is the
+"randomly picks up" of the report. The new one stays within 1.3 cm on the same clocks.
+
 The long frame was the same fault: the antenna cut its own time step at 50 ms while the truck moved the full distance.
 
 What was ruled out: frame rate by itself (first row), and the world re-centre, because this game has no floating origin.
@@ -54,4 +59,5 @@ frame at speed covers more than 4 m.
 `src/vehicle-model.js` · `src/main.js` · `src/stage.js` · `test/antenna-teleport.mjs`
 
 ## Log
-- 2026-12-25: fixed in 1e757e2cd. While the sim is held (a card, the pause) the antenna now holds still with the truck.
+- 2026-12-25: fixed in 1e757e2cd. The game booted and drove 66 s on the fix with no console error; the tip's own motion was not
+  logged in the browser, nor were the menu truck and a replay take watched. While the sim is held (a card, the pause) the antenna now holds still with the truck.
