@@ -35,3 +35,5 @@ first row is the first button again and the list goes to its top. No change to `
 `src/service-screen.js` · `test/cdp-smoke.mjs` (service step)
 
 ## Log
+- 2026-12-24, lane SY: built. Pad walk to the end and back at the three sizes and both UI sizes: wallet and tabs in view throughout, list back at 0 (it stopped at 24 to 67 px before); wheel and keys at 1000x700. Gates service, menu-nav, parts, shop-stock, privacy-scrub; smoke boot, story, service, store, vendor; pad-e2e: green. Not run: the full suite and smoke (DEC-930).
+- Seen, not changed: at 1000x700 and 140 % the card is wider than the window and its left side is cut off, as before.

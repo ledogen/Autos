@@ -687,6 +687,14 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     swap('springsHD', 'springsFront'); c.queue('sellOwned', [at(oem, 0.63)], 'sell'); swap('springsSport', 'springsFront')
     check('FEAT-438: the old part sold in between stays sold', labels() === 'Fit springsSport,sell' && c.cart[1].earn > 0 && at(oem, 0.63) === undefined, labels())
     c.discard()
+    // the parked truck wears by a hair between two presses (the loop runs under the open shop)
+    const wear = () => { for (const t of ['tireFL', 'tireFR', 'springFront', 'oil', 'engine']) dm.set(t, dm.get(t) - 1e-4) }
+    for (const [sock, id] of [['springsFront', 'springsHD'], ['tireFL', 'tireSport']]) {
+        const off = ps.fitted(sock)
+        c.queue('align', [], 'a'); c.queue('changeOil', [], 'oil'); wear(); swap(id, sock); wear(); swap(off, sock); wear()
+        check(`FEAT-438: ${sock}: a hair of wear between the presses is still a swap back`, labels() === 'oil' && ps.fitted(sock) === off, labels())
+        c.discard()
+    }
     inv.amend(at('springsHD'), { cond: 0.5 })
     swap('springsHD', 'springsFront'); c.queue('repair', ['springFront', 0.8], 'repair'); swap(oem, 'springsFront', 0.63)
     check('FEAT-438: the new part repaired in between: the repair is not lost, both swaps stay', c.cart.length === 3 && at('springsHD', 0.8) >= 0, labels())

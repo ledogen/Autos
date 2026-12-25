@@ -38,3 +38,4 @@ The replay is the one a line's × uses, so the room check (DEC-970), Mom's free 
 `src/service.js` · `test/service.mjs`
 
 ## Log
+- 2026-12-24, lane SY: built. The first page run still stacked, though the gate was green: the parked truck wears by a hair between two presses, so two readings are the same within half a percent (`same`). In the real page: springs back, springs A to B to C, a tire back on a corner. Gate: 21 checks in `test/service.mjs`. Not run: the full suite and smoke (DEC-930).

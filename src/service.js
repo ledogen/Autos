@@ -83,6 +83,13 @@ export function nextPart (fitted, owned, nowH, condOf = () => 0) {
 const touched = (l) => l.fits ?? (l.m === 'swapCorners' ? l.args.flatMap(w => [TIRE_IDS[w], WHEEL_IDS[w]]) : [])
 /** An inventory row as what it is, not where it is. */
 const rowKey = (r) => { if (!r) return null; const { index, key, ...rest } = r; return JSON.stringify(rest) }
+/** Two JSON readings of the same thing, their numbers within half a percent: the parked truck still wears by a hair between two presses. */
+const NUM = /-?\d+(\.\d+)?(e[+-]?\d+)?/gi
+const same = (a, b) => {
+    if (a == null || b == null) return a === b
+    const x = a.match(NUM) ?? [], y = b.match(NUM) ?? []
+    return a.replace(NUM, '#') === b.replace(NUM, '#') && x.every((n, i) => Math.abs(n - y[i]) <= 0.005 * Math.max(1, Math.abs(n)))
+}
 
 /**
  * The conditions a repair can bring a part of class `cls` at `cond` up to, lowest first: every
@@ -185,12 +192,12 @@ export class ServiceCenter {
     _resolve (l) {
         const args = l.args.slice(), inv = this.inventory.list(), used = new Set()
         for (const [k, p] of (READS[l.m]?.inv ?? []).entries()) {
-            const hit = [args[p], ...inv.map(r => r.index)].find(i => !used.has(i) && rowKey(inv[i]) === l.reads.inv[k])
+            const hit = [args[p], ...inv.map(r => r.index)].find(i => !used.has(i) && same(rowKey(inv[i]), l.reads.inv[k]))
             if (hit === undefined) return null
             used.add(hit); args[p] = hit
         }
         const now = this._reads(l.m, args)
-        return now.shelf.join() === l.reads.shelf.join() && now.track.join() === l.reads.track.join() ? args : null
+        return now.shelf.join() === l.reads.shelf.join() && same(now.track.join(), l.reads.track.join()) ? args : null
     }
 
     /** Run job `m` (a method below, with `args`) onto the cart under `label`: the truck and the inventory change now, its
@@ -204,7 +211,7 @@ export class ServiceCenter {
 
     /** FEAT-438 (DEC-996, owner: "intelligently remove the first swap if the player clicks to swap it back instead of stacking them"):
      *  the newest line and the last one before it on the same socket become no line at all (swapped back) or the newest alone in the
-     *  older one's place (A to B to C), whenever the truck and the inventory end up exactly the same that way: only labour that did
+     *  older one's place (A to B to C), whenever the truck and the inventory end up the same that way: only labour that did
      *  nothing goes. Neither does: both lines are real work and stay. A part bought and fitted stays bought, to carry. */
     _net () {
         const cart = this.cart, last = cart.at(-1), on = touched(last)
@@ -213,7 +220,7 @@ export class ServiceCenter {
         const old = cart[i], snap = this._snap, stacked = this._capture(), want = this._state()
         const before = cart.slice(0, i), rest = cart.slice(i + 1, -1)
         if (old.m === 'buyAndFit') before.push({ ...old, m: 'buyToInventory', args: [old.args[0]], label: old.label.replace(/ · fit .*/, '') })
-        for (const lines of [[...before, ...rest], [...before, last, ...rest]]) if (!this._replay(snap, lines) && this._state() === want) return
+        for (const lines of [[...before, ...rest], [...before, last, ...rest]]) if (!this._replay(snap, lines) && same(this._state(), want)) return
         this._restore(stacked)
         this.cart = cart; this._snap = snap
         this._fillRoom()
