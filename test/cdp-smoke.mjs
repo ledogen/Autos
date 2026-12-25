@@ -1821,8 +1821,12 @@ const STEPS = [
     mkdirSync('wip/camp-gear-shelf', { recursive: true })
     writeFileSync('wip/camp-gear-shelf/general-store-shelf.png', Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
     await js('window.__econ.money = 50')
+    // DEC-970: a shop checks out only what fits, and the steps before this one fill the truck: leave it three free slots
+    // (the coffee and the blanket here, the food of the farm and vendor steps).
+    const gone = await js(`(() => { const I = window.__inv, out = []; while (I.slotCap() - I.slotsUsed() < 3) out.push(I.remove(I.slotsUsed() - 1).id); return out })()`)
+    if (gone.length) console.log(`  store: the truck was full; dropped ${gone.join(', ')}`)
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')   // repaints with the new wallet
-    const coffees = () => js('window.__inv.list().filter(r => r.id === "coffee").reduce((a, r) => a + r.n, 0) + (window.__inv.pending()?.id === "coffee" ? 1 : 0)')
+    const coffees = () => js('window.__inv.list().filter(r => r.id === "coffee").reduce((a, r) => a + r.n, 0)')
     const row = 'Array.from(document.querySelectorAll("#svc-screen [data-act=node][data-slot]")).find(r => /Coffee/.test(r.textContent))'
     const price = await js(`+${row}.querySelector(".sv-each").textContent.replace(/[^0-9.]/g, "")`)   // FEAT-212: the closed row's price
     const [m0, n0, h0] = [await js('window.__econ.money'), await coffees(), await js('window.__day().clockH()')]
@@ -1979,22 +1983,28 @@ const STEPS = [
     const prompt = () => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent')
     const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
     const hour = () => js('window.__day().hour()')
+    await js('window.__econ.halfPoints = 0')
     await seat(camp.x, camp.z, camp.h)
+    // The seat sets the parking brake, and coming from a step that left it off that is a pull: the camp's card opens at once
+    // and there is no prompt to read. Leave the card and let the brake go, then read it.
+    if (await until(() => vis('cp-shop'), 1000)) await js('document.getElementById("cp-break").click()')
+    if (await js('window.__vs.parked')) { await tap(' '); await until(() => js('!window.__vs.parked'), 2000) }
     let pr = await until(prompt, 2000) || ''
     check(/shop or rest/.test(pr) && !/take the run/.test(pr), `the camp's prompt before six deeds: "${pr}"`)
-    await js('window.__econ.halfPoints = 0')
-    if (await js('window.__vs.parked')) { await tap(' '); await sleep(400) }
-    await tap(' ')
+    await seat(camp.x, camp.z, camp.h)   // the pad is a slope: the truck may already be rolling too fast for a tap to hold it
+    if (!await until(() => vis('cp-shop'), 1000)) await park(true)
     check(await until(() => vis('cp-shop'), 3000), 'parking at the camp with no deeds opened no card with a shelf')
     check(!await vis('cp-boss') && !await vis('mp-accept'), 'the camp card offered a run before six good deeds')
     await js('document.getElementById("cp-break").click()')   // leave
     await sleep(500)
     await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}; window.__day()._hour = 12`)
+    // FEAT-437: from the sixth deed the goal heads the list's place in the run block: first "visit", and once the camp has been seen, "join"
+    const callIs = (want) => until(async () => await js('document.querySelector("#run-hud .rh-call")?.textContent') === want, 2000)
+    await js('window.__econ.goals.crew = false')
+    check(await callIs('visit the expedition camp'), `six deeds, camp not seen: the run block's call reads "${await js('document.querySelector("#run-hud .rh-call")?.textContent')}"`)
     await tap(' '); await sleep(400); await tap(' ')
     check(await until(() => vis('cp-boss'), 3000), `${ECONOMY_PARAMS.campDeeds} deeds: the camp card offers no run`)
-    // FEAT-437: from the sixth deed the goal heads the list's place in the run block (the camp was visited above: its second wording)
-    const call = await until(() => js('document.querySelector("#run-hud .rh-call")?.textContent'), 2000)
-    check(call === 'join the expedition party', `six deeds: the run block's call reads "${call}"`)
+    check(await callIs('join the expedition party'), `six deeds, camp seen: the run block's call reads "${await js('document.querySelector("#run-hud .rh-call")?.textContent')}"`)
     await js('document.getElementById("cp-boss").click()')   // DEC-529: the card at any hour, with the window spelled out and no "go"
     check(await until(() => vis('cp-prep-back'), 2000) && !await vis('cp-prep-go'), 'at noon (after the start hour) the preparation card did not open without its "go"')
     const noon = await js('document.getElementById("cp-body").textContent')
