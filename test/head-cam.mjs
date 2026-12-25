@@ -3,12 +3,14 @@
 //   1. direction and size: thrown out of a corner, forward under braking; the lean per held g is g / ω²; a few cm at most;
 //   2. a long corner drifts further than it first leans, and the head is back within about a second of its end;
 //   3. a rough road rocks the view about a third as much as the cab; a crash and a rollover stay inside the limits;
-//   4. zero at rest, on a slope too; the same path whatever the step length; the hood view never moves.
+//   4. zero at rest, on a slope too; the same path whatever the step length; the hood view never moves;
+//   5. FEAT-436: reversing turns the head to look out the back by the chase's reverse rule, a steered look on top of it.
 // --table prints the response numbers the levels were set by.
 globalThis.document ??= { _k: [], addEventListener (t, f) { if (t === 'keydown') this._k.push(f) }, querySelector: () => null, exitPointerLock () {} }
 const THREE = await import('three')
 const { createHead, stepHead, headPose, HEAD_PARAMS } = await import('../src/head-cam.js')
 const { updateCamera, stepCockpitHead, snapCamera, getCameraMode } = await import('../src/camera.js')
+const { pad, PAD_PARAMS } = await import('../src/gamepad.js')
 const { drive } = await import('./lib/flat-drive.mjs')
 
 let fails = 0
@@ -100,6 +102,32 @@ ok(rot.every(r => r < 1.5), `and its view trails the cab by ${rot.map(r => r.toF
   ok(moved.x < -0.012 && Math.abs(moved.y) < 1e-3 && Math.abs(moved.z) < 1e-3, `the cockpit eye leans ${cm(moved.x)} cm at 0.5 g`)
   vs.velocity.set(0, 0, 0); snapCamera(); updateCamera(cam, vs, 1 / 60, 1 / 60, 1); frames(1)
   ok(eyeOf().distanceTo(rest) < 1e-6, 'a teleport (snapCamera) puts the head back at once')
+}
+// ── FEAT-436: reversing looks out the back, on the chase's own reverse rule ──────
+{
+  const cam = new THREE.PerspectiveCamera(), dt = 1 / 60
+  const vs = { position: new THREE.Vector3(), velocity: new THREE.Vector3(), angularVelocity: new THREE.Vector3(), throttle: 0.5, brake: 0, quaternion: new THREE.Quaternion() }
+  const yaw = () => { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion); return Math.atan2(-f.x, -f.z) * DEG }   // + = left
+  let fastest = 0
+  const run = (v, s) => { vs.velocity.set(0, 0, -v); for (let i = 0; i < s * 60; i++) { const y0 = yaw(); vs.position.addScaledVector(vs.velocity, dt); updateCamera(cam, vs, dt, dt, 1); fastest = Math.max(fastest, Math.abs(yaw() - y0)) } }
+  const BACK = -HEAD_PARAMS.backYaw, near = (a, b, e = 0.5) => Math.abs(a - b) < e
+  PAD_PARAMS.orbitHold = 1
+  snapCamera(); run(0, 0.1); run(-1.5, 2)
+  ok(getCameraMode() === 'cockpit' && near(yaw(), 0), 'rolling back at 1.5 m/s the view stays forward')
+  fastest = 0; run(-2.5, 0.1); const t1 = yaw(); run(-2.5, 0.65); const t2 = yaw(); run(-2.5, 1)
+  ok(t1 > -40 && near(t2 / BACK, 0.95, 0.03) && near(yaw(), BACK) && fastest < 7, `backing up it turns over the right shoulder: ${t1.toFixed(0)}° at 0.1 s, ${t2.toFixed(0)}° at 0.75 s, ${yaw().toFixed(0)}° held, ${fastest.toFixed(1)}° a frame at most`)
+  ok(near(cam.position.x - EYE.x, HEAD_PARAMS.backLean, 1e-3), `the shoulders lean ${cm(cam.position.x - EYE.x)} cm to the middle`)
+  pad.lookX = -1; run(-2.5, 0.5); const steered = yaw(); pad.lookX = 0; run(-2.5, 0.5)
+  ok(steered > BACK + 40 && near(yaw(), steered), `the stick turns it from there (${steered.toFixed(0)}°) and it is held for the re-centre time`)
+  run(-2.5, 2.5); ok(near(yaw(), BACK), 'let go, it returns to the back, not to the front')
+  run(0.3, 1); ok(near(yaw(), BACK), 'nearly stopped it still looks back')
+  run(1, 2); ok(near(yaw(), 0), 'driving forward it looks forward again')
+  pad.lookX = 1; run(1, 0.5); const own = yaw(); run(-2.5, 0); pad.lookX = 1e-6; run(-2.5, 1)
+  ok(near(yaw(), own), `a look held as the truck starts back is not moved (${own.toFixed(0)}°)`); pad.lookX = 0; run(-2.5, 3)
+  ok(near(yaw(), BACK), 'and goes to the back once released')
+  run(1, 2); run(-2.5, 0.25); const half = yaw(); vs.throttle = 0; run(0, 2); vs.throttle = 0.5
+  ok(half > BACK + 30 && near(yaw(), BACK), 'stopping halfway round finishes the turn')
+  run(1, 2); PAD_PARAMS.reverseFlip = false; run(-2.5, 3); ok(near(yaw(), 0), 'with the setting off it stays forward'); PAD_PARAMS.reverseFlip = true
 }
 console.log(fails ? `\n${fails} FAILED` : '\nhead-cam: ALL OK')
 process.exit(fails ? 1 : 0)

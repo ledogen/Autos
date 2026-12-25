@@ -93,3 +93,20 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   candidates: state in a browser up since 12-22 (the display changed 143 to 165 Hz during that uptime), or the driver's power setting,
   changed minutes before the first relaunch and applied at process start. The PC's forced-on A / B proves the fix against the feature,
   not what the owner had. If it returns: do NOT restart; sample the bad state first.
+- 2026-12-25 01:13: **PC runs 12 to 14 (bundle 08f582087): the throttle is on in a fresh-profile Chrome 159 with NO switch, and it is a 60 Hz
+  cap, not a halving.** Run 14 (no feature switch) and run 10 (earlier, no switch) show the same pattern as run 12 (feature forced on):
+  the smallest gap between frames is 12.1 ms (two 6.06 ms refreshes, read by the harness as "display 82.64 Hz"), and no frame comes one
+  refresh after the last. Run 12, first full minute: 3597 frames; gaps of 2 refreshes 36.0 %, 3 refreshes 55.5 %, 4 refreshes 7.7 %. That
+  is one main frame per 1/60 s on a 165 Hz panel (2.75 refreshes a frame): 60 fps delivered as an uneven 2-3-3 beat. So the "separate
+  display-rate problem" (cause 4 in this ticket) was the same throttle all along, and "about 4950 frames a minute" was the wrong
+  expectation. Runs 7, 8 and 9 (no switch, earlier builds) ran about 157 fps, so a fresh profile gets it on some launches and not others;
+  the owner's own Chrome had it for two days and lost it on a restart. That fits an experiment rolled per launch (inferred, not read from
+  source). `--f11` failed in runs 13 and 14 (the F11 key sent over CDP never made the page the fullscreen element in a real window);
+  it now asks for fullscreen directly (11d9b92f2). The fix itself is still unproven on a real 165 Hz screen.
+- 2026-12-25: web search for the same symptom elsewhere. Found: a 120 Hz desktop browser on Chromium 156 whose test page ran "around 60
+  FPS, rising to ~120 while moving the mouse" and a steady 120 with `--disable-features=ThrottleMainFrameTo60Hz` (the browser's makers
+  called it intentional); an app shell that turned the same feature on for 120 Hz displays and took it out again a day later; an
+  Android fork where the same flag gave 48 Hz on a 120 Hz phone and "lag". The change that added it is from December 2024
+  (Gerrit 6054335). NOT found: any game engine forum or game developer naming it, and any report of it on Windows. Older, different
+  reports of Chrome below the display rate with a second 60 Hz monitor exist (one cured by a browser restart) but do not show the
+  input-lifts-it behaviour.

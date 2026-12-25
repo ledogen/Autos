@@ -41,7 +41,7 @@ import { DamageModel } from '../src/damage.js'
 import { InventorySystem, runInventory } from '../src/inventory.js'
 import { RANGER_PARAMS } from '../data/ranger.js'
 import { PARTS, SLOTS, socketsFor, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
-import { repairTargets, goalOf, nextPart } from '../src/service.js'
+import { repairTargets, goalOf } from '../src/service.js'
 import { runShelves } from '../src/shop-stock.js'
 import { ITEM_PRICE } from '../data/shop-stock.js'
 import { readFileSync } from 'node:fs'
@@ -663,14 +663,7 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('goals: any other better part fitted ticks truck; a part carried, a repair, a stock part do not',
       goalOf('buyAndFit', 'springsHD') === 'truck' && goalOf('fitFromInventory', 'turbo') === 'truck'
       && goalOf('buyToInventory', 'turbo') === null && goalOf('repair', 'engine') === null && goalOf('buyAndFit', 'dampersOEM') === null)
-    // FEAT-400: after "upgrade the truck" the list names the next part: the V6 until it is in or aboard, then the cheapest real step up
-    { const was = runShelves.shops; runShelves.shops = {}
-      const jal = { engine: 'engineI4', exhaust: 'exhaustMod', springs: 'springsOEM', brakesFront: 'brakesFrontSport', brakesRear: 'brakesRearOEM' }
-      const first = nextPart(jal, [], 10), v6 = { ...jal, engine: 'engineStock' }, then = nextPart(v6, [], 10)
-      check('goals: the next part is the V6 for a truck on the four-cylinder, and buying it counts as an upgrade', first?.id === 'engineStock' && goalOf('buyAndFit', 'engineStock') === 'truck', first?.id)
-      check('goals: with the V6 in, or in the bed, the cheapest part better than its socket holds, never one owned', then && then.id !== 'engineStock' && PARTS[then.id].slot !== 'exhaust'
-        && nextPart(jal, ['engineStock'], 10).id === then.id && nextPart(v6, [then.id], 10)?.id !== then.id, then?.id)
-      runShelves.shops = was }
+    check('goals: the V6 swap counts as an upgrade', goalOf('buyAndFit', 'engineStock') === 'truck')
     const ticks = [], said = []
     let w = 100
     const g = new ServiceCenter({ ...svc, money: () => w, spend: ($) => { if ($ > w + 1e-9) return false; w -= $; return true }, goal: (k) => ticks.push(k), paid: (lines, spend) => said.push([lines.map(l => l.id).join("+"), spend]) })

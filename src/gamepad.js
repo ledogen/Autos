@@ -57,7 +57,7 @@ export const PAD_PARAMS = {
   // (src/camera-orbit.js). Settings sliders; the defaults are the old feel.
   orbitHold: 1.0,         // s  (settings "orbit re-centre time": 0–5 s; settings.js ORBIT_HOLD_NEVER = never)
   orbitReturnSpeed: 90,   // deg/s (settings "orbit re-centre speed": 30 slow … 600 fast; owner default 2026-12-02)
-  reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up
+  reverseFlip: true,      // settings "camera flip when reversing": the chase swings to the front while backing up, the cockpit's head looks out the back (FEAT-436)
   // FEAT-175: with the map open the LEFT stick pans the map under a fixed center cursor (map2d.js), and
   // the right stick's vertical zooms about it.
   scrollRate:    600,     // FEAT-369: CSS px/s a menu's list scrolls at full right-stick deflection

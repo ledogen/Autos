@@ -214,6 +214,9 @@ export function initDebug (params, callbacks = {}, options = {}) {
   headFolder.add(HEAD_PARAMS, 'hz', 1.5, 6, 0.1).name('Neck stiffness (Hz, lower = leans more)')
   headFolder.add(HEAD_PARAMS, 'creep', 0, 0.06, 0.005).name('Drift in a long corner (m per g)')
   headFolder.add(HEAD_PARAMS, 'lagMs', 0, 200, 10).name('View behind pitch / roll (ms)')
+  headFolder.add(HEAD_PARAMS, 'backYaw', 120, 175, 1).name('Reversing: head turn (deg)')
+  headFolder.add(HEAD_PARAMS, 'backLean', 0, 0.3, 0.01).name('Reversing: lean to the middle (m)')
+  headFolder.add(HEAD_PARAMS, 'turnHz', 0.5, 3, 0.1).name('Head turn speed (Hz)')
   headFolder.close()
 
   // ── Mass & CG ──────────────────────────────────────────────────────────────────

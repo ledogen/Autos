@@ -63,7 +63,7 @@ console.log('§4 DEC-532: the boss run\'s load')
   ok(row?.massKg === 300, `the load is 300 kg (${row?.massKg})`)
   ok(!!pm && existsSync(new URL(`../${pm.url}`, import.meta.url)) && pm.floorSeated === true, `its model ${pm?.url} is on disk, floor-seated around the wheelhouses`)
 }
-console.log('§5 the list is told early: on every visit, and in the corner box after the first')
+console.log('§5 the list is told early: on every visit')
 {
   const i4 = { engine: 'engineI4' }, at = (offer, fitted = i4, seen = true) => ({ seen, offer, fitted })
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8')
@@ -71,10 +71,9 @@ console.log('§5 the list is told early: on every visit, and in the corner box a
   ok(/without/.test(PREP_TEXT.advice) && main.includes('${T.advice}'), `the card says the list is advice: "${PREP_TEXT.advice}"`)
   ok(/any engine/.test(PREP_TEXT.power.rec) && by(prepLines({ ...base, fitted: i4 })).power.text.includes('157 hp'), `DEC-529: "${by(prepLines({ ...base, fitted: i4 })).power.text}"`)
   ok(main.includes("+ '</div>'\n    + (foot ? "), 'the window line and the deeds still needed stand under the list, never in it')
-  for (const o of ['deeds', 'offer']) ok(crewRows(at(o)).filter(r => !r.met).length === 4 && crewRows(at(o)).every(r => r.short && !/[{}$]/.test(r.short)), `the box holds the four unmet rows with the camp at "${o}", no price: ${crewRows(at(o)).map(r => r.short).join(' | ')}`)
+  for (const o of ['deeds', 'offer']) ok(crewRows(at(o)).filter(r => !r.met).length === 4, `the shop tags read the four unmet rows with the camp at "${o}"`)
   ok(crewRows(at('deeds', i4, false)).length === 0 && crewRows(at('taken')).length === 0 && crewRows(at('done')).length === 0, 'none before the first visit, none once the run is taken')
-  ok(main.includes("if (!goal || o === 'taken' || o === 'done' || _tutDrive()) return ''") && main.includes("+ _crewHtml() + '</span>'"), 'the sixth deed no longer blanks the box')
-  ok(crewRows(at('offer')).map(r => r.met).join() === prepLines({ ...base, fitted: i4 }).slice(0, 4).map(r => r.met).join(), 'the box and the card read one rule')
+  ok(crewRows(at('offer')).map(r => r.met).join() === prepLines({ ...base, fitted: i4 }).slice(0, 4).map(r => r.met).join(), 'the tags and the card read one rule')
 }
 console.log('§6 the tag agrees with the list, for every part on several trucks')
 {

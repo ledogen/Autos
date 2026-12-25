@@ -31,7 +31,7 @@
 
 import { PARTS, SLOTS, REPAIRS, REPAIR_SETUP, SEIZED_REPAIR_X, REPAIR_CAP, REPAIR_STEP, PATCH, OIL_CHANGE, BEAD, HUB, SELL_FRACTION, socketsFor, takes } from '../data/parts.js'
 import { TRACKS, TIRE_IDS, WHEEL_IDS } from './damage.js'
-import { shelfPrice, onSale } from './shop-stock.js'
+import { shelfPrice } from './shop-stock.js'
 import { ITEMS } from '../data/items.js'   // FEAT-232: a shelf meal's eatIn / eatH / hold
 import { swapCorners } from './recovery.js'
 import { runLog } from './run-log.js'   // FEAT-242: the opt-in run log (every hook is behind runLog.on)
@@ -69,15 +69,6 @@ export function goalOf (m, id) {
 }
 /** The jalopy's engine swap, on every auto shop's shelf (data/parts.js): the V6 over the four-cylinder. */
 const SWAP = 'engineStock'
-/** FEAT-400: the next part worth saving for once "upgrade the truck" is ticked, a shelf entry or null: the engine swap until it is
- *  in, then the cheapest part on sale better than what its socket holds. `fitted`: socket -> part id; `owned`: the ids aboard;
- *  `condOf(socket)`: the condition of what is on it, so a shelf part more worn than that is never the one named. */
-export function nextPart (fitted, owned, nowH, condOf = () => 0) {
-    const worth = (id) => PARTS[id]?.slot !== 'engine' && ['oem', 'old'].includes(PARTS[id]?.family) ? 0 : PARTS[id]?.price ?? 0
-    const up = onSale(nowH).filter(e => goalOf('buyAndFit', e.id) === 'truck' && !owned.includes(e.id)
-        && socketsFor(e.id).some(s => worth(e.id) > worth(fitted[s]) && (!SLOTS[s].tracks.length || (e.cond ?? 1) >= condOf(s)))).sort((a, b) => shelfPrice(a) - shelfPrice(b))
-    return up.find(e => e.id === SWAP) ?? up[0] ?? null
-}
 /** An inventory row as what it is, not where it is. */
 const rowKey = (r) => { if (!r) return null; const { index, key, ...rest } = r; return JSON.stringify(rest) }
 

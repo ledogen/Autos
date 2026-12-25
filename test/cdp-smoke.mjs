@@ -1843,7 +1843,7 @@ const STEPS = [
     { await sleep(300)   // FEAT-403 slice 12: the run HUD's four goal lines under the deed goal, the camp one struck
       const g = await js('({ goal: document.querySelector("#run-hud .rh-deeds")?.textContent, lines: [...document.querySelectorAll("#run-hud .rh-goals > *")].map(e => e.tagName + ":" + e.textContent) })')
       if (!/^get \d+ good deeds/.test(g.goal ?? '')) console.log(`  store: goal line "${g.goal}" is not the deed beat — goals list not checked`)
-      else check(g.lines.length >= 4 && g.lines.includes('S:\u2713 get better camping gear'),
+      else check(g.lines.length === 4 && g.lines.includes('S:\u2713 get better camping gear'),
         `FEAT-403: the goals list reads ${JSON.stringify(g.lines)}`) }
     // Parked on the pad with the shop shut, the prompt also says how to leave (the brake only reopens the shop).
     const leave = () => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent')
@@ -1984,6 +1984,9 @@ const STEPS = [
     await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}; window.__day()._hour = 12`)
     await tap(' '); await sleep(400); await tap(' ')
     check(await until(() => vis('cp-boss'), 3000), `${ECONOMY_PARAMS.campDeeds} deeds: the camp card offers no run`)
+    // FEAT-437: from the sixth deed the goal heads the list's place in the run block (the camp was visited above: its second wording)
+    const call = await until(() => js('document.querySelector("#run-hud .rh-call")?.textContent'), 2000)
+    check(call === 'join the expedition party', `six deeds: the run block's call reads "${call}"`)
     await js('document.getElementById("cp-boss").click()')   // DEC-529: the card at any hour, with the window spelled out and no "go"
     check(await until(() => vis('cp-prep-back'), 2000) && !await vis('cp-prep-go'), 'at noon (after the start hour) the preparation card did not open without its "go"')
     const noon = await js('document.getElementById("cp-body").textContent')
