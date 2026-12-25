@@ -3,7 +3,7 @@ id: DEC-583
 status: standing
 decided: 2026-12-01
 area: ui
-governs: FEAT-337, FEAT-353, src/camera.js, src/camera-boom.js, src/settings.js, chase camera, orbit, re-centre, recenter, camera
+governs: FEAT-337, FEAT-353, FEAT-436, src/camera.js, src/camera-boom.js, src/head-cam.js, src/settings.js, chase camera, cockpit camera, cockpit view, reverse flip, orbit, re-centre, recenter, camera
 supersedes: DEC-575
 ---
 
@@ -15,8 +15,15 @@ supersedes: DEC-575
 then add a checkbox for camera flip when reversing functionality. Don't forget about the terrain collision checks.
 Winning trucks are properly saved"
 
+**Amended 2026-12-24** (owner, playing in the cockpit view on a gamepad): "When you're reversing cockpit camera, the camera should
+flip around and look backwards. Right now it snaps back forwards even if you're reversing, which makes it really hard to look where
+you're going." So the checkbox covers the cockpit view as well as the chase: one setting, one rule for when it starts (faster than
+1.8 m/s backward) and ends (0.5 m/s forward). The agent's numbers (DEC-810): the head turns 158 degrees over the right shoulder
+and leans 20 cm to the middle of the cab, 95 % of the way in 0.75 s; a look steered by stick or mouse is kept, and when let go
+returns to the back while reversing. The hood view does not turn.
+
 **Why.** The blend slider of DEC-575 had no felt effect, and the fast swing-back exposed an orbit centre that trails the truck. The owner wants two plain controls (how long to wait, how fast to turn) on a camera that always looks at the truck.
 
 **Replaces.** DEC-575's "orbit re-centre strength" as a blend between the old swing and FEAT-337's ease. Its re-centre time slider stays, with a new range.
 
-**Source.** Owed card `feat337-orbit-sliders`, answered 2026-12-01. The last sentence closes the winning-truck check on FEAT-205.
+**Source.** Owner's note of 2026-12-24 (FEAT-436). Owed card `feat337-orbit-sliders`, answered 2026-12-01. The last sentence closes the winning-truck check on FEAT-205.

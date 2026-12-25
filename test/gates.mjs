@@ -277,7 +277,7 @@ export const GATES = [
   { file: 'camera-follow-clock.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'BUG-102: the chase camera trails a fast truck by its 60 fps distance under slow motion' },
   { file: 'head-cam.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
-    desc: 'FEAT-425 (DEC-861): the cockpit head leans out of a corner a few cm, drifts on, is back in about a second, exact at rest; the hood view stays bolted' },
+    desc: 'FEAT-425 (DEC-861): the cockpit head leans out of a corner a few cm, drifts on, is back in about a second, exact at rest; the hood view stays bolted. FEAT-436: reversing looks out the back, a steered look on top' },
   { file: 'hilift.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],
     desc: 'FEAT-138: the hi-lift jack (src/hilift.js) heaves a truck on its side toward upright on real stepPhysics' },
   { file: 'abs-stop.mjs', subsystem: 'physics', cost: 'fast', extraDeps: [],

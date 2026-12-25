@@ -37,7 +37,7 @@ export const SETTINGS_DEFAULTS = Object.freeze({
   padLayout: 'Professor',   // PAD_PARAMS.padLayout — DEC-431: 'Professor' · 'Ventura Highway' · 'do not be late' (gamepad.js PAD_LAYOUTS)
   orbitHold: 1,             // PAD_PARAMS.orbitHold — DEC-583: orbit re-centre time, s: 0–5 in 0.25 s notches, ORBIT_HOLD_NEVER = never
   orbitReturnSpeed: 90,     // PAD_PARAMS.orbitReturnSpeed — DEC-583: orbit re-centre speed, deg/s (30–600); owner default 1 s and 90 deg/s, 2026-12-02
-  reverseFlip: true,        // PAD_PARAMS.reverseFlip — DEC-583: the chase camera swings to the front while reversing
+  reverseFlip: true,        // PAD_PARAMS.reverseFlip — DEC-583: the chase camera swings to the front while reversing; the cockpit view looks out the back
   screenShake: true,        // FEAT-367 (DEC-651): the small camera shake on a hit (src/hit-feedback.js); the edge flash has no toggle
   vibration: 1,             // RUMBLE_PARAMS.vibration — controller vibration master: 0 off · 0.5 low · 1 normal · 1.5 high (FEAT-247)
   uiScale: 100,             // FEAT-355 (DEC-622): the 2D layer's size, percent, 50–160 in 10s. 100 = the size drawn (was 'small'), 140 = was 'big' (DEC-464). main.js _applyUiScale
