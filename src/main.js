@@ -80,7 +80,7 @@ import { initHints, hintsNewRun, hintFire, hintUse, hintsSeen, hintsReset, hintL
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
-import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
+import { createFrameCap, createFpsMeter } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
 import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, claimRun, runTaken, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
 import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearbox run setting
 import { pad, PAD_PARAMS, BINDINGS, cardButton, steerCurve, padOf, padRoleName, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
@@ -1447,13 +1447,14 @@ function _closeMenus (except = null) {
 function _toggleMap (closeMenus = false) {
   if (!map2d.isOpen()) { if (fuelStop.isOpen) return; if (closeMenus) _closeMenus('map') }   // BUG-187: a card at the POI would sit on the map's own
   map2d.toggle()
-  if (map2d.isOpen()) { hintFire('mapPan'); hintFire('mapShop') } else hintFire('camera')   // FEAT-395
+  if (map2d.isOpen()) { hintFire('mapPan'); hintFire('mapStep') } else hintFire('camera')   // FEAT-395
 }
-// FEAT-395: the map's re-center (C) and shopping list (Q) retire their hints; C with the map shut is the camera view. The pad's clicks arrive as these keys.
-document.addEventListener('keydown', (e) => {
+// FEAT-395: the map's re-center (C) and its arrows retire their hints; C with the map shut is the camera view. The pad's presses arrive as
+// these keys. On window, capture: the open map stops its own keys there, and this listener is the earlier one.
+window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase()
-  if (map2d.isOpen()) { if (k === 'c') hintUse('mapPan'); else if (k === 'q') hintUse('mapShop') } else if (k === 'c' && !e.shiftKey) hintUse('camera')
-})
+  if (map2d.isOpen()) { if (k === 'c') hintUse('mapPan'); else if (k.startsWith('arrow')) hintUse('mapStep') } else if (k === 'c' && !e.shiftKey) hintUse('camera')
+}, true)
 window.__openMenus = () => _menus.filter(m => m.isOpen()).map(m => m.name)   // dev handle — test/cdp-smoke.mjs skipMenus
 
 // ── "spawn point set" toast (feature/teleport) ────────────────────────────────────────────
@@ -1804,6 +1805,7 @@ const menuStage = new MenuStage({
   // The boot splash must not lift before there is something behind it: this fires after the
   // stage's first PAINTED frame, not merely when it is built.
   onFirstFrame: () => { const bl = document.getElementById('boot-loading'); if (bl) bl.style.display = 'none' },
+  onFrame: (t) => { if (_fpsTick) _countFrame(t) },   // FEAT-432: the frames the stage draws itself, until loop() starts
 })
 void menuStage.begin(renderer)   // deliberately not awaited — it must run DURING the init below
 if (_noMenu) {
@@ -1921,6 +1923,7 @@ const SELECTORS = {
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
   quality:      { name: 'quality', opts: [['Low', 'low'], ['Normal', 'normal'], ['High', 'high'], ['Ultra', 'ultra']] },   // owner, 2026-12-24 (QUALITY_PRESETS)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
+  fpsCounter:   { name: 'fps counter', opts: [[false, 'off'], [true, 'on']] },   // FEAT-432 (DEC-980)
   // FEAT-363: a circuit scenario's laps and layout, on its options page (FEAT-366) only; the board shown follows them. Page
   // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
   scnLaps:      { name: 'laps', opts: CIRCUIT_LAPS.map(n => [n, `${n}`]), show: () => _scoDef()?.kind === 'circuit',
@@ -1935,6 +1938,15 @@ function _applyUiScale (pct) {
   placeHint()
 }
 _applyUiScale(_settings.uiScale)
+// FEAT-432 (DEC-980): in src/ because it is a player's setting (to report lag), not a diagnostic. null = off.
+let _fpsTick = null
+const _fpsEl = document.getElementById('fps-counter')
+function _applyFpsCounter (on) {
+  _fpsTick = on ? createFpsMeter() : null
+  _fpsEl.textContent = ''   // empty = hidden (index.html :empty) until the first half second is counted
+}
+function _countFrame (t) { const s = _fpsTick(t); if (s) _fpsEl.textContent = s }
+_applyFpsCounter(_settings.fpsCounter)
 window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs sizes the UI
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
 let _setupTruck = 'stock'   // FEAT-205
@@ -1982,6 +1994,7 @@ function _cycleSelector (b, dir) {
   saveSettings(_settings)
   if (_LIVE[key]) _LIVE[key][key] = _settings[key]
   if (key === 'uiScale') _applyUiScale(next)
+  if (key === 'fpsCounter') _applyFpsCounter(next)
   if (key === 'quality') applyQuality(next)
   if (key === 'padLayout') _syncPadLayout()
   if (key === 'screenShake') setShakeOn(next)
@@ -2599,7 +2612,7 @@ const map2d = new Map2D({
   getWaypoint: () => _waypoint ? { x: _waypoint.x, z: _waypoint.z, poly: _waypointOn() ? _tutLine(_waypoint.route)?.poly ?? null : null }
     : scenarioSystem.isActive() ? _scnMapLeg() : _tutMapLeg(),   // FEAT-363: a scenario's next gate; DEC-346 / FEAT-288 P4: the tutorial leg's own pin and line
   onWaypoint: (p) => !dialogueSystem.holding && allows('map: drop / clear the waypoint') && _setWaypoint(p),   // a dialogue over the map keeps its Enter
-  // FEAT-400: Larry's lesson drops its waypoint on the place the day goes next, not on any shop: first on the list until she is there
+  // FEAT-400: Larry's lesson drops its waypoint on the place the day goes next, not on any shop: a place of its own on the map until she is there
   getNextStop: () => { const d = _tutRanchPin(); return d && { x: d.x, z: d.z, name: 'The old McGill ranch' } },
   // Q / E with no source under the cursor: step the parked offer panel the map is open behind.
   onCycle: (d) => { if (missionSystem?.state === 'offer') missionSystem.cycle(d) },
@@ -6206,7 +6219,7 @@ const _UNTIL = {
   slept: () => dialogueSystem.has(DLG.morning),   // DEC-426 (Q1): the night on mom's alarm ends the firing day
   // FEAT-288 P3b: Larry's map beat (LARRY_PACK) and mom's shop beat (tut-shop)
   map: () => map2d.isOpen(),
-  shoptab: () => map2d.isOpen() && map2d.tab === 'shopping',
+  shelf: () => _cardUp.shelf > 0 && performance.now() - _cardUp.shelf > 1500,   // FEAT-428: a shop's shelf looked at, not swept over
   mapshut: () => !map2d.isOpen() && (_cardUp.pin || _cardRead()),
   cart: () => serviceCenter.cart.length > 0 || _snackBought(),   // her card unlocks the peanuts' add to cart alone
   bought: () => _snackBought(),
@@ -6216,21 +6229,22 @@ const _UNTIL = {
   patched: () => !(_momOwes.part && _momOwes.patch),
   svcshop: () => serviceScreen.isOpen ? serviceScreen.tab === 'shop' : _cardRead(),   // left early: she finishes it outside
 }
-/** FEAT-424 (DEC-854): the card up, since when, and whether the map's pin was dropped under it. */
-let _cardUp = { card: null, t: 0, pin: false }
+/** FEAT-424 (DEC-854): the card up, since when, whether the map's pin was dropped under it, and since when a shop's shelf is up on the map (0: none). */
+let _cardUp = { card: null, t: 0, pin: false, shelf: 0 }
 const _cardRead = () => (performance.now() - _cardUp.t) / 1000 >= liveS(_cardUp.card)
 /** A lesson whose screen was shut under it is never lost: Larry asks for the map back and goes on from the same card; mom's
  *  patch lesson is put back unheard, and her shop's next opening plays it. */
 function _lessonShut (u) {
-  if ((u === 'shoptab' || u === 'mapshut') && !map2d.isOpen()) { dialogueSystem.cutIn(MAP_AGAIN); _renderDialogue() }
+  if ((u === 'shelf' || u === 'mapshut') && !map2d.isOpen()) { dialogueSystem.cutIn(MAP_AGAIN); _renderDialogue() }
   else if (u === 'patched' && !serviceScreen.isOpen) { dialogueSystem.putBack(); _renderDialogue() }
 }
 let _callWaited = false   // FEAT-400: a call is off the screen under an offer or a result card
 /** On the HUD poll: clear the card on screen if it waits for an action and that action is done. */
 function _untilTick () {
   const card = dialogueSystem.current(), u = card?.until
-  if (card !== _cardUp.card) _cardUp = { card, t: performance.now(), pin: false }
+  if (card !== _cardUp.card) _cardUp = { card, t: performance.now(), pin: false, shelf: 0 }
   if (_waypoint && map2d.isOpen()) _cardUp.pin = true
+  _cardUp.shelf = map2d.shelfUp ? _cardUp.shelf || performance.now() : 0
   if (u) { if (_UNTIL[u]()) { dialogueSystem.advance(); _renderDialogue() } else _lessonShut(u) }
   paintAdvance()
   if (dialogueSystem.tickLive(_cardS)) _renderDialogue()   // FEAT-403: a live card turns on its own reading time
@@ -6470,27 +6484,12 @@ initLabUi({ getLabSystem: () => labSystem })   // QUAL-38 step 7: right after la
  * method reads the live board, clock and terms at call time.
  */
 const _boardView = {
-  /** FEAT-211: the place's name as the map's Missions list shows it. */
+  /** The place's name, the title of its card on the map. */
   name (poiId) { return _tutWork(poiId) ?? offerBoard.poiName(poiId) ?? offerBoard.placeLabel(poiId) },
-  /** FEAT-211: the run HUD's clock (_updateRunHud's notation), for the list's head — the window covers the HUD. */
+  /** FEAT-211: the run HUD's clock (_updateRunHud's notation), for the map's legend — the window covers the HUD. */
   clock () { return formatDue(Math.floor(daySystem.clockH() * 60) / 60) },
-  /** FEAT-211: POI `q`'s Shopping row (map2d's getBoard doc), or null when it sells nothing. A pump shows its price;
-   *  a shop its new-stock clock and, `open`, its shelf as the shop screen prices it before any fitting (the
-   *  basic price: the day tier on the shelf price). A gas station is both. */
-  shop (q, open) {
-    const sells = SHOP_TYPES.has(q.type), pump = !!q.pumpZones?.length
-    if (!sells && !pump) return null
-    const now = daySystem.clockH(), next = sells ? _shelfNext(q.id, now, q.type) : null, tier = economySystem.tierNow()
-    return {
-      price: pump ? `$${pricePerVolume(_pumpPrice(q))}` : null,
-      next: next ? `new stock in ${next}` : null,
-      opens: sells,
-      items: sells && open ? shelf(q.id, now, q.type).filter(Boolean).map(e => ({
-        name: shelfName(e), price: `$${formatMoney(Math.round(shelfPrice(e) * tier * 100) / 100)}`,
-        cond: e.cond, color: e.cond != null ? bandColor(e.cond) : null, desc: PARTS[e.id]?.desc ?? ITEMS[e.id]?.desc ?? '',
-        left: e.expiresAt === Infinity ? 'always in stock' : `gone in ${formatGameDuration(e.expiresAt - now)}` })) : null,
-    }
-  },
+  /** Does POI `q` sell anything: a shop's shelf, or a pump's gas? */
+  sells (q) { return SHOP_TYPES.has(q.type) || !!q.pumpZones?.length },
   status (poiId) {
     const now = daySystem.clockH()
     // FEAT-101: a budget giver with nothing on offer right now is still a giver — a gray diamond.
@@ -6513,9 +6512,9 @@ const _boardView = {
     const next = offerBoard.nextTurnoverH(poiId, now)
     const nextText = next != null ? formatGameDuration(next - now) : null
     const n = offers.length
-    const shelf = _shelfView(poiId, now)
-    const shelfNext = shelf ? _shelfNext(poiId, now) : null   // R-24
-    if (!n) return { count: 0, idx: 0, card: null, poly: null, nextText, shelf, shelfNext }
+    const q = poiSystem.list().find(p => p.id === poiId), sells = SHOP_TYPES.has(q?.type)
+    const more = { source: offerBoard.isGiver(poiId), nextText, sells, shelf: _shelfView(q, now), shelfNext: sells ? _shelfNext(poiId, now, q.type) : null }   // R-24
+    if (!n) return { count: 0, idx: 0, card: null, poly: null, ...more }
     const i = ((idx % n) + n) % n
     const o = offers[i]
     const papers = offerBoard.spec(o)?.family === 'papers'
@@ -6530,7 +6529,7 @@ const _boardView = {
     return { count: n, idx: i, card, poly,
              // FEAT-102: a fetch's preview points at its PICKUP — its own end is back where you stand.
              start: route?.start ?? poly?.[0] ?? null, end: (route?.fetch ? route.legs[0].end : route?.end) ?? poly?.[poly.length - 1] ?? null,
-             nextText, shelf, shelfNext }
+             ...more }
   },
 }
 /** R-24: when the shop's next item lands, as a duration — or null when nothing is due for two days. */
@@ -6539,13 +6538,16 @@ function _shelfNext (poiId, now, type) {
   return h != null ? formatGameDuration(h - now) : null
 }
 
-/** FEAT-137: an auto shop's shelf as its map card lists it — you rang them, the way you know about
- *  the jobs. One line per slot: the item and how long it stays, or null for an empty random slot (FEAT-378: an
- *  upgrade not here now is no line). */
-function _shelfView (poiId, now) {
-  if (poiSystem.list().find(q => q.id === poiId)?.type !== 'autoShop') return null
-  return shelf(poiId, now).filter((e, i) => e || i < slotsOf('autoShop')).map(e => e && {
-    name: shelfName(e), used: e.cond !== null && e.cond < 1, left: e.expiresAt === Infinity ? 'always' : formatGameDuration(e.expiresAt - now) })
+/** FEAT-137: what POI `q` sells as its map card lists it — you rang them, the way you know about the jobs — or null. A pump's gas
+ *  first (a gas station is both), then the shelf as the shop screen prices it before any fitting (the day tier on the shelf price),
+ *  one line per slot: null for an empty random one (FEAT-378: an upgrade not here now is no line). */
+function _shelfView (q, now) {
+  if (!q || !_boardView.sells(q)) return null
+  const tier = economySystem.tierNow(), gas = q.pumpZones?.length ? [{ name: 'Gas', price: `$${pricePerVolume(_pumpPrice(q))}`, left: '' }] : []
+  if (!SHOP_TYPES.has(q.type)) return gas
+  return gas.concat(shelf(q.id, now, q.type).filter((e, i) => e || i < slotsOf(q.type)).map(e => e && {
+    name: shelfName(e), price: `$${formatMoney(Math.round(shelfPrice(e) * tier * 100) / 100)}`, cond: e.cond, color: e.cond != null ? bandColor(e.cond) : null,
+    left: e.expiresAt === Infinity ? 'always' : `${formatGameDuration(e.expiresAt - now)} left` }))
 }
 
 // FEAT-112: the truck as configured NOW — the fitted parts' load ratings folded over the stock ones.
@@ -7082,7 +7084,7 @@ let _pumpReceiptT = 0     // s left on the settled receipt's hold
 let _pumpBounceT = 0      // s left on the counters' settle-bounce
 
 /** FEAT-168: fuel rides the day tier like parts and the tow, to the cent. FEAT-209: each station sits within ±5 % of
- *  that day price. $/gal at pump POI `q` now: what its pump locks on open, and what the map's Shopping list shows. */
+ *  that day price. $/gal at pump POI `q` now: what its pump locks on open, and what its card on the map shows. */
 function _pumpPrice (q) {
   return Math.round(RANGER_PARAMS.fuelPricePerGal * economySystem.tierNow() * stationPriceFactor(worldSeed, q.id, econDay()) * 100) / 100
 }
@@ -9488,7 +9490,7 @@ function _renderRunHud () {
   _waypointTick()      // FEAT-211: arrival clears the waypoint
   const skip = document.getElementById('skip-hint')
   // DEC-835: not beside Larry's "open up your map: M" — two asks for one key — unless a held M is waiting for its second hold.
-  if (skip) skip.style.display = _tutDrive() && (performance.now() < _skipArmedUntil || !['map', 'shoptab', 'mapshut'].includes(dialogueSystem.current()?.until)) ? '' : 'none'
+  if (skip) skip.style.display = _tutDrive() && (performance.now() < _skipArmedUntil || !['map', 'shelf', 'mapshut'].includes(dialogueSystem.current()?.until)) ? '' : 'none'
   _syncSkipHint()      // FEAT-184: the confirmation reverts to the hold once it times out
   _checkOpeningEnd()   // FEAT-147: Larry's call once the tutorial is over
   if (!storySystem.isActive() || storySystem.isEntering()) return   // FEAT-184: …which may have left for the run's own world
@@ -11984,6 +11986,7 @@ function _shopLens () {
 function loop (t) {
   requestAnimationFrame(loop)
   if (!_frameDue(t, _settings.frameCap)) return
+  if (_fpsTick) _countFrame(t)   // FEAT-432
   perfFrameBegin()   // PERF-26: closes out the previous frame's attribution, arms this one (no-op unless ?hitch)
   if (!_firstFrameMarked) {
     _firstFrameMarked = true

@@ -42,8 +42,7 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
   check('FEAT-400: a D has no "speed" tip', main.includes("row(letter === 'D' ? 'Tip' : 'Speed tip'") && main.includes('letter: r.letter, offBooks'))
   check('FEAT-400: one tree is not "1 trees"', main.includes("tree${st.site.trees === 1 ? '' : 's'}</span>"))
   check('FEAT-400: the smash / landing readout sits on a card', css.slice(css.indexOf('#throw-readout {')).split('}')[0].includes('background: var(--card-bg)'))
-  check('FEAT-400: the shopping list tells its pumps apart by direction', bearingWord(0, -5) === 'north' && bearingWord(5, 5) === 'southeast' && bearingWord(-5, -5) === 'northwest'
-    && read('src/map2d.js').includes("q.type === 'gasPump' ? `, ${bearingWord("))
+  check('FEAT-400: a place is told apart by its compass direction', bearingWord(0, -5) === 'north' && bearingWord(5, 5) === 'southeast' && bearingWord(-5, -5) === 'northwest')
   check('FEAT-400: main.js imports the compass word it fills {dir} with', /^import \{[^}]*\bbearingWord\b/m.test(main))
   check('FEAT-400: the goal list names the next part and says why a price moved', main.includes('goals?.truck ? nextPart(') && main.includes('% since day 1</span>'))
 }

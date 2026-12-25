@@ -12,7 +12,7 @@
  *   1. no step runs past its budget by more than UNIT_MAX samples — the largest piece of work that cannot stop
  *      part-way (a water cell's flow trace, a row of a tile). A builder that lost a `yield` overruns by thousands;
  *   2. the job ends and swaps a finished sheet in.
- * Then through the real render(), on cold tiles: a canvas resize (the side column hides at a job giver; it froze the PC 1.8 s)
+ * Then through the real render(), on cold tiles: a canvas resize (it froze the PC 1.8 s)
  * and a world change (_buildRoad's _bgZoom = 0) also rebuild inside the budget, frame by frame. The resize keeps the old sheet on
  * screen meanwhile, unstretched and with its ground in place; the world change shows no sheet at all until the new one is in (BUG-184).
  * What it cannot see: work that samples nothing (the draw's canvas calls, a ground tile's texel loop). Those are
@@ -77,10 +77,11 @@ for (const [name, zoom] of [['close (level 0, glyphs)', 1.0], ['widest', 0.11]])
 // render() itself: every overlay stubbed, the background path real.
 const blits = []
 Object.assign(m, {
-    _open: true, _legendPad: false, _dpr: 2, _zoomInit: true, _canvas: canvas(2090, 1400), _layoutW: 1045, _layoutH: 700,
+    _open: true, _legendWas: '', _dpr: 2, _zoomInit: true, _canvas: canvas(2090, 1400), _layoutW: 1045, _layoutH: 700,
     _ctx: new Proxy({}, { get: (t, k) => k === 'drawImage' ? (...a) => blits.push(a) : () => {}, set: () => true }),
 })
-for (const k of ['_paintLegend', '_checkParamChange', '_syncRegionWindow', '_playOutgrewMap', '_syncGiver', '_keyPan', '_refreshList', '_padStep', '_updateHover', '_canTeleport',
+m._legendState = () => ''
+for (const k of ['_paintLegend', '_checkParamChange', '_syncRegionWindow', '_playOutgrewMap', '_keyPan', '_padStep', '_updateHover', '_canTeleport',
     '_drawCampZones', '_drawTunnels', '_drawCustomers', '_drawPois', '_drawFog', '_drawWaypoint', '_drawMission', '_drawStartArrow', '_drawCar', '_drawCollar', '_drawCarEdge',
     '_drawOfferCard', '_drawPadCursor', '_drawCursorCoords']) m[k] = () => false
 globalThis.window = { devicePixelRatio: 2 }
@@ -104,7 +105,7 @@ const frames = (name) => {   // render() until the rebuild is in; returns the fr
 m._zoom = 1.0; m._bgDirty = true
 frames('settle')
 const old = { sheet: m._bg, w: m._cssW * 2, h: m._cssH * 2 }
-m._layoutW = 1345; m._layoutH = 700   // the column hides: 300 px wider
+m._layoutW = 1345; m._layoutH = 700   // 300 px wider
 const held = frames('resize')
 const mid = m._sheet()
 for (const [img, x, y, w, h] of held.map(b => b[0] ?? [])) {
@@ -128,6 +129,16 @@ play._networkRev++; pump()
 check(copies === 2, 'a changed play network was not copied again')
 s._road = { ...s._road }; pump()
 check(copies === 3, 'a rebuilt map kept no copy of play\'s network')
+
+// FEAT-428: the arrows step from place to place: nearest the truck first, then the nearest in that quarter of the map, else stay.
+{ const at = (id, x, z, more) => ({ id, x, z, ...more })
+  const g = Object.assign(Object.create(Map2D.prototype), { _stepId: null, _getCar: () => ({ x: 0, z: 0 }), _getNextStop: () => null, _deferBgRedraw () {}, _restreamIfDrifted () {},
+    _getPois: () => [at('mute', 1, 1), at('hid', 2, 0, { hidden: true }), at('a', 50, 0), at('b', 300, 40), at('c', 200, 190), at('d', 60, 400), at('e', -900, 0)],
+    _getBoard: () => ({ sells: q => q.id === 'b', status: id => ({ source: id !== 'mute' && id !== 'b' }) }) })
+  const walk = (...steps) => { g._stepId = null; return steps.map(([x, z]) => (g._step(x, z), g._stepId)).join() }
+  const U = [0, -1], D = [0, 1], L = [-1, 0], R = [1, 0]
+  check(walk(U, R, D, L, L) === 'a,b,c,e,e', `the walk went ${walk(U, R, D, L, L)}`)
+  check(walk(D) === 'a' && g._panX === 50 && g._panZ === 0 && g._tracking === false, 'the first press is not the place nearest the truck, centered') }
 
 if (failures) { console.error(`map-bg-slice: ${failures} failure(s)`); process.exit(1) }
 console.log('map-bg-slice: PASS')

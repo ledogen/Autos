@@ -3,11 +3,13 @@
 // tunnel: a long straight bore by day at Normal, seen from outside its portal, just inside and 60 m inside. --root=<a checkout without
 //   the change> --tag=before gives the other half of the pair.
 // dash: the parked cockpit view at noon, 20:00 and midnight (DEC-864: in the dark only the markings, needles and lit lamps glow).
+// lamps: the cockpit at midnight and noon, headlights off and on (the L key), no warning light and check engine (FEAT-434), a crop of the
+//   dash at 2x beside each frame, and the shader programs built by the toggles, which must be 0 (not in the default set).
 // exit: the bore's far mouth coming up out of the dark, 200 to 80 m off, zoomed in (not in the default set).
 // truck: the parked truck from its right side and from behind, by day (not in the default set).
 // cockpit: the driving AI from the same spot in the cockpit view, printing the eye's offset from its mark (cm: right, up, back) each second.
 import { join, dirname, resolve } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { launchChrome, connect, sleep, until, startVite, jsOrThrow, screenshot, freePort, keyEvent } from './lib/cdp.mjs'
 import { buildRoadRegion } from './lib/story-region.mjs'
@@ -78,7 +80,7 @@ try {
     }
     await js('window.__chase()')
   }
-  if (ONLY.includes('dash') || ONLY.includes('cockpit')) {
+  if (['dash', 'lamps', 'cockpit'].some(o => ONLY.includes(o))) {
     for (let i = 0; i < 2; i++) { await keyEvent(client, 'c', true); await keyEvent(client, 'c', false); await sleep(200) }
   }
   if (ONLY.includes('dash')) {
@@ -87,6 +89,37 @@ try {
       await screenshot(client, join(OUT, `${TAG}-dash-${String(h).padStart(2, '0')}h.png`)); console.log('wrote dash', h)
     }
     await js('window.sky.setTimeOfDay(12); true')
+  }
+  if (ONLY.includes('lamps')) {
+    const key = async (k) => { await keyEvent(client, k, true); await keyEvent(client, k, false); await sleep(1500) }
+    const programs = () => js('window.__renderer().info.programs.map(p => p.id).join()')
+    const shot = async (name) => {
+      await screenshot(client, join(OUT, `${TAG}-${name}.png`))
+      const { result: { data } } = await client.cmd('Page.captureScreenshot', { format: 'png', clip: { x: 340, y: 380, width: 600, height: 340, scale: 2 } })
+      writeFileSync(join(OUT, `${TAG}-${name}-crop.png`), Buffer.from(data, 'base64')); console.log('wrote', name)
+    }
+    // The parked truck's BRAKE lamp is on; for a dash with no lamp lit the handbrake reads as off for the second a shot takes.
+    const noBrake = (on) => js(on ? "Object.defineProperty(window.__vs, 'handbrake', { configurable: true, get: () => false, set () {} }); true"
+      : "Object.defineProperty(window.__vs, 'handbrake', { configurable: true, enumerable: true, writable: true, value: true }); true")
+    const built = []
+    for (const [when, h] of [['night', 0], ['day', 12]]) {
+      await js(`window.sky.setTimeOfDay(${h}); true`); await sleep(9000)
+      const was = await programs()
+      for (const lights of ['off', 'low', 'high']) {
+        await noBrake(true); await js("window.__damage.set('engine', 1); true"); await sleep(500)
+        if (lights !== 'high') await shot(`${when}-lights-${lights}-no-warning`)
+        await js("window.__damage.set('engine', 0.4); true"); await sleep(500)
+        if (lights !== 'high') await shot(`${when}-lights-${lights}-check-engine`)
+        await noBrake(false)
+        await key('l')   // off, low, high, off
+      }
+      const old = new Set(was.split(',')), now = (await programs()).split(',')
+      built.push(now.filter(p => !old.has(p)).length)
+    }
+    await js("window.sky.setTimeOfDay(0); window.__damage.flat[0] = true; window.__vs.fuel.gal = 2; true"); await sleep(9000)
+    await shot('night-lights-off-engine-flat-fuel')
+    console.log(`programs built by the headlight toggles: night ${built[0]}, day ${built[1]}`)
+    if (built.some(Boolean)) errors.push('a headlight toggle built a shader program')
   }
   if (ONLY.includes('cockpit')) {
     await js('window.__autoDrive.setOn(true)')
