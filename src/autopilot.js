@@ -120,17 +120,29 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
   const path = []
   let cur = null   // { e, end, lo, hi }: the edge being driven, entered at `end`, over its points lo..hi (BUG-327: the stretch inside the fence)
   const heading = (a, b) => Math.atan2(b.z - a.z, b.x - a.x)
-  const push = (e, end, mark = null, lo = 0, hi = e.points.length - 1) => {
-    const pts = e.points
-    for (let k = 0; k <= hi - lo; k++) {
-      const ei = end === 0 ? lo + k : hi - k, q = pts[ei], last = path[path.length - 1]
-      const d = last ? hyp(last.x, last.z, q.x, q.z) : 0
+  // An edge's points lo..hi in travel order. e/ei/ed: which edge point, driven which way (the soak prices par on them).
+  const run = (e, end, lo = 0, hi = e.points.length - 1) => Array.from({ length: hi - lo + 1 }, (_, k) => { const ei = end === 0 ? lo + k : hi - k, q = e.points[ei]; return { x: q.x, y: q.y ?? 0, z: q.z, e, ei, ed: end } })
+  const lay = (ob, i = 0, mark = null) => {
+    for (; i < ob.length; i++) {
+      const q = ob[i], last = path[path.length - 1], d = last ? hyp(last.x, last.z, q.x, q.z) : 0
       if (last && d < 0.5) continue   // where two edges join the junction point is held twice
-      const p = { x: q.x, y: q.y ?? 0, z: q.z, s: last ? last.s + d : 0, e, ei, ed: end }   // e/ei/ed: which edge point, driven which way (the soak prices par on them)
-      if (mark) { Object.assign(p, mark); mark = null }
-      path.push(p)
+      path.push({ ...q, s: last ? last.s + d : 0, ...mark }); mark = null
     }
-    cur = { e, end, lo, hi }
+  }
+  // BUG-352: a line somebody else planned (a mission's, the GPS's) is ONE edge that runs through its junctions from node point to
+  // node point, so its turns were corners of zero radius at the back of the pads: driven at 3 m/s and full lock, and still wide
+  // of the deck. With onDeck its corners cross the pad on an arc, as the join of two edges does. A corner: a vertex that turns
+  // 10° or more and over twice what either neighbor does (a bend shares its turn out over its vertices).
+  const push = (e, end, mark = null, lo, hi) => {
+    let ob = run(e, end, lo, hi)
+    if (onDeck) ob = ob.filter((q, k) => !k || hyp(ob[k - 1].x, ob[k - 1].z, q.x, q.z) >= 0.5)
+    const turn = ob.map((q, k) => onDeck && k && k < ob.length - 1 ? wrap(heading(q, ob[k + 1]) - heading(ob[k - 1], q)) : 0), a = turn.map(Math.abs)
+    const cuts = [0, ...ob.map((_, k) => k).filter(k => a[k] >= 10 * DEG && a[k] > 2 * Math.max(a[k - 1], a[k + 1])), ob.length - 1]
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const leg = ob.slice(cuts[i], cuts[i + 1] + 1)
+      if (i) join(leg, { turn: Math.round(-turn[cuts[i]] / DEG), exits: 1 }, padArc(leg)); else lay(leg, 0, mark)
+    }
+    cur = { e, end, lo: lo ?? 0, hi: hi ?? e.points.length - 1 }
   }
   // Start on the edge nearest `from`, heading whichever way is nearer the edge's far end from there (a random pick when
   // the caller has no heading; `from.dir` {x, z} picks the way the car faces).
@@ -142,18 +154,16 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
   if (hi === lo) return { path, extend: () => false, turnAround: () => false, edges: 0 }
   let end = rng() < 0.5 ? 0 : 1
   if (from.dir) { const p = be.points, a = p[Math.max(lo, bi - 1)], b = p[Math.min(hi, bi + 1)]; end = (b.x - a.x) * from.dir.x + (b.z - a.z) * from.dir.z >= 0 ? 0 : 1 }
-  push(be, end, null, lo, hi)
 
-  // BUG-323: the arc across a junction pad for candidate c, or null (under 10°, or a gentle turn no arc fits: the plain
+  // BUG-323: the arc across a junction pad from the path's end onto the leg `ob` (its points from the node out), or null (under 10°, or a gentle turn no arc fits: the plain
   // join), or false (a sharp turn, 45° or more, that nothing fits). FEAT-388 (DEC-690, junctions): a gentle turn, 10–45°,
   // is rounded too, on an arc up to 120 m: the plain join was a kink at the node point that the plan read as an R 17–24 m
   // bend (a 27° join slowed the default to 8 m/s) and the steering took as a step.
-  const padArc = (c) => {
+  const padArc = (ob) => {
     const memo = new Map(), deck = (x, z) => {
       const k = Math.round(x * 4) * 1e6 + Math.round(z * 4)
       let v = memo.get(k); if (v === undefined) memo.set(k, v = onDeck(x, z)); return v
     }
-    const ob = c.end === 0 ? c.e.points : [...c.e.points].reverse()
     const samples = (pts, back) => {   // every 2.5 m up to 40 m: { p, h (travel heading), i (index before p) }
       const out = []
       let acc = 0, want = 0
@@ -207,22 +217,19 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
     }
     return sharp ? false : null
   }
-  // Join across the pad: the path cut back to the entry, the arc, then the next edge from the exit on.
-  const joinArc = (c, J, mark) => {
+  // The leg `ob` onto the path: across the pad (the path cut back to the arc's entry, the arc, the leg from its exit on), or plain.
+  const join = (ob, mark, J) => {
+    if (!J) { lay(ob, 0, mark); return }
     path.length = J.a.i + 1
-    const yA = J.a.y, yB = J.b.y, all = [J.a, ...J.pts, J.b], ob = c.end === 0 ? c.e.points : [...c.e.points].reverse()
+    const all = [J.a, ...J.pts, J.b]
+    mark = { ...mark, arcR: Math.round(J.R) }
     all.forEach((q, k) => {
       const last = path[path.length - 1], dd = hyp(last.x, last.z, q.x, q.z)
       if (dd < 0.5) return
-      const p = { x: q.x, y: yA + (yB - yA) * k / (all.length - 1), z: q.z, s: last.s + dd }
-      if (mark && k > 0) { Object.assign(p, mark); mark = null }
-      path.push(p)
+      path.push({ x: q.x, y: J.a.y + (J.b.y - J.a.y) * k / (all.length - 1), z: q.z, s: last.s + dd, ...(k > 0 && mark) })
+      if (k > 0) mark = null
     })
-    for (let i = J.b.i + 1; i < ob.length; i++) {
-      const q = ob[i], last = path[path.length - 1], dd = hyp(last.x, last.z, q.x, q.z)
-      if (dd >= 0.5) path.push({ x: q.x, y: q.y ?? 0, z: q.z, s: last.s + dd, e: c.e, ei: c.end === 0 ? i : ob.length - 1 - i, ed: c.end })
-    }
-    cur = { e: c.e, end: c.end, lo: 0, hi: c.e.points.length - 1 }
+    lay(ob, J.b.i + 1)
   }
 
   const route = {
@@ -247,34 +254,31 @@ export function makeRoute (edges, rng, from, { keep = () => true, deadEnd = 'sto
           cands.push({ e, end, turn })
         }
       }
-      const pool = onDeck ? cands.filter(c => (c.arc = padArc(c)) !== false) : cands
+      const pool = onDeck ? cands.filter(c => (c.arc = padArc(run(c.e, c.end))) !== false) : cands
       if (pool.length) {
         const c = pool[Math.floor(rng() * pool.length)]
         route.junctions++
         // turn: + = LEFT, degrees (the atan2(z, x) frame turns the other way: a left is negative there)
         const mark = { turn: Math.round(-c.turn / DEG), exits: pool.length }
-        if (c.arc) joinArc(c, c.arc, { ...mark, arcR: Math.round(c.arc.R) }); else push(c.e, c.end, mark)
+        if (c.arc) { join(run(c.e, c.end), mark, c.arc); cur = { e: c.e, end: c.end, lo: 0, hi: c.e.points.length - 1 } } else push(c.e, c.end, mark)
         return true
       }
       if (deadEnd !== 'jump') return false
       const all = [...list()].filter(ok)
       if (!all.length) return false
       const e = all[Math.floor(rng() * all.length)], end0 = rng() < 0.5 ? 0 : 1
-      const n0 = path.length
-      push(e, end0)
-      if (path[n0]) path[n0].jump = true
+      push(e, end0, { jump: true })
       return true
     },
     /** The U-turn: the edge just driven, back the other way (after the driver has turned the car round). */
     turnAround () {
       if (!cur) return false
-      const n0 = path.length
-      push(cur.e, 1 - cur.end, { turn: 180, exits: 0 }, cur.lo, cur.hi)
-      if (path[n0]) path[n0].uturn = true
+      push(cur.e, 1 - cur.end, { turn: 180, exits: 0, uturn: true }, cur.lo, cur.hi)
       return true
     },
     get edges () { let n = 0; for (const e of list()) if (ok(e)) n++; return n },
   }
+  push(be, end, null, lo, hi)
   return route
 }
 
@@ -1078,6 +1082,10 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url.endsWit
   const rA = makeRoute([legA, legB], rng, { x: 0, z: -100, dir: { x: 0, z: 1 } }, { onDeck }); rA.extend()
   const arcPt = rA.path.find(q => q.arcR), offDeck = rA.path.filter(q => !onDeck(q.x, q.z)).length
   const rP = makeRoute([legA, legB], rng, { x: 0, z: -100, dir: { x: 0, z: 1 } }); rP.extend()
+  // BUG-352: the same turn inside ONE edge (a mission's line): crossed on the same arc, on the deck
+  const rL = makeRoute([{ points: [...legA.points].reverse().concat(legB.points) }], rng, { x: 0, z: -100, dir: { x: 0, z: 1 } }, { onDeck })
+  const lineOk = rL.path.find(q => q.arcR)?.arcR === arcPt?.arcR && rL.path.every(q => onDeck(q.x, q.z)) && Math.abs(rL.path.at(-1).s - rA.path.at(-1).s) < 0.1
+  console.log(`the same turn as a corner of one line (BUG-352): ${lineOk ? 'the same arc' : 'WRONG'}`)
   console.log(`pad arc (BUG-323): R ${arcPt?.arcR} m, ${offDeck} route points off the deck; plain route ${rP.path.some(q => q.arcR) ? 'has an arc (wrong)' : 'turns at the node'}`)
   // (5) FEAT-388: on the ring, full pace corners faster than the default, and skill 0 holds its lane worse than skill 1
   // (same seed, same pace).
@@ -1100,6 +1108,6 @@ if (typeof process !== 'undefined' && process.argv[1] && import.meta.url.endsWit
     c.states.has('reverse') && c.trouble === 'stuck' && d.trouble === 'route jump' && dSeat.x === 500 &&
     pr.touge.maxV > pr.default.maxV + 2 && pr.sloppy.maxLat > pr.default.maxLat && !pr.sloppy.trouble &&
     bd.lawful.minC > 0.83 && bd.lawful.thr <= 0.4 + 0.6 * PRESETS.lawful.pace + 1e-9 && bd.touge.minC < 0 && !bd.lawful.trouble && !bd.touge.trouble &&
-    arcPt?.arcR >= 5 && offDeck === 0 && !rP.path.some(q => q.arcR)
+    arcPt?.arcR >= 5 && offDeck === 0 && lineOk && !rP.path.some(q => q.arcR)
   console.log(ok ? 'PASS' : 'FAIL'); process.exit(ok ? 0 : 1)
 }

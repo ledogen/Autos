@@ -181,7 +181,7 @@ const PAGE = (seed) => String.raw`(async () => {
     // FEAT-393 stage 3: a taken job is driven along the game's own route for it (the mission's polyline, the one its map line draws),
     // as a one-edge route that ends at the drop; the truck is seated on it facing along it, so the nearest point and the way are not in doubt.
     // Run 5c fix 2: the way is the ROUTE's direction at the nearest point, never the truck's (after a spin the truck's nose built the line backward for 4.6 min).
-    if (A.jobPoly) { const rf = HL.routeFacing(A.jobPoly, vs.position.x, vs.position.z); this._route = makeRoute([{ points: A.jobPoly }], () => 0.5, { x: vs.position.x, z: vs.position.z, dir: rf.dir }) }
+    if (A.jobPoly) { const rf = HL.routeFacing(A.jobPoly, vs.position.x, vs.position.z); this._route = makeRoute([{ points: A.jobPoly }], () => 0.5, { x: vs.position.x, z: vs.position.z, dir: rf.dir }, { onDeck: deckOf(r, P.roadHalfWidth ?? 5) }) }   // BUG-352: its junctions crossed on the pad's arc
     const inBore = (x, z) => { const nr = r.queryNearest(x, z, 15); return !!nr && !!r.tunnelSpanAt?.(nr.runKey ?? '', nr.arcS ?? 0, -20) }
     this._ap = createAutopilot({ car: P, route: this._route, inBore, surfaceAt: (x, z) => r.surfaceAt(x, z), flat: () => !A.limp && this._h.flat(), ...((A.limp ? { ...(A.job?.pass && JB.RAM_DRIVER), vMax: NP.NEED.limpMs, kLat: 0.25, kBrake: 0.25 } : A.job?.pass ? JB.RAM_DRIVER : A.fast && FAST) || DRIVER || { vMax: 24 * PACE, kLat: 0.42 * PACE * PACE, kBrake: 0.38 * PACE * PACE }), seed: (SEED ^ (++A.k * 0x9e3779b1)) >>> 0 })
     this._ap.locate(vs.position)
@@ -1171,7 +1171,7 @@ const PT_PAGE = () => String.raw`(async () => {
   ${visibleBlocks.toString()}
   ${lineReversed.toString()}
   ${lineBehind.toString()}
-  const { createAutopilot, makeRoute } = await import('data:text/javascript;base64,${autopilotB64()}')
+  const { createAutopilot, deckOf, makeRoute } = await import('data:text/javascript;base64,${autopilotB64()}')
   const { RANGER_PARAMS: P } = await imp('/data/ranger.js')
   const { bakeRoute } = await imp('/src/gps.js')
   const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -1297,7 +1297,7 @@ const PT_PAGE = () => String.raw`(async () => {
       s0.call(this)
       if (!pt.line || !this._ap) return
       const q = window.__vs.quaternion, p = window.__vs.position
-      this._route = makeRoute([{ points: pt.line }], () => 0.5, { x: p.x, z: p.z, dir: { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) } })
+      this._route = makeRoute([{ points: pt.line }], () => 0.5, { x: p.x, z: p.z, dir: { x: -2 * (q.x * q.z + q.w * q.y), z: -(1 - 2 * (q.x * q.x + q.y * q.y)) } }, { onDeck: deckOf(window.__roadSys(), P.roadHalfWidth ?? 5) })   // BUG-352
       this._ap = createAutopilot({ car: P, route: this._route, surfaceAt: (x, z) => window.__roadSys().surfaceAt(x, z), flat: this._h.flat, seed: 7, skill: 1, pace: 0.75 })   // lane H6 fix 12: about 35 mph in the tutorial (the default 0.4 drove it at 22 to 29)
       this._ap.locate(p)
     }

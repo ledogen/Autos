@@ -103,7 +103,6 @@ const FROM = arg('from', null)?.split(',').map(Number), PARAMS = arg('params', n
 // map: the mission's map line as autoplay took it before FEAT-388 f388j (src/mission.js samplePoly: x, z every 25 m, no height,
 // so every grade reads 0 and a tight hairpin is a polygon); deck: what autoplay drives now (every 4 m, heights off the deck).
 const JOB = arg('job', null)
-const LINE_OPT = () => ({})
 function jobRoute (net, road) {
   while (net.path.at(-1).s < KM * 1000 + 300 && net.extend()) { /* grow */ }
   const P = net.path, i0 = !FROM ? 0 : P.reduce((b, q, i) => Math.hypot(q.x - FROM[0], q.z - FROM[1]) < Math.hypot(P[b].x - FROM[0], P[b].z - FROM[1]) ? i : b, 0)
@@ -113,7 +112,7 @@ function jobRoute (net, road) {
     const a = P[j], b = P[Math.min(j + 1, P.length - 1)], t = b.s > a.s ? clamp01((s - a.s) / (b.s - a.s)) : 0, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t
     pts.push(JOB === 'map' ? { x, y: 0, z } : { x, y: road.sampleRoadTopY(x, z) ?? 0, z })
   }
-  return makeRoute([{ points: pts }], () => 0.5, { x: pts[0].x, z: pts[0].z, dir: { x: pts[1].x - pts[0].x, z: pts[1].z - pts[0].z } }, LINE_OPT(road))
+  return makeRoute([{ points: pts }], () => 0.5, { x: pts[0].x, z: pts[0].z, dir: { x: pts[1].x - pts[0].x, z: pts[1].z - pts[0].z } }, { onDeck: deckOf(road, RANGER_PARAMS.roadHalfWidth ?? 5) })
 }
 // --passages (BUG-352): one line per passage of a junction (a node of degree 3 or more, entered to 40 m): seconds inside, entry
 // and lowest speed, stops, seconds off the deck, trouble. With --job=deck and no --from the line is a mission's: node to node along
