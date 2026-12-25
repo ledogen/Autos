@@ -9,7 +9,7 @@
 // 1.5 : 1, "from center" = the nearest distance of any of its ends to a road's centerline. cause: center = within 1.5 m of an arc center (the
 // nearest arc is undefined there), arm = the winner jumps along its own run, run = the winner changes run, section = neither.
 //
-//   node test/bug343-wall-census.mjs <seed…> [--rmax=20] [--what=story,free] [--out=<json>] [--no-junctions]
+//   node test/bug343-wall-census.mjs <seed…> [--rmax=20] [--what=story,free] [--out=<json>] [--no-junctions] [--sites (every step in the json)]
 
 import { writeFileSync } from 'node:fs'
 import * as THREE from 'three'
@@ -79,7 +79,7 @@ for (const s of seeds) for (const what of WHAT) {
     const w = all.reduce((a, b) => (b.perM > (a?.perM ?? 0) ? b : a), null), t = all.reduce((a, b) => (b.total > (a?.total ?? 0) ? b : a), null)
     const cs = {}; for (const q of hit) for (const c of new Set(q.steps.map((u) => u.cause))) cs[c] = (cs[c] ?? 0) + 1
     const row = { seed: s, what, name, n: sites.length, hit: hit.length, perM: w?.perM ?? 0, total: t?.total ?? 0, from: all.length ? Math.min(...all.map((u) => u.from)) : null,
-      shoulder: hit.filter((q) => q.steps.some((u) => u.from < SW)).length, causes: cs, worst: w, deepest: t }
+      shoulder: hit.filter((q) => q.steps.some((u) => u.from < SW)).length, causes: cs, worst: w, deepest: t, sites: process.argv.includes('--sites') ? hit : undefined }
     rows.push(row)
     console.log(`${s} ${what.padEnd(5)} ${name.padEnd(9)} ${String(hit.length).padStart(4)} of ${String(sites.length).padStart(4)} with a step · worst ${row.perM.toFixed(1)} m/m · total ${row.total.toFixed(2)} m · nearest ${row.from?.toFixed(1) ?? '–'} m · on shoulder ${row.shoulder} · ${JSON.stringify(cs)}${w ? ` · worst at (${w.x.toFixed(2)}, ${w.z.toFixed(2)}) ${w.key} arc ${w.arc?.toFixed(1)}; deepest at (${t.x.toFixed(2)}, ${t.z.toFixed(2)}) ${t.key}` : ''}`)
   }

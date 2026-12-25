@@ -53,6 +53,9 @@ const _ZERO_JC = { frac: 0, widen: 0 }
 // and this is carve-time only (zero routing effect), so it has no business forcing that.
 // (Same rationale as KINK_MAX in road-mesh.js.)
 const BLEND_REACH_MULT = 10.0
+// BUG-343: the last meters of that reach, over which the blend eases out (_junctionCarve).
+const JN_ARC_FADE = 20.0
+const JN_SHARE_M = 10.0   // m: how much nearer one end of a short road must be to own the blend alone
 // Ruled inter-leg blend (_carveDirtY): BARYCENTRIC weights w_i = taper_i · ∏_{j≠i} soft(gap_j), where
 // gap = distance to the leg's nearest centerline point − halfWidth. This is the LINEAR ruled
 // interpolation between the legs (constant-slope banked gore, no local steepening — an exp/inverse-distance
@@ -91,6 +94,7 @@ function _ruleClamp(g, a) {
     return (1 - a) * soft + a * (one + RULE_FLOOR * soft)
 }
 const RULE_TAPER = 4.0
+const RULE_EASE = 10.0   // m of a leg's gap over which the whole blend comes in (BUG-343: over RULE_TAPER, 4, two legs 12 m apart in height made a 6 m/m face)
 // BUG-156: two limbs of one leg within this much of each other's distance (m) both count whole (_limbWeight).
 const RULE_LIMB_TIE = 0.5
 const RULE_LEG_REACH = 14.0
@@ -102,6 +106,8 @@ const RULE_NODE_WINDOW = 40.0
 // projected grades (a leg looping back, or an unrelated road crossing at a very different height within the
 // window). Generous vs the router's real grade cap so it never rejects a genuine leg.
 const MAX_LEG_SLOPE = 0.30
+const OWN_BRANCH_M = 8.0   // m of arc from a pass within which a branch is its own: whole in the nearer half
+const RULE_OVER = 1.5   // m past that line over which a leg fades out
 // Radial fade (m from node center) of the junction blend: full inside JN_FADE_IN, gone by JN_FADE_OUT. The
 // plaza/gore is a local feature; past FADE_OUT the legs have diverged into separate roads and must NOT be
 // blended (that raised gore steps where two unrelated roads cross far from the node). FADE_IN covers the
@@ -260,7 +266,7 @@ function _curvedOffset(u, v, k) {
 const _thrY = new Float64Array(4), _thrE = new Float64Array(4), _thrOut = { lat: 0, over: 0 }   // _throughDeckTop scratch (never held)
 const _ribOut = { lat: 0, over: 0, s: 0 }   // _padRibbonMask scratch (never held)
 const _CD_RT = { tx: 1, tz: 0 }   // _ribbonFrameTangent scratch (never held)
-let _rbGap = new Float64Array(16), _rbGrade = new Float64Array(16), _rbTaper = new Float64Array(16)   // _carveDirtY's blend (grown)
+let _rbGap = new Float64Array(16), _rbGrade = new Float64Array(16), _rbTaper = new Float64Array(16), _rbLeg = new Float64Array(16)   // _carveDirtY's blend (grown)
 // FEAT-46 POI_ROAD_FEATHER: band (m) OUTSIDE the ribbon+shoulder across which a POI lay-by pad's
 // authority ramps 0 → 1 (see _poiPadCarve). This is not a look tunable — it is the mechanism that
 // makes the ratified "POIs never influence routing determinism" rule structural: a pad has exactly
@@ -8698,9 +8704,9 @@ export class RoadSystem {
      * clamped segment projection _projectOntoRun uses), with its PROMINENCE, how far the distance rises between it and
      * the neighboring minimum (Infinity where there is none within the scanned stretch). `cand` (a PERF-25 cell
      * candidate) limits the scan to its segment ranges (anything outside them is beyond the cell's gate); null scans
-     * the whole run. Minima farther than maxD, or clamped past the run's ends (the ends logic owns those), are
-     * dropped. Each comes back shaped like a _projectOntoRun result (fx,fz,tx,tz,arcS,signedLat,d2,offEnd,sCL) plus
-     * d, prom and cum.
+     * the whole run. Minima farther than maxD are dropped. Each comes back shaped like a _projectOntoRun result
+     * (fx,fz,tx,tz,arcS,signedLat,d2,offEnd,sCL) plus d, prom and cum; offEnd: clamped at the run's first or last vertex
+     * (BUG-343: a pass that slides off the end of its run is still that pass, not one that vanished).
      */
     _runPassMinima(netEntry, cand, wx, wz, maxD, skipCum = -1) {
         const pts = netEntry.points, N = pts ? pts.length : 0
@@ -8733,7 +8739,7 @@ export class RoadSystem {
             else if (D[k] > peak || peak === -Infinity) peak = D[k]
             const left = contig ? D[k - 1] : Infinity
             const right = k + 1 < n && (ranged ? si[k + 1] === i + 1 : true) ? D[k + 1] : Infinity
-            const isMin = left >= D[k] && right > D[k] && D[k] <= maxD && !((i === 0 && T[k] === 0) || (i === N - 2 && T[k] === 1))
+            const isMin = left >= D[k] && right > D[k] && D[k] <= maxD
             if (!isMin) { if (D[k] > peak) peak = D[k]; continue }
             // close the previous minimum's after-peak, open this one's before-peak
             if (prevMin >= 0) out[out.length - 1].prom = Math.min(out[out.length - 1].prom, peak - out[out.length - 1].d)
@@ -8756,7 +8762,7 @@ export class RoadSystem {
             const fx = q.ax + q.t * q.ex, fz = q.az + q.t * q.ez, tx = q.ex / q.len, tz = q.ez / q.len
             const sCL = clArc && q.i + 1 < clArc.length ? clArc[q.i] + (clArc[q.i + 1] - clArc[q.i]) * q.t : q.cumT
             res.push({ fx, fz, tx, tz, arcS: q.cumT - arcOrigin, signedLat: (wx - fx) * tz - (wz - fz) * tx,
-                       d2: q.d * q.d, offEnd: false, sCL, d: q.d, prom: q.prom, cum: q.cumT })
+                       d2: q.d * q.d, offEnd: (q.i === 0 && q.t === 0) || (q.i === N - 2 && q.t === 1), sCL, d: q.d, prom: q.prom, cum: q.cumT })
         }
         return res
     }
@@ -9137,7 +9143,7 @@ export class RoadSystem {
             if (!pr.offEnd) { pr.rf = f; return pr }
             return { fx: f.fx, fz: f.fz, tx: f.tx, tz: f.tz, arcS: f.arcS, signedLat: lat, d2: (wx - f.fx) ** 2 + (wz - f.fz) ** 2, offEnd: false, sCL: pr.sCL, rf: f }
         }
-        const t = { x: f.fx, z: f.fz }   // the centerline's own end (the polyline's terminus vertex, to rounding)
+        const t = e.points[atStart ? 0 : e.points.length - 1]   // BUG-343: the RUN's end; a trimmed run's centerline goes on past it (5.7 m at 661407489 (1303.1, 1433.0))
         return { fx: t.x, fz: t.z, tx: f.tx, tz: f.tz, arcS: (atStart ? 0 : L) - ao, signedLat: (wx - t.x) * f.tz - (wz - t.z) * f.tx,
                  d2: (wx - t.x) ** 2 + (wz - t.z) ** 2, offEnd: true, sCL: pr.sCL }
     }
@@ -9468,27 +9474,28 @@ export class RoadSystem {
                 ? { runKey, arcS: f.arcS, lat: (wx - f.fx) * f.tz - (wz - f.fz) * f.tx, x0: wx, z0: wz, tx: f.tx, tz: f.tz, k: f.k ?? 0, end: null }
                 : { runKey, arcS: q.arcS, lat: q.signedLat, x0: wx, z0: wz, tx: q.tx, tz: q.tz, end: end ? { x: q.fx, z: q.fz } : null }
         }
-        // BUG-130: EVERY other pass of the winner's own run (each other local minimum of its distance), not one
-        // projection outside a ±RIVAL_ARC_SEP arc window. The window hid a switchback's other arm (38.8 m of arc
-        // apart: a 9.4 m step where the resolver flipped) and showed a far one abruptly. Each rival is faded IN
-        // (rv.m): by distance before footHW, and a self pass by its prominence, so none is gained or lost as a step.
-        if (ce && !bestPr.offEnd) {
-            const cc = cands ? cands.byKey.get(bestRunKey) : null
-            const bestCum = bestPr.arcS + (ce.arcOrigin ?? 0), dW = Math.sqrt(bestPr.d2)
-            for (const q of this._runPassMinima(ce, cc, wx, wz, footHW, bestCum)) {   // every pass but the winner's
-                const m = _rivalSmooth((footHW - q.d) / RIVAL_FADE_D)
-                    * Math.max(_rivalSmooth(q.prom / RIVAL_PROM_M), _rivalSmooth(1 - (q.d - dW) / RIVAL_TIE_M) * _rivalSmooth(q.prom / TIE_PROM_M))
-                if (m > 0) { const rv = rivalOf(bestRunKey, q, false); rv.m = m; rivals.push(rv) }
+        // Each run in reach gives its nearest pass (inter / ends) and, BUG-130, EVERY other pass of its own (each other local
+        // minimum of its distance), faded IN (rv.m) by distance before footHW and, one that is not its run's nearest, by its
+        // prominence or its tie with that nearest, so none is gained or lost as a step.
+        // BUG-343: of every run, not of the winner's alone. A road that comes back past a junction it ends at has two passes
+        // there; listed only while its run won, the higher one's bank went out as a wall where a neighbor took over (5.7 m
+        // in 5 cm at 2148063619 (-1607.9, 1288.0)), and again where the run's own nearest pass flipped to its end.
+        const passes = (c, end) => {
+            const e = this._network.get(c.runKey), dN = Math.sqrt(c.pr.d2)
+            if (c.pr !== bestPr) {
+                const m = _rivalSmooth((footHW - (end ? dN : Math.abs(c.pr.signedLat))) / RIVAL_FADE_D)
+                if (m > 0) { const rv = rivalOf(c.runKey, c.pr, end); rv.m = m; rivals.push(rv) }
+            }
+            for (const p of this._runPassMinima(e, cands ? cands.byKey.get(c.runKey) : null, wx, wz, footHW, c.pr.arcS + (e.arcOrigin ?? 0))) {
+                const m = _rivalSmooth((footHW - p.d) / RIVAL_FADE_D)
+                    * Math.max(_rivalSmooth(p.prom / RIVAL_PROM_M), _rivalSmooth(1 - (p.d - dN) / RIVAL_TIE_M) * _rivalSmooth(p.prom / TIE_PROM_M))
+                if (!(m > 0)) continue
+                const q = this._reframeEnd(e, p, wx, wz), rv = rivalOf(c.runKey, q, q.offEnd)
+                rv.m = m; rivals.push(rv)
             }
         }
-        for (const c of inter) if (c.pr !== bestPr) {
-            const m = _rivalSmooth((footHW - Math.abs(c.pr.signedLat)) / RIVAL_FADE_D)
-            if (m > 0) { const rv = rivalOf(c.runKey, c.pr, false); rv.m = m; rivals.push(rv) }
-        }
-        for (const c of ends) if (c.pr !== bestPr) {
-            const m = _rivalSmooth((footHW - Math.sqrt(c.pr.d2)) / RIVAL_FADE_D)
-            if (m > 0) { const rv = rivalOf(c.runKey, c.pr, true); rv.m = m; rivals.push(rv) }
-        }
+        for (const c of inter) passes(c, false)
+        for (const c of ends) passes(c, true)
 
         // PERF-42 SOLO: no other carve field reaches the disc HINT_REACH_M round here — no rival, no other run or run end
         // that could fade in (distance moves at most as far as the point does), the winner's toe beyond the disc. A
@@ -9760,7 +9767,7 @@ export class RoadSystem {
         // PERF-24/25: the pad surface is the resolve-free _nodeSurfaceTop (one ruled-blend evaluation,
         // feet shared with the leg cross-section above via the per-leg memo) — no extra resolves at all.
         const cs2 = this._mergeCarve(cs, this._junctionPadCarve(wx, wz, rawAmp, queryY),
-            nr ? this._ribbonEdgeDist(runKey, arcSEff, latDist) : Infinity)
+            nr ? this._nearRibbonEdge(nr, arcSEff, latDist, wx, wz) : Infinity)
         if (!cs2) return null   // beyond the fill/cut toe of all three — unaffected terrain
 
         // ── Physics-only asphalt overlay (the one intentional mesh↔collision difference) ──
@@ -10195,7 +10202,14 @@ export class RoadSystem {
         // put; in the throat near the node (trimmed-back ribbons overlap) it averages toward the shared node
         // grade = the flat plaza. Shared fn ⇒ mesh (pad + apron via sampleRoadTopY / _carveCrossSection) and
         // physics agree. Window-invariant. Needs (wx,wz).
-        if (jc.node && wx !== undefined) {
+        // BUG-343: a road shorter than twice the blend's reach has a node at either end; round its middle the two blends
+        // are weighed together (_junctionCarve `share`), not swapped at the midpoint (2 m at 2148063619 (-3025.9, 1467.2)).
+        // On this road's own deck and shoulder the nearer node still blends alone, as it did: neither moves for it.
+        const ownY = gradeY, su = (Math.abs(signedLat) - halfWidth - p.roadShoulderWidth) / 1.5
+        const sw = jc.other && su > 0 ? (su >= 1 ? 1 : su * su * (3 - 2 * su)) : 0
+        let kSum = 1
+        for (let nj = jc.node && wx !== undefined ? jc : null; nj; nj = sw > 0 ? nj.other : null) {
+            const share = nj === jc ? 1 - (1 - nj.share) * sw : nj.share * sw
             // Collect each in-range leg's soft-clamped gap-to-asphalt, grade, and reach-taper, then blend by
             // BARYCENTRIC weights w_i = taper_i · ∏_{j≠i} soft(gap_j). This is the LINEAR ruled
             // interpolation between the legs (for two legs w_A = gap_B, w_B = gap_A ⇒ blend rides the straight
@@ -10207,10 +10221,10 @@ export class RoadSystem {
             // 0, so every OTHER weight (which carries that factor) decays with it and w_i alone survives ⇒ that
             // leg's grade, smoothly (the ribbon never moves). Pure function of position, and now C1 as well as
             // C0 (RULE_SOFT) ⇒ continuous across every Voronoi switch with no crease at the asphalt edges.
-            const nodeLegs = jc.node.legs, cutDefault = this.junctionCutbackDist()
-            let nB = 0   // the in-range branches, in _rbGap / _rbGrade / _rbTaper (module scratch: no arrays per sample)
-            for (const leg of nodeLegs) {
-                const ne = this._network.get(leg.runKey)
+            const nodeLegs = nj.node.legs, cutDefault = this.junctionCutbackDist()
+            let tMax = 0, nB = 0   // the in-range branches, in _rbGap / _rbGrade / _rbTaper (module scratch: no arrays per sample)
+            for (let li = 0; li < nodeLegs.length; li++) {
+                const leg = nodeLegs[li], ne = this._network.get(leg.runKey)
                 if (!ne) continue
                 // Project onto the leg's NEAR-NODE arc window only. EVERY distance-local-minimum limb is
                 // returned and blended as its own pseudo-leg (see _projectLegNearNode: a curving leg can
@@ -10220,9 +10234,11 @@ export class RoadSystem {
                 // The branch nearest the RESOLVED arc of the query's own run rides the already-computed
                 // gradeY (the resolved cross-section's grade — keeps the pinned/hinted surface exact);
                 // every other branch samples the profile at its own foot.
-                let ownIdx = -1
+                // BUG-343: by how near that branch's arc is: a pass out past the leg's window has no branch of its own here, and
+                // lent its grade to another's, which the guard below then dropped (3.8 m at 1768572700 (-2714.2, 924.0)).
+                // Only off its own deck and shoulder, over 4 m: neither moves for it.
+                let ownIdx = -1, bestDa = Infinity
                 if (leg.runKey === runKey) {
-                    let bestDa = Infinity
                     for (let bi = 0; bi < prs.length; bi++) {
                         const da = Math.abs(prs[bi].arcS - arcSEff)
                         if (da < bestDa) { bestDa = da; ownIdx = bi }
@@ -10232,7 +10248,8 @@ export class RoadSystem {
                     const pr = prs[bi]
                     const gap = Math.sqrt(pr.d2) - halfWidth
                     if (gap >= RULE_LEG_REACH) continue                  // out of range: not a co-leg here
-                    const legGrade = bi === ownIdx ? gradeY : this.runProfile(pr.arcS, leg.runKey, _CD_RP).gradeY
+                    const own = bi === ownIdx ? Math.max(1 - _rivalSmooth(su * 1.5 / 4), _rivalSmooth((OWN_BRANCH_M - bestDa) / (OWN_BRANCH_M / 2))) : 0
+                    const legGrade = own === 1 ? ownY : own * ownY + (1 - own) * this.runProfile(pr.arcS, leg.runKey, _CD_RP).gradeY
                     // Plausibility guard: every leg leaves the node welded at nodeY with a bounded road
                     // grade, so at arc distance `along` its grade must lie within nodeY ± MAX_LEG_SLOPE·
                     // along. A projected grade outside that is a WRONG-BRANCH artifact (an unrelated road
@@ -10240,7 +10257,8 @@ export class RoadSystem {
                     // tall ramp between two roads that merely pass near. Reject it. (Uses the node's own
                     // grade → window-invariant.)
                     const along = Math.abs(pr.arcS - leg.arc)
-                    if (Math.abs(legGrade - jc.node.nodeY) > MAX_LEG_SLOPE * along + halfWidth) continue
+                    const over = Math.abs(legGrade - nj.node.nodeY) - MAX_LEG_SLOPE * along - halfWidth   // BUG-343: fades out over RULE_OVER m past the line, not at it
+                    if (over >= RULE_OVER) continue
                     // RULE_SOFT smooth clamp — see the const's note: a hard max(0,gap) froze the weight at
                     // the asphalt edge and squeezed the whole inter-leg handover into the throat annulus.
                     // BUG-155: one-sided past this leg's cutback, over the pad mask's ramp (_padRibbonMask's au; the
@@ -10249,7 +10267,7 @@ export class RoadSystem {
                     // band inside the mouth. Per-leg, from its own foot ⇒ still a pure
                     // function of position.
                     const au = Math.min(1, Math.max(0, (along - ((leg.cutback ?? cutDefault) - PAD_MOUTH_EASE)) / PAD_MOUTH_EASE))
-                    if (nB === _rbGap.length) { const g = (a) => { const b = new Float64Array(a.length * 2); b.set(a); return b }; _rbGap = g(_rbGap); _rbGrade = g(_rbGrade); _rbTaper = g(_rbTaper) }
+                    if (nB === _rbGap.length) { const g = (a) => { const b = new Float64Array(a.length * 2); b.set(a); return b }; _rbGap = g(_rbGap); _rbGrade = g(_rbGrade); _rbTaper = g(_rbTaper); _rbLeg = g(_rbLeg) }
                     _rbGap[nB] = _ruleClamp(gap, au * au * (3 - 2 * au)); _rbGrade[nB] = legGrade
                     // Smooth in-range taper (1 → 0 across the last RULE_TAPER m before the cutoff).
                     // Barycentric weight does NOT decay with a leg's OWN distance, so without this a leg
@@ -10258,15 +10276,18 @@ export class RoadSystem {
                     // asphalt (gap 0) the taper is 1.
                     // BUG-156: × the limb's own weight (_limbWeight), so a limb born at a fold starts at 0.
                     const tu = Math.min(1, Math.max(0, (RULE_LEG_REACH - gap) / RULE_TAPER))
-                    _rbTaper[nB++] = tu * tu * (3 - 2 * tu) * pr.wt
+                    const wt = pr.wt * _rivalSmooth(1 - over / RULE_OVER)
+                    _rbLeg[nB] = li; _rbTaper[nB++] = tu * tu * (3 - 2 * tu) * wt
+                    tMax = Math.max(tMax, _rivalSmooth((RULE_LEG_REACH - gap) / RULE_EASE) * wt)
                 }
             }
-            let wSum = 0, gSum = 0, wMax = 0, tMax = 0
+            let wSum = 0, gSum = 0, wMax = 0, wLeg = 0
             for (let i = 0; i < nB; i++) {
-                if (_rbTaper[i] > tMax) tMax = _rbTaper[i]
                 let w = _rbTaper[i]
                 for (let j = 0; j < nB; j++) if (j !== i) w *= _rbGap[j]   // taper_i · ∏_{j≠i} gap_j
-                wSum += w; if (w > wMax) wMax = w
+                wSum += w
+                wLeg = i > 0 && _rbLeg[i] === _rbLeg[i - 1] ? wLeg + w : w   // BUG-343: a leg's share is all its limbs'
+                if (wLeg > wMax) wMax = wLeg
                 gSum += w * _rbGrade[i]
             }
             // Apply the ruled blend (NO single/blend crossfade — that leaked a partial crease wherever the
@@ -10282,14 +10303,14 @@ export class RoadSystem {
                 // influence is confined to the actual intersection; beyond it the ribbon is its ordinary self.
                 // fade → single is safe here (unlike a lateral crossfade) because by FADE_OUT the legs have
                 // diverged past co-dominance, so blendGrade ≈ single already — no crease is re-exposed.
-                const radial = Math.hypot(wx - jc.node.pos.x, wz - jc.node.pos.z)
+                const radial = Math.hypot(wx - nj.node.pos.x, wz - nj.node.pos.z)
                 const fu = Math.min(1, Math.max(0, (radial - JN_FADE_IN) / (JN_FADE_OUT - JN_FADE_IN)))
-                let fade = 1 - fu * fu * (3 - 2 * fu)                     // 1 at the node → 0 past FADE_OUT
+                let fade = (1 - fu * fu * (3 - 2 * fu)) * nj.reach        // 1 at the node → 0 past FADE_OUT, or at the arc reach
                 // A promoted T's THROUGH road is never re-shaped by its side road (owner ruling
                 // 2026-10-04): on its own pavement the blend is off, easing back in across 2 m of
                 // shoulder. Inside the pad _nodeSurfaceTop reads the through deck directly
                 // (_ownDeckTop), so the frame this point resolved to cannot put a seam on the trunk.
-                if (jc.through) {
+                if (nj.through) {
                     const lu = Math.min(1, Math.max(0, (halfWidth + 2 - Math.abs(signedLat)) / 2))
                     fade *= 1 - lu * lu * (3 - 2 * lu)
                 }
@@ -10299,7 +10320,7 @@ export class RoadSystem {
                 // edge and then popped: the design jumped from its grade to this run's own (1.15 m inside a full-
                 // weight fill bank on 24316861, the soak's 1 m cliff). Where the own leg is in range its taper is 1,
                 // so nothing changes there.
-                gradeY += fade * tMax * (gSum / wSum - gradeY)
+                gradeY += share * fade * tMax * (gSum / wSum - ownY)
                 // Ease the single-ribbon CROSS-SLOPE (crown + camber tilt) to flat by blend PURITY (the
                 // dominant leg's weight share) IN the faded junction region: on a clean ribbon/shoulder
                 // purity ≈ 1 (or fade 0) ⇒ crown/camber untouched = the ordinary cross-section; where legs
@@ -10313,10 +10334,10 @@ export class RoadSystem {
                 // ordinary cross-section, while ≤ 1/2 (two or more co-dominant legs) is fully flat — the
                 // crease line carries NO cross-slope jump at all. Both purity and fade are position-continuous.
                 const pur = wMax / wSum
-                const k = 1 - fade * (1 - Math.max(0, 2 * pur - 1))
-                crownY *= k; tiltY *= k
+                kSum -= share * fade * tMax * (1 - Math.max(0, 2 * pur - 1))
             }
         }
+        crownY *= kSum; tiltY *= kSum
         return gradeY + crownY + tiltY - clearanceMargin
     }
 
@@ -10345,18 +10366,23 @@ export class RoadSystem {
         // FURTHER than the crown/camber-ease + widen core (R), because the step grows with radius. Tracks R
         // via a multiplier so it scales with junction size; live-tunable (not baked in the arc list).
         const Rb = R * BLEND_REACH_MULT
-        let minAlong = Infinity, near = null
+        let minAlong = Infinity, near = null, far = null, farAlong = Infinity
         for (let i = 0; i < arcs.length; i++) {
             const along = Math.abs(arcSEff - arcs[i].arc)
-            if (along < minAlong) { minAlong = along; near = arcs[i] }
+            if (along < minAlong) { far = near; farAlong = minAlong; minAlong = along; near = arcs[i] }
+            else if (along < farAlong) { farAlong = along; far = arcs[i] }
         }
         if (!near || minAlong >= Rb) return _ZERO_JC
         const frac = minAlong < R ? 1 - minAlong / R : 0        // crown/camber ease + widen (core reach R)
+        // BUG-343: the blend eases out over the last JN_ARC_FADE m of that reach. The radial fade ends it on a leg that
+        // leaves; on one that loops back past its node it was still whole at the reach, and stopped there as a wall.
+        const at = (a, along, share, other) => { const u = Math.min(1, (Rb - along) / JN_ARC_FADE); return { frac, widen: frac * R, node: a.node, through: !!a.through, reach: u * u * (3 - 2 * u), share, other } }
+        const u = Math.min(1, 0.5 + 0.5 * (farAlong - minAlong) / JN_SHARE_M), share = u * u * (3 - 2 * u)
         // node ref lets _carveDirtY enumerate the sibling legs for the ruled inter-leg grade blend. The blend
         // WEIGHT is per-leg LATERAL (gap to each leg's asphalt), not this arc distance — a lateral weight is
         // symmetric for both legs at their shared Voronoi boundary and so welds exactly to each ribbon, which
         // an arc-distance weight (different arc-along per leg) can't.
-        return { frac, widen: frac * R, node: near.node, through: !!near.through }
+        return at(near, minAlong, share, share < 1 && farAlong < Rb ? at(far, farAlong, 1 - share, null) : null)
     }
 
     // QUAL-10: how far the swept ribbons are cut back from a junction node (meters) to clear room for the
@@ -11505,9 +11531,11 @@ export class RoadSystem {
      * 24316861). In its core (co.blendW ≥ cs.blendW) nothing changes.
      */
     _withConnector(cs, co) {
-        if (!cs) return { blendW: co.blendW, gradeY: co.gradeY }
-        const blendW = Math.max(cs.blendW, co.blendW)
-        const dom = co.dom * (blendW > 0 ? co.blendW / blendW : 0)
+        // BUG-343: its coverage fades at its ends with its dominance; whole there, it dropped out as a step (0.5 m) where it stops.
+        const w = co.blendW * co.dom
+        if (!cs) return w > 0 ? { blendW: w, gradeY: co.gradeY } : null
+        const blendW = Math.max(cs.blendW, w)
+        const dom = blendW > 0 ? w / blendW : 0
         return { blendW, gradeY: co.gradeY * dom + cs.gradeY * (1 - dom) }
     }
 
@@ -12566,8 +12594,29 @@ export class RoadSystem {
         if (!arcs) return lat
         const cutback = this.junctionCutbackDist()
         let gap = 0
-        for (const j of arcs) if (j.node?.ring) gap = Math.max(gap, (j.mouth ?? j.cutback ?? cutback) - Math.abs(arcSEff - j.arc))
+        // BUG-343: measured inward from the end; a point 9 m past it is 9 m farther from the mouth, not 9 m along the road
+        for (const j of arcs) if (j.node?.ring) gap = Math.max(gap, (j.mouth ?? j.cutback ?? cutback) - (j.arc < 1 ? arcSEff - j.arc : j.arc - arcSEff))
         return gap > 0 ? Math.hypot(gap, lat) : lat
+    }
+
+    // BUG-343: the nearest drawn ribbon edge of ANY pass here. Of the winner alone, it jumped where the winner flipped between
+    // two legs with mouths at different distances, and the pad's share of the dirt with it (0.55 m beside a pad's rim, 9
+    // of 246 junctions). Past the winner's shoulder only: neither deck nor shoulder moves for it.
+    _nearRibbonEdge(nr, arcSEff, latDist, wx, wz) {
+        let d = this._ribbonEdgeDist(nr.runKey ?? '', arcSEff, latDist)
+        const u = _rivalSmooth((latDist - this._params.roadHalfWidth - this._params.roadShoulderWidth) / 0.5)
+        if (u > 0 && nr.rivals.length) {
+            let m = d
+            for (const rv of nr.rivals) {
+                const dx = wx - rv.x0, dz = wz - rv.z0, o = _curvedOffset(dx * rv.tx + dz * rv.tz, rv.lat + dx * rv.tz - dz * rv.tx, rv.k ?? 0)
+                const past = rv.end ? (wx - rv.end.x) * rv.tx + (wz - rv.end.z) * rv.tz : o.a   // a run END's own arc is clamped there
+                let e = this._ribbonEdgeDist(rv.runKey, rv.arcS + past, Math.abs(o.l))
+                if (rv.end) e = Math.max(e, Math.abs(past))   // no ribbon past the end, pad or none
+                m = Math.min(m, d + (e - d) * (rv.m ?? 1))
+            }
+            d += (m - d) * u
+        }
+        return d
     }
 
     /**
@@ -12916,6 +12965,9 @@ export class RoadSystem {
         const fadeW = Math.min(halfWidth + p.roadCarveExtraWidth, p.roadMinTurnRadius) + p.roadShoulderWidth - halfWidth
         const fadeU = Math.min(1, (latDist - deckHW) / fadeW)
         const fade = fadeU * fadeU * (3 - 2 * fadeU)
+        // BUG-343: two passes nearer to each other than two such bands flip between unlike sums (1.5 m at 2148063619 (2052.6,
+        // 900.8), 8.8 m from both), so past the shoulder a rival as near as the winner is whole whatever the band says.
+        const tieIn = fade < 1 ? (1 - fade) * _rivalSmooth((latDist - deckHW - p.roadShoulderWidth) / 0.5) : 0
         const wB = cs ? cs.blendW : 0
         const dB = cs ? wB * (cs.gradeY - rawAmp) : 0
         let fill = Math.max(dB, 0), cut = Math.min(dB, 0), w = wB
@@ -12944,7 +12996,8 @@ export class RoadSystem {
             if (!csR) continue
             const m = rv.m ?? 1                                      // BUG-130: faded in where it is gained/lost
             const wR = csR.blendW * m
-            const dR = dB + (csR.blendW * (csR.gradeY - rawAmp) - dB) * fade * m
+            const f = tieIn > 0 ? fade + tieIn * _rivalSmooth(1 - (Math.abs(lat) - latDist) / RIVAL_TIE_M) : fade
+            const dR = dB + (csR.blendW * (csR.gradeY - rawAmp) - dB) * f * m
             if (dR > fill) fill = dR
             if (dR < cut) cut = dR
             if (wR > w) w = wR
@@ -13013,7 +13066,7 @@ export class RoadSystem {
     // The outline the face spans: the carve before the fill at BEND_FILL_N stations round circle q, built on the first sample
     // inside it: [x, z from the center, blendW, blendW · gradeY] each. A station that lands on a road is walked in to its
     // shoulder's edge, the line the face has to meet: read out on the deck, the face came to the low arm's shoulder 1.5 m
-    // too high and fell the rest at 47° (seed 11 (238, -283)). Null (no fill) where a bore is in it: the hill over a tube is no bank.
+    // too high and fell the rest at 47° (seed 11 (238, -283)). Null (no fill) where a bore's tube is in it: the hill over it is no bank.
     _bendRing(q) {
         const ring = new Float64Array(4 * BEND_FILL_N), patch = this._patch, shoulder = this._params.roadHalfWidth + this._params.roadShoulderWidth
         this._patch = undefined   // the circle is every caller's: it must not read one wheel's context
@@ -13025,9 +13078,10 @@ export class RoadSystem {
                 let cs = null, lat = co ? co.lat : Infinity
                 if (nr) {
                     const dx = x - nr.point.x, dz = z - nr.point.z, arc = nr.arcS + dx * nr.tangent.x + dz * nr.tangent.z, v = dx * nr.tangent.z - dz * nr.tangent.x
-                    if (this.boreSpanAt(nr.runKey, arc)) { q.ring = null; break }
+                    const bore = this.boreSpanAt(nr.runKey, arc)
+                    if (bore && Math.abs(v) < this._params.tunnelBoreRadius + BORE_MOUND_M) { q.ring = null; break }   // the face would cut the tube's cover: none here
                     lat = Math.min(lat, nr.endRadial !== undefined ? Math.hypot(dx, dz) : Math.abs(v))
-                    cs = this._carveCrossSectionBlended(nr, v, arc, raw, undefined, x, z)
+                    if (!bore) cs = this._carveCrossSectionBlended(nr, v, arc, raw, undefined, x, z)   // beside a bore, clear of the tube: the hill as it lies
                 }
                 const over = shoulder - lat
                 if (over > 0.01 && n < 6 && d > 0.2 * q.r) { d = Math.max(0.2 * q.r, d - over); continue }
