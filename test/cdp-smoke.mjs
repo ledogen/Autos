@@ -2445,6 +2445,11 @@ const STEPS = [
       await js('document.querySelector("#svc-screen [data-act=jobs]")?.click()')
     }
     check(await until(() => vis('mp-accept'), 2000), `parking at the ${p.type} pad opened no offer`)
+    // FEAT-435: the 10 Hz poll leaves the menu cursor on the card's own facts alone (it rewrote the body and wiped it off).
+    await until(() => js('!!document.querySelector("#mp-body .jc-row")'), 5000); await sleep(400)
+    await js('(window.__jcRow = document.querySelector("#mp-body .jc-row"))?.classList.add("nav-focus")'); await sleep(400)
+    check(await js('window.__jcRow?.isConnected && window.__jcRow.classList.contains("nav-focus")'), 'the poll rewrote the offer card under the menu cursor')
+    await js('window.__jcRow?.classList.remove("nav-focus")')
     // BUG-187: the player's own map (M) shuts the parked card; the card comes back on the next brake pull.
     await js('window.__map2d().hide()')   // the offer opened the map as its backdrop; M below is then an OPEN
     await tap('m')
