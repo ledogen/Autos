@@ -10855,10 +10855,32 @@ function _enterStageLoad (text, hint = false) {   // hint: show a first-time-hin
   const hintEl = document.getElementById('sl-hint')
   if (hintEl && hint) hintEl.innerHTML = (_seedSwap ? `seed ${_seedSwap.from} could not be built: playing ${_seedSwap.to}. ` : '') + hintLoadingHtml(document.body.classList.contains('pad-on'))
   else if (hintEl) hintEl.textContent = ''
+  _warmHudPaint(true)
+}
+/** PERF-61: the browser compiles a GPU program for each new KIND of paint (a blurred edge, a gradient on a round shape, a mask), the first time
+ *  one is drawn: on Windows that held a frame 167-186 ms at 95 km/h, as the rank bar's half-deed pip came into view. So the bar's two looks are
+ *  drawn here once, behind the load: on top (a covered one is never painted) and at 1 % (at 0 it is not painted either). An <aside>, as stage-on
+ *  hides the body's divs; last in the body, so getElementById still finds the real bar. */
+let _hudWarm = null
+function _warmHudPaint (on) {
+  _hudWarm?.remove(); _hudWarm = null
+  const bar = on && document.getElementById('rank-timer')
+  if (!bar) return
+  _hudWarm = document.createElement('aside')
+  _hudWarm.style.cssText = 'position:fixed;left:0;top:0;width:300px;opacity:0.01;pointer-events:none'
+  _hudWarm.setAttribute('aria-hidden', 'true')
+  for (const look of ['rt-deeds', 'rt-deeds rt-slow']) {
+    const c = bar.cloneNode(true), gate = c.querySelector('.rt-gate')
+    c.className = look; c.style.display = 'block'
+    gate.style.cssText = 'display:block;left:40px'
+    _hudWarm.append(c)
+  }
+  document.body.append(_hudWarm)
 }
 /** The world is ready: drop the stage and hand the screen (and the fixed-step block) back. */
 function _exitStageLoad () {
   _dropMenuFrame()
+  _warmHudPaint(false)
   const cap = document.getElementById('load-caption')
   if (cap) cap.style.display = 'none'
   _hideMainMenu()
