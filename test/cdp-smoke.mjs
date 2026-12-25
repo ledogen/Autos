@@ -1983,6 +1983,10 @@ const STEPS = [
     const prompt = () => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent')
     const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
     const hour = () => js('window.__day().hour()')
+    // FEAT-437: from the sixth deed the goal heads the list's place in the run block: first "visit", and once the camp has been seen, "join"
+    const callIs = (want) => until(async () => await js('document.querySelector("#run-hud .rh-call")?.textContent') === want, 2000)
+    await js(`window.__econ.goals.crew = false; window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}`)
+    check(await callIs('visit the expedition camp'), `six deeds, camp not seen: the run block's call reads "${await js('document.querySelector("#run-hud .rh-call")?.textContent')}"`)
     await js('window.__econ.halfPoints = 0')
     await seat(camp.x, camp.z, camp.h)
     // The seat sets the parking brake, and coming from a step that left it off that is a pull: the camp's card opens at once
@@ -1998,10 +2002,6 @@ const STEPS = [
     await js('document.getElementById("cp-break").click()')   // leave
     await sleep(500)
     await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}; window.__day()._hour = 12`)
-    // FEAT-437: from the sixth deed the goal heads the list's place in the run block: first "visit", and once the camp has been seen, "join"
-    const callIs = (want) => until(async () => await js('document.querySelector("#run-hud .rh-call")?.textContent') === want, 2000)
-    await js('window.__econ.goals.crew = false')
-    check(await callIs('visit the expedition camp'), `six deeds, camp not seen: the run block's call reads "${await js('document.querySelector("#run-hud .rh-call")?.textContent')}"`)
     await tap(' '); await sleep(400); await tap(' ')
     check(await until(() => vis('cp-boss'), 3000), `${ECONOMY_PARAMS.campDeeds} deeds: the camp card offers no run`)
     check(await callIs('join the expedition party'), `six deeds, camp seen: the run block's call reads "${await js('document.querySelector("#run-hud .rh-call")?.textContent')}"`)
