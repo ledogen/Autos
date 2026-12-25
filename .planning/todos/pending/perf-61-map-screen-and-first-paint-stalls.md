@@ -54,6 +54,20 @@ the copy missed the gradient one.
 The game's work is 21 ms of it and the rest is a GPU wait. On the Mac the first open compiles two programs (the fog's radial gradient,
 a stroke). Likely the same mechanism as B; not proven, not changed.
 
+### D: opening an offer in free play (runs 4 and 8: 122 and 137 ms, a 91 to 96 ms timer)
+- The timer is the game's: `Map2D._startStream` (`src/map2d.js`, `setTimeout(() => this._pump(), 0)`). A player feels it.
+- An offer whose route runs past the region asks the map for a wider ring. In story the map only copies the play network, and that copy is the
+  whole region already, so it copied the same network again. The second copy compares old with new, which builds every junction's ring
+  twice: 52 of 57 ms on the Mac.
+- Fix: play's network is copied once per revision of it. Mac, same offer: a 60.9 ms timer before, none over 3 ms after. Not yet run on the PC.
+- It happened when an offer's route asked for a wider ring than any before it, so once or twice a run, not on every open.
+- The tutorial's open (run 8, 121 ms) has no timer in it: the main thread is idle for about 95 ms. That is the GPU wait below.
+- The 22 to 27 ms of game work: `frame.postStream` 14 ms is the map's sheet being redrawn (ground, forest cover, contours, water), cut to
+  10 ms a frame by design (`BG_SLICE_MS`, PERF-46). Render is 3 to 5 ms and physics 1 to 4. Not changed: a smaller slice makes the
+  sheet arrive later.
+- Booking: `--lows` gave these frames to the harness because it had seated the truck under 10 s before. A frame with the map up is now
+  the player's.
+
 ### C: run 6's 1553 ms and 167 ms frames
 - 1553 ms: `map2d.preload()` in `_exitStageLoad` (PERF-52), run in the loading screen's last frame by design. It is in every run
   (1546, 1519, 1553 ms); timed directly on the Mac it was 1.5-3.4 s. The player sees the loading screen hold still.
@@ -64,9 +78,12 @@ a stroke). Likely the same mechanism as B; not proven, not changed.
 - [ ] B: gone on the Windows machine
 - [ ] A: cause found
 - [x] C: both frames named
+- [x] D: the timer named and removed, gate `map-bg-slice`
+- [ ] D: gone on the Windows machine
 
 ## Files
-`index.html` (`#rank-timer .rt-gate`, `#rt-half`) · `test/rank-timer.mjs`
+`index.html` (`#rank-timer .rt-gate`, `#rt-half`) · `test/rank-timer.mjs` · `src/map2d.js` (`_pump`) · `test/map-bg-slice.mjs` · `test/lib/lows.mjs`
 
 ## Log
 - 2026-12-24: investigated and B's paints changed (lane MP). Mac only; no Windows run yet.
+- 2026-12-24: D found and fixed (lane FR). Mac only.

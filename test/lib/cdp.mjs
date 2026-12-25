@@ -174,10 +174,10 @@ export async function startTracing (client, outPath, { categories = TRACE_CATEGO
 
 // ── The last seconds before a stall (PERF-62) ─────────────────────────────────
 // Chrome keeps tracing into a ring (the oldest events fall out), so a stall that comes once in an hour is caught without knowing when:
-// save() after it has happened. The GPU process is what this is for: the game's own timers cannot see it. gpu.angle carries the driver's
+// save() after it has happened. 80 MB holds about 45 s at 60 fps and 20 s at 140 (measured: 400 MB held 240 s at 60). The GPU process is what this is for: the game's own timers cannot see it. gpu.angle carries the driver's
 // shader compiles, viz the frames handed to the screen, v8.gc the garbage collector.
-export const STALL_CATEGORIES = ['__metadata', 'toplevel', 'ipc', 'gpu', 'gpu.angle', 'viz', 'cc', 'v8', 'devtools.timeline', 'blink.user_timing', ...['gpu.service', 'gpu.dawn', 'skia.shaders', 'v8.gc', 'devtools.timeline.frame', 'display.framedisplayed', 'viz.gpu_composite_time'].map(c => 'disabled-by-default-' + c)]
-export async function traceRing (client, { bufferMB = 400 } = {}) {
+export const STALL_CATEGORIES = ['__metadata', 'toplevel', 'gpu', 'gpu.angle', 'viz', 'v8', 'devtools.timeline', 'blink.user_timing', ...['gpu.angle', 'gpu.service', 'gpu.dawn', 'skia.shaders', 'v8.gc', 'devtools.timeline.frame', 'display.framedisplayed', 'viz.gpu_composite_time'].map(c => 'disabled-by-default-' + c)]
+export async function traceRing (client, { bufferMB = 80 } = {}) {
   const start = () => client.cmd('Tracing.start', { transferMode: 'ReturnAsStream', streamCompression: 'gzip', traceConfig: { recordMode: 'recordContinuously', traceBufferSizeInKb: bufferMB * 1024, includedCategories: STALL_CATEGORIES, excludedCategories: ['*'] } })
   const r = await start(); if (r.error) throw new Error('tracing would not start: ' + r.error.message)
   return {

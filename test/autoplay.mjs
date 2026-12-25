@@ -49,7 +49,7 @@
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomInt } from 'node:crypto'
 import { loadavg, cpus } from 'node:os'
 import { CHROME, launchChrome, connect, sleep, freezeProbe, traceRing } from './lib/cdp.mjs'
@@ -1741,6 +1741,8 @@ async function freeRoam (client, js, port) {
   // --trace: the seat's own cold build is over before the ring starts
   let ring = null, saved = 0, seenAt = null
   if (TRACES) { await sleep(LIVE_MS + SEAT_MS); await js('window.__lows.stallN = 0'); ring = await traceRing(client) }
+  // Windows: who else used the CPU and the GPU, by process, once a second (typeperf, part of Windows, no admin): run 8's stall fell in a minute when the whole machine was busier than the game makes it
+  const watch = TRACES && process.platform === 'win32' ? spawn('typeperf', ['\\Process(*)\\% Processor Time', '\\GPU Engine(*engtype_3D)\\Utilization Percentage', '-si', '1', '-f', 'CSV', '-y', '-o', join(OUT, 'lows', 'machine.csv')], { stdio: 'ignore' }).on('error', e => console.log(`   no machine.csv: ${e.message}`)) : null
   for (const t = Date.now() + ROAM * 60000; Date.now() < t; await sleep(3000)) {
     if (ring && await js('window.__lows.stallN')) {   // saved a poll (3 s) after it was seen: stalls come in bursts, and the ring still holds the seconds before
       if (!seenAt) seenAt = Date.now()
@@ -1751,6 +1753,7 @@ async function freeRoam (client, js, port) {
       if (!a.on) { const v = window.__vs.position, p = [...window.__roadSys()._network.values()].flatMap(e => e.points.map((q, i) => [q, e.points[i + 1] ?? e.points[i - 1]])).sort((a, b) => Math.hypot(a[0].x - v.x, a[0].z - v.z) - Math.hypot(b[0].x - v.x, b[0].z - v.z))[0]
         if (p) window.__teleport(p[0].x, p[0].z, Math.atan2(-(p[1].x - p[0].x), -(p[1].z - p[0].z))) } })()`)
   }
+  watch?.kill()
   if (ring) console.log(`   ${await ring.save(join(OUT, 'lows', seenAt ? `stall-${++saved}.json.gz` : 'clean.json.gz'), true)} MB of trace: ${seenAt ? 'a stall just before the end' : 'the last seconds of the drive, no stall in them (to compare with)'}`)
 }
 
