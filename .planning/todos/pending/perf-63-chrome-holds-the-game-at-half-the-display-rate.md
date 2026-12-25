@@ -130,3 +130,9 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   are in, the F11 handler and the "full screen" row are unproven and may land a G-SYNC player on the 60 clock.**
 - 2026-12-25, owner: "it was running smooth last night in full screen". So G-SYNC (full screen only) and a full-screen Chrome run
   smooth together in his own browser; the full-screen 60 clock is the test rig's. Focus is the remaining suspect (run J).
+- 2026-12-25 09:30, PC runs 24 and 25 (31235ebe3f, full-screen window, cap forced off): with two of the owner's windows IN FRONT of
+  the test Chrome, clean (9741 frames/min, 97.9 % at one refresh); with the test Chrome in front of everything, the 60 clock (3597
+  frames/min, 21.2 % at one refresh), card clock 2490 MHz in both. Across runs 17 to 25: a screen-covering window that is topmost on
+  the 165 Hz display = 60 clock; a maximised window, or a covered one = 165. The owner watched the topmost run: "it looks choppy".
+  That is the state in which Windows hands the screen to the window directly and G-SYNC (full screen only) can engage. Focus was not
+  read; run J separates focus from topmost. The PC is paused while the owner tests by hand (bundle e0dd8305c6 held, unfetched).
