@@ -1766,7 +1766,6 @@ async function freeRoam (client, js, port) {
       if (!a.on) { const v = window.__vs.position, p = [...window.__roadSys()._network.values()].flatMap(e => e.points.map((q, i) => [q, e.points[i + 1] ?? e.points[i - 1]])).sort((a, b) => Math.hypot(a[0].x - v.x, a[0].z - v.z) - Math.hypot(b[0].x - v.x, b[0].z - v.z))[0]
         if (p) window.__teleport(p[0].x, p[0].z, Math.atan2(-(p[1].x - p[0].x), -(p[1].z - p[0].z))) } })()`)
   }
-  if (lowsNow) lowsNow.meta.pageFullscreen = await js('!!document.fullscreenElement')   // read at the end: true in a run without --f11 = something took it, no A
   watch?.kill()
   if (ring) console.log(`   ${await ring.save(join(OUT, 'lows', seenAt ? `stall-${++saved}.json.gz` : 'clean.json.gz'), true)} MB of trace: ${seenAt ? 'a stall just before the end' : 'the last seconds of the drive, no stall in them (to compare with)'}`)
 }
