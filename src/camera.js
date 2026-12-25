@@ -107,7 +107,8 @@ let _restYaw = 0
 const _turn = { yaw: 0, pitch: 0 }   // rad/s — the head's own turn rate, as the spring carries it (stepTurn)
 /** Turn the hood / cockpit look by (dYaw, dPitch) rad, within what the neck and shoulders reach. */
 function _bodyLook (dYaw, dPitch) {
-  hoodLookYaw   = Math.max(Math.min(-HOOD_LOOK_YAW_CLAMP, _restYaw), Math.min(HOOD_LOOK_YAW_CLAMP, _restYaw + hoodLookYaw + dYaw)) - _restYaw
+  const yaw = _restYaw + hoodLookYaw   // backYaw is past the clamp: from out there the look only comes in, it never jumps to it
+  hoodLookYaw   = Math.max(Math.min(-HOOD_LOOK_YAW_CLAMP, yaw), Math.min(HOOD_LOOK_YAW_CLAMP, yaw + dYaw)) - _restYaw
   hoodLookPitch = Math.max(-HOOD_LOOK_PITCH_CLAMP, Math.min(HOOD_LOOK_PITCH_CLAMP, hoodLookPitch + dPitch))
 }
 
