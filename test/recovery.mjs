@@ -23,7 +23,7 @@
 //      a compressor, and the compressor is only offered when one is aboard. Nothing is spent when
 //      nothing happens.
 //   6. A part you swap by hand (the spare air filter, items.md): it goes on with its wear for the
-//      socket's labour (15 min); the old one comes off into the inventory with its own. Anything else
+//      part's by-hand time (15 min); the old one comes off into the inventory with its own. Anything else
 //      is refused.
 //   7. Field repairs (items.md §7): zip ties +10% on a panel or lamp, never the radiator; duct tape +20% on a
 //      panel only; 15 min a use, never past REPAIR_CAP; a pack's uses run down before the next opens.

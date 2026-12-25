@@ -41,6 +41,7 @@
 //                                                              scale 1, vsync on, the game's own frame cap), quality Normal checked, a production build, muted (the sound graph
 //                                                              runs whole; on the Mac add --fake-audio), nothing filmed (--film brings the pictures back); lows/ in the package. --cap=0 (the frame rate setting: 0 = display rate, what the
 //                                                              owner plays at), then --roam=<a quarter of --minutes> minutes of FREE ROAM on a random seed in the same window, side by side (0 = none);
+//                                                              --windowed: a maximised window, not fullscreen, and --audio: sound on (how a person plays; owner 12-24: his own Chrome felt choppy where the fullscreen muted run did not)
 //                                                              --roam-only: the free roam alone (--seed= pins its world, printed and kept in lows.json); --trace: Chrome's own trace of the seconds
 //                                                              before each free-roam frame over 100 ms, the first 3 (lows/stall-<n>.json.gz, PERF-62): --lows --roam-only --roam=10 --trace
 //                                                              --minutes=3 is a pre-flight; the last line is LOWS OK or LOWS STOPPED and why. --headless = no window (a check of the mode, or a machine somebody is using)
@@ -1818,7 +1819,7 @@ async function world (seed, seconds) {
     let why = 'time'; const nap0 = napped.n
     try {
       const cdp = await freePort()
-      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed') || (LOWS && !has('headless')), windowSize: WINDOW, extraArgs: [...(LOWS ? LOWS_FLAGS : []), `--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
+      ;({ cleanup } = launchChrome('about:blank', { port: cdp, bin: BIN, headed: has('headed') || (LOWS && !has('headless')), windowSize: WINDOW, audio: has('audio'), extraArgs: [...(LOWS ? (has('windowed') ? [...LOWS_FLAGS.filter(f => f !== '--start-fullscreen'), '--start-maximized'] : LOWS_FLAGS) : []), `--force-device-scale-factor=${PLAYTEST ? 1 : 2}`, ...(has('fake-audio') ? ['--disable-audio-output'] : [])] }))
       chromeCleanup = cleanup
       client = await connect({ port: cdp, cmdTimeoutMs: 120000 })
       const ctl = pageCtl(client); js = ctl.js

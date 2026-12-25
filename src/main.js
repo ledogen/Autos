@@ -113,7 +113,7 @@ import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: wha
 import { ServiceCenter, nextPart } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
 import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
-import { PARTS, SLOTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
+import { PARTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
 import { TIER, VENDOR } from '../data/shop-stock.js'   // FEAT-378: the shelves' tier sliders (Economy folder)
 import { recoveryCard, tireServiceQuote, tireService, fitSpare, spareFitHours, swapCorners, swapCornerHours, plugTire, plugMethods, PLUG_H, fitRoadside,
   FIELD_REPAIR, fieldRepair, fieldRepairable, fieldRepairTo, pourCan } from './recovery.js'   // SM-3: the Recovery card + roadside tire work
@@ -7430,7 +7430,7 @@ function _partActions (row) {
     return [{ label: 'Heave it left', run: heave(-1) }, { label: 'Heave it right', run: heave(1) }]
   }
   if (PARTS[row.id]?.roadside) {
-    return [{ label: `Replace it — ${formatGameDuration(SLOTS[PARTS[row.id].slot].hours)}`,
+    return [{ label: `Replace it — ${formatGameDuration(PARTS[row.id].roadside)}`,
       run: () => { const h = fitRoadside(partsSystem, inventorySystem, row.index); if (h >= 0) _afterRoadsideWork(h) } }]
   }
   if (!row.flat || PARTS[row.id]?.slot !== 'tire' || !inventorySystem.list().some(r => r.id === 'tirePlugKit')) return []
