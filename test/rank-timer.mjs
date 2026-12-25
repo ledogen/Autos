@@ -179,7 +179,7 @@ const PAR = 180   // the measured day-1 average (economy.js)
   // FEAT-400: the clock is on the card from the start of EVERY job on a clock: papers by rank, haul and freight by the tip alone.
   const promise = hud.slice(hud.indexOf('function _promiseRows'), hud.indexOf('let _jpRoot'))
   check('the clock row covers papers, haul, freight and courier, and goes when the bar shows',
-    /_clockRow\(p\.run, p\.run\.elapsed, 'rank'\)/.test(promise) && (promise.match(/_clockRow\(j, m\.rankElapsed\(\), 'tip'\)/g) ?? []).length === 2
+    /_clockRow\(p\.run, p\.run\.elapsed, 'rank'\)/.test(promise) && (promise.match(/_clockRow\(j, m\.rankElapsed\(\), 'pay'\)/g) ?? []).length === 2
     && /_clockRow\(j, m\.rankElapsed\(\), 'rank'\)/.test(promise) && /if \(_rtShown \|\| !_rtLayout/.test(promise))
   check('the driver never calls formatTime (no m:ss on the bar)', !/formatTime\s*\(/.test(block))
   check('the driver never renders seconds as text (no toFixed/Math.round/`remaining` into textContent/innerHTML)',
