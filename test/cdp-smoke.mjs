@@ -816,6 +816,27 @@ const STEPS = [
     const open = () => js('document.getElementById("svc-screen").checkVisibility()')
     check(await until(open, 2000), 'runlog: parking at the auto shop opened no service screen')
     await js(SHOP_IN)   // FEAT-394: with offers up, the card opens on the Shop / Jobs chooser; step into the shelf
+    // FEAT-431 (DEC-970): with every slot taken, a tire fitted from the shelf leaves the old one nowhere to go: check out is off and
+    // says why; sold from its cart line, it opens. SHOP_ROOM_SHOTS=<dir> writes the two pictures.
+    {
+      const q = (s) => `document.querySelector('#svc-screen ${s}')`, dir = process.env.SHOP_ROOM_SHOTS
+      const pic = async (n) => { if (!dir) return; mkdirSync(dir, { recursive: true }); await sleep(600)
+        writeFileSync(`${dir}/${n}.png`, Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')) }
+      const n0 = await js('window.__inv.slotsUsed()'), money = await js('window.__econ.money')
+      await js(`(() => { const v = window.__inv; window.__econ.money = 60; while (v.slotsUsed() < v.slotCap()) v.grant('spareTire', 1, { cond: 0.5 }, 'smoke') })()`)
+      await js(q('[data-tab=shop]') + '.click()')
+      await js(q('[data-act=node][data-item=tireStandard]') + '.click()')
+      await js(q('[data-act=buy][data-socket=tireFL]') + '.click()')
+      const foot = () => js(q('.sv-foot') + '.textContent'), shut = () => js(q('[data-act=checkout]') + '.disabled')
+      check(await shut() && /No room in inventory: .+\. Sell a part or take something out of the cart\./.test(await foot()), `FEAT-431: a full inventory's tire swap can check out, or says nothing: "${await foot()}"`)
+      await pic('no-room')
+      await js(q('.sv-warn + [data-act=sellOff]') + '.click()')
+      check(!await shut() && !/No room/.test(await foot()), `FEAT-431: the old tire sold, check out is still shut: "${await foot()}"`)
+      await pic('room-made')
+      await js(q('[data-act=discard]') + '.click()')
+      check(await js('window.__inv.slotsUsed() === window.__inv.slotCap() && !window.__inv.pending()'), 'FEAT-431: the cart discarded, the inventory is not as it was')
+      await js(`(() => { const v = window.__inv; while (v.slotsUsed() > ${n0}) v.take(v.slotsUsed() - 1); window.__econ.money = ${money} })()`)
+    }
     // The oil change's button sits deep in the Maintenance tree; the screen handles clicks by delegation, so a button
     // carrying its data-act is the same press.
     await js(`(() => { window.__damage.set('oil', 0.5); window.__econ.money = 500

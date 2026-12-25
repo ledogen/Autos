@@ -461,6 +461,7 @@ const PAGE = (seed) => String.raw`(async () => {
     let b = find(); if (!b) { svQ('[data-act=node][data-slot="' + slot + '"]')?.click(); await wait(NP.NEED.shelfMs); b = find() }
     if (!b) return false
     b.click(); await wait(300)
+    const old = svQ('.sv-warn + [data-act=sellOff]'); if (old) { old.click(); await wait(300) }   // FEAT-431: a full inventory: the part coming off is sold at the counter
     if (svQ('[data-act=checkout]:not([disabled])')) return true
     const x = [...document.querySelectorAll('#svc-screen [data-act=unqueue]')].at(-1); x?.click(); await wait(300); return false   // over the wallet: off the cart again, or the next row is added on top of it
   }
