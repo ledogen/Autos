@@ -2417,6 +2417,8 @@ const STEPS = [
     check(await until(() => vis('mp-accept'), 2000), `parking at the ${p.type} pad opened no offer`)
     if (!await js('window.__map2d().isOpen()')) await js('document.getElementById("mp-map").click()')   // DEC-573: the card's go to map
     check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the card\'s go to map did not open the map')
+    // the next frame puts map-open on the body, which moves the card off the legend's corner: read the layout after it, not before
+    check(await until(() => js('document.body.classList.contains("map-open")'), 2000), 'the open map never marked the page map-open')
     const geo = () => js(`(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } }
       return { open: window.__map2d().isOpen(), win: r('map-window'), legend: r('map-legend'), sheet: r('map2d'), card: r('mission-panel'),
         idx: window.__mission().offerIdx, n: window.__mission().offers.length } })()`)
