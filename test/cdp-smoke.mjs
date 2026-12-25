@@ -536,6 +536,14 @@ const STEPS = [
     await js('document.getElementById("pm-settings").click()')
     check(await shown('mm-settings-panel') && !await shown('pm-resume'), 'settings did not open in the pause box')
     check(await js('document.querySelectorAll("#cs-bindings tr").length') > 10, 'binding chart is empty')
+    // FEAT-432: the fps counter row turns the readout on, over the pause box, and off again.
+    const fps = () => js('(e => e.getClientRects().length ? e.textContent : "")(document.getElementById("fps-counter"))')
+    const fpsRow = () => js('document.querySelector("#mm-settings-panel [data-key=fpsCounter] .sel-next").click()')
+    check(await fps() === '', 'the fps counter shows with its setting off')
+    await fpsRow()
+    check(await until(async () => /^\d+ fps  \d+ ms$/.test(await fps()), 4000), `the fps counter did not come on (shows "${await fps()}")`)
+    await fpsRow()
+    check(await fps() === '', 'the fps counter did not turn off')
     // The chart is a sub-page (owner, 2026-10-20): hidden on settings, opened by "bindings", Esc steps back.
     // offsetParent, not display: the chart's own display never changes, its page's does.
     const seen = (id) => js(`document.getElementById("${id}").offsetParent !== null`)

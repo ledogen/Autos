@@ -80,7 +80,7 @@ import { initHints, hintsNewRun, hintFire, hintUse, hintsSeen, hintsReset, hintL
 import { loadSettings, saveSettings, ORBIT_HOLD_NEVER } from './settings.js'   // FEAT-41: the player's saved choices
 import { DIFFICULTY_ROWS, DIFFICULTY_PRESETS, CLASSIC_RULES } from '../data/difficulty.js'   // FEAT-296: the difficulty rows
 import { applyRules, legalRules, rulesLine, addRulesGui } from './difficulty.js'   // FEAT-296: a run's rules — run state, never the world's
-import { createFrameCap } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
+import { createFrameCap, createFpsMeter } from './frame-cap.js'   // PERF-48 / BUG-169: the render cap skip decision (pure, gated)
 import { putRun, putTruck, loadTruck, loadTrucks, truckName, loadRun, hasRun, clearRun, claimRun, runTaken, logBoard } from './save.js'   // FEAT-42: the run's one rolling save
 import { fitTransmission } from './drivetrain.js'          // FEAT-41: the gearbox run setting
 import { pad, PAD_PARAMS, BINDINGS, cardButton, steerCurve, padOf, padRoleName, padBByMotion } from './gamepad.js'        // FEAT-41: steering assist + the binding chart
@@ -1921,6 +1921,7 @@ const SELECTORS = {
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
   quality:      { name: 'quality', opts: [['Low', 'low'], ['Normal', 'normal'], ['High', 'high'], ['Ultra', 'ultra']] },   // owner, 2026-12-24 (QUALITY_PRESETS)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
+  fpsCounter:   { name: 'fps counter', opts: [[false, 'off'], [true, 'on']] },   // FEAT-432 (DEC-980)
   // FEAT-363: a circuit scenario's laps and layout, on its options page (FEAT-366) only; the board shown follows them. Page
   // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
   scnLaps:      { name: 'laps', opts: CIRCUIT_LAPS.map(n => [n, `${n}`]), show: () => _scoDef()?.kind === 'circuit',
@@ -1935,6 +1936,14 @@ function _applyUiScale (pct) {
   placeHint()
 }
 _applyUiScale(_settings.uiScale)
+// FEAT-432 (DEC-980): in src/ because it is a player's setting (to report lag), not a diagnostic. null = off.
+let _fpsTick = null
+const _fpsEl = document.getElementById('fps-counter')
+function _applyFpsCounter (on) {
+  _fpsTick = on ? createFpsMeter() : null
+  _fpsEl.textContent = ''   // empty = hidden (index.html :empty) until the first half second is counted
+}
+_applyFpsCounter(_settings.fpsCounter)
 window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs sizes the UI
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
 let _setupTruck = 'stock'   // FEAT-205
@@ -1982,6 +1991,7 @@ function _cycleSelector (b, dir) {
   saveSettings(_settings)
   if (_LIVE[key]) _LIVE[key][key] = _settings[key]
   if (key === 'uiScale') _applyUiScale(next)
+  if (key === 'fpsCounter') _applyFpsCounter(next)
   if (key === 'quality') applyQuality(next)
   if (key === 'padLayout') _syncPadLayout()
   if (key === 'screenShake') setShakeOn(next)
@@ -11984,6 +11994,7 @@ function _shopLens () {
 function loop (t) {
   requestAnimationFrame(loop)
   if (!_frameDue(t, _settings.frameCap)) return
+  if (_fpsTick) { const s = _fpsTick(t); if (s) _fpsEl.textContent = s }   // FEAT-432
   perfFrameBegin()   // PERF-26: closes out the previous frame's attribution, arms this one (no-op unless ?hitch)
   if (!_firstFrameMarked) {
     _firstFrameMarked = true
