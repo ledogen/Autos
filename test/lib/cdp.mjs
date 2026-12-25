@@ -172,6 +172,29 @@ export async function startTracing (client, outPath, { categories = TRACE_CATEGO
   }
 }
 
+// ── The last seconds before a stall (PERF-62) ─────────────────────────────────
+// Chrome keeps tracing into a ring (the oldest events fall out), so a stall that comes once in an hour is caught without knowing when:
+// save() after it has happened. The GPU process is what this is for: the game's own timers cannot see it. gpu.angle carries the driver's
+// shader compiles, viz the frames handed to the screen, v8.gc the garbage collector.
+export const STALL_CATEGORIES = ['__metadata', 'toplevel', 'ipc', 'gpu', 'gpu.angle', 'viz', 'cc', 'v8', 'devtools.timeline', 'blink.user_timing', ...['gpu.service', 'gpu.dawn', 'skia.shaders', 'v8.gc', 'devtools.timeline.frame', 'display.framedisplayed', 'viz.gpu_composite_time'].map(c => 'disabled-by-default-' + c)]
+export async function traceRing (client, { bufferMB = 400 } = {}) {
+  const start = () => client.cmd('Tracing.start', { transferMode: 'ReturnAsStream', streamCompression: 'gzip', traceConfig: { recordMode: 'recordContinuously', traceBufferSizeInKb: bufferMB * 1024, includedCategories: STALL_CATEGORIES, excludedCategories: ['*'] } })
+  const r = await start(); if (r.error) throw new Error('tracing would not start: ' + r.error.message)
+  return {
+    /** Ends the ring, writes it (gzipped JSON, chrome://tracing and ui.perfetto.dev read it) and, unless `last`, starts the next. Resolves with its size in MB. */
+    async save (path, last = false) {
+      const done = new Promise((res, rej) => { const t = setTimeout(() => { off(); rej(new Error('the trace never ended (180 s)')) }, 180000), off = client.on('Tracing.tracingComplete', p => { off(); clearTimeout(t); res(p) }) })
+      const [{ stream }] = await Promise.all([done, client.cmd('Tracing.end', {}, { timeoutMs: 120000 })])
+      const parts = []
+      for (;;) { const { result: q } = await client.cmd('IO.read', { handle: stream, size: 1 << 20 }); parts.push(Buffer.from(q.data, q.base64Encoded ? 'base64' : 'utf8')); if (q.eof) break }
+      await client.cmd('IO.close', { handle: stream })
+      const all = Buffer.concat(parts); writeFileSync(path, all)
+      if (!last) await start()
+      return +(all.length / 1048576).toFixed(1)
+    },
+  }
+}
+
 // ── Scripted keyboard input ──────────────────────────────────────────────────
 // Raw down/up dispatch for driving scenarios. `key` is a DOM key value ('w', 'ArrowUp', ' ').
 const KEY_CODES = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', i: 'KeyI', ' ': 'Space', Shift: 'ShiftLeft', c: 'KeyC' }

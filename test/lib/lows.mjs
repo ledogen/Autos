@@ -4,7 +4,7 @@
 // not frames). Average fps = frames / their summed periods. "1 % low" = the mean fps of the slowest 1 % of frames: 1000 / (mean period
 // of the ceil(1 % × n) longest). 0.1 % low the same. p99 and worst are periods in ms. Only live play counts: no title, no loading screen.
 // Two readings of each: `all` (every frame of the valid minutes) and `player` (without the frames the harness made slow: more than
-// HARNESS_MS of its own script inside the frame, or within SEAT_MS of a teleport it made, which builds the ground cold) and without the
+// HARNESS_MS of its own script inside the frame, or within SEAT_MS of a teleport it made, which builds the ground cold; not while the map is up: that open is the game's) and without the
 // first LIVE_MS after a loading screen lifts (the last of the load).
 // A minute is INVALID (left out) when the page was hidden in it, or its median period is over THROTTLED × the display's: a browser
 // throttling a window nobody can see is not the game. `beat` counts frames of 1.5–2.5 display periods apart from the long ones: a 60 fps
@@ -119,6 +119,7 @@ const page = (SLOW) => {
     const from = state; state = s
     return { from, to: s, on: [...names].filter(x => !was.has(x)), off: [...was].filter(x => !names.has(x)) }
   }
+  const mapUp = () => { try { return window.__map2d().isOpen() } catch { return false } }
   let prev = { g, fresh: [], before: 0 }   // (`before`: the harness's ms one frame further back, as the browser may stamp a held-up frame with the time it was due)
   // the work of the frame BEFORE this one: a frame that takes 3 s starts the next one 3 s late, so the long period holds its work
   const loop = t => {
@@ -133,9 +134,10 @@ const page = (SLOW) => {
       try { const c = lightState(), w = c && window.__vs; if (c && on) L.lights.push({ k: 'lights', T: Date.now(), phase, x: Math.round(w.position.x), z: Math.round(w.position.z), kmh: Math.round(Math.hypot(w.velocity.x, w.velocity.z) * 3.6), ...c, built: fresh.length }) } catch {}
       if (on && was && (fresh.length || g.waited.length)) L.built.push({ T: Date.now(), sinceLiveS: Math.round((performance.now() - liveAt) / 1000), made: fresh.length, waited: g.waited.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }), by: g.by, state })
       if (drawn !== null && on && was) {
-        const ms = +(tPrev - drawn).toFixed(2), seat = Date.now() - (window.__ptSeatAt ?? 0) < SEAT_LIMIT
+        const ms = +(tPrev - drawn).toFixed(2), seat = Date.now() - (window.__ptSeatAt ?? 0) < SEAT_LIMIT && !mapUp()   // PERF-61: opening the map or an offer is the game's work, however lately the truck was seated
         const flag = (Math.max(g.harness, prev.g.harness, prev.before) > HARNESS_LIMIT ? 1 : 0) | (seat ? 2 : 0) | (performance.now() - liveAt < LIVE_LIMIT ? 4 : 0)
-        L.fr.push([Math.round(Date.now() - (performance.now() - tPrev)), ms, phase === 'tutorial' ? 0 : phase === 'free play' ? 1 : 2, flag])
+        L.fr.push([Math.round(Date.now() - (performance.now() - tPrev)), ms, phase === 'tutorial' ? 0 : phase === 'free play' ? 1 : 2, flag, Math.round(prev.g.bufKB + prev.g.texKB)])
+        if (ms >= SLOW && !(flag & 6)) L.stallN = (L.stallN ?? 0) + 1
         if (ms >= SLOW) L.slow.push({ k: 'slow', T: Date.now(), at: tPrev, from: drawn, ms: Math.round(ms), phase, sinceLiveS: Math.round((performance.now() - liveAt) / 1000), sinceSeatS: window.__ptSeatAt ? Math.round((Date.now() - window.__ptSeatAt) / 1000) : null, ...where(), heapMB: [heap, Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576)],
           gl: Object.fromEntries(Object.entries(prev.g).map(([k, v]) => [k, Array.isArray(v) ? v.length : Math.round(v)])), newPrograms: prev.fresh,
           firstDrawn: prev.g.first.map(q => { const p = list?.find(p => p.program === q); return p ? p.name || p.type : '?' }) })
@@ -226,7 +228,7 @@ export function createLows (dir, meta) {
     meta, write,
     add (d) {
       t0 ??= d.now; const m = Math.floor((d.now - t0) / 60000)
-      if (d.fr.length) appendFileSync(join(dir, 'frames.jsonl'), JSON.stringify({ T: d.fr[0][0], cols: 'period ms, phase (0 tutorial, 1 story free play, 2 free roam), flag (1 harness, 2 after a seat, 4 just out of a loading screen)', f: d.fr.map(f => f.slice(1)) }) + '\n')
+      if (d.fr.length) appendFileSync(join(dir, 'frames.jsonl'), JSON.stringify({ T: d.fr[0][0], cols: 'period ms, phase (0 tutorial, 1 story free play, 2 free roam), flag (1 harness, 2 after a seat, 4 just out of a loading screen), KB sent to the GPU', f: d.fr.map(f => f.slice(1)) }) + '\n')
       for (const f of d.fr) frames.push(f); for (const r of d.raf) raf.push(r)
       for (const s of d.slow) slow.push({ minute: Math.floor((s.T - t0) / 60000), ...s })
       if (d.hid) hidden.add(m)
