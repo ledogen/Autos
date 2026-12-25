@@ -119,3 +119,12 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   cause of what he had. Owner: "when we go and make our own custom wrapper for the browser for the Steam demo game standalone, we can
   probably mostly fix this too." For that wrapper: launch its engine with `--disable-features=ThrottleMainFrameTo60Hz` and own the
   fullscreen window; then the cap cannot reach a Steam player.
+- 2026-12-25 09:30, PC runs 21 to 23 (bundle 31235ebe3f, Chrome's cap forced OFF in all): a maximised WINDOW runs clean (9765 frames
+  in the first full minute, 98.4 % of gaps at one refresh, "display 166.67 Hz"); `--start-fullscreen` with the real pointer nudged
+  stays on the 60 clock (3596 frames/min, 14.1 % at one refresh). So the test rig's second clock belongs to the full-screen window,
+  not to input. `--f11` was refused ("TypeError: not granted") with `document.hasFocus()` false: the test Chrome was never the
+  foreground window in any full-screen run. e0dd8305c brings the tab to the front first.
+- 2026-12-25, owner: "My screen has gsync" and "g sync is on only for full screen". The G32QC's range is 48 to 165 Hz. Two suspects
+  for the full-screen 60 clock, neither proven: G-SYNC engaging on a window that covers the screen, and the window having no focus.
+  Runs J (full screen with focus), K (cap forced on + page fullscreen), L (window, cap forced on) are asked of the PC. **Until they
+  are in, the F11 handler and the "full screen" row are unproven and may land a G-SYNC player on the 60 clock.**
