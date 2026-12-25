@@ -456,7 +456,7 @@
        lil-gui, stats) would sit on top of the shot. !important so a later inline
        style.display from main.js cannot leak a panel onto the menu, and so simply dropping the class
        restores every element's own display without main.js re-asserting any of them. */
-    body.stage-on > div:not(#main-menu):not(#load-caption):not(#story-seed-modal):not(#boot-loading),
+    body.stage-on > div:not(#main-menu):not(#load-caption):not(#story-seed-modal):not(#boot-loading):not(#fps-counter),
     body.stage-on > canvas#cluster { display: none !important; }
     /* PERF-58: a plain image of the menu world (object-fit: cover keeps its aspect if the window resizes mid-load). */
     #menu-held { display: none; position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }

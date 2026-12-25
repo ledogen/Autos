@@ -1804,6 +1804,7 @@ const menuStage = new MenuStage({
   // The boot splash must not lift before there is something behind it: this fires after the
   // stage's first PAINTED frame, not merely when it is built.
   onFirstFrame: () => { const bl = document.getElementById('boot-loading'); if (bl) bl.style.display = 'none' },
+  onFrame: (t) => { if (_fpsTick) _countFrame(t) },   // FEAT-432: the frames the stage draws itself, until loop() starts
 })
 void menuStage.begin(renderer)   // deliberately not awaited — it must run DURING the init below
 if (_noMenu) {
@@ -1943,6 +1944,7 @@ function _applyFpsCounter (on) {
   _fpsTick = on ? createFpsMeter() : null
   _fpsEl.textContent = ''   // empty = hidden (index.html :empty) until the first half second is counted
 }
+function _countFrame (t) { const s = _fpsTick(t); if (s) _fpsEl.textContent = s }
 _applyFpsCounter(_settings.fpsCounter)
 window.__applyUiScale = _applyUiScale   // dev handle — test/cdp-smoke.mjs sizes the UI
 window.__settings = _settings   // dev handle — test/cdp-smoke.mjs marks the browser as played before (FEAT-184 playedBefore)
@@ -11994,7 +11996,7 @@ function _shopLens () {
 function loop (t) {
   requestAnimationFrame(loop)
   if (!_frameDue(t, _settings.frameCap)) return
-  if (_fpsTick) { const s = _fpsTick(t); if (s) _fpsEl.textContent = s }   // FEAT-432
+  if (_fpsTick) _countFrame(t)   // FEAT-432
   perfFrameBegin()   // PERF-26: closes out the previous frame's attribution, arms this one (no-op unless ?hitch)
   if (!_firstFrameMarked) {
     _firstFrameMarked = true
