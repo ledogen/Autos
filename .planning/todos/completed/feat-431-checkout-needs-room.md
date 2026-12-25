@@ -48,4 +48,4 @@ The waiting item is held outside the slots: it cannot be used and weighs nothing
 `src/service.js` · `src/service-screen.js` · `src/inventory.js` · `test/service.mjs` · `test/cdp-smoke.mjs` (runlog step) · `test/autoplay.mjs`
 
 ## Log
-- 2026-12-24, lane SX: built. @@LOG@@
+- 2026-12-24, lane SX: built. 17 quick gates green; smoke steps green: runlog (the full-inventory check), service, store, vendor, opening. Not run: pad-e2e, the full suite (DEC-930).

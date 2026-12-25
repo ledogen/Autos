@@ -36,4 +36,4 @@ The shop patches a flat for $4.50, a little under the $5 plug kit. The rubber be
 `data/parts.js` · `data/shop-stock.js` · `test/service.mjs`
 
 ## Log
-- 2026-12-24, lane SX: built. @@LOG@@
+- 2026-12-24, lane SX: built. 17 quick gates green; smoke steps green: runlog (the full-inventory check), service, store, vendor, opening. Not run: pad-e2e, the full suite (DEC-930).
