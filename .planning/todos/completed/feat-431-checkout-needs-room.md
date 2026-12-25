@@ -49,3 +49,4 @@ The waiting item is held outside the slots: it cannot be used and weighs nothing
 
 ## Log
 - 2026-12-24, lane SX: built. 17 quick gates green; smoke steps green: runlog (the full-inventory check), service, store, vendor, opening. Not run: pad-e2e, the full suite (DEC-930).
+- 2026-12-25, lane FX (review): "Split into tire and wheel" is no longer refused with a full inventory; the cart takes it and checkout names the half with no slot, as for any other line. Checks in service.

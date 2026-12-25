@@ -585,6 +585,7 @@ export class Map2D {
 
         // FEAT-133: true while _hoverX/_hoverY belong to the pad's virtual cursor, not the mouse.
         this._padCursor = false
+        this._letGo      = false         // B let go of a place: no card at the cursor until the next pan or real mouse move (the pad's cursor still stands on that place)
         this._padT = 0                   // performance.now() of the last _padStep, for its dt
 
         // Bound listeners (so show/hide can add+remove the exact same refs).
@@ -798,7 +799,7 @@ export class Map2D {
         const car = this._getCar()
         this._panX = car.x; this._panZ = car.z
         this._tracking = true
-        this._stepId = null
+        this._stepId = null; this._letGo = false
         // BUG-68: cover the story region before the stream decision below reads the lock.
         this._syncRegionWindow()
         // Resume/begin the chunked stream unless the anchor is already fully streamed — or the
@@ -962,7 +963,7 @@ export class Map2D {
         if (k === 'c') { take(); if (!e.repeat) this._centre(); return }
         if (k === 'n') { take(); if (!e.repeat) this._waypointAt(); return }
         if (k in STEP) { take(); this._step(...STEP[k]); return }
-        if (k === 'Escape' && this._stepId) { take(); this._stepId = null }
+        if (k === 'Escape' && this._stepId) { take(); this._stepId = null; this._letGo = true }
     }
 
     /** A shop's shelf is on the sheet now (its card is up). The tutorial's map lesson waits on it (main.js _UNTIL.shelf). */
@@ -996,14 +997,14 @@ export class Map2D {
         const car = this._getCar()
         this._panX = car.x; this._panZ = car.z
         this._tracking = true
-        this._stepId = null
+        this._stepId = null; this._letGo = false
         this._deferBgRedraw()
     }
 
     /** FEAT-211: a pan input — the map is the player's now: no tracking, and no place stepped to. */
     _panned() {
         this._tracking = false
-        this._stepId = null
+        this._stepId = null; this._letGo = false
     }
 
     /** Has POI `q` a card on the map? A giver (work or none), a shop or a pump, and drawn on the sheet. */
@@ -1050,7 +1051,7 @@ export class Map2D {
         let best = null
         if (board && !this._dragging && !this._hoverLocked()) {
             if (this._stepId) best = this._places().find(q => q.id === this._stepId) ?? null
-            else if (this._hoverX !== undefined) {
+            else if (this._hoverX !== undefined && !this._letGo) {
                 let bestD = (POI_ICON_PX * 0.75) ** 2
                 const near = (q) => {
                     const dx = this._sx(q.x) - this._hoverX, dy = this._sy(q.z) - this._hoverY, d = dx * dx + dy * dy
@@ -1363,10 +1364,11 @@ export class Map2D {
         const rect = this._canvas.getBoundingClientRect()
         const x = e.clientX - rect.left, y = e.clientY - rect.top
         // A window-wide listener (a drag may leave the sheet): only a pointer ON the sheet hovers it.
-        if (x >= 0 && y >= 0 && x <= rect.width && y <= rect.height) {
+        if (e.target === this._legendEl && !this._dragging) this._hoverX = undefined   // the legend covers the sheet: nothing under it is pointed at
+        else if (x >= 0 && y >= 0 && x <= rect.width && y <= rect.height) {
             this._hoverX = x
             this._hoverY = y
-            if (e.movementX || e.movementY) this._stepId = null   // the mouse is on the sheet now
+            if (e.movementX || e.movementY) { this._stepId = null; this._letGo = false }   // the mouse is on the sheet now
         }
         if (!this._dragging) return
         this._panned()

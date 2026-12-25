@@ -45,3 +45,4 @@ The status block's list holds the four optional goals and nothing else. When the
 ## Log
 - 2026-12-24: built; feedback-lines, service, boss-prep, shop-stock, outlook-line, tut-gate, autoplay-lib green. `[DEFAULT]` words: the toast.
 - 2026-12-24: smoke filtered (seed 6, box at load 100+): boot, story, store green. `expedition` stops on its own first line ("the camp's prompt before six deeds"), and does the same on the base 08f582087 when run filtered, so its new six-deeds check has not run yet; the same state was shot in the real page.
+- 2026-12-25, lane FX (review): a run left below six deeds no longer makes the next one toast "6 good deeds": `_campWas` is reset with the other run locals. Check in feedback-lines.

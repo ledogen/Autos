@@ -61,3 +61,4 @@ DEC-337 (absorbs DEC-132, DEC-175, DEC-587), DEC-492
 
 ## Log
 - 2026-12-24: built. The items' flavor text and each place's distance, which the lists also showed, are not on the card.
+- 2026-12-25, lane FX (review): B on the pad now really drops the card (it came back off the pad cursor, which stands on the same place), and the mouse on the legend no longer points at the place under it. Checks in map-bg-slice.
