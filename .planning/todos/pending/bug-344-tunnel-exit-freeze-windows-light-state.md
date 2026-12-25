@@ -16,7 +16,8 @@ Orchestrator: land round 2 and bundle it for the PC. The PC runs its pad test (7
 
 ## Summary
 Leaving a tunnel by day with the headlights on put the scene into a light state no load had compiled, so every material in view got
-a new shader program in one frame. Fixed: that state is on the list now, and a load compiles the whole list behind its screen.
+a new shader program in one frame. Fixed: the lamps and the point lights now come and go together, so there are two light states, and a load
+compiles both behind its screen (DEC-895).
 
 ## Description
 ### The trigger
@@ -41,6 +42,10 @@ Two smaller holes of the same kind:
   included.
 - Materials that arrive after boot were compiled for the 15 states in the first seconds of PLAY. A light that switched before that was
   done waited for the rest. A load now does it behind the loading screen, up to its existing 15 s limit.
+
+### Two states instead of 18 (lane LX, the shipped design)
+Everything below on 15 and 18 states is how it was before this. `src/light-set.js`: none of the eight lights in the scene, or all of them as soon as one is lit; the shader
+steps over a dark one. Numbers in DEC-895. The stand-ins stay: they are for materials that first appear in play, not for light states.
 
 ### The PC's first full run, by family (build f26a6535, before the fix; frames over 100 ms, 52)
 | Family | Frames | Time lost | Worst |
@@ -117,7 +122,7 @@ they redraw no shadow map. Checked on the Mac at 6x: 41 of 41 long frames of suc
 Left over, one place in five runs (run 5, minute 26): parked with the map and the offers open, four frames of 122 to 189 ms of real work, `frame.postStream` 61 to 67 ms and
 `frame.physics` 53 to 60 ms (one: `frame.ribbon.sync` 55 ms), 10 s after a teleport, no program built. Not looked into; a performance ticket if it comes back.
 
-### Why the counts are not fixed instead
+### Why the counts were not fixed instead (superseded: a dark light is skipped now, so it no longer costs its shading)
 One fixed count (lights parked at intensity 0) would need the station light in the scene everywhere. That costs 3.1 to 4.1 % GPU per point light
 (FEAT-227, Mac) and DEC-300 rules it out. Keeping only the tails in, dark, by day was built and measured: about 5 % of a world draw
 (0.05 of 0.9 ms, Mac, `readPixels` after every 8 draws, one busy machine). So the sixth state is compiled instead: no cost in play, 18 states
@@ -135,11 +140,12 @@ HUD is up when the frame ends.
 - [ ] The PC's `--lows` shows no frame over 1 s at a tunnel exit
 
 ## Decisions
-- 2026-12-24, agent: DEC-895 (draft).
+- 2026-12-24, agent: DEC-895 (draft), rewritten for the two-state design.
 
 ## Files
-`src/vehicle-model.js` · `src/main.js` · `src/story.js` · `test/light-states.mjs` · `test/lib/lows.mjs`
+`src/light-set.js` · `src/vehicle-model.js` · `src/main.js` · `src/story.js` · `test/light-states.mjs` · `test/lib/lows.mjs`
 
 ## Log
 - 2026-12-24: fixed in 89c86ffd6; the stand-ins and the depth programs in 7bc403b63, f0e99af8a and fd9fd377c.
 - 2026-12-24: round 2, the paced sweep, the cargo's and the terrain's stand-ins, and the campsite search booked to the harness.
+- 2026-12-24: round 3 (lane LX), two light states. Mac, headless: 150 programs at the load, 0 built in play (RESULT).
