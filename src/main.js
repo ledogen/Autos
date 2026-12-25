@@ -10886,7 +10886,7 @@ async function _startFreeRoam (seedStr) {
   try {
     if (!_isWorldLoaded(seedStr)) await applyWorldSeed(seedStr)
     else await _reseatTruckAtSpawn()
-    for (let t0 = performance.now(), t = t0, was = -1; !_shadersWarm() && performance.now() - t < SWEEP_IDLE_MS && t - t0 < SWEEP_MAX_MS;) {   // BUG-344
+    for (let t = performance.now(), was = -1; !_shadersWarm() && performance.now() - t < SWEEP_IDLE_MS;) {   // BUG-344
       const at = _loadProgress(); if (at !== was) { was = at; t = performance.now() }
       await new Promise(requestAnimationFrame)
     }
@@ -12997,7 +12997,7 @@ function loop (t) {
 // It runs on the menu (pass 1 only, one program at a time, a head start), in play when a render built something new, and whole
 // BEHIND every loading screen (_shadersWarm holds the hand-over), so nothing a drive meets is built in play.
 const SWEEP_LOAD = { flying: 16, ms: 16 }, SWEEP_PLAY = { flying: 1, ms: 2 }   // [DEFAULT]
-const SWEEP_IDLE_MS = 15000, SWEEP_MAX_MS = 120000   // a load gives up on the sweep after this long with nothing new ready, or this long in all [DEFAULT]
+const SWEEP_IDLE_MS = 15000   // a load gives up on the sweep after this long with nothing new ready [DEFAULT]
 let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATES.length issue, the next as many draw; -1 = done
 /** Behind a loading screen: starts the sweep, then true once it is through. */
 function _shadersWarm () {

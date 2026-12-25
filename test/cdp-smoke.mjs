@@ -1078,7 +1078,7 @@ const STEPS = [
     await fit('roofRack')
     check(await want(all), `the rack back on did not swap to the rack-mount bar: ${await state()}`)
     // The head spots (the two with a cookie map) reach headlightReach × their base range with the bar on.
-    const heads = () => js(`JSON.stringify((() => { const r = []; window.sky.scene.traverse(o => { if (o.isSpotLight && o.map) r.push({ d: +o.distance.toFixed(1), on: o.visible }) }); return r })())`)
+    const heads = () => js(`JSON.stringify((() => { const r = []; window.sky.scene.traverse(o => { if (o.isSpotLight && o.map) r.push({ d: +o.distance.toFixed(1), on: o.intensity > 1e-4 }) }); return r })())`)
     const lit = async () => JSON.parse(await heads()).every(h => h.on)
     for (let i = 0; i < 3 && !await lit(); i++) { await tap('l'); await frames(3, 100) }
     // DEC-373 (FEAT-204): the bar burns on HIGH beam only. Low beam: the same range with or without it; high: × 1.47.
@@ -1415,7 +1415,7 @@ const STEPS = [
     await js('document.getElementById("cp-cook").click()')
     check(await until(async () => (await fire())?.live === true && !(await fire()).dead, 2000), `cooking at the dead fire did not relight it: ${JSON.stringify(await fire())}`)
     await until(async () => !(await js('document.getElementById("camp-fade").classList.contains("on")')), 5000)
-    check(await js('(() => { let l = false; window.sky.scene.getObjectByName("campfire").traverse(o => { if (o.isPointLight && o.visible) l = true }); return l })()'), 'the relit fire has no light')
+    check(await js('(() => { let l = false; window.sky.scene.traverse(o => { if (o.isPointLight && o.name === "campfire" && o.visible && o.intensity > 1e-4) l = true }); return l })()'), 'the relit fire has no light')
     if (shots) { await look(5, 2.6); await snap('relit-day-wide.png'); await look(1.6, 1.0); await snap('relit-day-close.png'); await tap('c', { shift: true }) }
     await js('document.getElementById("cp-break")?.click()')
     check(await until(async () => !await js('document.body.classList.contains("camp-on")'), 3000), 'break camp left the camp scene up')
