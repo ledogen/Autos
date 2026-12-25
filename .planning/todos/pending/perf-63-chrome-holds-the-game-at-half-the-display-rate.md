@@ -128,3 +128,5 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   for the full-screen 60 clock, neither proven: G-SYNC engaging on a window that covers the screen, and the window having no focus.
   Runs J (full screen with focus), K (cap forced on + page fullscreen), L (window, cap forced on) are asked of the PC. **Until they
   are in, the F11 handler and the "full screen" row are unproven and may land a G-SYNC player on the 60 clock.**
+- 2026-12-25, owner: "it was running smooth last night in full screen". So G-SYNC (full screen only) and a full-screen Chrome run
+  smooth together in his own browser; the full-screen 60 clock is the test rig's. Focus is the remaining suspect (run J).
