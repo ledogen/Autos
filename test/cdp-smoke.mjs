@@ -2339,8 +2339,26 @@ const STEPS = [
     await js('__fp.b[7] = 0; __fp.axes[2] = 0'); await frames(2, 60)
     check(await untilSim(() => js('window.__paper.system.run.inFlight === 0'), 10), 'the paper thrown from the cockpit never came to rest')
     check(await js('document.getElementById("cluster").style.visibility') === 'hidden', 'the throw left the cockpit view')
-    await tap('c')   // back to the chase
     console.log('  papers: and one from the cockpit view')
+    // BUG-354 × FEAT-436: and one while REVERSING, the head round at the back window. The aimed look holds while the paper flies
+    // (sampled every frame in the page), then the head goes back to the rear view, not to the road ahead.
+    const headYaw = `(() => { const c = window.__cam(), d = c.position.clone().set(0, 0, -1).applyQuaternion(window.__vs.quaternion.clone().invert().multiply(c.quaternion))
+      return Math.atan2(-d.x, -d.z) * 180 / Math.PI })()`
+    await js('__fp.b[6] = 0.7')
+    check(await untilSim(() => js(`${headYaw} < -150`), 15), `backing up in the cockpit did not turn the head to the back: ${(await js(headYaw)).toFixed(0)} deg at ${(await js('window.__vs.velocity.length()')).toFixed(1)} m/s`)
+    await js('__fp.b[6] = 0.35; __fp.axes[2] = -0.7')   // the stick brings the look in from the back
+    check(await untilSim(() => js(`${headYaw} > -125`), 5), `the stick did not turn the look while reversing: ${(await js(headYaw)).toFixed(0)} deg`)
+    await js(`__fp.axes[2] = 0; __fp.b[5] = 1; window.__revYaw = []; requestAnimationFrame(() => { __fp.b[5] = 0; const f = () => {
+      const n = window.__paper.system.run.inFlight; if (n) window.__revYaw.push(${headYaw}); if (n || !window.__revYaw.length) requestAnimationFrame(f) }; f() })`)
+    check(await until(async () => await js('window.__paper.system.stock()') === stock0 - 3, 2000),
+      `an RB tap while reversing in the cockpit threw no paper: stock ${await js('window.__paper.system.stock()')} (want ${stock0 - 3})`)
+    check(await untilSim(() => js('window.__paper.system.run.inFlight === 0'), 10), 'the paper thrown while reversing never came to rest')
+    const [yLo, yHi, yN] = await js('[Math.min(...__revYaw), Math.max(...__revYaw), __revYaw.length]')
+    check(yN > 5 && yHi - yLo < 8 && yLo > -140, `the aimed look did not hold while the paper flew in reverse: ${yLo.toFixed(0)} to ${yHi.toFixed(0)} deg over ${yN} frames`)
+    check(await untilSim(() => js(`${headYaw} < -150`), 5), `after the throw the head did not go back to the rear view: ${(await js(headYaw)).toFixed(0)} deg, parked ${await js('window.__vs.parked')}, ${(await js('window.__vs.velocity.length()')).toFixed(1)} m/s`)
+    await js('__fp.b[6] = 0'); await frames(2, 60)
+    console.log(`  papers: and one while reversing: the look held at ${yLo.toFixed(0)} to ${yHi.toFixed(0)} deg for ${yN} frames, then went back to the rear view`)
+    await tap('c')   // back to the chase
     // Put the round down: parked, two clicks of the abandon button, then continue off the card.
     await park()
     // The abandon button reads "parked" off the ~10 Hz HUD poll; a click right after the latch can
