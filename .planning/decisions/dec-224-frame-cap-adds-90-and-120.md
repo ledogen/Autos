@@ -10,6 +10,8 @@ supersedes:
 
 **Ruling.** "also add 90fps and 120fps as options" — the frame-rate setting is 60 / 30 / 90 / 120 / display rate, default stays 60 (DEC-185).
 
+**Amended 2026-12-25** (PERF-63): the uneven gaps accepted under Why are no longer what is built. Each setting now draws evenly at the nearest rate the screen can show, so on 144 Hz 120 gives 144 and 90 gives 72. The agent's reading, awaiting the owner's word: DEC-185.
+
 **Why.** Owner's 144 Hz G-Sync monitor: 60 is too low and the full display rate is more than is wanted. A cap that is no divisor of the display rate (120 on 144 Hz) averages the cap with uneven frame gaps; that is accepted.
 
 **Replaces.** Nothing; DEC-185 stands and this adds options to it.
