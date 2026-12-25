@@ -52,7 +52,7 @@ the node, means; a "before" of 3 m/s is the full-lock crawl.
 | ... of them over 100 degrees | 2 | 15.3 -> 6.9 | 2.8 -> 7.0 | 9.7 -> 0 | 2 -> 0 |
 
 The driver stopped at none of them, before or after. The sharp turns now run at the plan's own corner speed for the arc (R 10 to 17 m:
-7 to 9 m/s). A road straight through a junction was 3.2 s before and 3.1 s after at 24 to 26 m/s.
+6 to 9 m/s). A road straight through a junction was 3.2 s before and 3.1 s after at 24 to 26 m/s.
 
 The tutorial's six driven legs on its own seed, same rig: 566 s -> 525 s (within 40 m of junctions 153 -> 113 s), 17 s off the deck -> 0.
 In the real page (headless, this Mac) the tutorial then ended after 914 s with no reseat; the PC's runs before the fix ended at about 950 s.
@@ -63,8 +63,8 @@ over 20 passages on three seeds the seconds off the deck at junctions go 5.8 -> 
 In a fenced world (`keep`) a junction whose other roads all leave the fence is a dead end, and the driver turns round on the pad: 21 to
 28 s. It is 2 of about 28 arrivals per seed in a 1.5 km test region, never in free roam (no fence), and never on a planned line.
 
-Free roam's worst places are not junctions: seed 288320931 near (915, -92) puts this driver (skill 0.5, pace 0.75) about 30 s off the road,
-before this change and after it. Not looked at here.
+Free roam's worst places are not junctions: seed 288320931 puts this driver (skill 0.5, pace 0.75) 30 s off the road in 7 km
+before this change and 33 s after (before, it gave up near (915, -92)). Not looked at here.
 
 ## Tracker
 - [x] Passages measured, the cause named with numbers
