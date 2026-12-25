@@ -259,5 +259,10 @@ const PAR = 180   // the measured day-1 average (economy.js)
   check('DEC-572: a finished D keeps its 25 % tip however slow the site', slow.result.letter === 'D' && near(slow.result.tip, splitPayout(par, 1.1, 1, 1, 1, T).tip) && slow.result.tip > 0, JSON.stringify(slow.result))
 }
 
+{ // PERF-61: the bar's parts come into view mid-drive, and the first blur or gradient on a round shape costs a GPU program compile right there
+  const css = readFileSync(new URL('../index.html', import.meta.url), 'utf8').split('\n').filter(l => /^\s*#rank-timer .*(\.rt-gate|\.rt-pip|#rt-)[^{]*\{/.test(l))
+  const bad = css.filter(l => /gradient\(|filter:|(box|text)-shadow:/.test(l))
+  check('the gate mark and the deed pips are flat fills (no shadow, no gradient, no filter)', css.length >= 5 && !bad.length, bad.join(' | ') || `only ${css.length} rules found`)
+}
 console.log(fails === 0 ? '\nrank-timer gate: ALL OK' : `\nrank-timer gate: ${fails} FAILURE(S)`)
 process.exit(fails === 0 ? 0 : 1)

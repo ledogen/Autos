@@ -1057,7 +1057,7 @@
       to   { opacity: 1; scale: 1; }
     }
     /* The offer's bonus gate: a gold line through the tape where the bonus lapses. Goes gray once it has gone past. */
-    #rank-timer .rt-gate { display: none; position: absolute; top: 0; height: 100%; width: 0; border-left: 2px solid var(--key); box-shadow: 0 0 1px #000; }
+    #rank-timer .rt-gate { display: none; position: absolute; top: 0; height: 100%; width: 0; border-left: 2px solid var(--key); outline: 1px solid rgba(0, 0, 0, 0.3); }
     #rank-timer .rt-gate.lost { border-left-color: var(--line-control); }
     /* DEC-822: the deed rule on the bar. Under the tape, a pip and its worth end on the line they hold to: a whole deed up to the B line, a half
        up to the C line. run-hud.js sets .rt-deeds where the letter earns the deed, and .past on a pip whose line went past (struck). DEC-848: a fragile load's condition moves the lines.
@@ -1067,7 +1067,10 @@
     #rank-timer .rt-pip.off { padding-right: 0; border-right: 0; }
     #rank-timer .rt-pip.bare { font-size: 0; gap: 0; }
     #rank-timer .rt-pip::before { content: ''; box-sizing: border-box; flex: none; width: 9px; height: 9px; border: 1px solid var(--text); border-radius: 50%; background: var(--text); }
-    #rank-timer #rt-half::before { background: linear-gradient(90deg, var(--text) 50%, transparent 50%); }
+    /* PERF-61: flat fills only on this bar, no blur and no gradient on a round shape. The browser compiles a GPU program for each new kind of
+       paint when one is first drawn, and these two come into view mid-drive: on Windows a 167-186 ms frame at 95 km/h. */
+    #rank-timer #rt-half::before { background: none; }
+    #rank-timer #rt-half::after { content: ''; position: absolute; left: 0; top: 2.5px; width: 4.5px; height: 9px; border-radius: 4.5px 0 0 4.5px; background: var(--text); }
     #rank-timer.rt-deeds .rt-pip { display: flex; }
     #rank-timer.rt-deeds .sc-v { height: 46px; --fade: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent) 0 0 / 100% 32px no-repeat, linear-gradient(#000, #000) 0 32px / 100% 14px no-repeat;
       -webkit-mask: var(--fade); mask: var(--fade); }   /* the tape fades at the edges, the pips' line does not */
