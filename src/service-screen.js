@@ -100,6 +100,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
    The box shrinks to the card: tut-gate.js placeCard reads its rect to keep a lesson card off it. */
 #svc-screen:has(> .choose) { left: 0; margin: auto; width: max-content; height: max-content; }
 #svc-screen .sv-btn.sv-big { display: block; width: 100%; margin: 6px 0; padding: 14px 0; font-size: 16px; }   /* .sv-btn too: alone it lost to the plain button rule below (12 px, thin) */
+@media (max-height: 760px) { #svc-screen .sv-btn.sv-big { padding: 8px 0; } }   /* at 140 % on 720 px the taller card ran 13 px into the tutorial's lesson card above it */
 #svc-screen .sv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; text-transform: capitalize; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
 #svc-screen .sv-wallet { font-size: 14px; color: var(--money); text-align: right; }
