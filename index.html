@@ -53,7 +53,7 @@
     /* FEAT-248: UI size. ONE lever: CSS `zoom` (scales an element's lengths, text and children by one factor) on every
        top-level 2D element, never on the WebGL canvas (the first <canvas>, a direct child of body). Small = 1 = today.
        Big is for a TV; the factor is the one number below (see FEAT-248). */
-    html { --ui-zoom: 1; }   /* FEAT-355 (DEC-622): main.js sets it from the UI size percent (100 % = 1, 140 % = DEC-464's 1.4); `data-ui-scale=big` = 130 % and up */
+    html { --ui-zoom: 1; --win-w: calc(100vw / var(--ui-zoom)); }   /* --win-w: the window's width in a zoomed element's own px (a vw is zoomed with it, so 100vw is 1.6 windows wide at 160 %) */   /* FEAT-355 (DEC-622): main.js sets it from the UI size percent (100 % = 1, 140 % = DEC-464's 1.4); `data-ui-scale=big` = 130 % and up */
     body > :not(canvas:first-child) { zoom: var(--ui-zoom); }
     /* FEAT-327 (owner, 2026-11-23, big scale: "significantly reduce the cluster size", "the mission overlay, timer, details are in the way ...
        the rank display in particular ... shrink it a little"; the HUD and text are otherwise good). A rule on the element itself REPLACES
@@ -375,8 +375,12 @@
     #mm-settings-panel.bindings > :not(#mm-bindings-panel) { display: none; }
     #mm-settings-panel.bindings > #mm-bindings-panel { display: flex; }
     #pause-menu #mm-bindings-panel { align-items: stretch; gap: 8px; }
-    #pause-menu #mm-settings-panel .mm-title { font-size: 14px; letter-spacing: 2px; text-transform: uppercase;   /* the pause card's olive band (FEAT-365) */
-      margin: -28px -40px 6px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white); font-weight: 800; }
+    #pause-menu :is(#mm-settings-panel .mm-title, #mm-bindings-panel > .mm-group:first-child) { font-size: 14px; letter-spacing: 2px; text-transform: uppercase;   /* the pause card's olive band (FEAT-365) */
+      margin: -28px -40px 6px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white); font-weight: 800; position: sticky; top: 0; z-index: 1; }
+    /* The scroll bar starts under the band, and the band's colour fills the corner beside it: one band, edge to edge. 42 px = the band's height. */
+    #pause-menu.settings { scroll-padding-top: 42px; }
+    #pause-menu.settings::-webkit-scrollbar { background: linear-gradient(var(--r-olive) 42px, transparent 42px); }
+    #pause-menu.settings::-webkit-scrollbar-track { margin-top: 42px; }
     /* FEAT-41 run setup: World / Truck / Assists, then start. Same page-swap as settings. */
     #mm-setup-panel { display: none; flex-direction: column; gap: 2px; align-items: flex-start; }
     #main-menu.setup #mm-root { display: none; }
@@ -554,9 +558,9 @@
     body:has(#svc-screen.open) :is(#dialogue-panel, .dlg-ghost) { left: max(198px, 50% - 438px); width: clamp(380px, 100% - 908px, 680px); }
     /* FEAT-288 P3b: Katie's map lesson is read over the open map and points at its list column and legend (the right
        300 px), so over the map a card centers on the sheet instead, clear of that column. Under Big's zoom (FEAT-248) px
-       and vw scale with the card but % stays the screen's, so the sheet's width is 100% − the map's 2 × 5vw inset − the
+       scale with the card but % stays the screen's, so the sheet's width is 100% − the map's 2 × 5 % inset − the
        300 px column (− 48 px margin): at Small that is 90vw − 348px, at Big it keeps the card off the legend. */
-    body:has(#map-window[style*="flex"]) :is(#dialogue-panel, .dlg-ghost) { left: calc(50% - 150px); width: min(680px, 100% - 10vw - 348px); }
+    body:has(#map-window[style*="flex"]) :is(#dialogue-panel, .dlg-ghost) { left: calc(50% - 150px); width: min(680px, 100% - 0.1 * var(--win-w) - 348px); }
     /* FEAT-146: the run's end sits in the middle of the screen — nothing behind it is still in play. */
     #run-end { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
     #re-body { line-height: 1.7; }
@@ -605,7 +609,7 @@
        run HUD stays legible while someone is talking. */
     #dialogue-panel, .dlg-ghost {
       text-align: left;
-      width: min(680px, 82vw);
+      width: min(680px, 0.82 * var(--win-w));
       bottom: 64px;
       z-index: 96;              /* over the offer panel: a briefing always has the floor */
     }
@@ -1096,8 +1100,8 @@
     #mission-panel .mp-warning { color: var(--warn); }   /* FEAT-112 load verdicts */
     #mission-panel .mp-overload { color: var(--bad-text); font-weight: 700; }
     #mission-panel button:disabled { opacity: 0.4; cursor: not-allowed; }
-    #mp-pick { display: none; margin: 8px 0; gap: 10px; align-items: center; flex-wrap: wrap; }   /* FEAT-114 haul picker */
-    #mp-count { width: 160px; }
+    #mp-pick { display: none; margin: 8px 18px; gap: 10px; align-items: center; flex-wrap: wrap; }   /* FEAT-114 haul picker */
+    #mp-count { width: 160px; accent-color: var(--r-olive); }
     /* R-25: the picker's warnings on their own line, a fixed height whether or not there is one — a line
        that appears under the pointer must never reflow the slider (the stutter loop). */
     #mp-pick-note { flex-basis: 100%; min-height: 1.5em; font-size: 12px; color: var(--bad-text); }
@@ -1208,7 +1212,7 @@
       opacity: 0;
       transition: opacity 1s ease;
     }
-    #say-toast { white-space: normal; width: max-content; max-width: min(92vw, 780px); text-align: center; text-wrap: balance; }   /* FEAT-400: two parts fitted on the way out are two sentences each */
+    #say-toast { white-space: normal; width: max-content; max-width: min(0.92 * var(--win-w), 780px); text-align: center; text-wrap: balance; }   /* FEAT-400: two parts fitted on the way out are two sentences each */
     /* BUG-204: the strip's rows never sit on the job stack (rank bar and tile, promise lines, a fragile load's bars,
        "Wrong way" under the tile; BUG-297: and under the top-right dock, --dock-b): each row is the lower of its own % and the stack's bottom (--job-stack-b, main.js
        writes it from a ResizeObserver; unset with no job, so the 8 % / 14 % / 20 % rows stand). px rides FEAT-248's
@@ -1388,7 +1392,7 @@
     #cp-hours { width: 160px; }
     .cp-dim { color: var(--text-dim); }
     .cp-warn { color: var(--warn-text); }   /* BUG-209: a refused cook */
-    #camp-panel:has(.cp-list) { max-width: min(588px, calc(100vw - 32px)); }   /* clear of the corner box at 1280 */
+    #camp-panel:has(.cp-list) { max-width: min(588px, var(--win-w) - 32px); }   /* clear of the corner box at 1280 */
     .cp-list { text-align: left; margin: 8px 0; }   /* the crew's list, on the camp card and the preparation card */
     .cp-ok { color: var(--money); } .cp-no { color: var(--bad-text); }   /* FEAT-326 prep list: met / not met */
     /* The confirm face's stats line. The judgement words (.cp-flat / -view / -trees / -water rules) wear the
@@ -1399,13 +1403,14 @@
     /* FEAT-342 (DEC-546..560, UI-STYLE.md section 8): the Roamer job card on #mission-panel and #paper-panel. Paper with an ink
        border, an olive band, a double rule, a table. Sizes are the mock-ups' x 1.23 snapped to the type scale. Result cards,
        Quick Job and the export row take the same chrome and keep their DOM. */
-    :is(#mission-panel, #paper-panel) { padding: 0; border: 2px solid var(--r-ink); text-align: left; box-sizing: border-box; max-width: calc(100vw - 32px); }
+    :is(#mission-panel, #paper-panel) { padding: 0; border: 2px solid var(--r-ink); text-align: left; box-sizing: border-box; max-width: calc(var(--win-w) - 32px); }
     :is(#mission-panel, #paper-panel):not([data-result]) { width: 700px; }   /* FEAT-405 (DEC-790): wide enough that every action sits on one line */
     /* FEAT-405: the map's legend sits in the sheet's top-right corner (DEC-337), 300 px wide; at a giver the 700 px card centers on the sheet minus that corner instead (the smoke's mapGiver overlap contract). */
     body.map-open #mission-panel { left: max(calc(50% - 150px), 366px); }   /* 366 = half the card + 16: never off the left edge (Big, where the card covers the sheet) */
     /* BUG-325: a tall card never leaves the screen: cap it to the viewport and scroll it. 100vh is zoomed with the panel (FEAT-248), so
        divide by --ui-zoom; 26 px = the panel's bottom gap, 12 px = the clearance kept above it. */
-    :is(#mission-panel, #paper-panel) { max-height: calc((100vh - 12px) / var(--ui-zoom) - 26px); overflow-y: auto; }
+    :is(#mission-panel, #paper-panel) { max-height: calc((100vh - 12px) / var(--ui-zoom) - 26px); overflow-y: auto; scroll-padding-bottom: 76px; }
+    :is(#mp-actions, #pp-actions) { position: sticky; bottom: 0; background: var(--r-paper); }   /* the body scrolls above the buttons, never the buttons off the card */
     :is(#mission-panel, #paper-panel) .mp-title { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 12px 18px;
       background: var(--r-olive); color: var(--r-white); font-size: 18px; font-weight: 800; letter-spacing: 1px; }
     :is(#mission-panel, #paper-panel)[data-trouble] .mp-title { background: var(--r-red); }   /* DEC-560: failed / expired (main.js sets it); abandoned stays olive */
@@ -1465,7 +1470,7 @@
     :is(#mission-panel, #paper-panel) :is(#mp-decline, #pp-decline) .kc-round { width: 22px; height: 22px; border-color: var(--r-ink); background: var(--r-ink); color: var(--r-paper); }
     /* The camp card and its prompt (owner 2026-12-01: "camp is wrong style"): the job card's family. Ink bold title (DEC-573), ink rules,
        ink focus ring. The vibe code is Roamer colors only: flat mustard, view orange, shade olive, water blue (bar, legend, words). */
-    #camp-panel { padding: 0 18px 16px; border: 2px solid var(--r-ink); box-sizing: border-box; max-width: calc(100vw - 32px); }
+    #camp-panel { padding: 0 18px 16px; border: 2px solid var(--r-ink); box-sizing: border-box; max-width: calc(var(--win-w) - 32px); }
     #camp-panel .mp-title { margin: 0 -18px 12px; padding: 12px 18px 8px; background: none; color: var(--r-ink);
       font-size: 18px; font-weight: 800; letter-spacing: 1px; text-align: left; border-bottom: 2px solid var(--r-ink); }   /* DEC-573: plain ink bold on paper, not the olive band */
     #camp-panel button { min-height: 40px; padding: 7px 12px; border: 2px solid var(--r-ink); border-radius: 0; background: var(--r-paper); color: var(--r-ink); font-size: 14px; font-weight: 700; }
@@ -1708,7 +1713,7 @@
       outline: 2px solid var(--r-ink); outline-offset: -2px; background: color-mix(in srgb, var(--r-ink) 9%, transparent); }
     /* FEAT-211: the map window, 90 % of the screen (owner, 2026-11-14), over the LIVE world (main.js renders it as
        usual), dimmed by the window's shadow: a spread shadow is the cheapest full-screen tint there is. */
-    #map-window { display: none; position: fixed; inset: 5vh 5vw; z-index: 90; background: black; /* opaque: the HUD under it must not read through the list's card tint */
+    #map-window { display: none; position: fixed; inset: calc(5vh / var(--ui-zoom)) calc(5vw / var(--ui-zoom)); z-index: 90; background: black; /* opaque: the HUD under it must not read through the list's card tint */
                   border: 1px solid var(--line-card); box-shadow: 0 0 0 100vmax rgba(0,0,0,0.35); }
     /* The sheet's backdrop is the topo sheet's PAPER_GREEN (map2d.js): mid-drag the cached background is blitted at an
        offset, and the strip that uncovers must read as more sheet, not as a gutter. flex-basis 0 + min-width 0: a
@@ -1907,8 +1912,6 @@
       <button class="mm-sel" data-key="stickDeadzone"></button>
       <button class="mm-sel" data-key="orbitHold"></button>
       <button class="mm-sel" data-key="orbitReturnSpeed"></button>
-      <button class="mm-sel" data-key="reverseFlip"></button>
-      <button class="mm-sel" data-key="screenShake"></button>
       <button class="mm-sel" data-key="vibration"></button>
       <button class="mm-sel" data-key="padLayout"></button>
       <div class="mm-group">display</div>
@@ -1916,8 +1919,10 @@
       <button class="mm-sel" data-key="quality"></button>
       <button class="mm-sel" data-key="frameCap"></button>
       <button class="mm-sel" data-key="fpsCounter"></button>
-      <div class="mm-group">hints</div>
       <button class="mm-sel" data-key="units"></button>
+      <button class="mm-sel" data-key="reverseFlip"></button>
+      <button class="mm-sel" data-key="screenShake"></button>
+      <div class="mm-group">hints</div>
       <button class="mm-sel" data-key="hints"></button>
       <button id="mm-hints-reset">reset hints</button>
       <div class="mm-group">tutorial</div>

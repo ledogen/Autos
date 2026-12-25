@@ -93,9 +93,10 @@ function scrollToItem (el) {
   const i = items.indexOf(el)
   if (i === 0) return void (box.scrollTop = 0)
   if (i === items.length - 1) return void (box.scrollTop = box.scrollHeight)
-  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect(), pad = r.height
-  if (r.top - pad < b.top) box.scrollTop -= b.top - (r.top - pad)
-  else if (r.bottom + pad > b.bottom) box.scrollTop += r.bottom + pad - b.bottom
+  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect(), pad = r.height, cs = getComputedStyle(box)
+  const top = b.top + (parseFloat(cs.scrollPaddingTop) || 0), bottom = b.bottom - (parseFloat(cs.scrollPaddingBottom) || 0)   // a band or a button row that stays put over the list
+  if (r.top - pad < top) box.scrollTop -= top - (r.top - pad)
+  else if (r.bottom + pad > bottom) box.scrollTop += r.bottom + pad - bottom
 }
 
 /** Move the highlight. `focus` (keys) also hands typing to an input; the mouse only moves the class. `scroll`: bring it into view. */
@@ -259,7 +260,7 @@ export function initMenuNav () {
     if (!pad.mouseLive) return   // FEAT-255: pad mode — a mouse left resting on the UI does not take the highlight
     const c = menuContainer() ?? cardContainer()
     const el = e.target.closest?.(ITEMS)
-    if (c && el && c.contains(el)) highlight(el, false)
+    if (c && el && c.contains(el)) { highlight(el, false); curBox = c; curIdx = live(c).indexOf(el) }   // its place too: a click that re-renders the card keeps the highlight on what was clicked
   })
   pad.menuActive = () => menuContainer() !== null
   // FEAT-369: the right stick scrolls the panel under the pad's focus (else the open panel's own scroller) — the view only,

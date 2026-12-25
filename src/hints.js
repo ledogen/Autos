@@ -60,7 +60,11 @@ export function placeHint () {
   if (!_cur) return
   _el.style.left = _el.style.top = _el.style.bottom = ''   // measure at the default spot: a box parked at the right edge shrink-wraps narrow and tall
   const at = _place(_cur.anchor ?? '#job-block')   // no anchor of its own: over the objective it used to cover (no block up: bottom left)
-  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto' } else _el.style.left = _el.style.top = _el.style.bottom = ''
+  if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto'; return }
+  // Bottom left lies on an open window's card (Big UI, a small screen): over the card instead, when there is room.
+  const me = _el.getBoundingClientRect(), g = 8
+  const card = document.querySelector('.open > :is(.is-card, .ds-card)')?.getBoundingClientRect()
+  if (card && _hit(me, card) && me.height + 2 * g <= card.top) { _el.style.top = g * _el.offsetWidth / me.width + 'px'; _el.style.bottom = 'auto' }
 }
 
 function _next () {
