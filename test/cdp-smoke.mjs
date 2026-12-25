@@ -1761,6 +1761,14 @@ const STEPS = [
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')
     check(await js('/For sale/i.test(document.querySelector("#svc-screen").textContent) && /My items/i.test(document.querySelector("#svc-screen").textContent)'),
       'the Parts Shop tab shows no shelf')
+    // BUG-355 (DEC-165): the wallet and the tabs stay in view with the list at its end, and ↑ walks back to the list's very top.
+    { const at = () => js(`(() => { const b = document.querySelector('#svc-screen .sv-body'), r = document.querySelector('#svc-screen .sv-wallet').getBoundingClientRect()
+        return { top: b.scrollTop, max: b.scrollHeight - b.clientHeight, wallet: !b.querySelector('.sv-wallet, .sv-tab') && r.top >= 0 && r.bottom <= b.getBoundingClientRect().top + 5 } })()`)
+      for (let i = 0; i < 40; i++) await js('window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown" }))')
+      const end = await at()
+      for (let i = 0; i < 40; i++) await js('window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", code: "ArrowUp" }))')
+      const top = await at()
+      check(end.max > 0 && end.top > 0 && end.wallet && top.top === 0 && top.wallet, `BUG-355: the shop's list at its end ${JSON.stringify(end)}, walked back up ${JSON.stringify(top)}`) }
     // BUG-109: the pad's LB / RB step the tabs, wrapping at the ends.
     const tabOn = () => js('document.querySelector("#svc-screen [data-act=tab].on")?.dataset.tab')
     await padOn()
