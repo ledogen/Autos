@@ -4990,14 +4990,19 @@ function _showThrowReadout (html) {
 /**
  * Where a throw leaves the truck, world space: `up` m over the truck's origin and `out` m along the aim — above the cab, because
  * from the origin a flat throw clips the truck's own roof on the first step and lands on the bonnet. BUG-354: from the
- * cockpit it leaves by the side window the aim is on, at the driver's eye height, so it flies along his line of sight.
+ * cockpit it leaves by the side window the aim is on, at the driver's eye height, where his sight line through the reticle
+ * crosses the window (or at the window's nearer end), so it goes where he aims.
  */
-const WINDOW_OUT_X = 1.3, WINDOW_Y = 0.75, WINDOW_Z = 0.32   // m, body space: the slab's half width (CHASSIS_PROFILE 0.85) + a paper's half length (0.42), so it starts clear of the truck
+const WINDOW_OUT = 1.3                      // m from the centerline, clear of the truck: its half width (CHASSIS_PROFILE slabHalfW 0.85) + a paper's half length (0.42)
+const WINDOW_Z0 = -0.6, WINDOW_Z1 = 0.4     // m, body space: the door window's front and back ends
 function _launchPoint (out, up) {
   const p = vehicleState.position, q = vehicleState.quaternion
   if (getCameraMode() !== 'cockpit') return { x: p.x + _aimDir.x * out, y: p.y + up, z: p.z + _aimDir.z * out }
-  const at = new THREE.Vector3(), side = at.set(1, 0, 0).applyQuaternion(q).dot(_aimDir) < 0 ? -1 : 1
-  return at.set(side * WINDOW_OUT_X, WINDOW_Y, WINDOW_Z).applyQuaternion(q).add(p)
+  const inv = q.clone().invert(), aim = _aimDir.clone().applyQuaternion(inv)
+  const at = camera.position.clone().sub(p).applyQuaternion(inv), x = aim.x < 0 ? -WINDOW_OUT : WINDOW_OUT   // `at`: the eye, body space
+  at.z = Math.min(WINDOW_Z1, Math.max(WINDOW_Z0, at.z + (x - at.x) * aim.z / (aim.x || 1e-9)))
+  at.x = x
+  return at.applyQuaternion(q).add(p)
 }
 
 /**
