@@ -1305,7 +1305,14 @@ export class Map2D {
             if (lock && play && play._worldSeed === this._getSeed()
                 && play._network && play._network.size > 0 && play._proto.radius >= lock.r - 1e-6) {
                 this._road.setRadius(steps[steps.length - 1])
-                this._road.adoptNetwork(play.exportNetwork())
+                // PERF-61: a job whose route runs past the region asks for a wider ring (setRadiusTarget), but in story the copy is the
+                // whole region already. Copying the same network again rebuilt every junction ring twice to diff the two (94 ms on the
+                // owner's PC, on the offer's open), so play's network is copied once per revision of it.
+                const copied = this._copied
+                if (copied?.from !== play || copied.rev !== play._networkRev || copied.into !== this._road) {
+                    this._road.adoptNetwork(play.exportNetwork())
+                    this._copied = { from: play, rev: play._networkRev, into: this._road }
+                }
                 done()
                 // BUG-68: deliberately NOT frozen. Adoption is a COPY of play's region, not a
                 // generation of one — the "generate once" already happened on the play instance,

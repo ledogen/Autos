@@ -41,29 +41,31 @@
 //                                                              scale 1, vsync on, the game's own frame cap), quality Normal checked, a production build, muted (the sound graph
 //                                                              runs whole; on the Mac add --fake-audio), nothing filmed (--film brings the pictures back); lows/ in the package. --cap=0 (the frame rate setting: 0 = display rate, what the
 //                                                              owner plays at), then --roam=<a quarter of --minutes> minutes of FREE ROAM on a random seed in the same window, side by side (0 = none);
+//                                                              --roam-only: the free roam alone (--seed= pins its world, printed and kept in lows.json); --trace: Chrome's own trace of the seconds
+//                                                              before each free-roam frame over 100 ms, the first 3 (lows/stall-<n>.json.gz, PERF-62): --lows --roam-only --roam=10 --trace
 //                                                              --minutes=3 is a pre-flight; the last line is LOWS OK or LOWS STOPPED and why. --headless = no window (a check of the mode, or a machine somebody is using)
 //   node test/autoplay.mjs --playtest --minutes=60 --jobs --needs --fake-audio   FEAT-400: a new player's first hour, captured (below)
 // Flags: --driver=default|touge|grandma|drunk|lawful|<skill>,<pace> (FEAT-393: wins over --pace; named in each summary.json) --fastjob=<preset>|none [--fastjob-n=2] (the first plain job, courier or fragile, and every N-th after it is driven by that preset; touge by default under --playtest) --pace=K (1.25) --headed --fake-audio --window=W,H (1045,700) --out=DIR --hitch=MS (33) --needs (FEAT-393 stage 2: fuel, food and sleep are real; off until proven) --jobs (stage 3: take and deliver board jobs; wants --needs, else the wallet is granted)
 import { mkdirSync, writeFileSync, appendFileSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomInt } from 'node:crypto'
 import { loadavg, cpus } from 'node:os'
-import { CHROME, launchChrome, connect, sleep, freezeProbe } from './lib/cdp.mjs'
+import { CHROME, launchChrome, connect, sleep, freezeProbe, traceRing } from './lib/cdp.mjs'
 import { freePort, git, startVite, autopilotB64, pageCtl, goLive, skipOpening, closeDialogues, until } from './lib/story-boot.mjs'
 import { createRecorders, wheelsOnDeck, progressWatch, parWindow, STRETCH_M, PAR_MARGIN_M } from './lib/autoplay-rec.mjs'
 import { createNeedsRec } from './lib/autoplay-needs.mjs'
 import { createJobsRec } from './lib/autoplay-jobs.mjs'
 import { leavePumpBySeat, visibleBlocks, keyOf, decide, inWords, createTimeline, frameWhy, holdDone, tutorialWords, worldTotals, objectiveLeftM, PARK_REACH_M, stallAction, drivingStall, driveFirst, armKeyOpened, stepKeyOpened, forgetSig, disarmStep, preSkipStep, closeStall, frameWaits, keyToPress, cardStopsDrive, cardTurns, flatFrame, choreWords, withBtnSig, tutorialOnlyFill, stallWatch, clock, STALL_M, towAllowed, clickAgain, driveStep, loopGuard, LOOP_MAX, LOOP_ROUNDS, onPad, lineReversed, lineBehind, stillReading, PUMP_REACH_M, keyNamed, noteSeen, seatHolds, sayKey } from './lib/playtest.mjs'
-import { buildLows, createLows, LOWS_PRE, LOWS_FLAGS } from './lib/lows.mjs'
+import { buildLows, createLows, LOWS_PRE, LOWS_FLAGS, LIVE_MS, SEAT_MS } from './lib/lows.mjs'
 import { PRESETS, DEFAULT_DRIVER, driverOf } from '../src/autopilot.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const arg = (k, d) => { const a = process.argv.find(s => s.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : d }
 const has = k => process.argv.includes(`--${k}`)
 const CAP = +arg('cap', 0), ROAM = +arg('roam', arg('minutes', 60) / 4)   // --lows only
-const LOWS = has('lows'), FILM = !LOWS || has('film')
+const LOWS = has('lows'), ROAM_ONLY = LOWS && has('roam-only'), TRACES = LOWS && has('trace') ? 3 : 0, FILM = !LOWS || has('film')
 const PLAYTEST = has('playtest') || LOWS
 const TOTAL_S = arg('minutes') ? +arg('minutes') * 60 : +arg('hours', LOWS ? 1 : 8) * 3600
 const WORLD_S = PLAYTEST ? Infinity : +arg('world-h', 2) * 3600   // a playtest is one run, one world
@@ -1725,7 +1727,7 @@ const jobWords = j => (j.family === 'papers' ? (j.k === 'take' ? `took Larry's p
 
 // --lows: the same window in free roam, a random seed typed into the game's own setup page, driven by the game's Driving AI (re-seated by it when stuck).
 async function freeRoam (client, js, port) {
-  const seed = randomInt(1, 2 ** 31), up = async (what, e, ms) => { if (!await until(() => js(e), ms, 250)) throw new Error('never came up: ' + what) }
+  const seed = ROAM_ONLY && arg('seed') ? +arg('seed') : randomInt(1, 2 ** 31), up = async (what, e, ms) => { if (!await until(() => js(e), ms, 250)) throw new Error('never came up: ' + what) }
   await sleep(2000)
   await client.cmd('Page.navigate', { url: `http://localhost:${port}/index.html?prof=1&hitch=${HITCH}` })
   await up('the title', '!!document.getElementById("mm-new") && window.__rsReady === true && !!window.__lows', 90000)
@@ -1735,12 +1737,24 @@ async function freeRoam (client, js, port) {
   await up('free roam', 'getComputedStyle(document.getElementById("main-menu")).display === "none" && !document.body.classList.contains("stage-on")', 120000)
   await js(`(() => { const a = window.__autoDrive, tp = window.__teleport; window.__teleport = (...r) => { window.__ptSeatAt = Date.now(); return tp(...r) }; window.__ptSeatAt = Date.now()
     a.resetWhenStuck = true; a.pace = 0.75; const h = a._h.teleport; a._h.teleport = (...r) => { window.__ptSeatAt = Date.now(); return h(...r) }; a.setOn(true); window.__lows.roam = true })()`)
-  console.log(`   free roam: seed ${seed}, ${ROAM} min`)
-  for (const t = Date.now() + ROAM * 60000; Date.now() < t; await sleep(3000)) {   // a drive that gave up starts again, a lane further on when the truck is no longer on a road
+  console.log(`   free roam: seed ${seed}, ${ROAM} min`); if (lowsNow) lowsNow.meta.roamSeed = seed
+  // --trace: the seat's own cold build is over before the ring starts
+  let ring = null, saved = 0, seenAt = null
+  if (TRACES) { await sleep(LIVE_MS + SEAT_MS); await js('window.__lows.stallN = 0'); ring = await traceRing(client) }
+  // Windows: who else used the CPU and the GPU, by process, once a second (typeperf, part of Windows, no admin): run 8's stall fell in a minute when the whole machine was busier than the game makes it
+  const watch = TRACES && process.platform === 'win32' ? spawn('typeperf', ['\\Process(*)\\% Processor Time', '\\GPU Engine(*engtype_3D)\\Utilization Percentage', '-si', '1', '-f', 'CSV', '-y', '-o', join(OUT, 'lows', 'machine.csv')], { stdio: 'ignore' }).on('error', e => console.log(`   no machine.csv: ${e.message}`)) : null
+  for (const t = Date.now() + ROAM * 60000; Date.now() < t; await sleep(3000)) {
+    if (ring && await js('window.__lows.stallN')) {   // saved a poll (3 s) after it was seen: stalls come in bursts, and the ring still holds the seconds before
+      if (!seenAt) seenAt = Date.now()
+      else { const f = join(OUT, 'lows', `stall-${++saved}.json.gz`), mb = await ring.save(f, saved === TRACES); console.log(`   a stall in free roam: ${mb} MB of trace in ${f}`); if (saved === TRACES) ring = null; seenAt = null; await sleep(2000); await js('window.__lows.stallN = 0') }
+    }
+    // a drive that gave up starts again, a lane further on when the truck is no longer on a road
     await js(`(() => { const a = window.__autoDrive; if (a.on) return; window.__vs.parked = false; a.setOn(true)
       if (!a.on) { const v = window.__vs.position, p = [...window.__roadSys()._network.values()].flatMap(e => e.points.map((q, i) => [q, e.points[i + 1] ?? e.points[i - 1]])).sort((a, b) => Math.hypot(a[0].x - v.x, a[0].z - v.z) - Math.hypot(b[0].x - v.x, b[0].z - v.z))[0]
         if (p) window.__teleport(p[0].x, p[0].z, Math.atan2(-(p[1].x - p[0].x), -(p[1].z - p[0].z))) } })()`)
   }
+  watch?.kill()
+  if (ring) console.log(`   ${await ring.save(join(OUT, 'lows', seenAt ? `stall-${++saved}.json.gz` : 'clean.json.gz'), true)} MB of trace: ${seenAt ? 'a stall just before the end' : 'the last seconds of the drive, no stall in them (to compare with)'}`)
 }
 
 // ── one world ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1826,7 +1840,7 @@ async function world (seed, seconds) {
           lowsTimer = setInterval(lowsPoll, 5000)
         }
         const tutT0 = Date.now()
-        const r = await ptTutorial(client, ctl, pt, end)
+        const r = ROAM_ONLY ? 'time' : await ptTutorial(client, ctl, pt, end)
         Object.assign(pt.tally, { tutorialS: Math.round(((pt.tally.tutEndMs ?? Date.now()) - tutT0) / 1000), tutorialHow: r, tutorialKm: pt.tally.km, tutorialDriveS: pt.tally.driveS })   // every exit: free, time, stuck
         console.log(`   boot ${boots}: ${tutorialWords(pt.tally)} · ${pt.tally.hiddenKnowledge} hiddenKnowledge · ${pt.tally.assists} assists · ${pt.tl.frames} frames`)
         ptTime = r === 'time'
@@ -1935,6 +1949,7 @@ async function world (seed, seconds) {
     if (lows) await saveRunLog()   // the story's, before the page goes to free roam
     if (lows && !lowsWhy && ROAM > 0) await freeRoam(client, js, vite.port).catch(e => { lowsWhy = `free roam: ${e.message.slice(0, 200)}` })
     if (lows) { clearInterval(lowsTimer); await sleep(1600); await lowsPoll(); for (const l of lows.lines()) console.log(l) }
+    if (ROAM_ONLY) { try { client?.close() } catch {} cleanup(); chromeCleanup = null; return null }   // no story: nothing to sum up
     await saveRunLog()
     console.log(`   boot ${boots} over (${why}) · ${(rec.m / 1000).toFixed(1)} km so far · ${evLines.length} events${errors.length ? ` · ${errors.length} page errors, first: ${String(errors[0]).slice(0, 160)}` : ''}`)
     try { client?.close() } catch {}

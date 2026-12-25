@@ -116,5 +116,18 @@ check(m._bg.width === 1345 * 2 * 2 && m._bgBox.w === 1345 * 2, 'resize: the fini
 m._bgZoom = 0; m._bgDirty = true
 check(frames('world change').every(b => b.length === 0), 'world change: the last world\'s sheet was drawn under the rebuild')
 
+// PERF-61: a story map copies play's network once per revision, however often a job's route asks for a wider ring.
+let copies = 0
+const play = { _worldSeed: ws, _network: new Map([['a', {}]]), _networkRev: 7, _proto: { radius: 2500 }, exportNetwork: () => ({}) }
+const s = Object.assign(Object.create(Map2D.prototype), { _open: true, _netClient: {}, _pumpToken: 0, _streamCenter: { x: 0, z: 0 }, _getSeed: () => ws, _getRegion: () => ({ x: 0, z: 0, r: 2500 }),
+    _playNetSource: () => play, _radiusSteps: () => [400, 2700], _road: { setRadius () {}, adoptNetwork () { copies++ } } })
+const pump = () => { s._streaming = true; s._pump() }
+pump(); pump()
+check(copies === 1 && s._streamFull && !s._streaming, `the same network was copied ${copies} times for two opens`)
+play._networkRev++; pump()
+check(copies === 2, 'a changed play network was not copied again')
+s._road = { ...s._road }; pump()
+check(copies === 3, 'a rebuilt map kept no copy of play\'s network')
+
 if (failures) { console.error(`map-bg-slice: ${failures} failure(s)`); process.exit(1) }
 console.log('map-bg-slice: PASS')
