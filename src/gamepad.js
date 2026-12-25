@@ -160,10 +160,8 @@ export const BINDINGS = [
   { action: 'pause',                 key: 'Escape',    pad: 'Start', button: 9 },
   { action: 'back (menus, cards, map)', key: 'Esc',     pad: 'B', padVentura: 'B (pump: pays · result card: parked)' },
   { action: 'map',                   key: 'm',         pad: '◂ Back (tap)' },   // FEAT-305 (owner: "I call it the back button or select"): Xbox's View, named the way he does [DEFAULT]
-  { action: 'map: prev / next offer', key: '← / →',     pad: 'LB / RB (map open)' },
-  { action: 'map: Missions / Shopping', key: 'Q / E (mouse: click the tab)', pad: 'X (map open)' },
-  { action: 'map: walk the list',    key: '↑ / ↓ (mouse: hover)', pad: 'D-pad ↑ / ↓ (map open)' },
-  { action: 'map: open / close a shop', key: 'Enter (mouse: click)', pad: 'A (map open)' },
+  { action: 'map: prev / next offer', key: 'Q / E',     pad: 'LB / RB (map open)' },
+  { action: 'map: step from place to place', key: 'arrows (mouse: hover)', pad: 'D-pad (map open)' },
   { action: 'map: back on the truck', key: 'c',        pad: 'left stick click (map open)' },
   { action: 'map: drop / clear the waypoint', key: 'N (mouse: click)', pad: 'Y (map open)' },
   { action: 'tabs (service shop)',   key: 'Q / E',    pad: 'LB / RB (shop open)' },
@@ -192,21 +190,17 @@ const MENU_KEYS = { 0: 'Enter', 1: 'Escape', 9: 'Escape' }
 // DEC-873 (owner: "when you pause and it says park to save an exit, you actually have to close the menu to do that"): on the pause
 // menu the truck still drives (DEC-477), so RB is its handbrake there in every layout; A, the brake in two of them, selects.
 const PAUSE_KEYS = { ...MENU_KEYS, 5: ' ' }
-// FEAT-133: while the map is open, the bumpers are Q / E and A / X never shift a manual gearbox. FEAT-211: the
-// bumpers swap the list's Missions / Shopping tabs (a card over the map still pages its offers with them), A is
-// Enter (open or close the highlighted shop, map2d.js _onKeyDown), and the D-pad
-// is the list's arrows (with the menus' hold-to-repeat), and the left stick's click is c, back on the
+// FEAT-133: while the map is open, the bumpers are Q / E, the offers of the card that is up, as at a POI (DEC-337), and A / X
+// never shift a manual gearbox: X is silent, A is Enter (a dialogue card over the map turns on it). FEAT-428: the D-pad is the
+// map's arrows (with the menus' hold-to-repeat), stepping from place to place, and the left stick's click is c, back on the
 // truck (map2d.js _onKeyDown) — no pick-up, spawn, headlights or reset behind the map. FEAT-211: Y is n, the waypoint
 // (drop / clear at the cursor), so it never holds the ignition behind the map. The rest of the
 // layout drives as usual. FEAT-175 (owner, 2026-11-06): the sticks are the map's — the left pans
 // (pad.panX/Y), the right's vertical zooms (pad.zoom) — and the triggers stay the truck's pedals, always.
 // View, which opens the map, sits under the left thumb, so that thumb is off the stick by then: there is
 // no steering to hand over. B is Escape there, the general back (owner, 2026-10-20): it closes the map.
-// FEAT-239 (owner, 2026-11-16, DEC-337): the shoulders flip the map's cards, as at a POI (they send the arrows the
-// keyboard flips with), X is the Missions / Shopping tab (it sends Q, the keyboard's tab), and the D-pad's ← / →
-// bind nothing here (poll's NAV skips them) — only ↑ / ↓ walk the list.
-const MAP_KEYS = { ...BUTTON_KEYS, 0: 'Enter', 1: 'Escape', 2: 'q', 3: 'n', 4: 'ArrowLeft', 5: 'ArrowRight', 10: 'c' }
-for (const i of [13, 14]) delete MAP_KEYS[i]
+const MAP_KEYS = { ...BUTTON_KEYS, 0: 'Enter', 1: 'Escape', 3: 'n', 4: 'q', 5: 'e', 10: 'c' }
+for (const i of [2, 13, 14]) delete MAP_KEYS[i]
 // FEAT-133: while an in-game card is up (offer, result, camp, inventory… — menu-nav.js cardContainer)
 // the D-pad moves its highlight, A presses it and B is Escape (back: closes the inventory and damage
 // screens). X goes silent with A. Unlike a menu the truck still drives — triggers, stick, RB, LB.
@@ -354,8 +348,7 @@ function poll () {
     // makes a held deflection one step, as the D-pad's is.
     if (gp.buttons[menuBtn]?.pressed) { if (gp.axes[1] < -NAV_STICK) dpad |= 1; if (gp.axes[1] > NAV_STICK) dpad |= 2 }
     if (gp.buttons[RIGHT]?.pressed) rightDown = true
-    const mapOnly = map && !card   // FEAT-239: the map's own layout leaves D-pad ← / → spare (the shoulders flip)
-    if (menu || card || map) for (const [k, b] of NAV) if (!(mapOnly && (b === 14 || b === 15)) && gp.buttons[b]?.pressed) nav.add(k)
+    if (menu || card || map) for (const [k, b] of NAV) if (gp.buttons[b]?.pressed) nav.add(k)
     if (menuHolds) {   // the left stick navigates a menu that holds the truck; on a card and the pause menu it is still steering
       const ax = gp.axes[0], ay = gp.axes[1]
       if (ay < -NAV_STICK) nav.add('ArrowUp'); if (ay > NAV_STICK) nav.add('ArrowDown')

@@ -283,6 +283,18 @@ async function crank () {
   check(ok, `engine never caught (ignition ${await js('window.__vs.ignition?.state')})`)
 }
 const fin = (...xs) => xs.every(Number.isFinite)
+/** FEAT-428: press the D-pad toward the nearest place `find` picks until the map stands on one; false after 40 presses. */
+const stepTo = async (find) => {
+  for (let i = 0; i < 40; i++) {
+    const b = await js(`(() => { const m = window.__map2d(), P = m._places(), o = P.find(q => q.id === m._stepId), c = window.__car(), a = o ?? c
+      if (o && (${find})(o)) return 0
+      const t = P.filter(${find}).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0]; if (!t) return -1
+      const dx = t.x - a.x, dz = t.z - a.z; return Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 15 : 14) : (dz > 0 ? 13 : 12) })()`)
+    if (b <= 0) return b === 0
+    await btn(b); await sleep(100)
+  }
+  return false
+}
 
 function check (cond, what) { if (!cond) throw new Error(what) }
 
@@ -2305,10 +2317,9 @@ const STEPS = [
     await tap(' ')   // brake off: the next step parks fresh
     await sleep(300)
   }],
-  // BUG-219 (DEC-587): parked at a giver with its offer card up over the map, the Missions / Shopping column is gone and the
-  // legend sits in the sheet's top-right corner; Q / E still flip the offers (the keyboard twins of LB / RB), pad X does
-  // nothing, no tab moves; leaving the state brings the column and the legend's place back. Runs after story: SMOKE_STEPS=boot,story,mapGiver.
-  // Pictures with MAPGIVER_SHOTS=<dir>: giver-1600.png, giver-big-1280.png, lists-1600.png.
+  // BUG-219 (DEC-337): parked at a giver with its offer card up over the map, Q / E flip the offers (the keyboard twins of LB / RB)
+  // and pad X does nothing. The legend sits in the sheet's top-right corner there and everywhere, clear of the card. Runs after
+  // story: SMOKE_STEPS=boot,story,mapGiver. Pictures with MAPGIVER_SHOTS=<dir>: giver-1600.png, giver-big-1280.png, map-1600.png.
   ['mapGiver', async () => {
     const p = await js(`(() => { const b = window.__map2d()._getBoard(); if (!b) return null
       const q = window.__map2d()._getPois().find(q => q.jobs && !q.hidden && !q.drop && !(q.park && !q.park.strip) && q.type !== 'expeditionCamp'
@@ -2325,32 +2336,30 @@ const STEPS = [
     if (!await js('window.__map2d().isOpen()')) await js('document.getElementById("mp-map").click()')   // DEC-573: the card's go to map
     check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the card\'s go to map did not open the map')
     const geo = () => js(`(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } }
-      return { open: window.__map2d().isOpen(), side: getComputedStyle(document.getElementById('map-side')).display, sideW: r('map-side').w,
-        legendIn: document.getElementById('map-legend').parentElement.id, legend: r('map-legend'), sheet: r('map2d'), card: r('mission-panel'),
-        tab: window.__map2d().tab, idx: window.__mission().offerIdx, n: window.__mission().offers.length } })()`)
+      return { open: window.__map2d().isOpen(), win: r('map-window'), legend: r('map-legend'), sheet: r('map2d'), card: r('mission-panel'),
+        idx: window.__mission().offerIdx, n: window.__mission().offers.length } })()`)
     const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
     const inside = (a, b) => a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1
     const state = async (what, clear = true) => {
       const g = await geo()
       check(g.open, `${what}: the map is not open behind the offer card`)
-      check(g.side === 'none' && g.sideW === 0, `${what}: the lists column is still there (display ${g.side}, ${g.sideW} px)`)
-      check(g.legendIn === 'map-window', `${what}: the legend is not in the map window (in #${g.legendIn})`)
+      check(g.win.w - g.sheet.w < 4, `${what}: the sheet does not fill the map window (${g.sheet.w} of ${g.win.w} px)`)
       check(inside(g.legend, g.sheet), `${what}: the legend leaves the sheet ${JSON.stringify([g.legend, g.sheet])}`)
       check(!clear || !hit(g.legend, g.card), `${what}: the legend overlaps the offer card ${JSON.stringify([g.legend, g.card])}`)
       return g
     }
     const g0 = await state('1600x900')
     await shot('giver-1600.png')
-    // Q / E flip the offers (two offers needed to see it); no key or button moves a tab.
+    // Q / E flip the offers (two offers needed to see it).
     if (g0.n > 1) {
       await tap('e'); check(await until(async () => (await geo()).idx !== g0.idx, 1500), 'E did not flip the giver\'s offer')
       await tap('q'); check(await until(async () => (await geo()).idx === g0.idx, 1500), 'Q did not flip the offer back')
     } else console.log('  mapGiver: the giver has one offer; Q / E flipping unchecked this run')
     await padOn(); await btn(2)
     const g1 = await geo()
-    check(g1.tab === g0.tab && g1.idx === g0.idx && g1.side === 'none', `pad X changed something at the giver: ${JSON.stringify([g0.tab, g1.tab, g0.idx, g1.idx, g1.side])}`)
+    check(g1.idx === g0.idx, `pad X changed the offer at the giver: ${g0.idx} → ${g1.idx}`)
     // The legend's controls rows list only what answers here.
-    check(await js('window.__map2d()._controlRows().every(([l]) => l !== "waypoint" && l !== "tab")'), 'the legend lists a control the card state does not answer')
+    check(await js('window.__map2d()._controlRows().every(([l]) => l !== "waypoint" && l !== "places")'), 'the legend lists a control the card state does not answer')
     // A window resize inside the state: the layout holds, at Small and at Big.
     await client.cmd('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
     await js(`__applyUiScale(140)`); await sleep(600)
@@ -2358,17 +2367,15 @@ const STEPS = [
     await shot('giver-big-1280.png')
     await js(`__applyUiScale(100)`); await client.cmd('Emulation.clearDeviceMetricsOverride'); await sleep(600)
     await state('back at 1600x900')
-    // Leave: back out of the card; the column and the legend's own place return when the map shows again.
+    // Leave: back out of the card; the map's own controls are back when it shows again, the layout the same.
     await js('document.getElementById("mp-decline").click()')
     check(await until(async () => !(await vis('mp-accept')), 2000), 'the card did not close')
     if (!await js('window.__map2d().isOpen()')) await tap('m')
     check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the map would not open after leaving the giver')
     await sleep(400)
-    const g2 = await geo()
-    check(g2.side !== 'none' && g2.sideW > 100 && g2.legendIn === 'map-side', `after leaving the giver the lists column / legend did not return: ${JSON.stringify(g2)}`)
-    check(g2.legend.w > 0 && inside(g2.legend, { l: g2.sheet.r, t: g2.sheet.t - 1, r: g2.sheet.r + g2.sideW + 1, b: g2.sheet.b + 1 }), `the legend is not back in its column ${JSON.stringify([g2.legend, g2.sheet])}`)
-    check(await js('window.__map2d()._controlRows().some(([l]) => l === "tab" || l === "waypoint")'), 'the normal controls rows did not come back')
-    await shot('lists-1600.png')
+    await state('after leaving the giver', false)
+    check(await js('window.__map2d()._controlRows().some(([l]) => l === "waypoint")'), 'the normal controls rows did not come back')
+    await shot('map-1600.png')
     await js('window.__map2d().hide()')
     await tap('Shift')   // the pad had the last say: a trusted key hands the controls back
   }],
@@ -3382,18 +3389,19 @@ const STEPS = [
     check(!await js('document.getElementById("skip-hint").checkVisibility()'), 'DEC-835: "hold M to skip" is up beside "open up your map: M"')
     await gateShot('10-map-card'); await padShot('10-map-card-pad')   // FEAT-305 item 6: the pad's ◂ Back
     await padOn(); await js('__fp.b[8] = 1'); await frames(2, 60); await js('__fp.b[8] = 0'); await frames(2, 60)   // View, a tap (a hold is the skip)
-    check(await until(async () => await waits() === 'shoptab', 3000) && await js('window.__map2d().isOpen()'), `the pad's View did not open the map and turn his card: ${JSON.stringify(await tut())}`)
-    check(await hi('#map-list-head [data-tab="shopping"]'), 'the map card: the Shopping tab is not ringed')
-    await gateShot('11-map-shopping-tab')
+    check(await until(async () => await waits() === 'shelf', 3000) && await js('window.__map2d().isOpen()'), `the pad's View did not open the map and turn his card: ${JSON.stringify(await tut())}`)
+    await gateShot('11-map-shelf-card')
     await padOff(); await tap('n'); await sleep(300)
     check(!await wpt(), 'N dropped a waypoint before his waypoint card (the gate)')
-    await padOn(); await btn(2)   // the pad's X: the Shopping tab
-    check(await until(async () => await waits() === 'mapshut', 3000) && await js('window.__map2d().tab') === 'shopping', `the pad's X did not switch the list to Shopping: ${JSON.stringify(await tut())}`)
-    check(await until(() => hi('#map-list .ml-shop'), 2000), 'the waypoint card: no shop row is ringed')
-    for (let i = 0; i < 30 && !await js('window.__map2d()._listId'); i++) await btn(13)   // the D-pad walks onto the list
+    // FEAT-428: the D-pad steps from place to place; a shop's card up turns the lesson.
+    await padOn(); await btn(13)
+    check(await js('window.__map2d()._stepId'), 'the D-pad stepped to no place')
+    check(await stepTo('q => q.id !== "next" && window.__map2d()._getBoard().view(q.id, 0)?.sells'), 'the D-pad reached no shop')
+    check(await until(async () => await waits() === 'mapshut', 5000), `a shop's shelf up did not turn his card: ${JSON.stringify(await tut())}`)
+    check(await stepTo('q => q.id === "next"'), 'the D-pad did not reach the ranch')
     await gateShot('12-map-waypoint-card')
-    await btn(3)   // the pad's Y: the waypoint, on the row's place
-    check(await until(wpt, 3000), `the pad's Y on a shop's row did not drop the waypoint: ${JSON.stringify({ row: await js('window.__map2d()._listId'), tut: await tut() })}`)
+    await btn(3)   // the pad's Y: the waypoint, on the place stepped to
+    check(await until(wpt, 3000), `the pad's Y on the ranch did not drop the waypoint: ${JSON.stringify({ at: await js('window.__map2d()._stepId'), tut: await tut() })}`)
     await padOff(); await tap('m')   // the keyboard closes it
     check(await until(async () => !await js('window.__map2d().isOpen()') && !await speaker(), 3000), `M did not close the map and end his map beat: ${JSON.stringify(await tut())}`)
     check(await until(async () => !await wpt(), 2000), 'DEC-835: the practice waypoint outlived the map')
@@ -4150,13 +4158,10 @@ const STEPS = [
     check(await until(() => js('document.getElementById("inv-screen").classList.contains("open")'), 2000), `B held, D-pad to the inventory row, B let go did not open the inventory: ${menu}`)
     check(await js('[...document.querySelectorAll("#inv-screen .inv-slot .keycap")].every(k => getComputedStyle(k).display === "none")'), 'the inventory shows quick-slot keys while the pad drives')
     await btn(1); check(await until(() => js('!document.getElementById("inv-screen").classList.contains("open")'), 2000), 'B did not close the inventory')
-    // The map (View tap), FEAT-211's approved controls: the D-pad walks the Missions list to a giver (the map snaps to it
-    // and its card shows), LB / RB page its offers (D-pad ← / → are spare), the first B leaves the list with the map still open, the second closes it.
+    // The map (View tap), FEAT-428: the D-pad steps to a giver (the map centers on it and its card shows), LB / RB page
+    // its offers, X does nothing, the first B lets go of the place with the map still open, the second closes it.
     await btn(8)
     check(await until(() => js('window.__map2d().isOpen()'), 2000), 'a View tap did not open the map')
-    // The list keeps its tab across runs: the opening's map lesson (FEAT-288 P3b) leaves it on Shopping. X switches back.
-    if (await js('window.__map2d().tab') !== 'missions') { console.log(`  pad: the map list opened on ${await js('window.__map2d().tab')}; X to Missions`); await btn(2) }
-    check(await until(async () => await js('window.__map2d().tab') === 'missions', 2000), `the map list is not on Missions: ${await js('window.__map2d().tab')}`)
     // Not a shop (SHOP_TYPES: its brake opens the shop screen; the jobs are a button in it, FEAT-104) nor Larry's (the paper route):
     // the flake that hit A, Spare and B was a random world whose busiest giver was a shop. Nor a giver with pump zones:
     // parked there the brake opens the pump (world 1505891932, prompt "to use the pump"). Nor a haul giver (BUG-157):
@@ -4168,20 +4173,14 @@ const STEPS = [
     // this point (2927182058/K, 11-08: the busiest had one, on main before and after that day's merges) — page there
     // only when it can, and say so when it can't.
     check(giver?.n > 0, `no giver with an offer: ${JSON.stringify(giver)}`)
-    const lid = () => js('window.__map2d()._listId')
-    await until(() => js('window.__map2d()._rows.length > 0'), 2000)
-    for (let i = 0; i < 60 && await lid() !== giver.id; i++) await btn(13)
-    check(await lid() === giver.id, `the D-pad never reached the giver in the Missions list (${await lid()} · rows ${await js('JSON.stringify(window.__map2d()._rows.map(r => r.id))')})`)
+    check(await stepTo(`q => q.id === ${JSON.stringify(giver.id)}`), `the D-pad never reached the giver (${await js('window.__map2d()._stepId')})`)
     const hov = () => js('window.__map2d()._hoverPoi === ' + JSON.stringify(giver.id) + ' && window.__map2d()._hoverIdx')
-    check(await until(async () => await hov() === 0, 1000), `the list pick did not show the giver's card (${await js('window.__map2d()._hoverPoi')})`)
-    // FEAT-239 (owner, 2026-11-16, DEC-337): the shoulders flip the cards as at a POI, D-pad ← / → bind nothing on the map.
-    if (giver.n > 1) { await btn(5); check(await hov() === 1, 'RB did not page the giver\'s offers'); await btn(15); await btn(14); check(await hov() === 1, 'D-pad ← / → moved the map\'s card (they are spare)'); await btn(4); check(await hov() === 0, 'LB did not page back') }
+    check(await until(async () => await hov() === 0, 1000), `the step did not show the giver's card (${await js('window.__map2d()._hoverPoi')})`)
+    // FEAT-239 (DEC-337): the shoulders flip the cards as at a POI.
+    if (giver.n > 1) { await btn(5); check(await hov() === 1, 'RB did not page the giver\'s offers'); await btn(4); check(await hov() === 0, 'LB did not page back') }
     else console.log(`  pad: no plain giver with two offers in ${await js('window.__worldCode?.()')}; LB / RB paging unchecked this run`)
-    await btn(15); await btn(14); check(await js('window.__map2d()._tab') === 'missions', 'D-pad ← / → switched the tab')
-    await btn(1); check(await js('window.__map2d().isOpen() && window.__map2d()._listId === null'), 'the first B did not leave the list with the map still open')
-    await btn(2); check(await js('window.__map2d()._tab') === 'shopping', 'X did not switch to the Shopping tab')
-    await btn(4); await btn(5); check(await js('window.__map2d()._tab') === 'shopping', 'LB / RB switched the tab (they flip cards)')
-    await btn(2); check(await js('window.__map2d()._tab') === 'missions', 'X did not switch back to Missions')
+    await btn(2); check(await hov() === 0, 'X did something on the map')
+    await btn(1); check(await js('window.__map2d().isOpen() && window.__map2d()._stepId === null'), 'the first B did not let go of the place with the map still open')
     await btn(1); check(await until(() => js('!window.__map2d().isOpen()'), 2000), 'the second B did not close the map')
     // At the giver, a LONG RB press: the offer card opens under it, and the brake must stay latched (FEAT-125: the
     // card layout re-sent RB's Space, so the park latched and let go).

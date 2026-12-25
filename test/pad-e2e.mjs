@@ -109,7 +109,7 @@ await js('__fp.b[8] = 1'); await sleep(200); await js('__fp.b[8] = 0'); await sl
 check(!mapBefore && await mapShown(), `View tap opens the map (${mapBefore} -> ${await mapShown()})`)
 await js('__fp.b[8] = 1'); await sleep(200); await js('__fp.b[8] = 0'); await sleep(500)
 check(!await mapShown(), 'a second View tap closes it')
-// FEAT-133: on the map the cursor stays at the center, the left stick pans (FEAT-175), and LB / RB flip offers as the arrows, X is the tab (Q) — FEAT-239.
+// FEAT-133: on the map the cursor stays at the center, the left stick pans (FEAT-175), LB / RB flip offers (Q / E), X is silent.
 // The window spy registers before the map opens, so it sees keys ahead of the map's capture handler;
 // the document spy sits where vehicle.js listens, so a stopped Q / E never reaches the gearbox.
 await js(`window.__win = []; window.__doc = []
@@ -130,54 +130,32 @@ await js('__fp.b[2] = 1'); await sleep(150); await js('__fp.b[2] = 0'); await sl
 await js('__fp.b[14] = 1'); await sleep(150); await js('__fp.b[14] = 0'); await sleep(150)
 await js('__fp.b[0] = 1'); await sleep(150); await js('__fp.b[0] = 0'); await sleep(150)
 const wk = await js('__win.join()'), dk = await js('__doc.join()')
-check(wk === 'ArrowLeft,ArrowRight,q,Enter', `LB / RB send the arrows, X sends Q, D-pad ← sends nothing and A sends Enter on the map (window saw "${wk}")`)
+check(wk === 'q,e,ArrowLeft,Enter', `LB / RB send Q / E, X sends nothing, the D-pad an arrow and A Enter on the map (window saw "${wk}")`)
 check(!/\b[qe]\b/.test(dk), `Q / E stop at the map, never reaching the gearbox (document saw "${dk}")`)
-check(await js('__map2d()._tab') === 'shopping', 'X swaps the list to Shopping; LB / RB leave the tab alone')
-await js('__fp.b[2] = 1'); await sleep(150); await js('__fp.b[2] = 0'); await sleep(150)   // back to Missions for the steps below
-check(await js('__map2d()._tab') === 'missions', 'X again swaps back to Missions')
-// FEAT-211: the Missions list on the pad. Free roam has no board, so two places with work are stubbed onto the map:
-// D-pad ↓ lands on the nearest and the map snaps there (tracking let go), ↓ again walks to the next, B leaves the list
-// with the map still open and where it was, the left stick's click puts it back on the truck, tracking.
+// FEAT-428: the D-pad steps from place to place. Free roam has no board, so four places are stubbed onto the map: a pump 300 m
+// east (sells gas, gives no work), a shop 700 m west, a giver 200 m south of it, and a place with no card at all, nearest of the lot.
 await js(`(() => { const m = __map2d(), c = __car(); window.__mapStub = [m._getPois, m._getBoard]
-  m._getPois = () => [{ id: 'near', type: 'gasPump', x: c.x + 300, z: c.z }, { id: 'far', type: 'foodVendor', x: c.x - 700, z: c.z + 100 }]
-  m._getBoard = () => ({ status: () => ({ source: true, families: ['delivery'], nextText: null }), view: () => null, name: (id) => id,
-    shop: (q, open) => q.id === 'near' ? { price: '$3.00/gal', next: null, opens: false, items: null }
-      : { price: null, next: 'new stock in 2 h', opens: true, items: open ? [{ name: 'Old tire', price: '$20.00', cond: 0.5, color: '#888', left: 'gone in 5 h', desc: 'Flavour.' },
-                                                                          { name: 'Coffee', price: '$3.00', cond: null, color: null, left: 'always in stock', desc: 'Hot.' }] : null } })
-  m._listT = 0 })()`)
-await sleep(400)
-const ls = () => js('(() => { const m = __map2d(), c = __car(); return { id: m._listId, tr: m._tracking, dx: m._panX - c.x, dz: m._panZ - c.z, open: m.isOpen(), html: document.getElementById("map-list").textContent } })()')
-await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(300)
-let l = await ls()
-check(l.id === 'near' && !l.tr && Math.abs(l.dx - 300) < 1 && Math.abs(l.dz) < 1 && /Near/.test(l.html), `D-pad ↓ picks the nearest row and snaps the map to it (${l.id}, pan +${l.dx.toFixed(0)},${l.dz.toFixed(0)}, tracking ${l.tr})`)
-await js('__fp.b[13] = 1'); await sleep(150); await js('__fp.b[13] = 0'); await sleep(300)
-l = await ls(); check(l.id === 'far' && Math.abs(l.dx + 700) < 1, `D-pad ↓ again walks to the next row (${l.id}, pan ${l.dx.toFixed(0)})`)
-await js('__fp.b[1] = 1'); await sleep(150); await js('__fp.b[1] = 0'); await sleep(300)
-l = await ls(); check(l.open && l.id === null && Math.abs(l.dx + 700) < 1, `B leaves the list: the map stays open where it was (open ${l.open}, row ${l.id}, pan ${l.dx.toFixed(0)})`)
-await js('__fp.b[10] = 1'); await sleep(150); await js('__fp.b[10] = 0'); await sleep(300)
-l = await ls(); check(l.tr && Math.hypot(l.dx, l.dz) < 1, `the left stick click centres the map on the truck and tracks it (tracking ${l.tr}, off ${Math.hypot(l.dx, l.dz).toFixed(1)} m)`)
-// FEAT-211 landing 2: the Shopping list on the pad. RB swaps to it; the stub's 'near' is a pump (a price, nothing to open),
-// 'far' a shop: A opens its two items in line, the D-pad walks onto them, B closes the shop (the highlight back on it),
-// B again leaves the list, LB swaps back to Missions.
+  const P = [{ id: 'mute', type: 'momsHouse', x: c.x + 20, z: c.z }, { id: 'near', type: 'gasPump', x: c.x + 300, z: c.z }, { id: 'far', type: 'generalStore', x: c.x - 700, z: c.z + 100 }, { id: 'south', type: 'foodVendor', x: c.x - 700, z: c.z + 300 }]
+  m._getPois = () => P
+  const sells = q => q.id === 'near' || q.id === 'far'
+  m._getBoard = () => ({ status: (id) => ({ source: id === 'south', families: id === 'south' ? ['delivery'] : [] }), sells, name: (id) => id, clock: () => 'Day 1, 9 am',
+    view: (id) => ({ count: id === 'south' ? 2 : 0, idx: 0, source: id === 'south', card: null, poly: null, nextText: null, sells: id === 'far', shelfNext: id === 'far' ? '2h 00m' : null,
+      shelf: id === 'near' ? [{ name: 'Gas', price: '$3.00/gal', left: '' }] : id === 'far' ? [{ name: 'Old tire', price: '$20.00', cond: 0.5, color: '#888888', left: '5h 00m left' }, null] : null }) })
+})()`)
+await sleep(300)
 const btnS = async (b) => { await js(`__fp.b[${b}] = 1`); await sleep(150); await js(`__fp.b[${b}] = 0`); await sleep(350) }
-const ss = () => js('(() => { const m = __map2d(); return { tab: m._tab, id: m._listId, open: m._openShop, open2: m.isOpen(), rows: m._rows.map(r => r.id).join(), html: document.getElementById("map-list").textContent } })()')
-await btnS(2); let sh = await ss()
-check(sh.tab === 'shopping' && /3\.00\/gal/.test(sh.html) && /new stock in 2 h/.test(sh.html), `X swaps to the Shopping list: the pump's price, the shop's stock timer (${sh.tab}: "${sh.html}")`)
-await btnS(13); await btnS(0); sh = await ss()
-check(sh.id === 'near' && sh.open === null && sh.rows === 'near,far', `A on a pump opens nothing (${sh.id}, open ${sh.open}, rows ${sh.rows})`)
-await btnS(13); await btnS(0); sh = await ss()
-check(sh.open === 'far' && sh.rows === 'near,far,far#0,far#1' && /Old tire\$20\.00/.test(sh.html) && /gone in 5 h/.test(sh.html) && /always in stock/.test(sh.html),
-  `A on a shop opens its items in line (rows ${sh.rows}: "${sh.html}")`)
-await btnS(13); sh = await ss(); check(sh.id === 'far#0', `the D-pad walks onto the open shop's items (${sh.id})`)
-await btnS(1); sh = await ss()
-check(sh.open === null && sh.id === 'far' && sh.rows === 'near,far' && sh.open2, `the first B closes the shop, its header highlighted, the map open (${sh.id}, rows ${sh.rows})`)
-await btnS(13); await btnS(13); await btnS(0); await btnS(0); sh = await ss()
-check(sh.id === 'far' && sh.open === null, `A on the open shop's header again closes it (${sh.id}, open ${sh.open})`)
-await btnS(1); sh = await ss(); check(sh.id === null && sh.open2, `the next B leaves the list, the map still open (${sh.id})`)
-await btnS(2); sh = await ss(); check(sh.tab === 'missions', `X swaps back to Missions (${sh.tab})`)
+const ls = () => js('(() => { const m = __map2d(), c = __car(), v = m._hoverView; return { id: m._stepId, card: v?.name ?? null, shelf: m.shelfUp, tr: m._tracking, dx: m._panX - c.x, dz: m._panZ - c.z, open: m.isOpen() } })()')
+await btnS(12); let l = await ls()
+check(l.id === 'near' && l.card === 'near' && !l.shelf && !l.tr && Math.abs(l.dx - 300) < 1 && Math.abs(l.dz) < 1, `the first D-pad press, whichever way, stands on the place nearest the truck and the map centers on it (${l.id}, pan +${l.dx.toFixed(0)},${l.dz.toFixed(0)}, tracking ${l.tr})`)
+await btnS(15); l = await ls(); check(l.id === 'near', `nothing further east: it stays (${l.id})`)
+await btnS(14); l = await ls(); check(l.id === 'far' && l.shelf && Math.abs(l.dx + 700) < 1, `D-pad ← steps to the shop in the west and its shelf shows (${l.id}, shelf ${l.shelf}, pan ${l.dx.toFixed(0)})`)
+await btnS(13); l = await ls(); check(l.id === 'south' && !l.shelf, `D-pad ↓ steps on to the giver south of it (${l.id})`)
+await btnS(12); await btnS(2); await btnS(0); l = await ls(); check(l.id === 'far' && l.open, `D-pad ↑ steps back; X and A do nothing there (${l.id}, open ${l.open})`)
+await btnS(1); l = await ls(); check(l.open && l.id === null && Math.abs(l.dx + 700) < 1, `B lets go of the place: the map stays open where it was (open ${l.open}, place ${l.id}, pan ${l.dx.toFixed(0)})`)
+await btnS(10); l = await ls(); check(l.tr && Math.hypot(l.dx, l.dz) < 1, `the left stick click centres the map on the truck and tracks it (tracking ${l.tr}, off ${Math.hypot(l.dx, l.dz).toFixed(1)} m)`)
 // FEAT-211 landing 3: the waypoint on the pad. Free roam has no run, so main.js's side is stubbed (it records the drop and
 // says yes). Y sends n and drops it at the pad cursor (the sheet center) without touching the ignition; Y again, on the pin,
-// clears it. DEC-319 / FEAT-234: A (and Enter) no longer drop it; A on a highlighted shop still opens the shop.
+// clears it. DEC-319 / FEAT-234: A (and Enter) no longer drop it. On a place stepped to it lands on the place.
 await js(`(() => { const m = __map2d(); window.__wpStub = [m._getWaypoint, m._onWaypoint]; window.__wp = { at: null, calls: 0 }
   m._getWaypoint = () => __wp.at && { ...__wp.at, poly: null }
   m._onWaypoint = (p) => { __wp.calls++; __wp.at = p; return true } })()`)
@@ -190,11 +168,11 @@ check(wq.win === 'n' && wq.calls === 1 && Math.abs(wq.at?.x - wq.px) < 0.5 && Ma
   `Y sends n: a waypoint at the sheet centre (${wq.at?.x.toFixed(0)},${wq.at?.z.toFixed(0)} vs ${wq.px.toFixed(0)},${wq.pz.toFixed(0)}), ignition untouched (${ign0} → ${wq.ign}; window saw "${wq.win}")`)
 await btnS(3); wq = await wp(); check(wq.calls === 2 && wq.at === null, `Y on the pin clears it (calls ${wq.calls}, at ${JSON.stringify(wq.at)})`)
 await btnS(0); wq = await wp(); check(wq.calls === 2 && wq.at === null, `DEC-319: A with nothing highlighted drops nothing (calls ${wq.calls})`)
-await btnS(2); await btnS(13); await btnS(13); await btnS(0); sh = await ss(); wq = await wp()
-check(sh.open === 'far' && wq.calls === 2, `A on a highlighted shop opens the shop and drops nothing (open ${sh.open}, calls ${wq.calls})`)
-await btnS(1); await btnS(1); await btnS(2)
+await btnS(13); await btnS(14); await btnS(3); wq = await wp(); l = await ls()
+check(l.id === 'far' && wq.calls === 3 && Math.abs(wq.at?.x - wq.px) < 0.5 && Math.abs(wq.at?.z - wq.pz) < 0.5, `Y on the shop stepped to drops it there (${l.id}, calls ${wq.calls})`)
+await btnS(10)
 await js('(() => { const m = __map2d(); [m._getWaypoint, m._onWaypoint] = __wpStub })()')
-await js('(() => { const m = __map2d(); [m._getPois, m._getBoard] = __mapStub; m._listT = 0 })()')
+await js('(() => { const m = __map2d(); [m._getPois, m._getBoard] = __mapStub })()')
 // FEAT-175: the right stick's vertical zooms about the cursor (up in, down out); the triggers stay the pedals and
 // zoom nothing; the camera does not orbit behind the map.
 const zm = () => js('__map2d()._zoom'), camXZ = () => js('(() => { const p = __cam().position; return [p.x, p.z] })()')
