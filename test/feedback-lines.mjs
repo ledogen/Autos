@@ -44,7 +44,15 @@ check('DEC-823: the damage line reads "−20 % damage · −$2.48", and there is
   check('FEAT-400: the smash / landing readout sits on a card', css.slice(css.indexOf('#throw-readout {')).split('}')[0].includes('background: var(--card-bg)'))
   check('FEAT-400: a place is told apart by its compass direction', bearingWord(0, -5) === 'north' && bearingWord(5, 5) === 'southeast' && bearingWord(-5, -5) === 'northwest')
   check('FEAT-400: main.js imports the compass word it fills {dir} with', /^import \{[^}]*\bbearingWord\b/m.test(main))
-  check('FEAT-400: the goal list names the next part and says why a price moved', main.includes('goals?.truck ? nextPart(') && main.includes('% since day 1</span>'))
+  // FEAT-437: the four goals and nothing after them; from the sixth deed the call heads the list's place, over what is left of the four
+  const at = main.indexOf('const GOALS = '), run = (goals, offer, goal = 'GO', tut = false) => new Function('runEconomy', '_tutDrive', 'goal', 'offer',
+    main.slice(at, main.indexOf('let _campWas')) + '; return _goalsHtml(goal, offer)')({ goals }, () => tut, goal, offer).replace(/(<[^>]+>)+/g, '|')
+  const four = { eat: true, camp: true, tires: true, truck: true }
+  check('FEAT-437: all four done: four ticked rows, no fifth', run(four, 'deeds') === '|✓ buy something to eat|✓ get better camping gear|✓ get better tires|✓ upgrade the truck|', run(four, 'deeds'))
+  check('FEAT-437: six deeds, all done: the call alone (crew visited or not)', run(four, 'offer') === '|GO|' && run({ ...four, crew: true }, 'offer') === '|GO|')
+  check('FEAT-437: six deeds, one left: the call, then that row', run({ ...four, camp: false }, 'offer') === '|GO|· get better camping gear|')
+  check('FEAT-437: the run taken: the goal alone', run({}, 'taken') === '|GO|')
+  check('FEAT-437: nothing in the tutorial, nor once the party is reached', run({}, 'deeds', 'GO', true) === '' && run({}, 'done', null) === '')
 }
 check('FEAT-400: a closed road says so in the camp\'s words, and the boss road\'s row says who opens it',
   [closedRoadLine(false, false, 6), closedRoadLine(true, false, 6), closedRoadLine(true, true, 6)].join('|') === "Road closed. The way out is with the expedition: 6 good deeds and you're in."

@@ -108,9 +108,9 @@ import { InventorySystem, runInventory, entryKg, startingPack } from './inventor
 import { runWorldItems, place, rest, near, planGap, take as takeWorldItem, restoreWorldItems, REACH_M } from './world-items.js'   // FEAT-143: dropped on the ground
 import { ITEMS, foodSatietyH } from '../data/items.js'
 import { FAMILY_LABEL } from '../data/map-icons.js'   // FEAT-274: the offer card's job-type diamond
-import { prepLines, crewRows, onCrewList, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
+import { prepLines, onCrewList, PREP_TEXT, BOSS_LOAD } from './boss-prep.js'   // FEAT-326 slice 11: the preparation card's list
 import { PartsSystem, runParts, modModels } from './parts.js'       // SM-3: what is bolted onto the truck this run
-import { ServiceCenter, nextPart } from './service.js'              // SM-3: repairs and part swaps at an auto shop
+import { ServiceCenter } from './service.js'              // SM-3: repairs and part swaps at an auto shop
 import { ServiceScreen, outlookLine } from './service-screen.js'
 import { startShelves, shelf, shelfPrice, take as takeShelf, shelfName, nextStockH, runShelves, SHOP_TYPES, slotsOf } from './shop-stock.js'   // FEAT-137: each shop's rotating shelf; R-24 the new-stock clock; FEAT-104 the storefronts
 import { PARTS } from '../data/parts.js'   // SM-3: which inventory entries are tires; roadside labor
@@ -9510,21 +9510,23 @@ function _renderRunHud () {
   // time — "Day 3, 2:15 am" — so this is where the player looks to read a deadline (owner,
   // 2026-10-15). Whole minutes, which also keeps the snapshot key from re-writing the DOM at 10 Hz.
   const clock = formatDue(Math.floor(daySystem.clockH() * 60) / 60)
-  const goal = _goalLine(s.halfPoints), goals = _goalsHtml(goal)
+  const goal = _goalLine(s.halfPoints), offer = _campOffer(), goals = _goalsHtml(goal, offer)
+  if (_campWas === 'deeds' && offer === 'offer') _say(`${ECONOMY_PARAMS.campDeeds} good deeds: ${goal}`)   // FEAT-437 [DEFAULT]: once, as the call goes up
+  _campWas = offer
   const key = `${s.money}|${s.halfPoints}|${clock}|${reqText}|${goal}|${goals}`
   if (key === _runHudKey && el.style.display === 'block') return
   _runHudKey = key
   const deeds = formatDeeds(s.halfPoints)
   el.innerHTML = `<span class="rh-money">$${formatMoney(s.money)}</span><br>`
     // R-02: the tally reads against the camp's gate, so the carrot is on the HUD from minute one.
-    + `<span class="rh-deeds">${goal ?? `${deeds} / ${ECONOMY_PARAMS.campDeeds} good deeds`}</span><br>`
+    + `<span class="rh-deeds">${goal && !_isCall(offer) ? goal : `${deeds} / ${ECONOMY_PARAMS.campDeeds} good deeds`}</span><br>`
     + (reqText ? `<span class="rh-deeds">${reqText}</span><br>` : '')
     + `<span class="rh-clock">${clock}</span>` + goals
   el.style.display = 'block'
 }
 
 /**
- * FEAT-406 (owner 2026-12-17): the goal line atop the run readout, one per story beat, in his words: get N good deeds >
+ * FEAT-406 (owner 2026-12-17): the run readout's goal, one per story beat (the deeds on its top line, the rest in the list's place, _goalsHtml), in his words: get N good deeds >
  * visit the expedition camp > join the expedition party (at the camp, or once it has been visited) > drive past the rock-slides. N is the deed gate
  * (ECONOMY_PARAMS.campDeeds), never a literal. Null once the party is reached: the plain tally stands. With no boss road yet, the deed beat still shows.
  */
@@ -9538,26 +9540,19 @@ function _goalLine (halfPoints) {
   return runEconomy.goals?.crew || (camp && _inPoiSpot(camp)) ? 'join the expedition party' : 'visit the expedition camp'
 }
 /** FEAT-403 slice 12 (DEC-805, owner: "Buy something to eat" "Get better camping gear" "Get better tires" And "Upgrade the
- *  truck" under "get 6 good deeds", each ticked off when done, never a popup): four quiet lines while the deed beat is the goal
- *  and the tutorial is over (Larry's call names them); no price on them (DEC-842, owner: "too long and it's ugly"). The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf). */
+ *  truck" under "get 6 good deeds", each ticked off when done): four quiet lines once the tutorial is over (Larry's call names them), and never a
+ *  fifth (FEAT-437, owner 2026-12-24: "don't put anything else up there"). The ticks are runEconomy.goals, set at the shop's checkout (service.js goalOf).
+ *  From the sixth deed the goal itself stands here, on the job block's olive band, where the eye already goes; what is left of the four stays under it until the run is taken. */
 const GOALS = [['eat', 'buy something to eat'], ['camp', 'get better camping gear'], ['tires', 'get better tires'], ['truck', 'upgrade the truck']]
-function _goalsHtml (goal) {
-  const o = _campOffer()
-  if (!goal || o === 'taken' || o === 'done' || _tutDrive()) return ''   // up until the run is taken: it went blank as the sixth deed landed
-  const now = daySystem.clockH(), tier = economySystem.tierNow(), day1 = dayTier(econDayOf(1))
-  const cost = (p) => Math.round(p * tier * 100) / 100
-  // FEAT-400: the truck line does not end at the first part: the next one, by name and price
-  const part = runEconomy.goals?.truck ? nextPart(runParts.fitted, inventorySystem.list().map(r => r.id), now, k => partsSystem.condOf(k)) : null
-  const next = part && `${economySystem.money() >= cost(shelfPrice(part)) ? 'you can buy' : 'save for'} the ${shelfName(part)}, $${formatMoney(cost(shelfPrice(part)))}`
-  return `<span class="rh-goals">${GOALS.map(([k, t]) => runEconomy.goals?.[k] ? `<s>\u2713 ${t}</s>` : `<span>\u00b7 ${t}</span>`).join('')}`
-    + (next ? `<span>\u00b7 ${next}</span>` : '')
-    + (tier > day1 ? `<span>prices are up ${Math.round((tier / day1 - 1) * 100)}% since day 1</span>` : '') + _crewHtml() + '</span>'   // the midnight rise (MIDNIGHT): a price that moved says why
+function _goalsHtml (goal, offer) {
+  if (!goal || _tutDrive()) return ''
+  const call = _isCall(offer), left = (k) => !runEconomy.goals?.[k]
+  const rows = GOALS.filter(([k]) => !call || (offer === 'offer' && left(k))).map(([k, t]) => left(k) ? `<span>· ${t}</span>` : `<s>✓ ${t}</s>`)
+  return `<span class="rh-goals">${call ? `<b class="rh-call">${goal}</b>` : ''}${rows.join('')}</span>`
 }
-/** The crew's part rows (boss-prep.js) under the goals, from the first visit to their camp until the run is taken; ticked as each is met. */
-function _crewHtml () {
-  const rows = crewRows(_crew())
-  return rows.length ? `<span>${PREP_TEXT.hud}</span>` + rows.map(r => r.met ? `<s>\u2713 ${r.short}</s>` : `<span>\u00b7 ${r.short}</span>`).join('') : ''
-}
+/** Past the deed gate (_campOffer): the goal is somewhere to go, not a count. */
+function _isCall (offer) { return offer === 'offer' || offer === 'taken' }
+let _campWas = null   // the last _campOffer painted: 'deeds' > 'offer' is the sixth deed landing (a resume past it has no 'deeds' before it)
 const _dueSuffix = () => _jobDueText && !_roamerHome ? ` · due in ${_jobDueText}` : ''   // FEAT-342: the job block has a Due in row
 // FEAT-46: the mission panel's seed control is GONE. You choose the world when you enter story mode
 // (#story-seed-modal), and offering it again in the job panel meant a full world rebuild could fire
