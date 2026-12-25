@@ -123,6 +123,13 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-name { flex: 1; min-width: 0; }
 #svc-screen .sv-row:has(> [data-act=exchange]) { flex-wrap: wrap; justify-content: flex-end; }   /* a part's name never runs into its condition bar: no room for its longest word and the button takes the next line */
 #svc-screen .sv-row:has(> [data-act=exchange]) > .sv-name { min-width: min-content; }
+/* A narrow list (Big UI on a small window): the name takes the first line whole, its numbers the next, so no name is cut to a letter. */
+#svc-screen .sv-main { container-type: inline-size; }
+@container (max-width: 440px) {
+  #svc-screen .sv-line[data-slot] { flex-wrap: wrap; justify-content: flex-end; }
+  #svc-screen .sv-line[data-slot] > .sv-name { flex-basis: 100%; }
+  #svc-screen .sv-row:has(> [data-act=exchange]) > .sv-name { flex-basis: calc(100% - 36px); }
+}
 #svc-screen .sv-acts { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 4px; }
 #svc-screen .sv-desc { font-size: 12px; color: var(--text-dim); line-height: 1.35; }
 #svc-screen .sv-flat { font-size: 12px; color: var(--bad-text); }

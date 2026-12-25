@@ -1629,7 +1629,7 @@ function _paintAlerts (dt) {
     const zd = Math.min(z, Math.max(0.4, (innerHeight - 290 * zc) / 425))
     if (root.style.getPropertyValue('--dock-zoom') !== String(zd)) root.style.setProperty('--dock-zoom', zd)   // unchanged = no style mutation, so the observer below cannot loop
     document.body.style.setProperty('--win-pad', innerWidth < (big ? 718 : 718 * z) + 2 * (331 * zd + 14) ? '330px' : '0px')
-    document.body.style.setProperty('--dmg-zoom', Math.min(z, innerHeight / (big ? 517 : 668)))   // the diagnostics card is 501 css px tall at Big, 652 below (720 px screen), + 16: the UI size, capped so title and foot stay on screen
+    document.body.style.setProperty('--dmg-zoom', Math.min(z, innerHeight / (big ? 536 : 668)))   // the diagnostics card is up to 520 css px tall at Big (a 1000 px wide window), 652 below, + 16: the UI size, capped so title and foot stay on screen
     document.body.style.setProperty('--dock-b', `${dock.getBoundingClientRect().bottom / z + 8}px`)
   }
   if (dock) {

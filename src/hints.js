@@ -63,7 +63,7 @@ export function placeHint () {
   if (at) { _el.style.left = at[0] + 'px'; _el.style.top = at[1] + 'px'; _el.style.bottom = 'auto'; return }
   // Bottom left lies on an open window's card (Big UI, a small screen): over the card instead, when there is room.
   const me = _el.getBoundingClientRect(), g = 8
-  const card = document.querySelector('.open > :is(.is-card, .ds-card)')?.getBoundingClientRect()
+  const card = [...document.querySelectorAll('.open > :is(.is-card, .ds-card), #mission-panel, #paper-panel')].find(e => e.checkVisibility())?.getBoundingClientRect()
   if (card && _hit(me, card) && me.height + 2 * g <= card.top) { _el.style.top = g * _el.offsetWidth / me.width + 'px'; _el.style.bottom = 'auto' }
 }
 

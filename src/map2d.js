@@ -3373,8 +3373,8 @@ export class Map2D {
         return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 7 * ROW + subH + ctlH + PAD : HEAD }
     }
 
-    /** What the legend shows that can change under it: the device, a card in the way of the map's keys, the run's clock. */
-    _legendState() { return `${pad.active}|${!!this._hoverLocked()}|${this._getBoard()?.clock?.() ?? ''}` }
+    /** What the legend shows that can change under it: the UI size, the device, a card in the way of the map's keys, the run's clock. */
+    _legendState() { return `${document.documentElement.style.getPropertyValue('--ui-zoom')}|${pad.active}|${!!this._hoverLocked()}|${this._getBoard()?.clock?.() ?? ''}` }
 
     /**
      * The legend is its own small canvas (#map-legend) in the sheet's top-right corner (DEC-337), painted on a resize or a

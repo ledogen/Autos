@@ -376,7 +376,7 @@
     #mm-settings-panel.bindings > #mm-bindings-panel { display: flex; }
     #pause-menu #mm-bindings-panel { align-items: stretch; gap: 8px; }
     #pause-menu :is(#mm-settings-panel .mm-title, #mm-bindings-panel > .mm-group:first-child) { font-size: 14px; letter-spacing: 2px; text-transform: uppercase;   /* the pause card's olive band (FEAT-365) */
-      margin: -28px -40px 6px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white); font-weight: 800; position: sticky; top: 0; z-index: 1; }
+      margin: -28px -40px 6px; padding: 12px 18px; background: var(--r-olive); color: var(--r-white); font-weight: 800; position: sticky; top: -28px; z-index: 1; }   /* -28 px: the box's padding, so it holds at the very top */
     /* The scroll bar starts under the band, and the band's colour fills the corner beside it: one band, edge to edge. 42 px = the band's height. */
     #pause-menu.settings { scroll-padding-top: 42px; }
     #pause-menu.settings::-webkit-scrollbar { background: linear-gradient(var(--r-olive) 42px, transparent 42px); }

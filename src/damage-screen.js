@@ -258,7 +258,7 @@ function buildPictogram () {
     s.push(P(`tire${CORNERS[c]}`, `<rect x="${tx}" y="${y - TIRE_H / 2}" width="${TIRE_W}" height="${TIRE_H}" rx="4.5"/>`, 'stroke'))
     s.push(P(`wheel${CORNERS[c]}`, `<rect x="${tx + (TIRE_W - 8) / 2}" y="${y - 10}" width="8" height="20" rx="2"/>`))
     // Anchored on the tire's INNER edge and growing outboard, so it never crosses the body line.
-    const ty = y + TIRE_H / 2 + 12
+    const ty = y + TIRE_H / 2 + 14
     const ax = right ? tx : tx + TIRE_W
     s.push(P(`align${CORNERS[c]}`,
       `<text x="${ax}" y="${ty}" text-anchor="${right ? 'start' : 'end'}"></text>`, 'fill',
@@ -423,7 +423,7 @@ html[data-ui-scale=big] #dmg-screen .ds-part[data-track^="align"] { display: non
    columns give way, the text grows. The description takes the whole width under both columns; the list is only as tall as the drawing and
    scrolls (contain: size = it asks the row for no height); .more fades its bottom edge while rows are hidden below. */
 html[data-ui-scale=big] #dmg-screen .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
-html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "tabs tabs" "fig side" "pane pane"; align-items: stretch; }
+html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(190px, 1fr) minmax(0, 230px); grid-template-areas: "tabs tabs" "fig side" "pane pane"; align-items: stretch; }
 html[data-ui-scale=big] #dmg-screen .ds-side { contain: size; }
 html[data-ui-scale=big] #dmg-screen.picking .ds-pick { flex: 1; min-height: 0; overflow-y: auto; }   /* the picker scrolls inside the drawing's height, with the same fade */
 html[data-ui-scale=big] #dmg-screen .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */
