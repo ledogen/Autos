@@ -9766,7 +9766,7 @@ export class RoadSystem {
         // PERF-24/25: the pad surface is the resolve-free _nodeSurfaceTop (one ruled-blend evaluation,
         // feet shared with the leg cross-section above via the per-leg memo) — no extra resolves at all.
         const cs2 = this._mergeCarve(cs, this._junctionPadCarve(wx, wz, rawAmp, queryY),
-            nr ? this._nearRibbonEdge(nr, arcSEff, latDist) : Infinity)
+            nr ? this._nearRibbonEdge(nr, arcSEff, latDist, wx, wz) : Infinity)
         if (!cs2) return null   // beyond the fill/cut toe of all three — unaffected terrain
 
         // ── Physics-only asphalt overlay (the one intentional mesh↔collision difference) ──
@@ -12598,12 +12598,18 @@ export class RoadSystem {
     // BUG-343: the nearest drawn ribbon edge of ANY pass here. Of the winner alone, it jumped where the winner flipped between
     // two legs with mouths at different distances, and the pad's share of the dirt with it (0.55 m beside a pad's rim, 9
     // of 246 junctions). Past the winner's shoulder only: neither deck nor shoulder moves for it.
-    _nearRibbonEdge(nr, arcSEff, latDist) {
+    _nearRibbonEdge(nr, arcSEff, latDist, wx, wz) {
         let d = this._ribbonEdgeDist(nr.runKey ?? '', arcSEff, latDist)
         const u = _rivalSmooth((latDist - this._params.roadHalfWidth - this._params.roadShoulderWidth) / 0.5)
         if (u > 0 && nr.rivals.length) {
             let m = d
-            for (const rv of nr.rivals) if (rv.m > 0) m = Math.min(m, d + (this._ribbonEdgeDist(rv.runKey, rv.arcS, Math.abs(rv.lat)) - d) * rv.m)
+            for (const rv of nr.rivals) {
+                const dx = wx - rv.x0, dz = wz - rv.z0, o = _curvedOffset(dx * rv.tx + dz * rv.tz, rv.lat + dx * rv.tz - dz * rv.tx, rv.k ?? 0)
+                const past = rv.end ? (wx - rv.end.x) * rv.tx + (wz - rv.end.z) * rv.tz : o.a   // a run END's own arc is clamped there
+                let e = this._ribbonEdgeDist(rv.runKey, rv.arcS + past, Math.abs(o.l))
+                if (rv.end) e = Math.max(e, Math.abs(past))   // no ribbon past the end, pad or none
+                m = Math.min(m, d + (e - d) * (rv.m ?? 1))
+            }
             d += (m - d) * u
         }
         return d
