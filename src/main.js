@@ -1923,9 +1923,6 @@ const SELECTORS = {
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
   quality:      { name: 'quality', opts: [['Low', 'low'], ['Normal', 'normal'], ['High', 'high'], ['Ultra', 'ultra']] },   // owner, 2026-12-24 (QUALITY_PRESETS)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
-  // PERF-63: the page's own fullscreen (_takeFullscreen), for a player who does not know F11. The browser's state, never saved; Chromium only, as there.
-  fullscreen:   { name: 'full screen', opts: [[false, 'off'], [true, 'on']], show: () => !!navigator.keyboard?.lock,
-                  get: () => !!document.fullscreenElement, set: (on) => { if (on) _takeFullscreen(); else document.exitFullscreen().catch(() => {}) } },
   fpsCounter:   { name: 'fps counter', opts: [[false, 'off'], [true, 'on']] },   // FEAT-432 (DEC-980)
   // FEAT-363: a circuit scenario's laps and layout, on its options page (FEAT-366) only; the board shown follows them. Page
   // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
@@ -11696,28 +11693,6 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'g' || e.key === 'G') && !e.repeat && !e.ctrlKey && !e.metaKey && e.target?.tagName !== 'INPUT') _pickUpNear()
 })
 
-// ── PERF-63: F11 fullscreen, asked for by the page ───────────────────────────
-// Chrome can hold requestAnimationFrame to every SECOND refresh on a display of about 110 Hz or more (its ThrottleMainFrameTo60Hz:
-// 165 Hz draws 82.5). It lifts that while the page holds a pointer lock (a mouse look), or while the page's own FULLSCREEN ELEMENT
-// has a canvas in it. The browser's own F11 has no fullscreen element, and a gamepad is not input to that rule, so a pad player
-// stays at half rate. So F11 in the game makes <html> the fullscreen element (it looks the same); a window already in the
-// browser's F11 does it on the first click, key or pad press (the API wants a fresh one, "user activation": Chrome counts a pad
-// button, and src/gamepad.js turns it into a keydown). F11 out stays the browser's.
-// navigator.keyboard is Chromium only: Safari and Firefox keep their own F11. Its lock keeps a tap of Esc the pause key, which
-// fullscreen would otherwise spend on leaving; HOLDING Esc leaves.
-function _pageFullscreen (e) {
-  if (!navigator.keyboard?.lock || document.fullscreenElement || !navigator.userActivation.isActive) return
-  if (e.key === 'F11') e.preventDefault()
-  else if (e.key === 'Escape' || !matchMedia('(display-mode: fullscreen)').matches) return
-  _takeFullscreen()
-}
-function _takeFullscreen () {
-  document.documentElement.requestFullscreen().then(() => navigator.keyboard.lock(['Escape'])).catch(() => {})   // refused: the window stays as it is
-}
-document.addEventListener('fullscreenchange', _renderSelectors)   // the settings row "full screen" shows what the browser did
-window.addEventListener('keydown', _pageFullscreen, true)
-window.addEventListener('click', _pageFullscreen, true)
-
 // ── Esc handler — pause menu (D-17 / RESEARCH §Pitfall 3) ────────────────────
 // Gate on the POINTER LOCK, not the camera mode: while locked, the browser consumes Esc to
 // release the lock (acting here too caused the flash-open/close of Pitfall 3) — but an UNLOCKED
@@ -11726,7 +11701,7 @@ window.addEventListener('click', _pageFullscreen, true)
 // camera. (RESEARCH §Pitfall 3 / 07-PATTERNS.md §Esc/keyboard listener coexistence)
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return
-  if (document.pointerLockElement) { document.exitPointerLock(); return }   // this Esc is the lock's release (the browser does it itself, except under PERF-63's keyboard lock)
+  if (document.pointerLockElement) return   // this Esc is the browser's lock-release
   // FEAT-41: the seed dialog gets Esc FIRST, or it is a dead end. The input's own handler only
   // fires while the input has focus, and the stage guard below would otherwise swallow the key —
   // so a player who clicked away from the field had no way back out of the dialog at all.
