@@ -17,3 +17,19 @@ export function createFrameCap () {
     return true
   }
 }
+
+// FEAT-432 / DEC-980: the player's fps counter. Fed the rAF timestamp of every DRAWN frame; returns the text to show every
+// half second, else null. fps is over that half second; the ms figure is the longest frame of the last two halves (a hitch
+// an average hides). No allocation per frame.
+export function createFpsMeter () {
+  let start = 0, last = 0, n = 0, worst = 0, prevWorst = 0
+  return function fpsTick (t) {
+    if (t === undefined) return null
+    if (!last) { start = last = t; return null }
+    worst = Math.max(worst, t - last); last = t; n++
+    if (t - start < 500) return null
+    const text = `${Math.round(n * 1000 / (t - start))} fps  ${Math.round(Math.max(worst, prevWorst))} ms`
+    prevWorst = worst; worst = 0; n = 0; start = t
+    return text
+  }
+}

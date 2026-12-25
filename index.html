@@ -237,6 +237,12 @@
     }
     #boot-loading .sl-sub { font-size: 14px; color: var(--text-dim); }
 
+    /* FEAT-432 (DEC-980): the fps counter, a 14 px paper tag in the margin every HUD block leaves at the screen's edge, so it covers
+       nothing; over every screen. Paper because no one ink reads over both snow and night. */
+    #fps-counter { position: fixed; top: 0; right: 14px; z-index: 221; padding: 0 6px; background: var(--hud-bg); color: var(--text);
+      font: 12px/14px var(--font); white-space: pre; pointer-events: none; zoom: var(--dock-zoom, var(--ui-zoom)); }   /* the dock's own zoom: its margin is the one this fits */
+    #fps-counter:empty { display: none; }
+
     /* FEAT-41 main menu. Not opaque — the whole point is the stage behind it (src/stage.js): the
        truck drop IS the background. A left-anchored paper wash (FEAT-365: was a dark scrim) keeps the
        ink type legible over the daylit land while leaving the front-left corner of the truck, which is
@@ -450,7 +456,7 @@
        lil-gui, stats) would sit on top of the shot. !important so a later inline
        style.display from main.js cannot leak a panel onto the menu, and so simply dropping the class
        restores every element's own display without main.js re-asserting any of them. */
-    body.stage-on > div:not(#main-menu):not(#load-caption):not(#story-seed-modal):not(#boot-loading),
+    body.stage-on > div:not(#main-menu):not(#load-caption):not(#story-seed-modal):not(#boot-loading):not(#fps-counter),
     body.stage-on > canvas#cluster { display: none !important; }
     /* PERF-58: a plain image of the menu world (object-fit: cover keeps its aspect if the window resizes mid-load). */
     #menu-held { display: none; position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
@@ -1957,6 +1963,7 @@
       <button class="mm-sel" data-key="uiScale"></button>
       <button class="mm-sel" data-key="quality"></button>
       <button class="mm-sel" data-key="frameCap"></button>
+      <button class="mm-sel" data-key="fpsCounter"></button>
       <div class="mm-group">hints</div>
       <button class="mm-sel" data-key="units"></button>
       <button class="mm-sel" data-key="hints"></button>
@@ -2057,6 +2064,7 @@
        away), present (wants you / is open). A card that belongs to an icon opens to its LEFT.
        Normal flow inside one fixed column, so a hidden wallet (free roam) or lab panel just closes
        the gap instead of every element carrying a hand-tuned top offset. -->
+  <div id="fps-counter"></div>
   <div id="hud-dock">
     <!-- FEAT-53: the run wallet (money + good deeds), story mode only. Painted from the ~10 Hz HUD
          block off economySystem.snapshot(); deliberately its own element so the mission-hud running
