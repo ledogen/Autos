@@ -1838,8 +1838,12 @@ const STEPS = [
     mkdirSync('wip/camp-gear-shelf', { recursive: true })
     writeFileSync('wip/camp-gear-shelf/general-store-shelf.png', Buffer.from((await client.cmd('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'))
     await js('window.__econ.money = 50')
+    // DEC-970: a shop checks out only what fits, and the steps before this one fill the truck: leave it three free slots
+    // (the coffee and the blanket here, the food of the farm and vendor steps).
+    const gone = await js(`(() => { const I = window.__inv, out = []; while (I.slotCap() - I.slotsUsed() < 3) out.push(I.remove(I.slotsUsed() - 1).id); return out })()`)
+    if (gone.length) console.log(`  store: the truck was full; dropped ${gone.join(', ')}`)
     await js('document.querySelector("#svc-screen [data-tab=shop]")?.click()')   // repaints with the new wallet
-    const coffees = () => js('window.__inv.list().filter(r => r.id === "coffee").reduce((a, r) => a + r.n, 0) + (window.__inv.pending()?.id === "coffee" ? 1 : 0)')
+    const coffees = () => js('window.__inv.list().filter(r => r.id === "coffee").reduce((a, r) => a + r.n, 0)')
     const row = 'Array.from(document.querySelectorAll("#svc-screen [data-act=node][data-slot]")).find(r => /Coffee/.test(r.textContent))'
     const price = await js(`+${row}.querySelector(".sv-each").textContent.replace(/[^0-9.]/g, "")`)   // FEAT-212: the closed row's price
     const [m0, n0, h0] = [await js('window.__econ.money'), await coffees(), await js('window.__day().clockH()')]
@@ -1996,12 +2000,20 @@ const STEPS = [
     const prompt = () => js('document.getElementById("poi-prompt").checkVisibility() && document.getElementById("poi-prompt").textContent')
     const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
     const hour = () => js('window.__day().hour()')
+    // FEAT-437: from the sixth deed the goal heads the list's place in the run block: first "visit", and once the camp has been seen, "join"
+    const callIs = (want) => until(async () => await js('document.querySelector("#run-hud .rh-call")?.textContent') === want, 2000)
+    await js(`window.__econ.goals.crew = false; window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}`)
+    check(await callIs('visit the expedition camp'), `six deeds, camp not seen: the run block's call reads "${await js('document.querySelector("#run-hud .rh-call")?.textContent')}"`)
+    await js('window.__econ.halfPoints = 0')
     await seat(camp.x, camp.z, camp.h)
+    // The seat sets the parking brake, and coming from a step that left it off that is a pull: the camp's card opens at once
+    // and there is no prompt to read. Leave the card and let the brake go, then read it.
+    if (await until(() => vis('cp-shop'), 1000)) await js('document.getElementById("cp-break").click()')
+    if (await js('window.__vs.parked')) { await tap(' '); await until(() => js('!window.__vs.parked'), 2000) }
     let pr = await until(prompt, 2000) || ''
     check(/shop or rest/.test(pr) && !/take the run/.test(pr), `the camp's prompt before six deeds: "${pr}"`)
-    await js('window.__econ.halfPoints = 0')
-    if (await js('window.__vs.parked')) { await tap(' '); await sleep(400) }
-    await tap(' ')
+    await seat(camp.x, camp.z, camp.h)   // the pad is a slope: the truck may already be rolling too fast for a tap to hold it
+    if (!await until(() => vis('cp-shop'), 1000)) await park(true)
     check(await until(() => vis('cp-shop'), 3000), 'parking at the camp with no deeds opened no card with a shelf')
     check(!await vis('cp-boss') && !await vis('mp-accept'), 'the camp card offered a run before six good deeds')
     await js('document.getElementById("cp-break").click()')   // leave
@@ -2009,9 +2021,7 @@ const STEPS = [
     await js(`window.__econ.halfPoints = ${2 * ECONOMY_PARAMS.campDeeds}; window.__day()._hour = 12`)
     await tap(' '); await sleep(400); await tap(' ')
     check(await until(() => vis('cp-boss'), 3000), `${ECONOMY_PARAMS.campDeeds} deeds: the camp card offers no run`)
-    // FEAT-437: from the sixth deed the goal heads the list's place in the run block (the camp was visited above: its second wording)
-    const call = await until(() => js('document.querySelector("#run-hud .rh-call")?.textContent'), 2000)
-    check(call === 'join the expedition party', `six deeds: the run block's call reads "${call}"`)
+    check(await callIs('join the expedition party'), `six deeds, camp seen: the run block's call reads "${await js('document.querySelector("#run-hud .rh-call")?.textContent')}"`)
     await js('document.getElementById("cp-boss").click()')   // DEC-529: the card at any hour, with the window spelled out and no "go"
     check(await until(() => vis('cp-prep-back'), 2000) && !await vis('cp-prep-go'), 'at noon (after the start hour) the preparation card did not open without its "go"')
     const noon = await js('document.getElementById("cp-body").textContent')
@@ -2356,8 +2366,26 @@ const STEPS = [
     await js('__fp.b[7] = 0; __fp.axes[2] = 0'); await frames(2, 60)
     check(await untilSim(() => js('window.__paper.system.run.inFlight === 0'), 10), 'the paper thrown from the cockpit never came to rest')
     check(await js('document.getElementById("cluster").style.visibility') === 'hidden', 'the throw left the cockpit view')
-    await tap('c')   // back to the chase
     console.log('  papers: and one from the cockpit view')
+    // BUG-354 × FEAT-436: and one while REVERSING, the head round at the back window. The aimed look holds while the paper flies
+    // (sampled every frame in the page), then the head goes back to the rear view, not to the road ahead.
+    const headYaw = `(() => { const c = window.__cam(), d = c.position.clone().set(0, 0, -1).applyQuaternion(window.__vs.quaternion.clone().invert().multiply(c.quaternion))
+      return Math.atan2(-d.x, -d.z) * 180 / Math.PI })()`
+    await js('__fp.b[6] = 0.7')
+    check(await untilSim(() => js(`${headYaw} < -150`), 15), `backing up in the cockpit did not turn the head to the back: ${(await js(headYaw)).toFixed(0)} deg at ${(await js('window.__vs.velocity.length()')).toFixed(1)} m/s`)
+    await js('__fp.b[6] = 0.35; __fp.axes[2] = -0.7')   // the stick brings the look in from the back
+    check(await untilSim(() => js(`${headYaw} > -125`), 5), `the stick did not turn the look while reversing: ${(await js(headYaw)).toFixed(0)} deg`)
+    await js(`__fp.axes[2] = 0; __fp.b[5] = 1; window.__revYaw = []; requestAnimationFrame(() => { __fp.b[5] = 0; const f = () => {
+      const n = window.__paper.system.run.inFlight; if (n) window.__revYaw.push(${headYaw}); if (n || !window.__revYaw.length) requestAnimationFrame(f) }; f() })`)
+    check(await until(async () => await js('window.__paper.system.stock()') === stock0 - 3, 2000),
+      `an RB tap while reversing in the cockpit threw no paper: stock ${await js('window.__paper.system.stock()')} (want ${stock0 - 3})`)
+    check(await untilSim(() => js('window.__paper.system.run.inFlight === 0'), 10), 'the paper thrown while reversing never came to rest')
+    const [yLo, yHi, yN] = await js('[Math.min(...__revYaw), Math.max(...__revYaw), __revYaw.length]')
+    check(yN > 5 && yHi - yLo < 8 && yLo > -140, `the aimed look did not hold while the paper flew in reverse: ${yLo.toFixed(0)} to ${yHi.toFixed(0)} deg over ${yN} frames`)
+    check(await untilSim(() => js(`${headYaw} < -150`), 5), `after the throw the head did not go back to the rear view: ${(await js(headYaw)).toFixed(0)} deg, parked ${await js('window.__vs.parked')}, ${(await js('window.__vs.velocity.length()')).toFixed(1)} m/s`)
+    await js('__fp.b[6] = 0'); await frames(2, 60)
+    console.log(`  papers: and one while reversing: the look held at ${yLo.toFixed(0)} to ${yHi.toFixed(0)} deg for ${yN} frames, then went back to the rear view`)
+    await tap('c')   // back to the chase
     // Put the round down: parked, two clicks of the abandon button, then continue off the card.
     await park()
     // The abandon button reads "parked" off the ~10 Hz HUD poll; a click right after the latch can
@@ -2406,6 +2434,8 @@ const STEPS = [
     check(await until(() => vis('mp-accept'), 2000), `parking at the ${p.type} pad opened no offer`)
     if (!await js('window.__map2d().isOpen()')) await js('document.getElementById("mp-map").click()')   // DEC-573: the card's go to map
     check(await until(() => js('window.__map2d().isOpen()'), 2000), 'the card\'s go to map did not open the map')
+    // the next frame puts map-open on the body, which moves the card off the legend's corner: read the layout after it, not before
+    check(await until(() => js('document.body.classList.contains("map-open")'), 2000), 'the open map never marked the page map-open')
     const geo = () => js(`(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } }
       return { open: window.__map2d().isOpen(), win: r('map-window'), legend: r('map-legend'), sheet: r('map2d'), card: r('mission-panel'),
         idx: window.__mission().offerIdx, n: window.__mission().offers.length } })()`)
