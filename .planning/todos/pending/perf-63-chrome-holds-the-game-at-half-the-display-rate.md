@@ -110,3 +110,12 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   (Gerrit 6054335). NOT found: any game engine forum or game developer naming it, and any report of it on Windows. Older, different
   reports of Chrome below the display rate with a second 60 Hz monitor exist (one cured by a browser restart) but do not show the
   input-lifts-it behaviour.
+- 2026-12-25 01:45: PC runs 15 to 20: with the feature forced OFF the harness's Chrome still runs 59.9 fps (gaps spread over 1 to 5
+  refreshes, 14 % at 1 refresh), and three plain launches match that, not the forced-on pattern (no 1-refresh gaps, clean 2 / 3
+  alternation). So "on by default in a fresh profile" (the line above) is withdrawn: the harness has a SECOND 60-a-second clock, cause
+  unknown, suspected to be Chrome on Windows 10 with a 60 Hz second display. It is a fault of the test rig's Chrome as far as is known;
+  the owner's own Chrome on the same displays is smooth.
+- 2026-12-25, owner: "We literally fixed it with the chrome flag. It was an immediate and apparent fix to me." The cap stands as the
+  cause of what he had. Owner: "when we go and make our own custom wrapper for the browser for the Steam demo game standalone, we can
+  probably mostly fix this too." For that wrapper: launch its engine with `--disable-features=ThrottleMainFrameTo60Hz` and own the
+  fullscreen window; then the cap cannot reach a Steam player.
