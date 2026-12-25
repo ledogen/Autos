@@ -46,6 +46,10 @@ Two smaller holes of the same kind:
 ### Two states instead of 18 (lane LX, the shipped design)
 Everything below on 15 and 18 states is how it was before this. `src/light-set.js`: none of the eight lights in the scene, or all of them as soon as one is lit; the shader
 steps over a dark one. Numbers in DEC-895. The stand-ins stay: they are for materials that first appear in play, not for light states.
+Without them the load built 149 and play built the last one: the road signs' painted face (`SignFace`, its own patched shader) in the lit state. Fixing that one would still leave the first stream, bore, driveway and cargo.
+
+Two switches still change every program, and were left alone. Quality to or from Low (the sun's two shadow maps): 116 programs the first time, 64 of them in the first second, 15 waited for; 0 going back and
+0 from then on. The debug panel's headlight shadows: 59 or more, and the ground's shader then needs more than the 16 textures the Mac allows. The patch adds no texture, so the old design should fail the same way (not run).
 
 ### The PC's first full run, by family (build f26a6535, before the fix; frames over 100 ms, 52)
 | Family | Frames | Time lost | Worst |
@@ -148,4 +152,5 @@ HUD is up when the frame ends.
 ## Log
 - 2026-12-24: fixed in 89c86ffd6; the stand-ins and the depth programs in 7bc403b63, f0e99af8a and fd9fd377c.
 - 2026-12-24: round 2, the paced sweep, the cargo's and the terrain's stand-ins, and the campsite search booked to the harness.
-- 2026-12-24: round 3 (lane LX), two light states. Mac, headless: 150 programs at the load, 0 built in play (RESULT).
+- 2026-12-24: round 3 (lane LX), two light states. Mac, headless: 150 programs at the load, 0 built in play over 55 steps (lamps, brake, reverse, fire, station, tunnel exit, day and night); the
+  fallback setting 286 and 0. Same frozen frame against the old shader and light counts, six views: at most 1/255 by day; at night at most 14/255, over 4/255 on 8 of 9.8 M channel values a view.
