@@ -135,7 +135,8 @@ const LAMBERT_WRAP = THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
   'saturate( dot( geometryNormal, directLight.direction ) )', 'saturate( dot( geometryNormal, directLight.direction ) * 0.5 + 0.5 )')
 // The hemisphere fill reads the SKY color on every face: a cloud's underside sees more sky than ground (the ground
 // color, warm brown bounce, painted the bases mud brown).
-const SKY_FILL = THREE.ShaderChunk.lights_fragment_begin.replace(
+// Read when the material compiles, not at import: main.js patches the chunk in between.
+const skyFill = () => THREE.ShaderChunk.lights_fragment_begin.replace(
   'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )', 'getHemisphereLightIrradiance( hemisphereLights[ i ], hemisphereLights[ i ].direction )')
 
 const VERT_PARS = /* glsl */`
@@ -177,7 +178,7 @@ export class CloudSystem {
       sh.vertexShader = VERT_PARS + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n' + VERT_DEPTH)
       sh.fragmentShader = FRAG_PARS + sh.fragmentShader.replace('#include <fog_fragment>', FRAG_FOG)
         .replace('#include <lights_lambert_pars_fragment>', LAMBERT_WRAP)
-        .replace('#include <lights_fragment_begin>', SKY_FILL)
+        .replace('#include <lights_fragment_begin>', skyFill())
     }
     this.meshes = []
     // Step 2 of the depth (header): after the clouds, before the map occluder and the world.

@@ -265,22 +265,6 @@ export function createAntenna (a, material) {
   return { mesh, step }
 }
 
-// ── The light states (BUG-344) ────────────────────────────────────────────────────────────────────
-// A lit material's shader program is keyed on how MANY lights are in the scene, so every count the lamps can reach must be
-// one of these, compiled at load. One that is not recompiles every material in view inside one frame: 27 programs, 3.5 to
-// 3.8 s on Windows (Direct3D's compiler), leaving a tunnel with the headlights on. Pinned by test/light-states.mjs.
-/** The lamp pairs in the scene in each warmed state: [headlights, tails, reverse]. */
-export const WARM_LAMPS = [
-  [0, 0, 0],   // everything off (daytime coasting)
-  [0, 1, 0],   // braking after dark, lamps off (reverse alone by day is the same count)
-  [0, 1, 1],   // braking while reversing
-  [1, 0, 0],   // lamps on by day (the tails throw nothing: DEC-748's pool is a night thing), so leaving a tunnel
-  [1, 1, 0],   // lamps on after dark, or in a bore
-  [1, 1, 1],   // lamps on + reversing
-]
-/** Is a pair of lamps in the scene? A PAIR goes together: one dead or flickering headlight would be a count of its own. */
-export const pairLit = (a, b) => Math.max(a, b) > 1e-4
-
 /**
  * Build the vehicle model and attach it to `scene`.
  * @param {THREE.Scene} scene
@@ -353,9 +337,8 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // ── Cast lighting (real SpotLights, parented to carGroup) ──────────────────
   // One spot per lens, at the lens corner (NOT centered) so the cast pool emanates from where the
   // lamp visibly is. Headlights aim forward (-Z) and slightly down; rear lamps aim back (+Z) for a
-  // wide soft pool. Positions/targets are carGroup children so the beams track the body. All six
-  // stay in the scene at intensity 0 when off (toggling intensity, not scene membership, avoids a
-  // shader recompile). Shadows default off for the iGPU budget — addLightGui() can enable them.
+  // wide soft pool. Positions/targets are carGroup children so the beams track the body. Off =
+  // intensity 0; which are in the scene is light-set.js's. Shadows default off for the iGPU budget — addLightGui() can enable them.
   const headlightSpots = []
   for (const sx of [-1, 1]) {
     const s = new THREE.SpotLight(HEAD_TUNE.color, 0, HEAD_TUNE.lowDistance, HEAD_TUNE.lowAngle, HEAD_TUNE.lowPenumbra, HEAD_TUNE.decay)
@@ -859,13 +842,6 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     // Parked counts as braking, so a tenth of 120 cd stood as a pink pool behind the truck at noon. The lenses light by day.
     for (const s of tailSpots) s.intensity = tailCast * nightFactor
     for (const s of reverseSpots) s.intensity = (reversing ? REAR_TUNE.reverseIntensity : 0) * castScale
-    // PERF-21: a spotlight at intensity 0 still occupies the per-fragment spotlight loop of EVERY
-    // lit material in the scene (terrain, all prop meshes, road, water) — 6 spots + 2 cookie samples
-    // paid on every pixel with the lamps dark. visible=false removes them from the light state, so
-    // the common lamps-off program has zero spotlights. The light-count program variants this
-    // toggling switches between are precompiled behind a load (main.js _lampSweepStep) — after that a
-    // toggle is just a cached-program bind, not the shader recompile the old design avoided.
-    for (const p of [headlightSpots, tailSpots, reverseSpots]) p[0].visible = p[1].visible = pairLit(p[0].intensity, p[1].intensity)
 
     // Imported model: drive the GLB rear-lamp material's emissive. Bright red on brake,
     // a dim glow as a running light when headlights are on, otherwise dark (the lens base
@@ -1222,56 +1198,9 @@ float rsBakedShade () {
     carGroup.add(parcels)
   }
 
-  // PERF-21: every light-COUNT state the lamps can put the scene in. A lit material's program is
-  // keyed on counts (spots, spots carrying a cookie map — the headlights — and point lights), not on
-  // which lamp is which, so this list is by count: reverse alone = tails alone, for instance.
-  // Tails + reverse (braking while reversing by day: 4 spots, no maps) was missing until 2026-10-29
-  // and compiled mid-drive. × 0, 1 or 2 point lights (the campfire, lit only at camp, where the lamps may
-  // still be in any of these states; the POI light, in the scene only near a station: FEAT-227 light cull).
-  const LAMP_STATES = WARM_LAMPS.map((on) => [headlightSpots, tailSpots, reverseSpots].filter((_, k) => on[k]).flat())
-  const LAMPS = [...headlightSpots, ...tailSpots, ...reverseSpots]
-  ;[['headlight', headlightSpots], ['tail', tailSpots], ['reverse', reverseSpots]].forEach(([n, a]) => a.forEach((s, k) => { s.name = n + 'LR'[k] }))
-  const MAX_POINTS = 2   // the campfire + the POI light; a program is keyed on the count, not on which
-  const LIGHT_STATE_COUNT = LAMP_STATES.length * (MAX_POINTS + 1)
-  // BUG-344: the warmed states count these, not the real point lights: the campfire's hangs in a hidden group until a camp is
-  // up, so a state that "showed" it had one light too few, and a fire near a station (two) was never compiled.
-  const warmPoints = Array.from({ length: MAX_POINTS }, () => { const p = new THREE.PointLight(0xffffff, 0); p.visible = false; scene.add(p); return p })
-
-  /** Put the lights in state i (see LAMP_STATES), returning a function that puts them back. */
-  function _lightState (i, points) {
-    const all = [...LAMPS, ...points, ...warmPoints], saved = all.map(l => l.visible)
-    const on = LAMP_STATES[i % LAMP_STATES.length]
-    for (const s of LAMPS) s.visible = on.includes(s)
-    const n = Math.floor(i / LAMP_STATES.length)
-    for (const p of points) p.visible = false
-    warmPoints.forEach((p, k) => { p.visible = k < n })
-    return () => all.forEach((l, k) => { l.visible = saved[k] })
-  }
-
-  /**
-   * BUG-175: compiling a variant is not enough. Its FIRST DRAW still made the GPU driver build the draw's pipeline
-   * on the spot: the first headlights of a session hitched 150 ms with +0 programs (headless Metal, cold driver
-   * cache). So every warm-up also DRAWS the state, into one scissored pixel of the canvas (the same framebuffer,
-   * so the same pipelines), which the next frame's render overwrites.
-   */
-  function _drawWarm (renderer, scene, camera) {
-    renderer.compile(scene, camera)   // sets this state's light counts BEFORE the shadow pass, whose depth programs are keyed on them too (three sets them after it)
-    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1)
-    renderer.render(scene, camera)
-    renderer.setScissorTest(false)
-  }
-
-  /**
-   * Light state i for the shader sweep (main.js _lampSweepStep), synchronously, so no rendered frame ever sees the borrowed
-   * lights. With `part` (anything with the scene's traverse()) it only issues the compile of those objects, which never waits
-   * on the driver; without, it draws the whole scene (BUG-175, _drawWarm), once the programs are ready (BUG-186).
-   */
-  function compileLightState (i, renderer, scene, camera, points = [], part = null) {
-    const restore = _lightState(i, points)
-    if (part) renderer.compile(part, camera, scene)
-    else _drawWarm(renderer, scene, camera)
-    restore()
-  }
+  // BUG-344: whether they are in the scene at all is main.js's call, together with the point lights (light-set.js)
+  const lamps = [...headlightSpots, ...tailSpots, ...reverseSpots]
+  lamps.forEach((s, k) => { s.visible = false; s.name = ['headlight', 'tail', 'reverse'][k >> 1] + 'LR'[k & 1] })
 
   /**
    * The cockpit's live cluster: `canvas` (#cluster, src/cluster.js) as a texture on a quad at the spec's `cluster` face.
@@ -1307,5 +1236,5 @@ float rsBakedShade () {
 
   shadeInBore(carGroup)   // BUG-112: the procedural parts (the wheels)
   return { carGroup, syncDashCluster, wheelMeshes, syncMeshesToState, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
-    compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels, parcelMat }   // BUG-133: the billboards read the head spots
+    setBoreShade, setBakedShade, headlightSpots, lamps, setMods, setBedLook, setBedParcels, parcelMat }   // BUG-133: the billboards read the head spots
 }

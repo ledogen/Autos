@@ -87,7 +87,8 @@ import { pad, PAD_PARAMS, BINDINGS, cardButton, steerCurve, padOf, padRoleName, 
 import { initMenuNav } from './menu-nav.js'               // FEAT-41: arrows/Enter (and the pad) drive the menus
 import './hud-menu.js'                                     // the pad's B-hold icon menu (registers pad.hudMenu)
 import { initTutGate, stepFor, allows, betweenFor, storeShut } from './tut-gate.js'   // FEAT-288 P2: the tutorial's lock and highlight
-import { createVehicleModel, WARM_LAMPS } from './vehicle-model.js'
+import { createVehicleModel } from './vehicle-model.js'
+import { switchLights, lightStates, buildLightState, installLightSkip } from './light-set.js'   // BUG-344: which lamps and point lights are in the scene
 import { Map2D } from './map2d.js'                       // FEAT-16: 2D top-down map dev/validation overlay
 import { GaugeCluster } from './cluster.js'              // FEAT-49: 1992 Ranger gauge cluster overlay
 import { MissionSystem, REGION_MARGIN, secPerGameH, routeLeftM, joinLegs } from './mission.js'  // story mode (beta)
@@ -1756,6 +1757,8 @@ installShadowEdgeFade({ fadeStart: 0.82 })
 // shadow dropping to the near light's 40 % share; and ground the far map shades ignores the near map, so
 // the near map's box and its clipped casters never show as a brightness edge (equations in shadow-fade.js).
 installNearShadowCoupling()
+// BUG-344: a lamp or point light that is off costs the shader one compare, so all eight can be in the scene together (light-set.js).
+installLightSkip()
 // BUG-228: dither at the output. The canvas holds 8 bits per channel, so a smooth, dark ramp (the menu floor, a
 // dusk sky, distance fog) shows as visible steps, and the exposure meter slides them across the scene. A static
 // screen-space noise of about one 8-bit level, added just before the 8-bit write (after tone mapping, the sRGB
@@ -2467,7 +2470,7 @@ const dirtSpraySystem = new DirtSpraySystem(scene, RANGER_PARAMS)
 // Vehicle visual model (body, wheels, lights) + per-frame mesh sync now live in
 // src/vehicle-model.js. syncMeshesToState(state) is called once per render frame below.
 const { carGroup, syncMeshesToState, syncDashCluster, setBodyColor, addLightGui, setNightFactor, setHeadlightMode, getHeadlightMode,
-  compileLightState, LIGHT_STATE_COUNT, setBoreShade, setBakedShade, headlightSpots, setMods, setBedLook, setBedParcels, parcelMat } = createVehicleModel(scene, RANGER_PARAMS)
+  setBoreShade, setBakedShade, headlightSpots, lamps, setMods, setBedLook, setBedParcels, parcelMat } = createVehicleModel(scene, RANGER_PARAMS)
 FAR_SHADOW_HIDE.push(carGroup)   // BUG-78: the truck never casts into the far shadow cascade
 
 // ── FEAT-16: 2D top-down map (dev/validation overlay, toggle M) ──────────────────
@@ -4789,14 +4792,10 @@ const POI_LIGHT = {
   gasPump: { color: 0xfffaee, intensity: 120, distance: 10, at: [0.28, 3.3, 0] },
 }
 // FEAT-227 light cull (owner, 2026-11-16: "can we not just cut off the light beyond a certain distance? say 200m away"):
-// the light leaves the light loop (visible=false) while no lit place is within POI_LIGHT_CUTOFF_M of the truck. three.js
-// compiles the point-light COUNT into every lit material's shader, so with it out the world runs the zero-point-light
-// programs: measured -3.1 to -4.1 % GPU active cycles away from any station. Each switch changes that count, which is a
-// shader variant (BUG-175): the shader sweep (_lampSweepStep) compiles and draws 0, 1 and 2 point lights (this light
-// and the campfire's) for every lamp state, so a switch never compiles mid-drive.
+// the light is dark (intensity 0) while no lit place is within POI_LIGHT_CUTOFF_M of the truck: by day it is then out of the
+// scene, at night the shader steps over it (light-set.js). Shaded all the same it was 3.1 to 4.1 % of the GPU's active cycles.
 const POI_LIGHT_CUTOFF_M = 200
 const _poiLight = new THREE.PointLight(0xffffff, 0, 1, 2)
-_poiLight.visible = false
 _poiLight.name = 'station'
 scene.add(_poiLight)
 /** The light's settings at POI `q`, or undefined where it has none. DEC-844: mom's porch is one more place it goes, while her lamp is lit. */
@@ -4805,8 +4804,7 @@ function _placePoiLight () {
   const vp = vehicleState.position
   let best = null, bd = POI_LIGHT_CUTOFF_M ** 2
   for (const q of poiSystem.list()) if (_poiLightAt(q)) { const d = (q.x - vp.x) ** 2 + (q.z - vp.z) ** 2; if (d < bd) { bd = d; best = q } }
-  _poiLight.visible = !!best
-  if (!best) return
+  if (!best) { _poiLight.intensity = 0; return }
   const L = _poiLightAt(best), w = dropZoneWorld(best, { x: L.at[0], z: L.at[2] })
   _poiLight.position.set(w.x, best.baseY + L.at[1], w.z)
   _poiLight.color.setHex(L.color); _poiLight.intensity = L.intensity; _poiLight.distance = L.distance
@@ -6957,6 +6955,7 @@ const _campGroup = new THREE.Group()
 _campGroup.name = 'camp'
 scene.add(_campGroup)
 const campfire = new CampfireFx(_campGroup)
+const LIGHTS = [...lamps, campfire.light, _poiLight], LIGHT_STATES = lightStates(LIGHTS)   // BUG-344: every light of the world that comes and goes
 const campGear = new CampGear(_campGroup)
 window.__campGear = campGear   // dev handle — test/cdp-smoke.mjs dresses a pad and repacks it
 window.__campSys = () => campSystem   // dev handle — test/cdp-smoke.mjs grades the tutorial's camping area for a site
@@ -12953,6 +12952,7 @@ function loop (t) {
     _shakePos.copy(camera.position); _shakeQuat.copy(camera.quaternion)
     camera.position.add(_shakeV.set(_sh.x, _sh.y, 0).applyQuaternion(camera.quaternion))
     camera.quaternion.multiply(_shakeQ2.setFromAxisAngle(_shakeAxisZ, _sh.roll))
+    switchLights(LIGHTS)
     renderer.render(scene, camera)
     camera.position.copy(_shakePos); camera.quaternion.copy(_shakeQuat)
     if (!mapOpen) liveExposure?.meter()
@@ -12988,7 +12988,7 @@ function loop (t) {
 }
 
 // THE SHADER SWEEP (PERF-21, BUG-175, BUG-186, BUG-344): every material's program in every light state, built before a light or a
-// new object asks for it. Two passes over the LIGHT_STATE_COUNT states:
+// new object asks for it. Two passes over the LIGHT_STATES (light-set.js):
 //   1. ISSUE (renderer.compile: never waits on the driver), a few programs a frame. At most `flying` programs are out at the driver
 //      at once, and a frame spends at most `ms` looking materials up. Without that bound one frame issued a whole state (~50
 //      programs): on Direct3D the translation of each runs before the next frame can, and a button pressed then was lost.
@@ -12998,7 +12998,7 @@ function loop (t) {
 // BEHIND every loading screen (_shadersWarm holds the hand-over), so nothing a drive meets is built in play.
 const SWEEP_LOAD = { flying: 16, ms: 16 }, SWEEP_PLAY = { flying: 1, ms: 2 }   // [DEFAULT]
 const SWEEP_IDLE_MS = 15000, SWEEP_MAX_MS = 120000   // a load gives up on the sweep after this long with nothing new ready, or this long in all [DEFAULT]
-let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATE_COUNT issue, the next as many draw; -1 = done
+let _lampSweepI = -1, _lampSweepProgs = -1   // step: the first LIGHT_STATES.length issue, the next as many draw; -1 = done
 /** Behind a loading screen: starts the sweep, then true once it is through. */
 function _shadersWarm () {
   if (!_loadSweep) {
@@ -13008,10 +13008,10 @@ function _shadersWarm () {
   }
   return _lampSweepI < 0
 }
-/** The menu world shows once the lamp states with no point light are built for it: the stage stays up till then, so its first frame waits for no shader. */
+/** The menu world shows once two light states are built for it, nothing lit and the truck's lamps on: the stage stays up till then, so its first frame waits for no shader. */
 function _menuWarm () {
   if (!_menuSwept) { _menuSwept = true; _lampSweepI = _sweepAt = 0; return false }   // the scene stands: look it all up again
-  return (_lampSweepI < 0 || _lampSweepI >= WARM_LAMPS.length) && renderer.info.programs.every(p => p.isReady())
+  return (_lampSweepI < 0 || _lampSweepI >= 2) && renderer.info.programs.every(p => p.isReady())
 }
 /** Moves while a load gets anywhere, the ground and the models first, then the sweep: a slow machine is waited for, a stuck one is not (story.js _pumpHandoff, _startFreeRoam). */
 const _loadProgress = () => _loadSweep ? 1000 + renderer.info.programs.reduce((n, p) => n + p.isReady(), 0) + _lampSweepI : -(terrainSystem?.ringReady() ?? 0) - loadedModels().length
@@ -13077,17 +13077,17 @@ function _sweepCollect () {
   })
 }
 /** Pass 1's frame: up to `most` new programs of light state i, or `ms` of lookups. True when the state is through. */
-function _sweepIssue (i, pts, most, ms) {
+function _sweepIssue (i, most, ms) {
   if (!i && !_sweepAt) _sweepCollect()
   const progs = renderer.info.programs, n0 = progs.length, at0 = _sweepAt, t0 = performance.now()   // the clock starts after the collect, and a frame always gets one object further: a slow machine must not stand still here
   // an unlit material keeps the program it was last given, whatever the lights do: hand back the one it draws with, or its next draw waits for the new one
   const one = (f, o) => { const p = renderer.properties.get(o.material), was = p.currentProgram, uniforms = p.uniformsList; f(o); if (was && !p.needsLights) { p.currentProgram = was; p.uniformsList = uniforms } }
   const some = (list, from) => ({ traverseVisible () {}, traverse (f) { while (_sweepAt < from + list.length && progs.length - n0 < most && (_sweepAt === at0 || performance.now() - t0 < ms)) one(f, list[_sweepAt++ - from]) } })
-  compileLightState(i, renderer, scene, camera, pts, some(_sweepLit, 0))
+  buildLightState(LIGHTS, LIGHT_STATES[i], renderer, scene, camera, some(_sweepLit, 0))
   if (_sweepAt >= _sweepLit.length) {
     const was = renderer.getRenderTarget(), fog = scene.fog
     renderer.setRenderTarget(_sweepRT); scene.fog = null   // as a shadow pass draws
-    compileLightState(i, renderer, scene, camera, pts, some(_sweepDepth, _sweepLit.length))
+    buildLightState(LIGHTS, LIGHT_STATES[i], renderer, scene, camera, some(_sweepDepth, _sweepLit.length))
     renderer.setRenderTarget(was); scene.fog = fog
   }
   if (_sweepAt < _sweepLit.length + _sweepDepth.length) return false
@@ -13098,13 +13098,13 @@ function _lampSweepStep () {
   const progs = renderer.info.programs
   if (progs.length !== _lampSweepProgs) _lampSweepI = _sweepAt = 0
   if (_lampSweepI < 0 || (!_loadSweep && menuStage.isActive() && !_menuOpen)) return   // not under a loading screen that is still building the world
-  const pts = [campfire.light, _poiLight], flying = progs.reduce((n, p) => n + !p.isReady(), 0), { flying: most, ms } = _loadSweep ? SWEEP_LOAD : SWEEP_PLAY
-  if (_lampSweepI < LIGHT_STATE_COUNT) {
-    if (flying < most && _sweepIssue(_lampSweepI, pts, most - flying, ms)) _lampSweepI++
+  const flying = progs.reduce((n, p) => n + !p.isReady(), 0), { flying: most, ms } = _loadSweep ? SWEEP_LOAD : SWEEP_PLAY
+  if (_lampSweepI < LIGHT_STATES.length) {
+    if (flying < most && _sweepIssue(_lampSweepI, most - flying, ms)) _lampSweepI++
   } else if (!flying && (_loadSweep || !menuStage.isActive())) {
     if (_standInGroup) renderer.shadowMap.needsUpdate = _farShadowPending = true   // both shadow passes draw in every state too (their depth programs)
-    compileLightState(_lampSweepI - LIGHT_STATE_COUNT, renderer, scene, camera, pts)
-    if (++_lampSweepI === 2 * LIGHT_STATE_COUNT) { _lampSweepI = -1; _standIns(false); scene.remove(_bootWarm) }
+    buildLightState(LIGHTS, LIGHT_STATES[_lampSweepI - LIGHT_STATES.length], renderer, scene, camera)
+    if (++_lampSweepI === 2 * LIGHT_STATES.length) { _lampSweepI = -1; _standIns(false); scene.remove(_bootWarm) }
   }
   _lampSweepProgs = progs.length
 }
