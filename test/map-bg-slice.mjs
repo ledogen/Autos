@@ -140,9 +140,9 @@ check(copies === 3, 'a rebuilt map kept no copy of play\'s network')
   check(walk(U, R, D, L, L) === 'a,b,c,e,e', `the walk went ${walk(U, R, D, L, L)}`)
   check(walk(D) === 'a' && g._panX === 50 && g._panZ === 0 && g._tracking === false, 'the first press is not the place nearest the truck, centered') }
 
-// FEAT-428 (DEC-337): B lets go of the place stepped to though the pad's cursor stands on it.
-{ const { pad } = await import('../src/gamepad.js'), shop = { id: 'shop', x: 500, z: 0 }
-  const m = Object.assign(Object.create(Map2D.prototype), { _sheetRect: { cx: 400, cy: 300 }, _stepId: null, _panX: 0, _panZ: 0, _zoom: 1, _canvas: { style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) },
+// FEAT-428 (DEC-337): B lets go of the place stepped to though the pad's cursor stands on it; the legend hides what is under it from the mouse.
+{ const { pad } = await import('../src/gamepad.js'), legend = {}, shop = { id: 'shop', x: 500, z: 0 }
+  const m = Object.assign(Object.create(Map2D.prototype), { _sheetRect: { cx: 400, cy: 300 }, _stepId: null, _panX: 0, _panZ: 0, _zoom: 1, _canvas: { style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) }, _legendEl: legend,
     _getPois: () => [shop], _getNextStop: () => null, _getCar: () => ({ x: 0, z: 0 }), _hoverLocked: () => false, _deferBgRedraw () {}, _restreamIfDrifted () {},
     _getBoard: () => ({ sells: () => true, status: () => null, view: () => ({ count: 0, name: 'shop' }) }) })
   const card = () => { m._padStep(); m._updateHover(); return m._hoverView?.name ?? null }
@@ -157,7 +157,9 @@ check(copies === 3, 'a rebuilt map kept no copy of play\'s network')
   m._panBy(1, 0, 0.001); check(card() === 'shop', 'pad: after a pan the cursor does not answer again')
   letGo('pad again'); key('ArrowRight'); check(card() === 'shop', 'pad: after letting go a step shows no card')
   pad.active = false; card(); move(400, 300); check(card() === 'shop', 'the mouse on a place, no card')
-  letGo('keys, the mouse resting there'); move(401, 300); check(card() === 'shop', 'the mouse moved on the place, no card') }
+  letGo('keys, the mouse resting there'); move(401, 300); check(card() === 'shop', 'the mouse moved on the place, no card')
+  move(402, 300, legend); check(card() === null && m._hoverX === undefined, 'the legend answers for the place under it')
+  m._dragging = true; m._lastX = 402; m._lastY = 300; move(410, 300, legend); check(m._hoverX === 410 && m._panX === 492, 'a drag over the legend stops'); m._dragging = false }
 
 if (failures) { console.error(`map-bg-slice: ${failures} failure(s)`); process.exit(1) }
 console.log('map-bg-slice: PASS')

@@ -1364,7 +1364,8 @@ export class Map2D {
         const rect = this._canvas.getBoundingClientRect()
         const x = e.clientX - rect.left, y = e.clientY - rect.top
         // A window-wide listener (a drag may leave the sheet): only a pointer ON the sheet hovers it.
-        if (x >= 0 && y >= 0 && x <= rect.width && y <= rect.height) {
+        if (e.target === this._legendEl && !this._dragging) this._hoverX = undefined   // the legend covers the sheet: nothing under it is pointed at
+        else if (x >= 0 && y >= 0 && x <= rect.width && y <= rect.height) {
             this._hoverX = x
             this._hoverY = y
             if (e.movementX || e.movementY) { this._stepId = null; this._letGo = false }   // the mouse is on the sheet now
