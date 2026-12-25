@@ -11,7 +11,7 @@
  *
  *   - carGroup            parent Object3D; position/quaternion driven each frame
  *   - wheelMeshes         [FL, FR, RL, RR] wheel Groups (tire + steelie rim children)
- *   - syncMeshesToState(state)  call once per render frame; updates transforms + lights, and
+ *   - syncMeshesToState(state, t)  call once per render frame; updates transforms + lights, and
  *                         re-bakes any tire whose runout (slider or SM-3 wheel condition) moved
  *
  * Coordinate frame (carGroup local space): origin = CG, forward = -Z, right = +X,
@@ -166,13 +166,17 @@ function splitRearGroup (mesh, rearZ) {
 // hz and zeta are the only knobs. f comes from the mount's WORLD position differenced twice, so body
 // roll/pitch about the CG drives it too, not just CG acceleration. At 1.8 Hz a 1 g corner leans the
 // tip ~0.12 m (8°). FEAT-236: air drag is one more specific-force term (dragK·|v|·v on the mount's own
-// velocity, so reversing and sideways slip bend it the other way for free). The bend follows the uniform-load deflection curve (6ξ² − 4ξ³ + ξ⁴)/3.
+// velocity, so reversing and sideways slip bend it the other way for free). BUG-356: every rate here is differenced over
+// the POSE's own clock (`t`, the sim time the pose was drawn at), never the wall clock: 1 ms of disagreement between the
+// two is a 6% velocity error at 60 fps, i.e. a ~100 m/s² phantom kick at 100 km/h. The bend follows the uniform-load deflection curve (6ξ² − 4ξ³ + ξ⁴)/3.
 // Visual only — never reaches physics or a replay.
 const ANTENNA_TUNE = {
   hz: 1.8, zeta: 0.06,
   segments: 6, tipRadius: 0.45,   // ring count along the mast; tip radius as a fraction of the base's
   dragK: 0.025,                   // 1/m: air drag on the whip, a = dragK·|v|·v (FEAT-236); tip lean ≈ 3.8° / 15° / 31° at 30 / 60 / 90 mph
-  maxAccel: 60,                   // m/s², clamps a teleport's (reset, story entry) one-frame spike
+  maxAccel: 60,                   // m/s², so a crash cannot fold the mast
+  maxSpeed: 100,                  // m/s: a base that moved faster was placed there (reset, load, tow), not driven
+  maxGap: 0.5,                    // s: a longer gap between poses is a change of clock, not a frame
 }
 
 // Headlight beam patterns (relative candela at azimuth/elevation in degrees off the level aim axis), read by
@@ -232,16 +236,16 @@ export function createAntenna (a, material) {
   const d = new THREE.Vector2(), dv = new THREE.Vector2()
   const pPrev = new THREE.Vector3(), vPrev = new THREE.Vector3()
   const p = new THREE.Vector3(), v = new THREE.Vector3(), f = new THREE.Vector3(), qInv = new THREE.Quaternion()
-  let tPrev = -1, primed = false
-  const step = (state) => {
-    const now = performance.now()
-    const dt = tPrev < 0 ? 0 : Math.min(0.05, (now - tPrev) / 1000)
-    tPrev = now
+  let tPrev = null, primed = false
+  /** One drawn frame. `t`: the sim time (s) `state`'s pose belongs to. */
+  const step = (state, t) => {
+    const dt = tPrev === null ? 0 : t - tPrev
+    tPrev = t
     p.copy(base).applyQuaternion(state.quaternion).add(state.position)
-    if (dt <= 0) { pPrev.copy(p); return }
-    // BUG-190: a base jump of more than a few mast lengths is a teleport (spawn, load, reset, tow), not motion.
+    // BUG-190: a base jump no truck could drive is a teleport (spawn, load, reset, tow), not motion.
     // Differencing it gives a 10^4 m/s velocity and a drag force that flings the tip; snap to rest instead.
-    if (p.distanceTo(pPrev) > 5 * L) { pPrev.copy(p); d.set(0, 0); dv.set(0, 0); primed = false; geom.attributes.position.array.set(rest); geom.attributes.position.needsUpdate = true; geom.computeVertexNormals(); return }
+    if (dt < 0 || dt > ANTENNA_TUNE.maxGap || p.distanceTo(pPrev) > ANTENNA_TUNE.maxSpeed * dt) { pPrev.copy(p); d.set(0, 0); dv.set(0, 0); primed = false; geom.attributes.position.array.set(rest); geom.attributes.position.needsUpdate = true; geom.computeVertexNormals(); return }
+    if (dt === 0) return   // a held sim: the whip holds with it
     v.subVectors(p, pPrev).divideScalar(dt)
     pPrev.copy(p)
     if (!primed) { vPrev.copy(v); primed = true; return }   // the first velocity has nothing to difference against
@@ -251,10 +255,13 @@ export function createAntenna (a, material) {
     f.addScaledVector(v, ANTENNA_TUNE.dragK * v.length())   // drag decelerates the mast along -v, so its specific force gains +dragK|v|v; the spring does the rest
     f.applyQuaternion(qInv.copy(state.quaternion).multiply(mesh.quaternion).invert())   // into the mast frame
     const w = 2 * Math.PI * ANTENNA_TUNE.hz
-    // Semi-implicit Euler: stable while w·dt < 2 (0.57 at the 50 ms dt cap).
-    dv.x += (-w * w * d.x - 2 * ANTENNA_TUNE.zeta * w * dv.x - 1.545 * f.x) * dt
-    dv.y += (-w * w * d.y - 2 * ANTENNA_TUNE.zeta * w * dv.y - 1.545 * f.z) * dt
-    d.addScaledVector(dv, dt)
+    // Semi-implicit Euler, in substeps of at most 1/60 s so a long frame stays stable (it needs w·h < 2).
+    const n = Math.ceil(dt * 60), h = dt / n
+    for (let i = 0; i < n; i++) {
+      dv.x += (-w * w * d.x - 2 * ANTENNA_TUNE.zeta * w * dv.x - 1.545 * f.x) * h
+      dv.y += (-w * w * d.y - 2 * ANTENNA_TUNE.zeta * w * dv.y - 1.545 * f.z) * h
+      d.addScaledVector(dv, h)
+    }
     const pos = geom.attributes.position
     for (let i = 0; i < shape.length; i++) {
       pos.setXYZ(i, rest[3 * i] + shape[i] * d.x, rest[3 * i + 1], rest[3 * i + 2] + shape[i] * d.y)
@@ -727,7 +734,8 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // Called every render frame to update mesh transforms from vehicleState.
   // carGroup carries world position and quaternion — body and wheels inherit it (Bug 5 fix).
   // Do NOT use Euler rotation for body orientation (Pitfall 3 / CLAUDE.md).
-  function syncMeshesToState (state) {
+  // `t` is the sim time (s) of the pose being drawn (BUG-356: the antenna's clock).
+  function syncMeshesToState (state, t) {
     // SM-3: a wheel bent by damage is visibly out of round, and its condition creeps while driving.
     // This is a no-op on all but the rare frame where a corner has actually changed (see the
     // 0.5 mm threshold), so the per-frame cost is four subtractions.
@@ -822,7 +830,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     const castScale = LIGHT_ENV.dayScale + (1 - LIGHT_ENV.dayScale) * nightFactor
     const headCast = headlightMode === 0 ? 0 : (headlightMode === 2 ? HEAD_TUNE.highIntensity : HEAD_TUNE.lowIntensity)
     stepLampFlicker(state)
-    antenna?.step(state)
+    antenna?.step(state, t)
     // Per-lamp output = flicker level × the wear dimming damage.js publishes (absent = a stock lamp).
     const dim = params._headlightBrightness
     const lampGain = (i) => lampLevel[i] * (dim?.[i] ?? 1)
