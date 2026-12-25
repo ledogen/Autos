@@ -12,8 +12,8 @@ lane: FR
 # PERF-62: A 3 s stall in free roam at 90 km/h, with the game's own thread idle
 
 ## Next steps
-Orchestrator: send the PC the capture under "The PC capture", and the two questions under Open questions. No game change until its trace
-names the holder.
+Orchestrator: ask the PC what changed the display's refresh rate at 21:37:50 to :54 Pacific on 24 December (Open questions). The capture is the
+fallback. No game change: both stalls sit on a change of the display's own rate.
 
 ## Summary
 Once in run 8's 15 minutes of free roam, 3 s of driving ran at about 29 fps with six frames of 106 to 594 ms. The main thread (the one the
@@ -21,7 +21,20 @@ game runs on) was idle through all of it. Uploads, the road adopt and the garbag
 browser's GPU process, the driver, or another program on the PC; the recorder cannot tell those apart, so there is a new capture switch.
 
 ## Description
-### The stall, frame by frame (404.7 to 407.5 s into free roam; first long frame 04:22:57 UTC, 25 December)
+### Run 9 (build 2965ce9a, 7 frames, 4 s): the display changed its rate inside the stall
+- The shortest frame period is one display refresh. It is 7.0 ms (143 Hz) up to the first long frame, and 6.0 to 6.1 ms (165 Hz) from the fourth
+  second of the stall to the end of the run, 72 minutes later. The game never sets a display rate.
+- Run 8 has the same mark, passing: 7.0 ms before, 8.0 ms (about 125 Hz) for 2 s in and after the stall, then 7.0 again. Both stalls also show
+  frames at about 30 Hz between the long ones (33.4 ms, 34 to 35 ms).
+- The whole PC's CPU goes from 12 to 24 % in that minute and stays there, in free roam too (23 % against 7 to 9). A higher frame rate does not
+  double it, so something else started then, or the way CPU is counted changed (clock speed).
+- The 1,614 ms timer is three.js's `probe` (`node_modules/three/src/utils.js`, `probeAsync`): the camera's light meter reading its 64 x 36 picture back
+  (`src/exposure.js:101`, from `src/main.js:12958`). All 1,614 ms are one wait on the GPU process (`waitMs: 1614`). It is held by the stall, it does
+  not cause it: the other five long frames have blocking 0 and the same length. The shipped build has the same read-back.
+- Not the map's timers: they have no name in the build, this one is `o`, and the map's work is not a GPU wait. `map2d.preload()` runs once, in the
+  loading screen's last frame, never in a timer.
+
+### Run 8's stall, frame by frame (404.7 to 407.5 s into free roam; first long frame 04:22:57 UTC, 25 December)
 | s | what the frames did | game work | sent to the GPU | event |
 |---|---|---|---|---|
 | to 404.7 | steady 7.0 ms | | | none known: only slow frames keep their events |
@@ -40,7 +53,8 @@ browser's GPU process, the driver, or another program on the PC; the recorder ca
 - The browser's long-frame record of all six says blocking time 0 and no script over 19 ms. The main thread was waiting.
 
 ### Causes, ranked
-1. **Another program on the PC, or the driver (clocks, a mode change).** The whole machine's CPU sits at 6 to 9 % in every free-roam minute of
+1. **A change of the display's mode, by Windows, the driver or another program** (run 9 above; run 8's 8 ms stretch). A remote-desktop or streaming program,
+   a second screen waking, or variable refresh would each do it. The whole machine's CPU sits at 6 to 9 % in every free-roam minute of
    runs 4, 5 and 7. In run 8 it is 12 % in minutes 64, 67, 69 and 74, and the stall is in minute 67. Three of the four are 5 minutes apart.
    Suggestive, not proof: the other three minutes had no stall, and run 8 is another world.
 2. **The browser's GPU process** (a Direct3D shader variant or a driver pipeline built at a draw, or a browser paint program as in PERF-61 B).
@@ -83,6 +97,8 @@ has 26 frames over 100 ms, all of them named game work. Neither looks like run 8
 - [ ] The holder named, and fixed if it is ours
 
 ## Open questions
+- For the PC: what changed the refresh rate from 143 to 165 Hz at 21:37:50 to :54 Pacific on 24 December? Which screens are attached and at what rates, did
+  one wake, did a remote or streaming session start, and is G-Sync on? What has used the extra 12 % of CPU since?
 - For the PC: what ran at 20:22:57 Pacific on 24 December (04:22:57 UTC)? Event Viewer (System, Application), Task Scheduler, Defender, the
   display driver, or somebody at the desk. Anything on a 5-minute timer (20:19, 20:24, 20:29) counts.
 - For the PC: run 8's console line `free roam: seed N`. With it, `--seed=N` drives the same world.
@@ -91,4 +107,5 @@ has 26 frames over 100 ms, all of them named game work. Neither looks like run 8
 `test/autoplay.mjs` · `test/lib/lows.mjs` · `test/lib/cdp.mjs`
 
 ## Log
+- 2026-12-24: run 9 read; the display's rate change found in both stalls; `lows.json` minutes now carry `refreshMs`.
 - 2026-12-24: runs 4, 5, 7 and 8 read; the Mac drives above; the switch built and tried on the Mac, both ways (a clean drive, three stalls). Lane FR.

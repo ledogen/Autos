@@ -197,7 +197,8 @@ export function summarize (frames, raf, hidden, t0) {
   const minutes = [...new Set([...by.keys(), ...hidden])].sort((a, b) => a - b).map(m => {
     const p = (by.get(m) ?? []).map(f => f[1]), med = median(p), hist = HIST.map((lo, i) => p.filter(x => x >= lo && x < (HIST[i + 1] ?? Infinity)).length)
     const why = hidden.has(m) ? 'the page was hidden' : med > THROTTLED * displayMs ? `median period ${med} ms: throttled` : null
-    return { minute: m, frames: p.length, medianMs: med, hist, valid: !why, ...(why ? { why } : {}) }
+    return { minute: m, frames: p.length, medianMs: med, refreshMs: [...p].sort((a, b) => a - b)[Math.floor(p.length * 0.2)] ?? null, hist,   // refreshMs: a step in it = the DISPLAY changed its rate (PERF-62: 7.0 to 6.0 inside a stall)
+      valid: !why, ...(why ? { why } : {}) }
   })
   const bad = new Set(minutes.filter(m => !m.valid).map(m => m.minute)), ok = frames.filter(f => !bad.has(Math.floor((f[0] - t0) / 60000)))
   const pick = (ph, clean) => stats(ok.filter(f => (ph === null || f[2] === ph) && (!clean || !f[3])).map(f => f[1]), displayMs)

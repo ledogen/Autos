@@ -87,3 +87,4 @@ a stroke). Likely the same mechanism as B; not proven, not changed.
 ## Log
 - 2026-12-24: investigated and B's paints changed (lane MP). Mac only; no Windows run yet.
 - 2026-12-24: D found and fixed (lane FR). Mac only.
+- 2026-12-24: run 9 (no fix in it): minute 33's open (164 ms, an unnamed 102 ms timer) is D's timer by its shape; minute 5's (134 ms, timer `o`, 108 ms) is the light meter waiting on the GPU process, so the first-open wait above, and D's fix does not touch it.
