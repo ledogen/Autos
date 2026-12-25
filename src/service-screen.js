@@ -95,7 +95,10 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-cartlines { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; flex: 1 1 auto; }
 @media (max-width: 700px) { #svc-screen .sv-cols { flex-direction: column; } #svc-screen .sv-side { flex: 0 0 auto; max-height: 40%; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); } }
 #svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; }
-#svc-screen .sv-card.choose { width: min(360px, calc(100vw - 32px)); }   /* FEAT-394: the Shop / Jobs chooser */
+#svc-screen .sv-card.choose { width: min(360px, calc(100vw - 32px)); top: 0; }   /* FEAT-394: the Shop / Jobs chooser */
+/* FEAT-430 (DEC-700): the chooser is the one thing to answer, so it sits in the middle of the screen; the shelf behind it keeps DEC-444's place.
+   The box shrinks to the card: tut-gate.js placeCard reads its rect to keep a lesson card off it. */
+#svc-screen:has(> .choose) { left: 0; margin: auto; width: max-content; height: max-content; }
 #svc-screen .sv-big { display: block; width: 100%; margin: 6px 0; padding: 14px 0; font-size: 16px; }
 #svc-screen .sv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #svc-screen .sv-title { flex: 1; font-size: 16px; font-weight: 800; text-transform: capitalize; color: var(--text-bright); }   /* DEC-573: regular ink bold, not the story-blue caps */
