@@ -1615,6 +1615,16 @@ const STEPS = [
           check(out.length === 0, `Big ${name} ${w}x${h}: leaves the screen: ${out.join('; ')}`)
         }
       }
+      // The card itself (its layer above is the whole window) and the offer's buttons, at the slider's end and on the smallest window.
+      for (const [w, h, pct] of [[1280, 720, 160], [1000, 700, 140]]) {
+        await client.cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false })
+        await js(`__applyUiScale(${pct})`); await sleep(500)
+        const out = await js(`['#mission-panel', '#mp-accept', '#mp-decline', '#svc-screen .sv-card', '#inv-screen .is-card', '#dmg-screen .ds-card', '#map-window', '#map-legend']
+          .map(q => [q, document.querySelector(q)]).filter(([, e]) => e?.checkVisibility()).map(([q, e]) => [q, e.getBoundingClientRect()])
+          .filter(([, r]) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+          .map(([q, r]) => q + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round))`)
+        check(out.length === 0, `${name} ${w}x${h} at ${pct} %: leaves the window: ${out.join('; ')}`)
+      }
       await client.cmd('Emulation.clearDeviceMetricsOverride')
     }
     const vis = id => js(`document.getElementById("${id}").checkVisibility()`)
@@ -1677,6 +1687,7 @@ const STEPS = [
       // FEAT-263: Maintenance's first row opens the diagnostic screen; B / Esc closes it and the shop is still there, on the same tab.
       await js('document.querySelector("#svc-screen [data-act=diag]").click()'); await sleep(300)
       check(await js('document.getElementById("dmg-screen").classList.contains("open")'), 'FEAT-263: Vehicle Diagnostics opened no damage screen')
+      await each('diagnostics')
       await tap('Escape'); await sleep(300)
       check(await js('!document.getElementById("dmg-screen").classList.contains("open") && document.getElementById("svc-screen").checkVisibility() && !!document.querySelector("#svc-screen [data-act=diag]")'),
         'FEAT-263: closing the diagnostics did not return to Maintenance')

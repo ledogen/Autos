@@ -3371,8 +3371,8 @@ export class Map2D {
         return { SYM, ROW, SUB, PAD, HEAD, DR, R, rows, subH, ctlH, H: this._legendOpen ? HEAD + DR + PAD + 7 * ROW + subH + ctlH + PAD : HEAD }
     }
 
-    /** What the legend shows that can change under it: the device, a card in the way of the map's keys, the run's clock. */
-    _legendState() { return `${pad.active}|${this._controlRows().length}|${document.body.classList.contains('card-away')}|${this._getBoard()?.clock?.() ?? ''}` }
+    /** What the legend shows that can change under it: the UI size, the device, a card in the way of the map's keys, the run's clock. */
+    _legendState() { return `${document.documentElement.style.getPropertyValue('--ui-zoom')}|${pad.active}|${this._controlRows().length}|${document.body.classList.contains('card-away')}|${this._getBoard()?.clock?.() ?? ''}` }
 
     /**
      * The legend is its own small canvas (#map-legend) in the sheet's top-right corner (DEC-337), painted on a resize or a
@@ -3383,6 +3383,10 @@ export class Map2D {
         if (!el) return
         const W = el.clientWidth, H = this._legendBox().H
         if (!W) return
+        const m = this._canvas.getBoundingClientRect()
+        // The UI size, capped so the legend never takes more than a third of the sheet's width; the cap never shrinks it under 100 %.
+        el.style.zoom = ''
+        el.style.zoom = Math.min(1, Math.max(1, m.width / 3 / W) / (el.getBoundingClientRect().width / W))
         this._legendWas = this._legendState()
         el.style.height = H + 'px'
         // BUG-310: size the backing store to the DEVICE pixels the canvas really covers (rendered rect x the live ratio),
@@ -3391,7 +3395,6 @@ export class Map2D {
         const dpr = window.devicePixelRatio || 1, r = el.getBoundingClientRect()
         const bw = Math.max(1, Math.round(r.width * dpr)), bh = Math.max(1, Math.round(r.height * dpr))
         el.width = bw; el.height = bh
-        const m = this._canvas.getBoundingClientRect()
         this._legendRect = { x0: r.left - m.left, x1: r.right - m.left, y0: r.top - m.top, y1: r.bottom - m.top }
         const c = el.getContext('2d')
         c.setTransform(bw / W, 0, 0, bh / H, 0, 0)

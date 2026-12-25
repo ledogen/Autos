@@ -138,8 +138,7 @@ function symptoms (m, id) {
     case 'alignment': {
       const cam = m.camberOffsetDeg[t.wheel], toe = m.toeOffsetDeg[t.wheel]
       if (Math.abs(cam) >= 0.05 || Math.abs(toe) >= 0.05) {
-        const sg = (v) => (v >= 0 ? '+' : '') + v.toFixed(1)
-        out.push(`Camber ${sg(cam)}° · toe ${sg(toe)}°`)
+        out.push(`Camber ${signed(cam)}° · toe ${signed(toe)}°`)
       }
       break
     }
@@ -259,11 +258,11 @@ function buildPictogram () {
     s.push(P(`tire${CORNERS[c]}`, `<rect x="${tx}" y="${y - TIRE_H / 2}" width="${TIRE_W}" height="${TIRE_H}" rx="4.5"/>`, 'stroke'))
     s.push(P(`wheel${CORNERS[c]}`, `<rect x="${tx + (TIRE_W - 8) / 2}" y="${y - 10}" width="8" height="20" rx="2"/>`))
     // Anchored on the tire's INNER edge and growing outboard, so it never crosses the body line.
-    const ty = y + TIRE_H / 2 + 9
+    const ty = y + TIRE_H / 2 + 14
     const ax = right ? tx : tx + TIRE_W
     s.push(P(`align${CORNERS[c]}`,
       `<text x="${ax}" y="${ty}" text-anchor="${right ? 'start' : 'end'}"></text>`, 'fill',
-      [right ? ax : ax - 36, ty - 7, 36, 16]))
+      [right ? ax : ax - 54, ty - 9, 54, 22]))
   }
 
   // Axles: brake caliper in the gap outboard of the body; coil spring and damper inboard of it.
@@ -290,8 +289,13 @@ function buildPictogram () {
 function alignText (m, wheel, x) {
   const cam = m.camberOffsetDeg[wheel], toe = m.toeOffsetDeg[wheel]
   if (Math.abs(cam) < 0.05 && Math.abs(toe) < 0.05) return ''
-  const sg = (v) => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(1) + '\u00b0'
-  return `cam ${sg(cam)}<tspan x="${x}" dy="7.5">toe ${sg(toe)}</tspan>`
+  return `cam ${signed(cam)}°<tspan x="${x}" dy="11">toe ${signed(toe)}°</tspan>`
+}
+
+/** Degrees to one decimal with their sign; what rounds to zero is 0.0, no sign. */
+function signed (v) {
+  const s = Math.abs(v).toFixed(1)
+  return (s === '0.0' ? '' : v > 0 ? '+' : '\u2212') + s
 }
 
 /** The stepped legend: one segment per band, worst on the left, ticks at the band floors. */
@@ -318,7 +322,7 @@ function buildIcon () {
 
 const CSS = `
 :root { --ds-sound: var(--r-olive); --ds-worn: var(--r-mustard); --ds-damaged: var(--r-orange); --ds-failing: var(--r-red); }
-#dmg-screen .ds-part:not([data-paint="stroke"]):not([data-paint="none"]) { stroke: var(--r-ink); stroke-width: 1.2; }   /* an ink outline, so mustard reads on paper */
+#dmg-screen .ds-part:not([data-paint="stroke"]):not([data-paint="none"]):not([data-track^="align"]) { stroke: var(--r-ink); stroke-width: 1.2; }   /* an ink outline, so mustard reads on paper; not on the alignment text, where it smudges the letters */
 /* The chip itself is the shared .hud-icon (index.html), square like every other (owner, 2026-10-21;
    it was 62 px tall for the truck); only the alert look is specific to it. */
 #dmg-icon.on { border-color: var(--bad); }
@@ -327,7 +331,7 @@ const CSS = `
   0%, 100% { box-shadow: 0 0 0 0 rgba(224,112,92,0); transform: scale(1); }
   50%      { box-shadow: 0 0 14px 3px rgba(224,112,92,0.75); transform: scale(1.08); } }
 
-#dmg-screen { display: none; position: fixed; inset: 0; z-index: 95; background: rgba(6,8,10,0.45);
+#dmg-screen { --ui-zoom: var(--dmg-zoom, 1); display: none; position: fixed; inset: 0; z-index: 95; background: rgba(6,8,10,0.45);
   align-items: center; justify-content: safe center;   /* safe: wider than the room left of the status block, it starts at the left edge instead of losing its title */
   font-family: var(--font); color: var(--text); }
 #dmg-screen.open { display: flex; }
@@ -343,7 +347,9 @@ const CSS = `
 #dmg-screen .ds-part[data-track^="tire"] { fill: #1b2026; stroke-width: 4; }
 #dmg-screen .ds-part[data-track^="spring"] { stroke-width: 2.4; }
 #dmg-screen .ds-part[data-track^="damper"] { stroke-width: 2.4; fill: none; }
-#dmg-screen .ds-part[data-track^="align"] { font: 6.5px/1 var(--font); }   /* SVG user units — scaled with the drawing */
+#dmg-screen .ds-part[data-track^="align"] { font: 10px/1 var(--font); }   /* SVG user units, scaled with the drawing: 12 px (the floor) on a 700 px high window, 13 on a taller one. */
+html[data-ui-scale=big] #dmg-screen .ds-part[data-track^="align"] { display: none; }   /* the small drawing has no room for 12 px here; the alignment row's description gives both numbers */
+#dmg-screen .ds-svg { overflow: visible; }
 #dmg-screen .ds-part.flat { stroke-dasharray: 5 4; }
 #dmg-screen .ds-part.hot { filter: brightness(1.45) drop-shadow(0 0 3px rgba(255,255,255,0.55)); }
 #dmg-screen .ds-hit { fill: transparent; cursor: help; }
@@ -417,7 +423,7 @@ const CSS = `
    columns give way, the text grows. The description takes the whole width under both columns; the list is only as tall as the drawing and
    scrolls (contain: size = it asks the row for no height); .more fades its bottom edge while rows are hidden below. */
 html[data-ui-scale=big] #dmg-screen .ds-card { width: calc(718px / var(--ui-zoom)); box-sizing: border-box; }
-html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "tabs tabs" "fig side" "pane pane"; align-items: stretch; }
+html[data-ui-scale=big] #dmg-screen .ds-body { grid-template-columns: minmax(190px, 1fr) minmax(0, 230px); grid-template-areas: "tabs tabs" "fig side" "pane pane"; align-items: stretch; }
 html[data-ui-scale=big] #dmg-screen .ds-side { contain: size; }
 html[data-ui-scale=big] #dmg-screen.picking .ds-pick { flex: 1; min-height: 0; overflow-y: auto; }   /* the picker scrolls inside the drawing's height, with the same fade */
 html[data-ui-scale=big] #dmg-screen .ds-fig { min-width: 190px; }   /* the legend's 30 / 50 / 80 ticks need the room */

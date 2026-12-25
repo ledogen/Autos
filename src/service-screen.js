@@ -76,7 +76,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-dock { z-index: 96; }
 /* …only the readouts: the icon column (park badge, hold-B hint) and the start-the-truck hint are off; the card has its own Back. */
 body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen.open.store) #ignition-hint { display: none !important; }
 #svc-screen .sv-card { pointer-events: auto; background: var(--card-bg); border: 1px solid var(--line-card);
-  padding: 12px 16px 14px; width: min(860px, calc(100vw - 32px)); max-height: calc(100% - var(--svc-top, 10%) - 32px); position: relative; top: var(--svc-top, 10%);   /* BUG-247 (DEC-455): the top is pinned, a node that opens grows the card downwards */ box-sizing: border-box;
+  padding: 12px 16px 14px; width: min(860px, var(--win-w) - 32px); max-height: calc(100% - var(--svc-top, 10%) - 32px); position: relative; top: var(--svc-top, 10%);   /* BUG-247 (DEC-455): the top is pinned, a node that opens grows the card downwards */ box-sizing: border-box;
   display: flex; flex-direction: column; }
 /* FEAT-288 P3b: max-height in %, not vh — under Big's zoom (FEAT-248) a vh is zoomed with the card, so 100vh ran 1.5 screens
    tall and the wallet, the cart's check out and back fell off a short screen; % of the full-height screen box stays one. */
@@ -95,7 +95,7 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-cartlines { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; flex: 1 1 auto; }
 @media (max-width: 700px) { #svc-screen .sv-cols { flex-direction: column; } #svc-screen .sv-side { flex: 0 0 auto; max-height: 40%; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); } }
 #svc-screen .sv-body { overflow-y: auto; min-height: 0; padding: 4px 10px; margin: -4px -10px; }
-#svc-screen .sv-card.choose { width: min(360px, calc(100vw - 32px)); top: 0; }   /* FEAT-394: the Shop / Jobs chooser */
+#svc-screen .sv-card.choose { width: min(360px, var(--win-w) - 32px); top: 0; }   /* FEAT-394: the Shop / Jobs chooser */
 /* FEAT-430 (DEC-700): the chooser is the one thing to answer, so it sits in the middle of the screen; the shelf behind it keeps DEC-444's place.
    The box shrinks to the card: tut-gate.js placeCard reads its rect to keep a lesson card off it. */
 #svc-screen:has(> .choose) { left: 0; margin: auto; width: max-content; height: max-content; }
@@ -121,6 +121,15 @@ body:has(#svc-screen.open.store):not(.map-open) #hud-icons, body:has(#svc-screen
 #svc-screen .sv-line:hover, #svc-screen .sv-line.on { background: rgba(255,255,255,0.09); color: var(--text-bright); }
 #svc-screen .sv-line:not(.sv-ibtn) { border-bottom: 1px solid var(--r-rule); }   /* DEC-573: a faint rule between entries */
 #svc-screen .sv-name { flex: 1; min-width: 0; }
+#svc-screen .sv-row:has(> [data-act=exchange]) { flex-wrap: wrap; justify-content: flex-end; }   /* a part's name never runs into its condition bar: no room for its longest word and the button takes the next line */
+#svc-screen .sv-row:has(> [data-act=exchange]) > .sv-name { min-width: min-content; }
+/* A narrow list (Big UI on a small window): the name takes the first line whole, its numbers the next, so no name is cut to a letter. */
+#svc-screen .sv-main { container-type: inline-size; }
+@container (max-width: 440px) {
+  #svc-screen .sv-line[data-slot] { flex-wrap: wrap; justify-content: flex-end; }
+  #svc-screen .sv-line[data-slot] > .sv-name { flex-basis: 100%; }
+  #svc-screen .sv-row:has(> [data-act=exchange]) > .sv-name { flex-basis: calc(100% - 36px); }
+}
 #svc-screen .sv-acts { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 4px; }
 #svc-screen .sv-desc { font-size: 12px; color: var(--text-dim); line-height: 1.35; }
 #svc-screen .sv-flat { font-size: 12px; color: var(--bad-text); }
@@ -645,7 +654,7 @@ export class ServiceScreen {
     this.done = []
     const t = s.total(), short = s.short(), warn = this.outlook(t.hours)
     return [`<div class="sv-slot"><div class="sv-slothead">Cart <span class="sv-desc">· paid and done at checkout</span></div>`
-      + this._cartGroups().map(g => `<div class="sv-row"><span class="sv-name sv-clip" title="${g.label}">${g.name}${g.n > 1 ? ` ×${g.n}` : ''}</span>`
+      + this._cartGroups().map(g => `<div class="sv-row"><span class="sv-name" title="${g.label}">${g.name}${g.n > 1 ? ` ×${g.n}` : ''}</span>`
         + `<span class="sv-cost">${cost(g.price, g.hours)}</span>`
         + btn('unqueue', '×', true, `data-line="${g.last}" title="${g.n > 1 ? 'take one out' : 'take it out'}"`) + `</div>`
         + (g.worse ? `<div class="sv-row"><span class="sv-name sv-warn">more worn than the one it replaces</span></div>` : '')

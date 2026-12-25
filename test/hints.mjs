@@ -40,7 +40,7 @@ check(JSON.parse(mem['autos-hints/1']).h.camp.used === true && JSON.parse(mem['a
 // FEAT-400: a hint with no anchor stands over the objective, and over a card that is up in that corner
 { const box = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top }), b = { 'job-block': box(10, 620, 230, 690) }
   const was = globalThis.document, node = (id) => b[id] && { contains: (x) => x === id, getBoundingClientRect: () => b[id] }
-  globalThis.document = { getElementById: node, querySelector: (s) => node(s.slice(1)) }
+  globalThis.document = { getElementById: node, querySelector: (s) => node(s.slice(1)), querySelectorAll: () => [] }
   while (timers.length) timers.shift()()   // the bottom-left hint that is up leaves
   hintFire('camera'); check(el.style.left === '10px' && el.style.top === '572px', `an unanchored hint sat at ${el.style.left},${el.style.top}, not over the job block`)
   b['dialogue-panel'] = box(200, 540, 800, 690); while (timers.length) timers.shift()()
