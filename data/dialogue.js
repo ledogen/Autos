@@ -110,19 +110,19 @@ export const SKIP_HOME = [
 /** FEAT-184 (DEC-305, DEC-322 -> DEC-470 -> DEC-835): parked at Larry's with his old pack — the first time Billy speaks with
  *  him, in person. His meeting explains jobs and the map, and never names the expedition camp (DEC-470; that is Katie's). Card 1
  *  is the owner's own greasebeard line; the pack is his gift, the bedroll named (DEC-713). Cards 3 to 5 are lessons: the map up,
- *  its Shopping page, a waypoint on the ranch, where Katie's call then sends you (FEAT-400: main.js getNextStop puts it first on
- *  the list; the tutorial's own pin on it takes over once the map is shut). [DEFAULT] words. */
+ *  a shop's shelf (FEAT-428), a waypoint on the ranch, where Katie's call then sends you (FEAT-400: main.js getNextStop makes it a
+ *  place on the map; the tutorial's own pin marks it). [DEFAULT] words. */
 export const LARRY_PACK = [
     { speaker: 'Uncle Larry', pose: 'crossed', text: `Hey sport, I heard ol' <i>greasebeard</i> let you go. It's too bad you got fired.` },
     { speaker: 'Uncle Larry', pose: 'point', text: `What's that? You brought my old pack? Thanks, kiddo. Hang onto it. There's a bedroll in there and everything.` },
     { speaker: 'Uncle Larry', until: 'map', allow: [], text: `There's always work around here. Some of it's a rush, some of it's fragile, some of it's heavy, and some folks just want old junk knocked down. `
         + `Open up your map and you'll see who's asking: <span class="dlg-key">M</span>.` },
-    { speaker: 'Uncle Larry', until: 'shoptab', allow: [], hi: ['#map-list-head [data-tab="shopping"]'],
-        text: `That list on the side is everybody with work. The other page is the shops: `
-        + `<span class="kc-kb"><span class="dlg-key">Q</span></span><span class="kc-pad"><span class="dlg-key">X</span></span>.` },
-    { speaker: 'Uncle Larry', pose: 'point', until: 'mapshut', allow: ['map: drop / clear the waypoint'], hi: ['#map-list .ml-shop:first-child'],
-        text: `Your friend Katie's been going on about the old McGill ranch. It's first on the list. Pick it with <span class="kc-kb"><span class="dlg-key">↑</span> <span class="dlg-key">↓</span></span>`
-        + `<span class="kc-pad">the <span class="dlg-key">D-pad</span></span> and drop a waypoint on it: `
+    { speaker: 'Uncle Larry', until: 'shelf', allow: [],
+        text: `Color behind a place means work, gray means none today. A shop tells you what's on its shelf. Look one over: `
+        + `<span class="kc-kb">point at it, or <span class="dlg-key">↑</span> <span class="dlg-key">↓</span> <span class="dlg-key">←</span> <span class="dlg-key">→</span></span>`
+        + `<span class="kc-pad">the <span class="dlg-key">D-pad</span></span>.` },
+    { speaker: 'Uncle Larry', pose: 'point', until: 'mapshut', allow: ['map: drop / clear the waypoint'],
+        text: `Your friend Katie's been going on about the old McGill ranch. It's the pin at the end of the blue line. Go to it the same way and drop a waypoint on it: `
         + `<span class="kc-kb"><span class="dlg-key">N</span></span><span class="kc-pad"><span class="dlg-key">Y</span></span>. `
         + `Then close the map: <span class="dlg-key">M</span>.` },
 ]

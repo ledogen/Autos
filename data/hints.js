@@ -20,7 +20,7 @@ export const HINTS = [
   // Save & exit is in the pause menu any time; it needs the truck parked (and no unpaid cart or pump fuel). Shown at the first pause.
   { id: 'saveExit', text: 'Park the truck, then pick save & exit. The main menu continues the run.' },
   { id: 'mapPan', kb: '{mouse} to pan, recenter with {C}', pad: '{LS} to pan, click to recenter' },
-  { id: 'mapShop', kb: '{Q} to change to shopping mode, {Enter} to view stock', pad: '{X} to change to shopping mode, {A} to view stock' },
+  { id: 'mapStep', kb: '{↑} {↓} {←} {→} to step from place to place: work, shelves and prices', pad: '{D-pad} to step from place to place: work, shelves and prices' },   // [DEFAULT]
   { id: 'camera', kb: '{C} to change the camera view', pad: 'Click {RS} to change the camera view' },
   { id: 'due', text: 'Due in is the deadline, in game time. Past it the job expires.', anchor: '#jb-due' },
   { id: 'paperThrow', kb: 'Hold {F} to aim, release to throw', pad: '{RS} to aim, tap {@throw} to throw', noLoad: true },

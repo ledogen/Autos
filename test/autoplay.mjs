@@ -1185,7 +1185,7 @@ const PT_PAGE = () => String.raw`(async () => {
   // damage and the tow, as the run log writes them (a frame each)
   const RL = window.__runLog
   if (RL) { const e0 = RL.event; RL.event = function (type, data) { if (['crash', 'puncture', 'tire', 'lifeLost', 'tow'].includes(type)) pt.dmg.push(type); return e0.call(this, type, data) } }
-  const CTRL = 'button, input, [data-act], [data-tab], .ml-row, .sv-line, .inv-slot, .ds-part, .ds-row, .hud-icon, .ds-pbtn'
+  const CTRL = 'button, input, [data-act], [data-tab], .sv-line, .inv-slot, .ds-part, .ds-row, .hud-icon, .ds-pbtn'
   const SCREENS = ['inv-screen', 'dmg-screen', 'svc-screen', 'camp-panel', 'mission-panel', 'paper-panel', 'recovery-card', 'pause-menu']
   const TOASTS = ['ignition-hint', 'reset-countdown', 'machine-word', 'stranded-hint', 'hint-toast', 'say-toast']
   // 12-20: a control another LAYER covers (a screen, a card, the map) is not clickable (run 5: the camp card's "inventory" under
@@ -1196,7 +1196,7 @@ const PT_PAGE = () => String.raw`(async () => {
   // PC's world 500433158: the camp card's #cp-item, under the open inventory, was walked to in vain and the lunch never eaten).
   const navCard = () => ['inv-screen', 'dmg-screen', 'svc-screen'].map(byId).find(e => e?.classList.contains('open'))
     ?? ['camp-panel', 'mission-panel', 'paper-panel', 'scenario-panel', 'recovery-card'].map(byId).find(e => e?.style.display === 'block')
-  const walked = e => e.matches('.ml-row') || (covered(e) && !!navCard()?.contains(e))
+  const walked = e => covered(e) && !!navCard()?.contains(e)
   pt.read = () => {
     els = []
     const S = {}, v = window.__vs, ap = window.__ap
@@ -1223,14 +1223,11 @@ const PT_PAGE = () => String.raw`(async () => {
       S.dlg.upMs = S.dlg.typed ? Date.now() - pt.up.at : 0   // lane H4: how long the whole card has stood (stillReading)
     } else { S.dlg = null; pt.up = null }
     S.quietMs = Date.now() - (pt.cardAt ?? 0)
-    // A slot's name is its hidden label. A list row is walked with the arrows, never clicked: covered or not, it counts (run 18-24-39:
-    // the covered check hid the station's ringed row, and the waypoint card stalled 10 min). So is a covered control on a card
-    // the arrows walk (menu-nav.js): run 19-37-51, the shop's peanuts row sat below the fold, under Katie's card, and was dropped.
+    // A slot's name is its hidden label. A covered control on a card the arrows walk (menu-nav.js) counts: run 19-37-51, the
+    // shop's peanuts row sat below the fold, under Katie's card, and was dropped.
     S.rings = [...document.querySelectorAll('.tut-hi')].filter(e => vis(e) && (walked(e) || !covered(e))).map(e => ({ i: reg(e), text: (tx(e) || e.title || e.querySelector('.sl-name')?.textContent || e.id || '').slice(0, 60),
-      range: e.matches('input[type=range]'), row: walked(e), list: e.matches('.ml-row'), inv: !!e.closest('#inv-screen'), on: e.classList.contains('on'), hint: !e.matches(CTRL), disp: e.matches('.ds-part') || getComputedStyle(e).cursor === 'help' }))   // disp (run 5e fix 1): a display highlight, not a control the card asks for
+      range: e.matches('input[type=range]'), row: walked(e), inv: !!e.closest('#inv-screen'), on: e.classList.contains('on'), hint: !e.matches(CTRL), disp: e.matches('.ds-part') || getComputedStyle(e).cursor === 'help' }))   // disp (run 5e fix 1): a display highlight, not a control the card asks for
     S.wpt = !!window.__tutorial?.()?.wpt   // the player's own pin (the map draws the leg's when there is none)
-    S.listRows = [...document.querySelectorAll('#map-list .ml-row')].filter(vis).slice(0, 60).map(tx)
-    S.mapTabs = [...document.querySelectorAll('#map-list-head [data-tab]')].filter(vis).map(e => ({ i: reg(e), text: tx(e), on: e.classList.contains('on') }))
     S.picking = !!document.querySelector('#dmg-screen.picking')   // run 5g item 0
     S.keycaps = [...new Set([...document.querySelectorAll('.keycap, .dlg-key, .k')].filter(vis).map(tx).filter(Boolean))]
     S.screens = SCREENS.filter(shown)
@@ -1276,18 +1273,23 @@ const PT_PAGE = () => String.raw`(async () => {
     }
     return ok()
   }
-  // 12-20 (run 19-08-25): where a click lands on the picked row's place (the sheet center), and the map's state for the timeline
-  pt.mapAt = () => { const m = window.__map2d?.(), c = m?._canvas, s = m?._sheet?.(); if (!c || !s) return null; const r = c.getBoundingClientRect(); return { x: Math.round(r.left + s.cx), y: Math.round(r.top + s.cy) } }
-  pt.mapState = () => { const m = window.__map2d?.(); return m && { hoverX: m._hoverX ?? null, padCursor: !!m._padCursor, listId: m._listId ?? null, pan: [Math.round(m._panX), Math.round(m._panZ)], tab: m.tab, wpt: window.__tutorial?.()?.wpt ?? null, until: window.__tutorial?.()?.until ?? null } }
-  // The REAL selection, never the harness's belief (run 19-37-51): a map row is picked when map2d's _listId is its key (the DOM's
-  // .on lags it by a list rebuild), a card's control when menu-nav's highlight (.nav-focus) is on it. i: the ring walked to;
-  // none: the map row whose text has name.
-  pt.selOn = (i, name) => {
-    const e = els[i] ?? (name ? [...document.querySelectorAll('#map-list .ml-row')].find(r => r.textContent.toLowerCase().includes(name)) : null)
-    if (!e) return false
-    if (e.matches('.ml-row')) return window.__map2d?.()._listId === e.dataset.key
-    const f = document.querySelector('.nav-focus')
-    return !!f && (e.contains(f) || (!e.isConnected && f.textContent === e.textContent))
+  // 12-20 (run 19-08-25): where a click lands on the picked place (else the sheet center), and the map's state for the timeline
+  pt.mapAt = () => { const m = window.__map2d?.(), c = m?._canvas, s = m?._sheet?.(); if (!c || !s) return null; const r = c.getBoundingClientRect(), [x, y] = m._cursor(); return { x: Math.round(r.left + (x ?? s.cx)), y: Math.round(r.top + (y ?? s.cy)) } }
+  pt.mapState = () => { const m = window.__map2d?.(); return m && { hoverX: m._hoverX ?? null, padCursor: !!m._padCursor, at: m._hoverPoi ?? null, shelf: m.shelfUp, pan: [Math.round(m._panX), Math.round(m._panZ)], wpt: window.__tutorial?.()?.wpt ?? null, until: window.__tutorial?.()?.until ?? null } }
+  // FEAT-428: the nearest shop on the map, or the lesson's marked place ('next'): where it is on the page, whether the mouse can point at it
+  // there (on the sheet, nothing drawn over it), whether its card is up, and the arrow that steps toward it.
+  pt.mapSpot = spot => {
+    const m = window.__map2d?.(); if (!m?.isOpen()) return null
+    const b = m._getBoard(), car = window.__car(), D = q => Math.hypot(q.x - car.x, q.z - car.z)
+    const q = m._places().filter(p => spot === 'next' ? p.id === 'next' : p.id !== 'next' && b.view(p.id, 0)?.sells).sort((p, r) => D(p) - D(r))[0]; if (!q) return null
+    const r = m._canvas.getBoundingClientRect(), x = r.left + m._sx(q.x), y = r.top + m._sy(q.z), [cx, cy] = m._stepId ? m._cursor() : [m._sx(car.x), m._sy(car.z)]
+    const dx = x - r.left - cx, dy = y - r.top - cy
+    return { x: Math.round(x), y: Math.round(y), up: m._hoverPoi === q.id, on: document.elementFromPoint(x, y) === m._canvas, key: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? '→' : '←') : dy > 0 ? '↓' : '↑' }
+  }
+  // The REAL selection, never the harness's belief (run 19-37-51): a card's control is picked when menu-nav's highlight (.nav-focus) is on it.
+  pt.selOn = i => {
+    const e = els[i], f = document.querySelector('.nav-focus')
+    return !!e && !!f && (e.contains(f) || (!e.isConnected && f.textContent === e.textContent))
   }
   // The GPS line, driven by the game's Driving AI as a one-edge route (its own route picker has no destination).
   const AD = () => window.__autoDrive
@@ -1667,12 +1669,21 @@ async function ptTutorial (client, ctl, pt, end) {
     else if (a.do === 'key') { await keyFor(a.label, S); if (!/^(Enter|Space|Esc.*)$/i.test(a.label)) keyOpened = armKeyOpened(a.label, S) }
     else if (a.do === 'hold') await holdKey(a.label, S)
     else if (a.do === 'walk') {
-      const on = () => js(`window.__pt.selOn(${a.i ?? -1}, ${JSON.stringify(a.name ?? '')})`)
+      const on = () => js(`window.__pt.selOn(${a.i ?? -1})`)
       for (let k = 0; k < 40 && !await on(); k++) { await press(k < 20 ? '↓' : '↑'); await sleep(150) }
       if (!await on()) { a.why += ' (40 presses never reached it)'; pt.tl.line({ ev: 'diag', what: `the walk never reached "${a.text}"`, map: await js('window.__pt.mapState()') }, S) }
-      else if (a.i != null && a.press) await press('Enter')   // a card's control: walked to, then pressed (menu-nav presses the highlight); a map row's press is the card's key (N)
+      else if (a.i != null && a.press) await press('Enter')   // a card's control: walked to, then pressed (menu-nav presses the highlight)
+    } else if (a.do === 'mappoint') {   // the mouse on it where it shows; off the sheet or under a card, a step of the arrows toward it brings it in
+      let at
+      for (let i = 0; i < 20 && (at = await js(`window.__pt.mapSpot(${JSON.stringify(a.spot)})`)) && !at.up; i++) {
+        if (at.on) await client.cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y, button: 'none', clickCount: 0 })
+        else await press(at.key)
+        await sleep(250)
+      }
+      if (at?.up) await sleep(2000)   // its card is read
+      else { a.why += ' (never reached it)'; pt.tl.line({ ev: 'diag', what: `the map never came to ${a.text}`, map: await js('window.__pt.mapState()') }, S) }
     } else if (a.do === 'mapclick') {
-      pt.tl.line({ ev: 'diag', what: 'N on the picked row dropped no pin', map: await js('window.__pt.mapState()') }, S)
+      pt.tl.line({ ev: 'diag', what: 'N on the picked place dropped no pin', map: await js('window.__pt.mapState()') }, S)
       const at = await js('window.__pt.mapAt()')
       if (at) for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await client.cmd('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 })
     } else if (a.do === 'slide') { if (!await js(`window.__pt.slide(${a.i}, ${JSON.stringify(a.target)})`)) a.why += ' (the target never showed)' }
