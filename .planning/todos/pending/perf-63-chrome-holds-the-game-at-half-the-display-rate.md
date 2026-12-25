@@ -147,3 +147,8 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   - The page-fullscreen fix made his picture worse, not better. It does not land on main as it stands.
   - Unproven lead for the four seconds: Chrome's "hold Esc to exit full screen" notice shows for about that long; while it is up
     the window is composed by Windows, and when it fades Windows can hand the screen to the window directly and G-SYNC can engage.
+- 2026-12-25 10:00, the owner's three checks: (1) the first four seconds in the page's fullscreen read 82, so the fullscreen
+  element did NOT lift the forced cap; (2) with G-SYNC off it still drops after four seconds, so G-SYNC is cleared; (3) an everyday
+  Chrome, no switch: window 165 and smooth, fullscreen 60 and choppy. The handler and the settings row are reverted (3f9ca26b0).
+  Open: is the browser's own F11 the same, and is the 60 Hz second display the clock (3596 frames/min is 59.94 Hz)? Asked of the
+  owner: F11 on the reverted build, then again with the second display off (Win+P, "PC screen only").
