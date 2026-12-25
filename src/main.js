@@ -12035,6 +12035,10 @@ function _shopLens () {
 
 function loop (t) {
   requestAnimationFrame(loop)
+  // FEAT-41: one rAF loop, not two. The stage has been animating on its own since just after the renderer was made; from
+  // here it is a passenger and this loop drives it. BEFORE the cap, which the two share: the stage's callback runs first in
+  // a frame, so while it lived every frame was already taken and this loop was never due (a new game hung on "building the region").
+  menuStage.stopStandalone()
   if (!_frameDue(t, _settings.frameCap)) return
   if (_fpsTick) _countFrame(t)   // FEAT-432
   perfFrameBegin()   // PERF-26: closes out the previous frame's attribution, arms this one (no-op unless ?hitch)
@@ -12044,9 +12048,6 @@ function loop (t) {
     // this loop start — the first frame would owe a clamped 0.25 s (15 catch-up steps under ?nomenu).
     currentTime = performance.now() / 1000
     perfMark('first animate frame')  // D-arc
-    // FEAT-41: one rAF loop, not two. The stage has been animating on its own since just after the
-    // renderer was made; from here it is a passenger and this loop drives it.
-    menuStage.stopStandalone()
     // PERF-30's boot-splash hide normally fires from the stage's first painted frame (so the splash
     // never lifts onto an empty canvas). This is the fallback for the one case that cannot: the
     // stage failed to build at all. Without it a stage-side error would leave the splash up forever

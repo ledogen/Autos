@@ -140,7 +140,7 @@ await js(`(() => { const m = __map2d(), c = __car(); window.__mapStub = [m._getP
   const sells = q => q.id === 'near' || q.id === 'far'
   m._getBoard = () => ({ status: (id) => ({ source: id === 'south', families: id === 'south' ? ['delivery'] : [] }), sells, name: (id) => id, clock: () => 'Day 1, 9 am',
     view: (id) => ({ count: id === 'south' ? 2 : 0, idx: 0, source: id === 'south', card: null, poly: null, nextText: null, sells: id === 'far', shelfNext: id === 'far' ? '2h 00m' : null,
-      shelf: id === 'near' ? [{ name: 'Gas', price: '$3.00/gal', left: '' }] : id === 'far' ? [{ name: 'Old tire', price: '$20.00', cond: 0.5, color: 'var(--ds-worn)', left: '5h 00m left' }, null] : null }) })
+      shelf: id === 'near' ? [{ name: 'Gas', price: '$3.00/gal', left: '' }] : id === 'far' ? [{ name: 'Old tire', price: '$20.00', cond: 0.5, color: 'var(--ds-worn)', left: '5h 00m left' }] : null }) })
 })()`)
 await sleep(300)
 const btnS = async (b) => { await js(`__fp.b[${b}] = 1`); await sleep(150); await js(`__fp.b[${b}] = 0`); await sleep(350) }
@@ -541,7 +541,7 @@ const dzSet = await js('window.__o')
 check(dzSet === 0.12 && JSON.parse(await js('localStorage.getItem("autos-settings/1")')).stickDeadzone === 0.12, `stick deadzone → 12 %, live and saved (${dzSet})`)
 // FEAT-294 (DEC-431): the pad layout row, past controller vibration: Professor → Ventura Highway, live and saved, and the
 // binding chart and the side menu's "hold" line name its buttons.
-await press(DOWN, 6); await press(RIGHT)   // DEC-583: past the orbit re-centre time and speed, the reverse flip, screen shake (FEAT-367) and controller vibration
+await press(DOWN, 4); await press(RIGHT)   // DEC-583: past the orbit re-centre time and speed and controller vibration (the reverse flip and screen shake sit under DISPLAY since 12-25)
 await js(`(async () => { window.__o = (${appMod('/src/gamepad.js')}).PAD_PARAMS.padLayout })()`)
 await sleep(200)
 const lay = await js('window.__o')
