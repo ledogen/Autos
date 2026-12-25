@@ -486,8 +486,8 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   // ── Wheels (steelie) ───────────────────────────────────────────────────────
   // Two shared geometries, built ONCE and referenced by all four wheels:
   //   tireGeom — near-black P235/75R15 carcass: one lathed profile (outboard sidewall annulus, so
-  //              the rim can sit DOWN inside it, rounded shoulders, tread) + inboard end caps that
-  //              stop you seeing through the wheel
+  //              the rim can sit DOWN inside it, rounded shoulders, tread, closed inboard sidewall)
+  //              + a liner disc that stops you seeing through the wheel
   //   rimGeom  — merged steel "steelie": barrel + dished disc with 5 lightening HOLES + hub boss
   //              + 5 lug nuts. The holes are the point: they are arc-interrupted detail, so
   //              wheel spin is legible (a smooth cylinder reads as stationary at any speed).
@@ -509,25 +509,24 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
   const SHOULDER_SEGS = 4
 
   // Lathe profile (x = radius, y = axial), ordered inboard → outboard so faces point outward:
-  // inboard shoulder, tread, outboard shoulder, then down the outboard sidewall to the bead.
-  const profile = []
+  // inboard sidewall (a full disc, so the wheel is solid seen from under the truck), inboard shoulder, tread,
+  // outboard shoulder, then down the outboard sidewall to the bead. ONE surface: as a separate disc 1 mm inboard of
+  // the shoulder's edge, the sidewall let daylight through that slot (BUG-357).
+  const profile = [new THREE.Vector2(0, -HALF_W)]
   const shoulder = (cy, a0) => {
     for (let k = 0; k <= SHOULDER_SEGS; k++) {
       const a = a0 + (k / SHOULDER_SEGS) * (Math.PI / 2)
       profile.push(new THREE.Vector2(wRad - SHOULDER_R + SHOULDER_R * Math.cos(a), cy + SHOULDER_R * Math.sin(a)))
     }
   }
-  shoulder(-HALF_W + SHOULDER_R, -Math.PI / 2)   // inboard: from the cap edge up to the tread
+  shoulder(-HALF_W + SHOULDER_R, -Math.PI / 2)   // inboard: from the sidewall up to the tread
   shoulder(HALF_W - SHOULDER_R, 0)               // outboard: from the tread over to the sidewall
   profile.push(new THREE.Vector2(RIM_R, HALF_W))
-  const capR = wRad - SHOULDER_R
 
   const tireParts = [
     new THREE.LatheGeometry(profile, 24),
-    // Inboard end, closed both ways: the +Y-facing disc is what the lightening holes look through
-    // (dark, not sky), the -Y-facing one keeps the wheel solid when seen from under the truck.
-    new THREE.CircleGeometry(capR, 24).rotateX(-Math.PI / 2).translate(0, -HALF_W, 0),
-    new THREE.CircleGeometry(capR, 24).rotateX(Math.PI / 2).translate(0, -HALF_W - 0.001, 0),
+    // The inboard sidewall's other face: what the lightening holes look through (dark, not sky).
+    new THREE.CircleGeometry(wRad - SHOULDER_R, 24).rotateX(-Math.PI / 2).translate(0, -HALF_W, 0),
   ]
   const tireGeom = mergeGeometries(tireParts.map((g) => (g.index ? g.toNonIndexed() : g)))
   tireGeom.rotateZ(-Math.PI / 2)
@@ -691,7 +690,7 @@ export function createVehicleModel (scene, params, spec = DEFAULT_VEHICLE_MODEL,
     const tire = new THREE.Mesh(tireGeoms[corner], tireMat)
     const rim  = new THREE.Mesh(rimGeoms[corner], rimMat)
     // Both geometries face outboard = +X, correct for the right-hand wheels. Mirror the WHOLE
-    // assembly (tire is asymmetric too: open outboard annulus vs closed inboard caps) for the left
+    // assembly (tire is asymmetric too: open outboard annulus vs closed inboard sidewall) for the left
     // (negative X) side via an inner group, keeping the outer group's quaternion free for steer∘spin.
     const assembly = new THREE.Group()
     if (offset.x < 0) assembly.rotation.y = Math.PI
