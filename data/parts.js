@@ -501,9 +501,9 @@ export const REPAIR_SETUP = { price: 2, hours: 0.5 }
 export const SEIZED_REPAIR_X = 3
 export const REPAIR_CAP = 0.8    // ratified by the owner 2026-10-24 (was [DEFAULT])
 export const REPAIR_STEP = 0.05
-/** The shop can still patch a flat: fixes the hole, not the wear — about a plug kit's price
- *  (owner, 2026-10-22), 15 min (DEC-950; was 30). */
-export const PATCH = { price: 5, hours: 0.25 }
+/** The shop can still patch a flat: fixes the hole, not the wear — slightly cheaper than the
+ *  plug kit (DEC-971, owner 2026-12-24), 15 min (DEC-950; was 30). */
+export const PATCH = { price: 4.5, hours: 0.25 }   // 10 % under the kit's $5 (shop-stock.js ITEM_PRICE); was 5
 /** FEAT-202 (owner, 2026-11-13): the oil change — every auto shop, always; a flat job straight back to
  *  new oil, never a part on the shelf. owner $6 (FEAT-69, 2026-11-17) / 15 min (DEC-950; was 30). */
 export const OIL_CHANGE = { price: 3, hours: 0.25 }   // FEAT-373 (DEC-664, owner 2026-12-09: 25 % cheaper; the air filter's price is x 0.75 too, 2.5 to 1.875): was 4; arc trial (owner, 2026-11-24) had cut 6 to 4

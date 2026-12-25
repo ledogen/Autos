@@ -43,8 +43,9 @@ import { RANGER_PARAMS } from '../data/ranger.js'
 import { PARTS, SLOTS, socketsFor, REPAIRS, REPAIR_SETUP as SU, REPAIR_CAP, SEIZED_REPAIR_X, PATCH, OIL_CHANGE, BEAD, HUB } from '../data/parts.js'
 import { repairTargets, goalOf, nextPart } from '../src/service.js'
 import { runShelves } from '../src/shop-stock.js'
+import { ITEM_PRICE } from '../data/shop-stock.js'
 import { readFileSync } from 'node:fs'
-import { worstUnder, ServiceScreen, where, fitNotes, haveLine } from '../src/service-screen.js'
+import { worstUnder, ServiceScreen, where, fitNotes, haveLine, noRoomLine } from '../src/service-screen.js'
 import { DamageScreen } from '../src/damage-screen.js'
 import { applyRules } from '../src/difficulty.js'
 import { CLASSIC_RULES } from '../data/difficulty.js'
@@ -586,8 +587,33 @@ check('split needs a free slot', si >= 0 && !tight.split(si) && full.list()[si].
     check('FEAT-400: sold from the cart, the line has nothing left to say and the slot is free', c.offRow(c.cart[0]) === null && inv.slotsUsed() === base && c.cart[1].earn > 0)
     c.discard(); slots = base
     stock(['tireStandard', 0.72]); c.queue('buyAndFit', [0, 'tireFL'], 'tire')
-    check('FEAT-400: with no room the cart says so', c.offRow(c.cart[0]) === 'full')
-    c.discard(); slots = 8
+    // FEAT-431 (DEC-970): the counter never hands over more than fits, and never leaves the swap prompt standing
+    const foot = (v = { service: c, store: false, outlook: () => null, done: [] }) => { Object.setPrototypeOf(v, ServiceScreen.prototype); return v._cart().join('') }
+    const canPay = () => !/data-act="checkout"[^>]* disabled/.test(foot())
+    check('FEAT-431: full, the tire coming off has no slot: checkout refuses, nothing charged, nothing waits at a prompt',
+        c.noRoom.map(r => r.id).join() === 'tireOld' && !canPay() && !c.checkout() && c.cart.length === 1 && w === 200 && inv.pending() === null)
+    check('FEAT-431: the screen names it and offers to sell it', foot().includes('No room in inventory: Old tire. Sell a part or take something out of the cart.')
+        && foot().includes('no room in inventory: Old tire, 39%') && /data-act="sellOff"/.test(foot()), foot())
+    c.queue('sellOwned', [c.offRow(c.cart[0]).index], 'sell')
+    check('FEAT-431: sold on the spot, checkout opens', c.noRoom.length === 0 && canPay())
+    c.remove(1)
+    check('FEAT-431: the sale taken back out, it is shut again', c.noRoom.length === 1 && !canPay())
+    c.discard()
+    check('FEAT-431: discarded: no more than before, and nothing waiting', inv.slotsUsed() === base && inv.pending() === null && c.noRoom.length === 0)
+    stock(['zipTies']); c.queue('buyToInventory', [0], 'z')
+    check('FEAT-431: an item bought to carry waits for a slot the same way', c.noRoom.map(r => r.id).join() === 'zipTies' && !c.checkout())
+    c.remove(0); check('FEAT-431: its line taken out, nothing is over', c.noRoom.length === 0 && !c.pending())
+    dm.flat[0] = true; c.queue('patch', ['tireFL'], 'p')
+    check('FEAT-431: work that hands over nothing checks out with a full inventory', c.checkout())
+    slots = base - 1; dm.flat[0] = true; c.queue('patch', ['tireFL'], 'p')   // one over before the cart (a rotted stack splits)
+    check('FEAT-431: over the limit before the cart is not the cart\'s doing', c.noRoom.length === 0 && c.checkout())
+    slots = base; inv.grant('tent', 1, null, 'job:supply')
+    c.queue('patch', ['tireFL'], 'p'); c.discard()
+    check('FEAT-431: away from the counter a grant with no room still waits at the prompt, and a cart leaves it alone', inv.pending()?.id === 'tent' && !inv.overfill)
+    inv.leavePending()
+    check('FEAT-431: the line names repeats once; a storefront buys nothing back', noRoomLine([{ name: 'Tent' }, { name: 'Tent' }, { name: 'Old tire', flat: true }], true) === 'No room in inventory: Tent ×2, Old tire (flat). Take something out of the cart.')
+    check('FEAT-433: the shop patches a flat for less than its plug kit costs', PATCH.price === 4.5 && PATCH.price < ITEM_PRICE.tirePlugKit)
+    slots = 8
     stock(['springsOEM', 0.9], ['flywheelLight'], ['exhaustMod'])
     c.queue('buyAndFit', [0, 'springsRear'], 's'); c.queue('buyAndFit', [1, 'flywheel'], 'f'); c.queue('buyAndFit', [2, 'exhaust'], 'x')
     const n = fitNotes(c.fitDiff(), false), m = fitNotes(c.fitDiff(), true)

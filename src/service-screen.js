@@ -229,6 +229,12 @@ export function outlookLine (o, spoil = []) {
   if (n) parts.push(`${spoil.length === 1 ? `your ${spoil[0].n > 1 ? spoil[0].n + ' ' : ''}${ITEMS[spoil[0].id].name.toLowerCase()}${spoil[0].n > 1 ? 's' : ''}` : `${n} of your foods`} will spoil`)
   return parts.length ? parts.join(' · ') : null
 }
+/** DEC-970 [DEFAULT]: why checkout waits, naming what has no slot, and how to make room here (a storefront buys nothing back). */
+export function noRoomLine (rows, store = false) {
+  const n = new Map()
+  for (const r of rows) { const k = r.name + (r.flat ? ' (flat)' : ''); n.set(k, (n.get(k) ?? 0) + 1) }
+  return `No room in inventory: ${[...n].map(([k, c]) => k + (c > 1 ? ` ×${c}` : '')).join(', ')}. ${store ? 'Take something out of the cart.' : 'Sell a part or take something out of the cart.'}`
+}
 const cost = (price, hours) => `${price < 0 ? '−' : ''}$${formatMoney(Math.abs(price))} · ${formatGameDuration(hours)}`   // a sale reads −$
 /** A many-socket part's button names where it goes: a corner (FL…RR), else the side its socket's own name starts with
  *  (data/parts.js SLOTS: "Front springs", "Left headlight"), so a new socket is named too. */
@@ -626,7 +632,7 @@ export class ServiceScreen {
 
   /** Under every tab while it holds work: each line with its price and hours and its × (take it out), then — pinned to
    *  the card's foot, below the scrolling body, so a long tree never scrolls it away — the subtotal in money and time and
-   *  the two ways out of it. Short of the wallet, checkout waits (adding never does). Returns [the lines, the foot]. */
+   *  the two ways out of it. Short of the wallet, or with something that has no slot (DEC-970), checkout waits (adding never does). Returns [the lines, the foot]. */
   _cart () {
     const s = this.service
     if (!s.cart.length) { this.outlook(0); return [`<div class="sv-slot"><div class="sv-slothead">Cart</div>${this.done.length ? '' : dim('Nothing yet.')}</div>` + this._doneHtml(), ''] }
@@ -643,15 +649,16 @@ export class ServiceScreen {
       `<div class="sv-foot"><div class="sv-row"><span class="sv-name">Subtotal</span><span class="sv-cost sv-total">${cost(t.price, t.hours)}</span></div>`
       + (warn ? `<div class="sv-flat">${warn}</div>` : '')
       + (short > 0 ? `<div class="sv-flat">$${formatMoney(short)} short</div>` : '')
+      + (s.noRoom?.length ? `<div class="sv-flat">${noRoomLine(s.noRoom, this.store)}</div>` : '')
       + (this.leaving && this.msg ? `<div class="sv-desc">Check out or discard before you leave.</div>` : '')
-      + `<div class="sv-row"><span class="sv-acts">${btn('checkout', 'check out', short <= 0, '', ' ok')}${btn('discard', 'discard', true, '', ' bad')}</span></div></div>`]
+      + `<div class="sv-row"><span class="sv-acts">${btn('checkout', 'check out', short <= 0 && !s.noRoom?.length, '', ' ok')}${btn('discard', 'discard', true, '', ' bad')}</span></div></div>`]
   }
 
   /** FEAT-400: the part a cart line takes off goes in the inventory (owner 11-04: no prompt): the cart says so, and sells it in one press. */
   _offHtml (r) {
     if (!r) return ''
-    if (r === 'full') return `<div class="sv-row"><span class="sv-name sv-warn">no room in your inventory for the old one</span></div>`
-    return `<div class="sv-row"><span class="sv-name sv-desc">goes in your inventory: ${r.name}${r.flat ? ', flat' : `, ${Math.round((r.cond ?? 1) * 100)}%`}</span>`
+    const full = this.service.noRoom?.some(x => x.index === r.index)   // DEC-970: it has no slot; the sell button is the way through
+    return `<div class="sv-row"><span class="sv-name ${full ? 'sv-warn' : 'sv-desc'}">${full ? 'no room in inventory' : 'goes in your inventory'}: ${r.name}${r.flat ? ', flat' : `, ${Math.round((r.cond ?? 1) * 100)}%`}</span>`
       + (this.store ? '' : btn('sellOff', `sell $${formatMoney(this.service.ownedValue(r))}`, true, `data-index="${r.index}"`)) + `</div>`
   }
 
