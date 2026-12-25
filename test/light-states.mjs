@@ -1,45 +1,78 @@
-// GATE (BUG-344): every light state a drive can reach is one the loading screen compiled.
+// GATE (BUG-344, DEC-895): the world's lamps and point lights come and go together, so a drive has two light states and a load builds both.
 //
 // three.js keys a lit material's shader program on the NUMBER of lights of each kind in the scene. A count that was not
-// compiled at load recompiles every material in view inside one frame: 3.5 to 3.8 s on Windows, "right as I exit the tunnel"
-// (headlights on, by day: the tails go out of the scene and leave two headlights alone, a state nobody had warmed).
-// This steps the lamps through a drive (mode, brake, reverse, day to night, a tunnel, a dead or flickering lamp) and a
-// station and a camp fire coming and going, and holds the counts seen to the warmed ones. It also counts the lights src/
-// creates: a new one is a new state, and belongs in WARM_LAMPS / the prewarm's `points` first.
+// compiled at load recompiles every material in view inside one frame: 3.5 to 3.8 s on Windows, "right as I exit the tunnel".
+// src/light-set.js keeps the counts to nothing or all eight (or, its other setting, the lamps together and the point lights
+// one by one: four). This runs its switch over every combination of lit lights under both settings, holds every spot and point
+// light src/ makes to that list, and checks that three's lights chunk still takes the patch that makes a dark light cheap.
 //
 //   node test/light-states.mjs
 import { readFileSync, readdirSync } from 'node:fs'
-import { WARM_LAMPS, pairLit } from '../src/vehicle-model.js'
+import * as THREE from 'three'
+import { LIGHT_SET, switchLights, lightStates, installLightSkip } from '../src/light-set.js'
+import { installShadowEdgeFade, installNearShadowCoupling } from '../src/shadow-fade.js'
+import { CampfireFx } from '../src/campfire.js'
 
 let fails = 0
 const check = (label, ok, detail = '') => { console.log(`  ${ok ? '[ ok ]' : '[FAIL]'} ${label}${ok ? '' : '  ' + detail}`); if (!ok) fails++ }
-/** What three.js counts: spots, and spots with a map (the headlights). */
-const key = ([h, t, r]) => `${2 * (!!h + !!t + !!r)} spots, ${2 * !!h} with a map`
 
-const warm = new Set(WARM_LAMPS.map(key)), seen = new Map()
-for (const mode of [0, 1, 2]) for (const brake of [0, 1]) for (const rev of [0, 1]) for (const night of [0, 1e-6, 0.01, 0.5, 1]) for (const lamps of [[1, 1], [0, 1], [1, 0], [0, 0], [0.2, 1]]) {
-  // lit, as syncMeshesToState works it out: the brighter of the pair over the threshold; the tails throw nothing by day
-  const head = pairLit(...lamps.map(l => mode ? l * 50 : 0)), t = (brake ? 120 : mode ? 20 : 0) * night
-  seen.set(key([head, pairLit(t, t), !!rev]), { mode, brake, rev, night, lamps })
+// The six lamps, the camp fire's light and the station's, as main.js lists them.
+const lights = [...Array.from({ length: 6 }, () => new THREE.SpotLight()), new THREE.PointLight(), new THREE.PointLight()]
+const count = on => `${on.filter(l => l.isSpotLight).length}+${on.filter(l => l.isPointLight).length}`
+for (const [set, want] of [[['isSpotLight', 'isPointLight'], '0+0 6+2'], [['isSpotLight'], '0+0 6+0 6+1 6+2']]) {
+  const built = lightStates(lights, set).map(count), seen = new Set()
+  let wrong = 0
+  for (let m = 0; m < 256; m++) {
+    lights.forEach((l, k) => { l.intensity = m >> k & 1 ? 0.2 : 0 })
+    switchLights(lights, set)
+    seen.add(count(lights.filter(l => l.visible)))
+    if (lights.some(l => l.intensity && !l.visible) || (!m && lights.some(l => l.visible))) wrong++
+  }
+  check(`${set.join(' + ')} together: every combination of lit lights is one of ${want}, and all of those are built`, built.join(' ') === want && [...seen].sort().join(' ') === want, `built ${built}, seen ${[...seen]}`)
+  check('...a lit light is always in the scene, and none is when nothing is lit', !wrong, `${wrong} of 256`)
 }
-const cold = [...seen].filter(([k]) => !warm.has(k))
-check(`${seen.size} lamp states over a drive, all of the ${warm.size} warmed`, !cold.length, JSON.stringify(cold))
-check('no warmed state is counted twice', warm.size === WARM_LAMPS.length)
+check('the lamps are in the set that goes together', LIGHT_SET.includes('isSpotLight'))
 
+// Every light that can come and go is in main.js's LIGHTS, and only light-set.js says who is in the scene.
 const src = f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')
-const files = readdirSync(new URL('../src', import.meta.url), { recursive: true }).filter(f => f.endsWith('.js') && f !== 'stage.js')   // the menu stage is a scene of its own
-const made = files.flatMap(f => [...src(f).matchAll(/new THREE\.(\w+Light)\(/g)].map(m => `${f.replaceAll('\\', '/')} ${m[1]}`)).sort()
-const known = ['campfire.js PointLight', 'main.js DirectionalLight', 'main.js DirectionalLight', 'main.js HemisphereLight', 'main.js PointLight', 'vehicle-model.js PointLight', 'vehicle-model.js SpotLight', 'vehicle-model.js SpotLight', 'vehicle-model.js SpotLight']
-check('the lights src/ makes are the ones the prewarm knows', made.join() === known.join(), made.join(', '))
+const files = readdirSync(new URL('../src', import.meta.url), { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.js') && f !== 'stage.js')   // the menu stage is a scene of its own
+const made = files.flatMap(f => [...src(f).matchAll(/new (?:THREE\.)?(\w+Light)\(/g)].map(m => `${f} ${m[1]}`)).sort()
+const known = ['campfire.js PointLight', 'main.js DirectionalLight', 'main.js DirectionalLight', 'main.js HemisphereLight', 'main.js PointLight', 'vehicle-model.js SpotLight', 'vehicle-model.js SpotLight', 'vehicle-model.js SpotLight']
+check("src/ makes no light but the sun's two, the sky's and the eight", made.join() === known.join(), made.join(', '))
 const vm = src('vehicle-model.js'), main = src('main.js')
-check('the lamps go in and out as pairs', vm.includes('p[0].visible = p[1].visible = pairLit(p[0].intensity, p[1].intensity)') && !/(headlight|tail|reverse)Spots\) s\.visible/.test(vm))
-check('the warmed point counts are stand-in lights (the campfire hangs in a hidden group)', /warmPoints\.forEach\(\(p, k\) => \{ p\.visible = k < n \}\)/.test(vm))
+check('the eight are the list main.js switches', main.includes('const LIGHTS = [...lamps, campfire.light, _poiLight], LIGHT_STATES = lightStates(LIGHTS)') && vm.includes('const lamps = [...headlightSpots, ...tailSpots, ...reverseSpots]'))
+check('...right before the frame is drawn', /switchLights\(LIGHTS\)\n\s*renderer\.render\(scene, camera\)/.test(main))
+const switched = files.filter(f => f !== 'light-set.js').flatMap(f => [...src(f).matchAll(/^.*(?:[lL]ight|Spots?(?:\[\w+\])?|\b(?:sun|sunFar|ambient))\.visible = .*$/gm)].map(m => `${f}: ${m[0].trim()}`))
+check('nothing else takes a light in or out', !switched.length, switched.join('; '))
+process.on('unhandledRejection', () => {})   // the fire's model, which node has no server for
+const camp = new THREE.Group(), fire = new CampfireFx(camp), dark = []
+for (const [what, act, lit] of [['before a camp', () => {}, false], ['lit', () => fire.show(3, 1, 5), true], ['burnt out', () => fire.setDead(true), false], ['relit', () => fire.setDead(false), true], ['gone', () => fire.hide(), false]]) {
+  act(); fire.update(0.016, 1)
+  if (fire.light.intensity > 0 !== lit || fire.light.parent !== camp) dark.push(what)
+}
+check("the camp fire's light is never inside a hidden group, and is dark whenever no fire burns", !dark.length, dark.join(', '))
+fire.show(3, 1, 5); fire.update(0.016, 1)
+const at = fire.light.position
+check('...and hangs over the flames', Math.hypot(at.x - 3, at.z - 5) < 0.2 && at.y > 1.2 && at.y < 1.7, JSON.stringify(at))
+const glbs = readdirSync(new URL('../assets/models', import.meta.url)).filter(f => f.endsWith('.glb')).filter(f => { const b = readFileSync(new URL('../assets/models/' + f, import.meta.url)); return b.toString('utf8', 20, 20 + b.readUInt32LE(12)).includes('KHR_lights_punctual') })
+check('no model brings a light of its own', !glbs.length, glbs.join(', '))
+
+// The patch, on the chunks as main.js leaves them. A three.js upgrade that moves the text turns this red.
+const warned = [], warn = console.warn
+console.warn = (...a) => warned.push(a.join(' '))
+installShadowEdgeFade({ fadeStart: 0.82 }); installNearShadowCoupling(); installLightSkip()
+console.warn = warn
+const LFB = THREE.ShaderChunk.lights_fragment_begin, inside = LFB.slice(LFB.indexOf('if ( spotsOn'), LFB.indexOf('NUM_DIR_LIGHTS'))
+check("three's lights chunk takes the patch: a dark light is stepped over", !warned.length && ['pointsOn', 'spotsOn', 'pointLight.color', 'spotLight.color'].every(s => LFB.includes(`if ( ${s} != vec3( 0.0 ) ) {`)), warned.join('; '))
+check('...with no lookup inside the test that needs screen derivatives (Direct3D would run both sides)', inside.includes('textureLod( spotLightMap') && !/texture2D|vSpotLightCoord\[ i \]\.xyz/.test(inside))
+check('...the braces close', LFB.split('{').length === LFB.split('}').length)
+check('...before any material compiles, and the clouds read the chunk after', main.indexOf('installLightSkip()\n') > 0 && main.indexOf('installLightSkip()\n') < main.indexOf('createVehicleModel(scene') && src('clouds.js').includes('const skyFill = () =>'))
 check('a load holds its screen until the shaders are built', /isGroundReady: .*_shadersWarm\(\)/.test(main))
 
 // The bound: a frame that issued a whole state (~50 programs) lost a button press on the PC's menu. What a frame may add is what the driver has room for.
 const cap = n => +main.match(new RegExp(`${n} = \\{ flying: (\\d+)`))?.[1]
 check('the sweep keeps at most 16 programs at the driver behind a loading screen, 1 on the menu and in play', cap('SWEEP_LOAD') <= 16 && cap('SWEEP_PLAY') === 1, `${cap('SWEEP_LOAD')}, ${cap('SWEEP_PLAY')}`)
-check('...and every program it issues counts against that', main.includes('flying < most && _sweepIssue(_lampSweepI, pts, most - flying, ms)') && main.includes('progs.length - n0 < most') && !/compileAsync|renderer\.compile\(/.test(files.filter(f => !['vehicle-model.js', 'exposure.js'].includes(f))   /* the meter's own one program, at boot */
+check('...and every program it issues counts against that', main.includes('flying < most && _sweepIssue(_lampSweepI, most - flying, ms)') && main.includes('progs.length - n0 < most') && !/compileAsync|renderer\.compile\(/.test(files.filter(f => !['light-set.js', 'exposure.js'].includes(f))   /* the meter's own one program, at boot */
   .map(src).join('').replace(/\/\/.*/g, '')))
 check('...and a state is drawn only when none is still at the driver', /else if \(!flying && /.test(main))
 check('a load asks for the first stream, bore and driveway too, and for all three faces of a terrain chunk', ['waterRenderer?.material', 'waterRenderer?.bedMaterial', 'terrainSystem?.boreFloorMaterial', 'terrainBake?.chunkMaterials()'].every(m => main.slice(main.indexOf('function _standIns')).split('scene.add(_standInGroup')[0].includes(m)))
