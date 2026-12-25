@@ -33,7 +33,7 @@ export const GATES = [
   { file: 'terrain-bake-slots.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],
     desc: 'BUG-202: every terrain-bake chunk finds its own pixels in its toroidal atlas slot over the Ultra ring' },
   { file: 'frame-cap.mjs', subsystem: 'perf', cost: 'fast', extraDeps: [],
-    desc: 'BUG-169/PERF-48: the render frame cap draws exactly cap fps (display rate when 0) at 60-240 Hz rAF' },
+    desc: 'BUG-169/PERF-48: PERF-63: the render frame cap draws evenly, every Nth refresh, at 60-240 Hz rAF, through a stall and a display change' },
   { file: 'leg-overlap-tear.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],
     desc: 'BUG-179 (DEC-366): two legs of one node never tear on shared pavement' },
   { file: 'self-crossing.mjs', subsystem: 'road', cost: 'heavy', extraDeps: [],

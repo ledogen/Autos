@@ -5,7 +5,7 @@ status: open
 severity: critical
 opened: 2026-12-25
 source: owner, 2026-12-24 — "mega choppy" on the Windows PC (165 Hz, F11, gamepad)
-relates: PERF-48, PERF-62, BUG-169, src/main.js, src/frame-cap.js, src/camera.js
+relates: PERF-48, DEC-185, DEC-224, PERF-62, BUG-169, src/main.js, src/frame-cap.js, src/camera.js
 ---
 lane: RR
 
@@ -73,12 +73,14 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
 - [x] Mechanism read from Chromium's source
 - [x] A settings row for a player who does not know F11
 - [x] F11 makes the page the fullscreen element; Esc still pauses (headless Chrome 159)
+- [x] The game's own frame-rate setting paces evenly on 144 and 165 Hz (option 7; gate `frame-cap`)
+- [ ] Owner's word on the even-rate reading of the setting (DEC-185, amended 2026-12-25)
 - [ ] PC A/B: A near 4950 a minute, B near 9900
 - [ ] Owner on the pad after F11: full rate, no chop
 - [ ] The 59.94 runs: display rates and Chrome version read on the PC
 
 ## Files
-`src/main.js` · `index.html` · `test/autoplay.mjs`
+`src/main.js` · `src/frame-cap.js` · `src/stage.js` · `index.html` · `test/frame-cap.mjs` · `test/autoplay.mjs`
 
 ## Log
 - 2026-12-25: built and checked in headless Chrome 159: a real F11 and a click inside the browser's fullscreen both make `<html>` the fullscreen element; a pad's synthetic key right after a user activation does too; a windowed click and a synthetic key with no activation do not; a tap of Esc reaches the page and does not leave. Smoke boot step and privacy-scrub. NOT checked: a physical pad, the frame rate itself (no fast display here), Esc in a real Windows window.
@@ -119,3 +121,7 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
   cause of what he had. Owner: "when we go and make our own custom wrapper for the browser for the Steam demo game standalone, we can
   probably mostly fix this too." For that wrapper: launch its engine with `--disable-features=ThrottleMainFrameTo60Hz` and own the
   fullscreen window; then the cap cannot reach a Steam player.
+- 2026-12-25: option 7 built. `src/frame-cap.js` draws every Nth refresh, N = round(display rate / setting), the display rate read from the
+  rAF gaps; 60 on 165 Hz is a steady 55 (18.2 ms), on 144 Hz 72. The settings row shows the real rate and drops duplicates. The menu
+  stage's own loop, uncapped until now, uses the same cap. Under Chrome's 60 Hz hold every callback still draws at "60", as uneven as
+  Chrome sends them. Gate `frame-cap`: synthetic timestamps only; NOT seen on a real fast display.

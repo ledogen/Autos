@@ -251,7 +251,7 @@ export class MenuStage {
    * @param {Function} [opts.onFirstFrame] - fired once, after the very first painted frame. main.js
    *   hangs the boot-splash teardown off this: the splash must not lift before there is something
    *   behind it.
-   * @param {Function} [opts.onFrame] - called with the rAF timestamp of each frame the standalone loop draws.
+   * @param {Function} [opts.onFrame] - called with each rAF timestamp of the standalone loop; false = skip the frame (main.js: the frame cap).
    * @param {boolean} [opts.active] - does the stage own the screen at boot? True normally; the
    *   `?nomenu` harness bypass builds it inactive so the world is on screen from the first frame.
    */
@@ -312,8 +312,8 @@ export class MenuStage {
     this._last = performance.now() / 1000
     const tick = (t) => {
       if (!this._standalone) return
-      this._onFrame?.(t)
       this._raf = requestAnimationFrame(tick)
+      if (this._onFrame?.(t) === false) return
       const now = performance.now() / 1000
       const dt = Math.min(0.25, now - this._last)
       this._last = now

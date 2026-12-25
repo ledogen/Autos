@@ -1800,12 +1800,14 @@ renderer.shadowMap.needsUpdate = true
 // a dirt mound. The stage is still constructed (so the pause menu's way back to it works), just
 // never raised.
 const _noMenu = _urlParams.has('nomenu')
+const _frameDue = createFrameCap()   // PERF-48: one cap for the stage's own loop and loop(), so the display rate is known by the handover
 const menuStage = new MenuStage({
   active: !_noMenu,
   // The boot splash must not lift before there is something behind it: this fires after the
   // stage's first PAINTED frame, not merely when it is built.
   onFirstFrame: () => { const bl = document.getElementById('boot-loading'); if (bl) bl.style.display = 'none' },
-  onFrame: (t) => { if (_fpsTick) _countFrame(t) },   // FEAT-432: the frames the stage draws itself, until loop() starts
+  // The frames the stage draws itself, until loop() starts: capped like loop()'s, and counted (FEAT-432).
+  onFrame: (t) => { const due = _frameDue(t, _settings.frameCap); if (due && _fpsTick) _countFrame(t); return due },
 })
 void menuStage.begin(renderer)   // deliberately not awaited — it must run DURING the init below
 if (_noMenu) {
@@ -1872,6 +1874,8 @@ const _difficultyOf = (w, r) => Object.keys(DIFFICULTY_PRESETS).find(id => {
   return presetOf(w) === p.world && Object.keys(_RULE_KEY).every(row => p[row] === r[row])
 }) ?? null
 const _ruleRow = (row, name) => ({ name, show: () => _setupMode === 'story', opts: Object.keys(DIFFICULTY_ROWS[row]).map(l => [l, l]) })
+const FRAME_CAPS = [60, 30, 90, 120, 0]
+const _sameCap = (cap) => (_frameDue.rate(0) && FRAME_CAPS.find(c => _frameDue.rate(c) === _frameDue.rate(cap))) || cap
 const SELECTORS = {
   // FEAT-156: the new-game page's mode. Page state, never saved (owner, 2026-10-31): get/set, no key.
   gameMode:     { name: 'mode', opts: [['story', 'story'], ['scenarios', 'scenarios'], ['freeroam', 'free roam'], ['lab', 'testing lab']],
@@ -1922,7 +1926,11 @@ const SELECTORS = {
   padLayout:    { name: 'pad layout', opts: [['Professor', 'Professor'], ['Ventura Highway', 'Ventura Highway'], ['do not be late', 'do not be late']] },   // DEC-431 (gamepad.js PAD_LAYOUTS)
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
   quality:      { name: 'quality', opts: [['Low', 'low'], ['Normal', 'normal'], ['High', 'high'], ['Ultra', 'ultra']] },   // owner, 2026-12-24 (QUALITY_PRESETS)
-  frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
+  // PERF-48, DEC-185, PERF-63: each cap reads as the rate it gives on this screen (60 on 165 Hz: "55 fps"); caps that give the
+  // same rate show once, as the first of them. The saved value stays the cap. Rate not known yet: the plain names.
+  frameCap:     { name: 'frame rate',
+                  get opts () { return FRAME_CAPS.filter(c => _sameCap(c) === c).map(c => [c, c ? `${Math.round(_frameDue.rate(c) || c)} fps` : 'display rate']) },
+                  get: () => _sameCap(_settings.frameCap) },
   // PERF-63: the page's own fullscreen (_takeFullscreen), for a player who does not know F11. The browser's state, never saved; Chromium only, as there.
   fullscreen:   { name: 'full screen', opts: [[false, 'off'], [true, 'on']], show: () => !!navigator.keyboard?.lock,
                   get: () => !!document.fullscreenElement, set: (on) => { if (on) _takeFullscreen(); else document.exitFullscreen().catch(() => {}) } },
@@ -11905,11 +11913,8 @@ let _catchEarly = false   // BUG-294: the catch take already started ahead of th
 // callback) fires at the display's rate: 120 on a ProMotion screen. A capped frame that is not yet due
 // returns before doing anything, so the whole frame (physics, streaming, render) waits for the next due
 // one. Physics loses nothing: the accumulator adds up wall time, so the next drawn frame runs every
-// PHYSICS_DT step owed (two per frame at 30 fps). `_frameDue` advances by whole intervals, so a display
-// rate that is no multiple of the cap (144 Hz) still averages the cap; a stall over one interval
-// resyncs instead of bursting. A frame is drawn when it is nearer its due time than the next refresh
-// would be (half the last refresh gap early), which absorbs vsync timestamp jitter at any display rate.
-const _frameDue = createFrameCap()   // src/frame-cap.js
+// PHYSICS_DT step owed (two per frame at 30 fps). `_frameDue` (made beside the menu stage, which shares it) draws every Nth
+// refresh, so the gaps are even: src/frame-cap.js.
 
 // FEAT-365 (DEC-637): the show on the menu world — the stage's beats (src/stage.js dropBedRock, SHOW) played by the REAL truck
 // in the real physics world. On its first frame: the shot's lens and the place's sky clock; the camera fixed once from the seat
