@@ -12,7 +12,7 @@ lane: RR
 # PERF-63: Chrome holds the game at half the display's rate until the mouse is dragged
 
 ## Next steps
-The PC runs the A/B below (A half rate, B with the fix full rate). The owner reloads the play copy, presses F11 as usual, and plays on the pad with Chrome's FPS meter up. If it still halves: `chrome://flags/#throttle-main-thread-to-60hz` → Disabled is the proof of the cause.
+The PC runs the A/B below: it is the isolated proof. The owner plays the new build with a NORMAL Chrome start (no switch), F11 or Settings > display > full screen, on the pad.
 
 ## Summary
 Chrome has a rule that sends the page only every second refresh on fast displays. It is lifted while a page holds the mouse pointer (the game's look-drag does) or while the page's own fullscreen element contains a canvas. The browser's F11 is not that kind of fullscreen, and the gamepad does not count. The game now takes F11 itself, which is.
@@ -24,13 +24,15 @@ The unattended runs at exactly 59.94 are a **different** thing: Windows' vblank 
 ### A. The half rate (owner's 85 to 87 fps)
 - **What**: `ThrottleMainFrameTo60Hz` skips a main frame that comes sooner than 0.9 × 2 refresh intervals after the last. So it is HALF the rate, whatever its name says: 165 → 82.5, 144 → 72. [scheduler_state_machine.cc, GetMainFrameThrottledInterval](https://github.com/chromium/chromium/blob/160.0.8195.45/cc/scheduler/scheduler_state_machine.cc)
 - **When**: refresh interval under 1/120 s / 0.9 = 9.26 ms, i.e. faster than 108 Hz. 90 Hz is left alone on purpose. Same file.
-- **Where it is on**: Android by default. Off by default on Windows, and absent for Windows from the public field-trial file. Its author wrote on 2026-09-15 that it was effective on Android only. [features.cc](https://github.com/chromium/chromium/blob/160.0.8195.45/cc/base/features.cc), [commit 4c5c7ec7](https://github.com/chromium/chromium/commit/4c5c7ec73fab8be7547aa4597fd846caf118ec16). That this owner's Chrome has it on (a server-side trial, or the flag) is INFERRED from the signature: the pointer lock lifts it, and 82.5 plus a few extra frames is 85 to 87.
+- **Where it is on**: Android by default, off by default elsewhere in 159 and in 160 alike. [features.cc](https://github.com/chromium/chromium/blob/160.0.8195.45/cc/base/features.cc). But it is evidently ON in the owner's stock Chrome 159.0.8154.113 on Windows: relaunching it with `--disable-features=ThrottleMainFrameTo60Hz` made the game smooth at once (2026-12-25). Strong, not isolated: the relaunch also restarted a two-day-old browser and applied a driver power setting changed minutes before.
+- **How many players**: a feature that is off in the code and on in a stock install means a server-side field trial (Google turns it on for a share of installs; nothing on the page shows it). The share is not public. 159's public test config does list a Mac trial of it ("ThrottleMainFrameTo60HzMacV3"), gone from 160's; none for Windows. Plan as if EVERY Chrome player on a display of 120 Hz or more has it or may get it any day, 120 Hz Macs and other Chromium browsers included. Updating to 160 is no cure.
+- Its `chrome://flags` entry is hidden in current versions (it [expired at 155](https://github.com/chromium/chromium/blob/159.0.8154.113/chrome/browser/flag-metadata.json)), so its absence there proves nothing. The switch on the command line still works.
 - **What lifts it, for as long as it is held** (`RequestHighFramerate`, on by default in 159 and 160): a pointer lock; a WebXR overlay; a fullscreen ELEMENT that is, or contains, a displayed canvas at the moment it goes fullscreen. [commit 61bf1646](https://github.com/chromium/chromium/commit/61bf16461b2491fe857ac412addd59a9d94132fc), [fullscreen_controller.cc](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/frame/fullscreen_controller.cc), [pointer_lock_controller.cc](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/page/pointer_lock_controller.cc)
 - **Why the drag lifted it**: `src/camera.js` `_capturePointer()` takes a pointer lock on mouse-down and gives it back on mouse-up. It was never the input itself.
 - **Input**: an event can pull ONE frame forward (`UrgentMainFrameForInput`), which is off by default outside Android. The version that unthrottled for 1.5 s after input was [removed unused](https://github.com/chromium/chromium/commit/8917374951ab47cd9ae01275d16a7a07d5d2ec71). [main_thread_event_queue.cc](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/widget/input/main_thread_event_queue.cc)
 - **Gamepad**: does not count. It is polled, never enters that input queue, and is not in the heuristics' list. But a pad button or trigger press DOES count as a "user activation" (the fresh press an API like fullscreen demands), so a pad press may ask for fullscreen. [navigator_gamepad.cc](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/modules/gamepad/navigator_gamepad.cc)
 - **F11**: does not count. `DidEnterFullscreen` does nothing when there is no fullscreen element.
-- **A second throttle with the same half rate**: `ThrottleRepeatedNoDamageFrames`, in the public trial file for Windows. It needs a long run of main frames that change nothing on the page, and any input or a pointer lock resets it. A game that draws every refresh should never meet it. The fix below lifts it too.
+- **Not our problem: `throttle-repeated-no-damage-frames`** is a separate feature, with a public Windows trial. It halves the rate after 360 main frames in a row that change nothing on the page, quarters it after 420, and one changed frame or any input resets it. [proxy_common.cc](https://github.com/chromium/chromium/blob/159.0.8154.113/cc/trees/proxy_common.cc) A WebGL draw is a change. Measured, headless 159 with the feature forced on and its limit cut to 60: 721 of 721 frames on the title and every frame of a drive were committed as changed, none empty (control: an empty page in the same setup fell from 60 to 15 a second). The frame cap's skipped callbacks (one or two in a row) never come near 360. The same pointer lock and fullscreen element exempt a page from it.
 
 ### B. The ragged 59.94 (the unattended runs)
 Not A: A gives 82.5, evenly, on this display, and a fresh profile has normally not received any trial yet. The likely cause (INFERRED, fits every number): Chrome's Windows frame source waits on the PRIMARY monitor's vblank, but since a recent version (in 160, not in 159.0.8154.113) it also reads the refresh rate Windows REPORTS for the window's monitor. When that is slower than the ticks, it skips ticks to keep the reported rate on average. Ticks at 165 with 59.94 reported gives 3596 frames a minute on a grid of 6.06 ms: gaps of mixed length. It re-reads the rate when the display changes, e.g. a monitor waking when somebody sits down. [external_begin_frame_source_win.cc](https://github.com/chromium/chromium/blob/160.0.8195.45/components/viz/service/frame_sinks/external_begin_frame_source_win.cc), [vsync_thread_win_dxgi.cc](https://github.com/chromium/chromium/blob/main/ui/gl/vsync_thread_win_dxgi.cc)
@@ -42,14 +44,16 @@ To check on the PC while a run shows 59.94: the Chrome version, how many display
 3. `desynchronized: true` canvas: no help. Drawing still starts from the main thread's rAF.
 4. A video or a CSS animation: no help. Nothing in the rule looks at them.
 5. `OffscreenCanvas` in a worker: its rAF is outside the rule today, but a switch to throttle it too [landed 2026-10-15](https://github.com/chromium/chromium/commit/239146a5270f1f7d59859a1042868fc09aa34903), off by default. A renderer rewrite against CLAUDE.md, for a door that is closing. Not recommended.
-6. Fallback, not built: pace evenly at what the browser gives. `src/frame-cap.js` would take the median rAF gap over ~2 s as the refresh R and draw every n-th callback, n = round(R's rate / cap): cap 60 on 165 Hz gives a steady 55, on 82.5 a steady 82.5. That needs no knowledge of the display. It must NOT guess "half rate" from the number alone: 82.5 (or 60) can be a real display, and variable refresh moves. Today cap 60 on 165 Hz draws uneven gaps of 2 and 3 refreshes.
+6. For a plain window, after the settings row: a one-line hint when the rate is seen to double under a pointer lock or in fullscreen (a comparison, so it needs no guess about the display). Not built: it needs a measuring state for a line most players never see.
+7. Fallback, not built: pace evenly at what the browser gives. `src/frame-cap.js` would take the median rAF gap over ~2 s as the refresh R and draw every n-th callback, n = round(R's rate / cap): cap 60 on 165 Hz gives a steady 55, on 82.5 a steady 82.5. That needs no knowledge of the display. It must NOT guess "half rate" from the number alone: 82.5 (or 60) can be a real display, and variable refresh moves. Today cap 60 on 165 Hz draws uneven gaps of 2 and 3 refreshes.
 
 Unity, PlayCanvas, Babylon, pixi, three.js: two searches found no report of this symptom, with or without a gamepad.
 
 ### What was built
 `_pageFullscreen` in `src/main.js`. F11 in the game calls `requestFullscreen()` on `<html>`. A window already in the browser's F11 does it on the first click, key or pad button. Esc is kept as the pause key by the Keyboard Lock API; HOLDING Esc leaves. Chrome [decided not to launch](https://developer.chrome.com/blog/keyboard-lock-pointer-lock-permission) a permission prompt for that.
 Safari and Firefox are untouched (no `navigator.keyboard`). On a 60 Hz Chrome the frame rate is unchanged; F11 there shows Chrome's "hold Esc" banner instead of its F11 one.
-Limit: a game in a plain window (no F11) stays at half rate. A page reload drops the element; the next press takes it again.
+Settings > display has a `full screen` row (off / on) that calls the same path, for a player who does not know F11; a pad can work it. It shows the browser's state and is not saved. Chromium only, like the F11 handler. Off inside the browser's own F11 only lasts until the next press: F11 is the way out there.
+Limit: a game left in a plain window stays at half rate. A page reload drops the element; the next press takes it again.
 
 ### The A/B on the PC
 Same build, same seed. The loop still runs on rAF, so the recorder counts drawn frames as before.
@@ -67,13 +71,15 @@ node -e 'const h={};let n=0;for(const l of require("fs").readFileSync("frames.js
 
 ## Tracker
 - [x] Mechanism read from Chromium's source
+- [x] A settings row for a player who does not know F11
 - [x] F11 makes the page the fullscreen element; Esc still pauses (headless Chrome 159)
 - [ ] PC A/B: A near 4950 a minute, B near 9900
 - [ ] Owner on the pad after F11: full rate, no chop
 - [ ] The 59.94 runs: display rates and Chrome version read on the PC
 
 ## Files
-`src/main.js` · `test/autoplay.mjs`
+`src/main.js` · `index.html` · `test/autoplay.mjs`
 
 ## Log
 - 2026-12-25: built and checked in headless Chrome 159: a real F11 and a click inside the browser's fullscreen both make `<html>` the fullscreen element; a pad's synthetic key right after a user activation does too; a windowed click and a synthetic key with no activation do not; a tap of Esc reaches the page and does not leave. Smoke boot step and privacy-scrub. NOT checked: a physical pad, the frame rate itself (no fast display here), Esc in a real Windows window.
+- 2026-12-25: the owner's relaunch with the feature off fixed it, which confirms cause A. The settings row added and checked in headless Chrome (on, off, and the label follows the browser). No-damage throttle ruled out by a forced-on run.

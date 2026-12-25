@@ -1923,6 +1923,9 @@ const SELECTORS = {
   uiScale:      { name: 'UI size', slider: true, max: 160, opts: Array.from({ length: 12 }, (_, i) => [50 + i * 10, `${50 + i * 10} %`]) },   // FEAT-355 (DEC-622)
   quality:      { name: 'quality', opts: [['Low', 'low'], ['Normal', 'normal'], ['High', 'high'], ['Ultra', 'ultra']] },   // owner, 2026-12-24 (QUALITY_PRESETS)
   frameCap:     { name: 'frame rate',      opts: [[60, '60 fps'], [30, '30 fps'], [90, '90 fps'], [120, '120 fps'], [0, 'display rate']] },   // PERF-48, DEC-185
+  // PERF-63: the page's own fullscreen (_takeFullscreen), for a player who does not know F11. The browser's state, never saved; Chromium only, as there.
+  fullscreen:   { name: 'full screen', opts: [[false, 'off'], [true, 'on']], show: () => !!navigator.keyboard?.lock,
+                  get: () => !!document.fullscreenElement, set: (on) => { if (on) _takeFullscreen(); else document.exitFullscreen().catch(() => {}) } },
   fpsCounter:   { name: 'fps counter', opts: [[false, 'off'], [true, 'on']] },   // FEAT-432 (DEC-980)
   // FEAT-363: a circuit scenario's laps and layout, on its options page (FEAT-366) only; the board shown follows them. Page
   // state, never saved. ponytail: one pair shared by every circuit; per-circuit state if a second circuit wants its own.
@@ -11699,8 +11702,12 @@ function _pageFullscreen (e) {
   if (!navigator.keyboard?.lock || document.fullscreenElement || !navigator.userActivation.isActive) return
   if (e.key === 'F11') e.preventDefault()
   else if (e.key === 'Escape' || !matchMedia('(display-mode: fullscreen)').matches) return
+  _takeFullscreen()
+}
+function _takeFullscreen () {
   document.documentElement.requestFullscreen().then(() => navigator.keyboard.lock(['Escape'])).catch(() => {})   // refused: the window stays as it is
 }
+document.addEventListener('fullscreenchange', _renderSelectors)   // the settings row "full screen" shows what the browser did
 window.addEventListener('keydown', _pageFullscreen, true)
 window.addEventListener('click', _pageFullscreen, true)
 
